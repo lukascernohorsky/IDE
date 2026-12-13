@@ -4,6 +4,16 @@
 #include <tcl.h>
 #include <tk.h>
 
+#if TCL_MAJOR_VERSION < 8 || (TCL_MAJOR_VERSION == 8 && TCL_MINOR_VERSION < 6)
+#error "IDE requires Tcl 8.6 or newer"
+#endif
+#if TK_MAJOR_VERSION < 8 || (TK_MAJOR_VERSION == 8 && TK_MINOR_VERSION < 6)
+#error "IDE requires Tk 8.6 or newer"
+#endif
+#if TCL_MAJOR_VERSION != TK_MAJOR_VERSION || TCL_MINOR_VERSION != TK_MINOR_VERSION
+#error "Tcl and Tk headers must target the same major/minor release"
+#endif
+
 static int version_command(ClientData data, Tcl_Interp *interp, int objc,
                            Tcl_Obj *const objv[])
 {
