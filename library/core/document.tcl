@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+namespace eval ::ide::document {}
+
+# Read UTF-8 text losslessly. Unsupported encodings and mixed EOLs are
+# rejected rather than silently rewritten.
+proc ::ide::document::read {path} {
+    set ch [open $path rb]
+    try { set bytes [::read $ch] } finally { close $ch }
+    set bom [expr {[string range $bytes 0 2] eq [binary format H* efbbbf]}]
+    set payload [expr {$bom ? [string range $bytes 3 end] : $bytes}]
+    set text [encoding convertfrom utf-8 $payload]
+    if {[encoding convertto utf-8 $text] ne $payload || [string first "\x00" $text] >= 0} {
+        error "Only valid UTF-8 text without NUL is supported"
+    }
+    set crlf [regexp -all {\r\n} $text]
+    set normalized [string map [list "\r\n" "\n"] $text]
+    set cr [regexp -all {\r} $normalized]
+    set lf [expr {[regexp -all {\n} $normalized] - $crlf}]
+    if {($crlf > 0) + ($cr > 0) + ($lf > 0) > 1} {
+        error "Mixed line endings are not yet supported"
+    }
+    set eol [expr {$crlf ? "\r\n" : ($cr ? "\r" : "\n")}]
+    return [dict create text [string map [list "\r" "\n"] $normalized] eol $eol bom $bom original $bytes]
+}
+
+proc ::ide::document::encode {text eol bom} {
+    set payload [encoding convertto utf-8 [string map [list "\n" $eol] $text]]
+    if {$bom} { set payload [binary format H* efbbbf]$payload }
+    return $payload
+}
+
+# Write within the destination directory and replace only after a successful
+# close. Avoid replacing a symlink or overwriting known external changes.
+proc ::ide::document::save {path text eol bom {expected {}} {check 0}} {
+    set path [file join [file normalize [file dirname $path]] [file tail $path]]
+    if {![catch {file type $path} type] && $type ne "file"} {
+        error "Destination is not a regular file"
+    }
+    if {$check} {
+        if {![file isfile $path] || [dict get [read $path] original] ne $expected} {
+            error "File changed on disk; reload or save under a different name"
+        }
+    }
+    set bytes [encode $text $eol $bom]
+    set ch [file tempfile tmp [file join [file dirname $path] .ide-save-XXXXXX]]
+    try {
+        fconfigure $ch -translation binary -encoding binary
+        puts -nonewline $ch $bytes
+        close $ch
+        set ch {}
+        if {$::tcl_platform(platform) eq "unix" && [file exists $path]} {
+            file attributes $tmp -permissions [file attributes $path -permissions]
+        }
+        file rename -force -- $tmp $path
+    } finally {
+        if {$ch ne {}} { catch {close $ch} }
+        if {[file exists $tmp]} { file delete -- $tmp }
+    }
+    return $bytes
+}

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set dir [::tcltest::temporaryDirectory]
+set path [file join $dir ide-test-[pid].txt]
+test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
+test document-1 {round-trip UTF-8 BOM and CRLF} -body {
+    set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
+    set doc [::ide::document::read $path]
+    list [dict get $doc text] [dict get $doc eol] [dict get $doc bom] [expr {$bytes eq [dict get $doc original]}]
+} -cleanup {file delete -force -- $path} -result [list "a\nb\n" "\r\n" 1 1]
+test document-2 {external modification is rejected} -body {
+    set old [::ide::document::save $path a "\n" 0]
+    ::ide::document::save $path b "\n" 0
+    catch {::ide::document::save $path c "\n" 0 $old 1}
+} -cleanup {file delete -force -- $path} -result 1
+test document-3 {mixed line endings are rejected} -body {
+    set f [open $path wb]
+    puts -nonewline $f "a\r\nb\n"
+    close $f
+    catch {::ide::document::read $path}
+} -cleanup {file delete -force -- $path} -result 1
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}
