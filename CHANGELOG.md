@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- NetBSD 11.1 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; pending).
+- OpenBSD 8.0 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; pending).
+- NetBSD 11.1 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; verified).
 - Windows native UCRT64 GCC/Ninja build, core, GUI and installed-runtime CI (issue #2; verified).
 - Design specification and tracked roadmap for a visual GUI/TUI/web interface builder (planned, issues #10–#13; no implemented designer yet).
 - FreeBSD 15.1 amd64 VM CI with native Tcl/Tk 8.6, core, GUI and installed-runtime checks; macOS GUI smoke test (macOS and FreeBSD verified, issues #1 and #2).
@@ -15,7 +16,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
-- Scope nounset relaxation to NetBSD Tcl/Tk package config discovery; verify actual library files before CMake (issue #2; pending).
+- Scope nounset relaxation to NetBSD Tcl/Tk package config discovery; verify actual library files before CMake (issue #2; verified).
 - Install matching NetBSD native X11 distribution sets before pkgsrc Tk dependencies, checking SHA512 and required headers/libraries (issue #2; dependency preparation verified).
 - Discover X11 headers with CMake FindX11 for BSD Tk builds (issue #2; verified).
 - Use portable binary channel translation in document saves for Tcl 8.6 and 9.x; add exact UTF-8 byte regression test (issue #1; core tests passed on Debian and macOS).
@@ -23,6 +24,6 @@
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations
-- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM build/core/GUI/install passed; Windows build/core/GUI/install passed; NetBSD CI pending. No full release has been made.
+- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM build/core/GUI/install passed; Windows build/core/GUI/install passed; NetBSD build/core/GUI/install passed; OpenBSD CI pending. No full release has been made.
 - Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
 - Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.

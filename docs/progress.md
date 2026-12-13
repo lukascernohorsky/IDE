@@ -4,16 +4,16 @@ Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
 
 ## Verification snapshot
 
-Tested code commit: [095ebb9](https://github.com/lukascernohorsky/IDE/commit/095ebb91c024f511d0dc021ab22f647999a63d85).
-[Build and test run 49107225348](https://github.com/lukascernohorsky/IDE/actions/runs/49107225348): overall **success** (Debian, macOS, FreeBSD and Windows; core and GUI checks passed on all four). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
+Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2d094804ef592ccd0a861bcd0626267b3e133f).
+[Build and test run 49119118099](https://github.com/lukascernohorsky/IDE/actions/runs/49119118099): overall **success** (all five desktop jobs). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
 
 | Platform / toolchain | Evidence / status |
 | --- | --- |
 | Debian Trixie, GCC 14.2, Tcl/Tk 8.6 | Build, core CTest, GUI smoke test and installed runtime passed |
 | macOS, Homebrew Tcl/Tk 9.1 | Build and 5/5 core tests passed, embedded Tcl 9.1.0 verified; graphical smoke test passed |
 | FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Build, 5/5 core tests, GUI and installed runtime passed |
-| NetBSD 11.1 amd64 | X11 dependency installation passed; configuration script fails under nounset; scoped fix pending |
-| OpenBSD | Not tested |
+| NetBSD 11.1 amd64 | Tcl/Tk 8.6.18; build, 5/5 core tests, GUI and installed runtime passed |
+| OpenBSD 8.0 amd64 | Native VM CI added; pending |
 | Windows Server 2025 runner, UCRT64 GCC, Tcl/Tk 8.6.18 | Native build, 5/5 core tests, GUI and installed-runtime checks passed; standalone DLL packaging not verified |
 | Android native APK | Not implemented |
 | ChromeOS Crostini / Android | Not tested |
@@ -22,9 +22,9 @@ Tested code commit: [095ebb9](https://github.com/lukascernohorsky/IDE/commit/095
 
 | Component | State | Notes |
 | --- | --- | --- |
-| C17 executable, Tcl/Tk bootstrap | Verified on four desktop platforms | Headless and graphical startup |
+| C17 executable, Tcl/Tk bootstrap | Verified on five desktop platforms | Headless and graphical startup |
 | Single-document editor | Prototype, Debian smoke-tested | New/Open/Save/Save As, Tk undo/redo; full editor UI tests pending |
-| Document I/O | Verified core tests on Debian, macOS, FreeBSD and Windows | UTF-8 BOM, uniform line endings, reject mixed EOL and detected external modification; no comprehensive race/durability guarantee |
+| Document I/O | Verified core tests on Debian, macOS, FreeBSD, Windows and NetBSD | UTF-8 BOM, uniform line endings, reject mixed EOL and detected external modification; no comprehensive race/durability guarantee |
 | CMake installation | Verified on Debian | Default bin/share layout |
 | Platform abstraction, tabs, workspace | Planned | #2, #3, #4 |
 | Ollama and llama.cpp | Planned | #5 |
@@ -36,8 +36,8 @@ Tested code commit: [095ebb9](https://github.com/lukascernohorsky/IDE/commit/095
 
 ## Immediate next action
 
-1. Verify NetBSD 11.1 scoped config-script nounset fix and VM CI (issue #2); Windows UCRT64 verification passed.
-2. Expand platform verification to OpenBSD ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
+1. Verify OpenBSD 8.0 native VM CI (issue #2); NetBSD verification passed.
+2. Test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
 Current platform verification task: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2).
@@ -66,3 +66,5 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 - 2026-12-13: run [49111306655](https://github.com/lukascernohorsky/IDE/actions/runs/49111306655) passed Debian, FreeBSD, Windows and macOS; NetBSD failed before compilation because pkgsrc libXft requires native X11 libraries absent from the minimal VM. Install matching release X11 distribution sets with SHA512 checks before pkg_add; preserve all existing tests. New run pending.
 
 - 2026-12-13: run [49113702105](https://github.com/lukascernohorsky/IDE/actions/runs/49113702105), commit `670b00e`, passed Debian, FreeBSD, Windows and macOS. NetBSD X11 and pkgsrc dependency preparation passed; GCC 12.5.0 detected, but sourcing tclConfig.sh under `set -u` failed on optional `_TCL_NOTHREAD`. Disable nounset only in Tcl/Tk config command substitutions, retain errexit and explicitly check nonempty library names and existing files. All build/core/GUI/install tests retained; new CI pending.
+
+- 2026-12-13: run 49119118099 passed all five jobs, including NetBSD Tcl 8.6.18 (5/5 core tests, GUI and installed runtime). Added OpenBSD 8.0 native VM CI using pinned vmactions/openbsd-vm v1.4.9, with real build/core/GUI/install checks; package discovery and X11 availability pending verification.
