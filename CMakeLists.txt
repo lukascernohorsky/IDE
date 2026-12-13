@@ -12,6 +12,12 @@ if(NOT TK_LIBRARY OR NOT TK_INCLUDE_PATH)
 endif()
 add_executable(ide src/main.c)
 target_include_directories(ide PRIVATE "${TCL_INCLUDE_PATH}" "${TK_INCLUDE_PATH}")
+# X11-based Tk exposes Xlib types in tk.h. On BSD the X11 headers
+# are commonly outside the compiler's default include search path.
+if(CMAKE_SYSTEM_NAME MATCHES "^(FreeBSD|NetBSD|OpenBSD|DragonFly)$")
+  find_package(X11 REQUIRED)
+  target_include_directories(ide PRIVATE "${X11_INCLUDE_DIR}")
+endif()
 target_link_libraries(ide PRIVATE "${TK_LIBRARY}" "${TCL_LIBRARY}")
 target_compile_definitions(ide PRIVATE IDE_VERSION="${PROJECT_VERSION}")
 if(MSVC)

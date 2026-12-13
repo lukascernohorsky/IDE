@@ -4,8 +4,8 @@ Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
 
 ## Verification snapshot
 
-Tested code commit: [59e3011](https://github.com/lukascernohorsky/IDE/commit/59e3011c1aac9c888e1d9cdac5bff1ae94059e9e).
-[Build and test run 49090618499](https://github.com/lukascernohorsky/IDE/actions/runs/49090618499): overall **failed** (Debian and macOS passed, including GUI; FreeBSD VM reached compilation but Tk's X11/Xlib.h was not found). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
+Tested code commit: [a36e2e6](https://github.com/lukascernohorsky/IDE/commit/a36e2e69149157e4d8712f96761cb0d0f40fbd93).
+[Build and test run 49092654638](https://github.com/lukascernohorsky/IDE/actions/runs/49092654638): overall **failed** (Debian and macOS passed; FreeBSD installed libX11 but compilation could not find X11/Xlib.h). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
 
 | Platform / toolchain | Evidence / status |
 | --- | --- |
@@ -35,7 +35,7 @@ Tested code commit: [59e3011](https://github.com/lukascernohorsky/IDE/commit/59e
 
 ## Immediate next action
 
-1. Resolve FreeBSD Tk X11 header include path (issue #2); macOS graphical smoke test passed.
+1. Verify the BSD-specific CMake X11 include discovery fix (issue #2); macOS graphical smoke test passed.
 2. Re-run FreeBSD 15.1 VM CI, then expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
@@ -55,3 +55,5 @@ Current build blocker: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2
 - 2026-12-13: run 49087657999 verifies the binary-channel fix and non-ASCII byte round-trip on both Tcl versions. Added native FreeBSD 15.1 amd64 VM build/core/GUI/install checks using pinned vmactions/freebsd-vm v1.6.0, and a macOS GUI smoke test. New checks pending; issues #1 and #2 remain open.
 
 - 2026-12-13: macOS GUI verified; FreeBSD compilation fails at X11/Xlib.h. Added visual designer requirements for GUI/TUI/web, four tracked issues and milestone 0.6 definitions. No designer implementation yet.
+
+- 2026-12-13: run 49092654638 confirms libX11 installed and Tk headers found, but compilation cannot locate X11/Xlib.h. Added BSD-specific FindX11 and target include directory, without changing tests or hardcoding /usr/local. Native FreeBSD verification pending.
