@@ -4,7 +4,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 
 | Target | Scope | Status | Issues |
 | --- | --- | --- | --- |
-| 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian and macOS core/GUI tests passed; FreeBSD X11 header failure | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
+| 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian, macOS and FreeBSD core/GUI tests passed; Windows CI pending | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
 | 0.2 | Workspace, file tree, tabs, document model, search, syntax, safe process abstraction | Planned | [#4](https://github.com/lukascernohorsky/IDE/issues/4) |
 | 0.3 | HTTP/JSON, Ollama and llama.cpp streaming chat; BitKeeper primary and Git alternative, capability-aware status/diff/history/commit/merge | Planned | [#5](https://github.com/lukascernohorsky/IDE/issues/5), [#6](https://github.com/lukascernohorsky/IDE/issues/6) |
 | 0.4 | Cloud adapters, agent permission gateway, patch review, bounded internal agent, ACP/Codex/Claude/Vibe/Goose and MCP | Planned | [#7](https://github.com/lukascernohorsky/IDE/issues/7) |

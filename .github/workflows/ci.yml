@@ -116,3 +116,42 @@ jobs:
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
             "$prefix/bin/ide" --script tests/gui-smoke.tcl
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-tcl
+            mingw-w64-ucrt-x86_64-tk
+      - name: Configure and build
+        run: |
+          set -eu
+          gcc --version
+          pacman -Q mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
+          cmake --build build --parallel 2
+      - name: Test core
+        run: ctest --test-dir build --output-on-failure --verbose
+      - name: Test graphical startup
+        timeout-minutes: 2
+        run: ./build/ide.exe --script tests/gui-smoke.tcl
+      - name: Verify installed runtime
+        run: |
+          set -eu
+          prefix="$(mktemp -d)"
+          cmake --install build --prefix "$(cygpath -m "$prefix")"
+          "$prefix/bin/ide.exe" --headless --script tests/core.test
+          "$prefix/bin/ide.exe" --script tests/gui-smoke.tcl

@@ -4,16 +4,16 @@ Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
 
 ## Verification snapshot
 
-Tested code commit: [a36e2e6](https://github.com/lukascernohorsky/IDE/commit/a36e2e69149157e4d8712f96761cb0d0f40fbd93).
-[Build and test run 49092654638](https://github.com/lukascernohorsky/IDE/actions/runs/49092654638): overall **failed** (Debian and macOS passed; FreeBSD installed libX11 but compilation could not find X11/Xlib.h). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
+Tested code commit: [f3010dc](https://github.com/lukascernohorsky/IDE/commit/f3010dcef7a14f07641fcc7a128546a54f2807c1).
+[Build and test run 49096149717](https://github.com/lukascernohorsky/IDE/actions/runs/49096149717): overall **success** (Debian, macOS and FreeBSD). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
 
 | Platform / toolchain | Evidence / status |
 | --- | --- |
 | Debian Trixie, GCC 14.2, Tcl/Tk 8.6 | Build, core CTest, GUI smoke test and installed runtime passed |
 | macOS, Homebrew Tcl/Tk 9.1 | Build and 5/5 core tests passed, embedded Tcl 9.1.0 verified; graphical smoke test passed |
-| FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Native VM boot and dependency installation reached compilation; failed on X11/Xlib.h, tests pending |
+| FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Build, 5/5 core tests, GUI and installed runtime passed |
 | NetBSD / OpenBSD | Not tested |
-| Windows | Not tested |
+| Windows | UCRT64 GCC native build/core/GUI/install CI added; pending |
 | Android native APK | Not implemented |
 | ChromeOS Crostini / Android | Not tested |
 
@@ -35,11 +35,11 @@ Tested code commit: [a36e2e6](https://github.com/lukascernohorsky/IDE/commit/a36
 
 ## Immediate next action
 
-1. Verify the BSD-specific CMake X11 include discovery fix (issue #2); macOS graphical smoke test passed.
-2. Re-run FreeBSD 15.1 VM CI, then expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
+1. Verify Windows UCRT64 CI (issue #2); FreeBSD X11 fix verified.
+2. Expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
-Current build blocker: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2).
+Current platform verification task: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2).
 
 ## History
 
@@ -57,3 +57,5 @@ Current build blocker: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2
 - 2026-12-13: macOS GUI verified; FreeBSD compilation fails at X11/Xlib.h. Added visual designer requirements for GUI/TUI/web, four tracked issues and milestone 0.6 definitions. No designer implementation yet.
 
 - 2026-12-13: run 49092654638 confirms libX11 installed and Tk headers found, but compilation cannot locate X11/Xlib.h. Added BSD-specific FindX11 and target include directory, without changing tests or hardcoding /usr/local. Native FreeBSD verification pending.
+
+- 2026-12-13: run 49096149717 passed on Debian, macOS and FreeBSD. Added Windows native UCRT64 GCC/Ninja CI with package version logging, existing core and GUI tests, and installed-runtime checks. Windows result pending; no standalone DLL packaging claim.
