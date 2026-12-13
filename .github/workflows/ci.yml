@@ -1,0 +1,52 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ide-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  debian:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake tcl8.6-dev tk8.6-dev xvfb xauth
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build --parallel 2
+      - name: Test core
+        run: ctest --test-dir build --output-on-failure
+      - name: Test graphical startup
+        run: xvfb-run -a ./build/ide --script tests/gui-smoke.tcl
+      - name: Verify installed runtime
+        run: |
+          cmake --install build --prefix /tmp/ide-install
+          /tmp/ide-install/bin/ide --headless --script tests/core.test
+          xvfb-run -a /tmp/ide-install/bin/ide --script tests/gui-smoke.tcl
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Tcl/Tk
+        run: brew install tcl-tk
+      - name: Configure and build
+        run: |
+          p="$(brew --prefix tcl-tk)"
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$p" -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build --parallel 2
+      - name: Test core
+        run: ctest --test-dir build --output-on-failure
