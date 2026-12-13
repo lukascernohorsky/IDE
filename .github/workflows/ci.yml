@@ -204,8 +204,14 @@ jobs:
             export PATH="/usr/pkg/bin:/usr/X11R7/bin:$PATH"
             uname -a
             cc --version
-            tcl_lib="$(. /usr/pkg/lib/tclConfig.sh; printf '%s' "$TCL_LIB_FILE")"
-            tk_lib="$(. /usr/pkg/lib/tkConfig.sh; printf '%s' "$TK_LIB_FILE")"
+            # pkgsrc config scripts may reference unset optional variables.
+            # Relax nounset only inside these isolated substitutions.
+            tcl_lib="$(set +u; . /usr/pkg/lib/tclConfig.sh; printf '%s' "$TCL_LIB_FILE")"
+            tk_lib="$(set +u; . /usr/pkg/lib/tkConfig.sh; printf '%s' "$TK_LIB_FILE")"
+            test -n "$tcl_lib"
+            test -n "$tk_lib"
+            test -f "/usr/pkg/lib/$tcl_lib"
+            test -f "/usr/pkg/lib/$tk_lib"
             cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
               -DCMAKE_PREFIX_PATH="/usr/pkg;/usr/X11R7" \
               -DTCL_TCLSH=/usr/pkg/bin/tclsh \
