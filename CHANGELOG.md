@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Windows native UCRT64 GCC/Ninja build, core, GUI and installed-runtime CI (issue #2; pending).
+- NetBSD 11.1 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; pending).
+- Windows native UCRT64 GCC/Ninja build, core, GUI and installed-runtime CI (issue #2; verified).
 - Design specification and tracked roadmap for a visual GUI/TUI/web interface builder (planned, issues #10–#13; no implemented designer yet).
 - FreeBSD 15.1 amd64 VM CI with native Tcl/Tk 8.6, core, GUI and installed-runtime checks; macOS GUI smoke test (macOS and FreeBSD verified, issues #1 and #2).
 - Independent C17 application with Tcl/Tk initialization, C/Tcl command bridge and headless script mode.
@@ -20,6 +21,6 @@
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations
-- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM build/core/GUI/install passed; Windows verification pending. No full release has been made.
+- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM build/core/GUI/install passed; Windows build/core/GUI/install passed; NetBSD CI pending. No full release has been made.
 - Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
 - Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.

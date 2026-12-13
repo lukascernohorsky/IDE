@@ -155,3 +155,61 @@ jobs:
           cmake --install build --prefix "$(cygpath -m "$prefix")"
           "$prefix/bin/ide.exe" --headless --script tests/core.test
           "$prefix/bin/ide.exe" --script tests/gui-smoke.tcl
+  netbsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and test in NetBSD 11.1
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          release: "11.1"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            /usr/sbin/pkg_add -u cmake tcl tk dejavu-ttf
+            export PATH="/usr/X11R7/bin:/usr/pkg/bin:$PATH"
+            if ! command -v Xvfb >/dev/null 2>&1; then
+              /usr/sbin/pkg_add -u modular-xorg-server
+            fi
+            if ! command -v xdpyinfo >/dev/null 2>&1; then
+              /usr/sbin/pkg_add -u xdpyinfo
+            fi
+          run: |
+            set -eu
+            export PATH="/usr/pkg/bin:/usr/X11R7/bin:$PATH"
+            uname -a
+            cc --version
+            tcl_lib="$(. /usr/pkg/lib/tclConfig.sh; printf '%s' "$TCL_LIB_FILE")"
+            tk_lib="$(. /usr/pkg/lib/tkConfig.sh; printf '%s' "$TK_LIB_FILE")"
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+              -DCMAKE_PREFIX_PATH="/usr/pkg;/usr/X11R7" \
+              -DTCL_TCLSH=/usr/pkg/bin/tclsh \
+              -DTCL_LIBRARY="/usr/pkg/lib/$tcl_lib" \
+              -DTK_LIBRARY="/usr/pkg/lib/$tk_lib" \
+              -DTCL_INCLUDE_PATH=/usr/pkg/include \
+              -DTK_INCLUDE_PATH=/usr/pkg/include
+            cmake --build build --parallel 2
+            IDE_TEST_TCL_MAJOR=8 ctest --test-dir build --output-on-failure --verbose
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            ./build/ide --script tests/gui-smoke.tcl
+            prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
+            cmake --install build --prefix "$prefix"
+            IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
+            "$prefix/bin/ide" --script tests/gui-smoke.tcl
