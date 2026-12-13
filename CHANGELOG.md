@@ -15,6 +15,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Install matching NetBSD native X11 distribution sets before pkgsrc Tk dependencies, checking SHA512 and required headers/libraries (issue #2; pending).
 - Discover X11 headers with CMake FindX11 for BSD Tk builds (issue #2; verified).
 - Use portable binary channel translation in document saves for Tcl 8.6 and 9.x; add exact UTF-8 byte regression test (issue #1; core tests passed on Debian and macOS).
 - Use Homebrew Tcl/Tk configuration scripts to resolve actual library filenames on macOS, with an explicit Tcl 9 runtime check in CI (issue #1; verified).

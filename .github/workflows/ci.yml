@@ -171,6 +171,26 @@ jobs:
           mem: 4096
           copyback: false
           prepare: |
+            set -eu
+            # The minimal VM image lacks the native X11 distribution sets
+            # required by pkgsrc Tk and libXft.
+            if [ ! -f /usr/X11R7/lib/libX11.so.7 ] || [ ! -f /usr/X11R7/include/X11/Xlib.h ]; then
+              sets="$(mktemp -d /tmp/ide-xsets.XXXXXX)"
+              trap 'rm -rf "$sets"' EXIT
+              release="$(uname -r)"
+              arch="$(uname -m)"
+              url="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-$release/$arch/binary/sets"
+              ftp -o "$sets/SHA512" "$url/SHA512"
+              for set in xbase xcomp xfont xserver; do
+                ftp -o "$sets/$set.tar.xz" "$url/$set.tar.xz"
+                expected="$(awk -v name="$set.tar.xz" '$2 == "(" name ")" {print $4}' "$sets/SHA512")"
+                test -n "$expected"
+                test "$(cksum -a SHA512 -q "$sets/$set.tar.xz")" = "$expected"
+                tar -xpf "$sets/$set.tar.xz" -C /
+              done
+            fi
+            test -f /usr/X11R7/lib/libX11.so.7
+            test -f /usr/X11R7/include/X11/Xlib.h
             /usr/sbin/pkg_add -u cmake tcl tk dejavu-ttf
             export PATH="/usr/X11R7/bin:/usr/pkg/bin:$PATH"
             if ! command -v Xvfb >/dev/null 2>&1; then

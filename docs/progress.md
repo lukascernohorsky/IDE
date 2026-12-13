@@ -12,7 +12,7 @@ Tested code commit: [095ebb9](https://github.com/lukascernohorsky/IDE/commit/095
 | Debian Trixie, GCC 14.2, Tcl/Tk 8.6 | Build, core CTest, GUI smoke test and installed runtime passed |
 | macOS, Homebrew Tcl/Tk 9.1 | Build and 5/5 core tests passed, embedded Tcl 9.1.0 verified; graphical smoke test passed |
 | FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Build, 5/5 core tests, GUI and installed runtime passed |
-| NetBSD 11.1 amd64 | Native VM CI added; verification pending |
+| NetBSD 11.1 amd64 | CI failed in dependency installation; native X11 sets fix pending |
 | OpenBSD | Not tested |
 | Windows Server 2025 runner, UCRT64 GCC, Tcl/Tk 8.6.18 | Native build, 5/5 core tests, GUI and installed-runtime checks passed; standalone DLL packaging not verified |
 | Android native APK | Not implemented |
@@ -36,7 +36,7 @@ Tested code commit: [095ebb9](https://github.com/lukascernohorsky/IDE/commit/095
 
 ## Immediate next action
 
-1. Verify NetBSD 11.1 native VM CI (issue #2); Windows UCRT64 verification passed.
+1. Verify NetBSD 11.1 native X11 sets installation and VM CI (issue #2); Windows UCRT64 verification passed.
 2. Expand platform verification to OpenBSD ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
@@ -62,3 +62,5 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 - 2026-12-13: run 49096149717 passed on Debian, macOS and FreeBSD. Added Windows native UCRT64 GCC/Ninja CI with package version logging, existing core and GUI tests, and installed-runtime checks. Windows result pending; no standalone DLL packaging claim.
 
 - 2026-12-13: run 49107225348 passed all four desktop jobs; Windows Tcl/Tk 8.6.18 core (5/5), GUI and installed runtime verified. Added NetBSD 11.1 amd64 native VM CI with pkgsrc Tcl/Tk, core/GUI/install checks using pinned vmactions/netbsd-vm v1.5.3; verification pending.
+
+- 2026-12-13: run [49111306655](https://github.com/lukascernohorsky/IDE/actions/runs/49111306655) passed Debian, FreeBSD, Windows and macOS; NetBSD failed before compilation because pkgsrc libXft requires native X11 libraries absent from the minimal VM. Install matching release X11 distribution sets with SHA512 checks before pkg_add; preserve all existing tests. New run pending.
