@@ -6,7 +6,7 @@ Independent, offline-first, cross-platform integrated development environment wr
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 foundation, not a released or production-ready IDE. Debian Trixie with Tcl/Tk 8.6 has passed the build, core tests, GUI smoke test and installed-runtime checks. macOS Tcl/Tk 9.x library discovery fix is awaiting verification; other platforms are not verified. See the [dated verification record](docs/progress.md) for the exact tested commit and run.
+**Development status:** 0.1.0 foundation, not a released or production-ready IDE. Debian Trixie with Tcl/Tk 8.6 has passed the build, core tests, GUI smoke test and installed-runtime checks. macOS Tcl/Tk 9.1 builds with the correct libraries; a document I/O compatibility fix awaits test verification; other platforms are not verified. See the [dated verification record](docs/progress.md) for the exact tested commit and run.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 

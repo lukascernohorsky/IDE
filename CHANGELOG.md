@@ -11,10 +11,11 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Use portable binary channel translation in document saves for Tcl 8.6 and 9.x; add exact UTF-8 byte regression test (issue #1; CI pending).
 - Use Homebrew Tcl/Tk configuration scripts to resolve actual library filenames on macOS, with an explicit Tcl 9 runtime check in CI (issue #1; verification pending).
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations
-- Debian Trixie/Tcl/Tk 8.6 passed initial verification; macOS Homebrew discovery still fails (issue #1). No full release has been made.
+- Debian Trixie/Tcl/Tk 8.6 passed initial verification; macOS Homebrew discovery and compilation verified, document test compatibility fix pending (issue #1). No full release has been made.
 - Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
 - Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.

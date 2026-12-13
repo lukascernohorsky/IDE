@@ -44,7 +44,8 @@ proc ::ide::document::save {path text eol bom {expected {}} {check 0}} {
     set bytes [encode $text $eol $bom]
     set ch [file tempfile tmp [file join [file dirname $path] .ide-save-XXXXXX]]
     try {
-        fconfigure $ch -translation binary -encoding binary
+        # Binary translation is supported by both Tcl 8.6 and Tcl 9.
+        fconfigure $ch -translation binary
         puts -nonewline $ch $bytes
         close $ch
         set ch {}

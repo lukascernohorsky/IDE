@@ -4,13 +4,13 @@ Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
 
 ## Verification snapshot
 
-Tested code commit: [9a4ce67](https://github.com/lukascernohorsky/IDE/commit/9a4ce67a654610921e8ed923316951be37dfdebf).
-[Build and test run 49086484044](https://github.com/lukascernohorsky/IDE/actions/runs/49086484044): overall **failed** (Debian passed, macOS failed). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
+Tested code commit: [87e4408](https://github.com/lukascernohorsky/IDE/commit/87e4408f9f832960084d4873e892345dfd2d2064).
+[Build and test run 49087562302](https://github.com/lukascernohorsky/IDE/actions/runs/49087562302): overall **failed** (Debian passed, macOS built successfully and confirmed Tcl 9.1.0, but 2 of 4 document tests failed). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
 
 | Platform / toolchain | Evidence / status |
 | --- | --- |
 | Debian Trixie, GCC 14.2, Tcl/Tk 8.6 | Build, core CTest, GUI smoke test and installed runtime passed |
-| macOS, Homebrew Tcl/Tk 9.1 | Failed before CMake configuration in filename discovery; new fix uses installed tclConfig.sh/tkConfig.sh, pending CI; [job log](https://github.com/lukascernohorsky/IDE/actions/runs/49086484044/job/150992983649) |
+| macOS, Homebrew Tcl/Tk 9.1 | Build and correct Tcl 9.1.0 runtime verified; document tests fail on removed `-encoding binary`. Compatibility fix submitted, tests pending; [job](https://github.com/lukascernohorsky/IDE/actions/runs/49087562302/job/150996483888) |
 | FreeBSD | Not tested |
 | NetBSD / OpenBSD | Not tested |
 | Windows | Not tested |
@@ -34,7 +34,7 @@ Tested code commit: [9a4ce67](https://github.com/lukascernohorsky/IDE/commit/9a4
 
 ## Immediate next action
 
-1. Verify the config-script-based Homebrew discovery fix and embedded Tcl 9 runtime in CI ([#1](https://github.com/lukascernohorsky/IDE/issues/1)).
+1. Verify binary-channel compatibility fix on both Tcl 8.6 and 9.1, then verify macOS GUI ([#1](https://github.com/lukascernohorsky/IDE/issues/1)).
 2. Expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
@@ -48,3 +48,5 @@ Canonical blocker: [IDE-01](https://github.com/lukascernohorsky/IDE/issues/1).
 - [97c64fd](https://github.com/lukascernohorsky/IDE/commit/97c64fd84a00f0b27aa9171e21062afb00abedb4): minimum Tcl/Tk header version and attempted macOS discovery fix; Debian passed; macOS still failed.
 
 - 2026-12-13: macOS discovery now reads the package's own library filenames rather than assuming a `libtk` prefix (Tcl 9 Tk can use `libtcl9tk`). CI also verifies the embedded Tcl major version. New run pending; issue #1 remains open.
+
+- 2026-12-13: run 49087562302 proved correct Homebrew library selection (`libtcl9.1.dylib`, `libtcl9tk9.1.dylib`); Debian passed. Replaced removed `-encoding binary` with portable `-translation binary` and added a non-ASCII byte-level regression test. Tcl 8.6.16 local channel round-trip passed; full matrix verification pending.

@@ -24,6 +24,14 @@ test document-3 {mixed line endings are rejected} -body {
     close $f
     catch {::ide::document::read $path}
 } -cleanup {file delete -force -- $path} -result 1
+test document-4 {non-ASCII UTF-8 bytes and CRLF preserved} -body {
+    set text "\u010d\u00e9\n"
+    ::ide::document::save $path $text "\r\n" 1
+    set ch [open $path rb]
+    try { set bytes [read $ch] } finally { close $ch }
+    set doc [::ide::document::read $path]
+    list [binary encode hex $bytes] [expr {[dict get $doc text] eq $text}]
+} -cleanup {file delete -force -- $path} -result {efbbbfc48dc3a90d0a 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
