@@ -11,6 +11,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Use Homebrew Tcl/Tk configuration scripts to resolve actual library filenames on macOS, with an explicit Tcl 9 runtime check in CI (issue #1; verification pending).
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations

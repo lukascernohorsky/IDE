@@ -46,14 +46,23 @@ jobs:
       - name: Configure and build
         run: |
           p="$(brew --prefix tcl-tk)"
-          tcl_header="$(find -L "$p/include" -name tcl.h -print | head -n 1)"
-          tk_header="$(find -L "$p/include" -name tk.h -print | head -n 1)"
-          tcl_lib="$(find -L "$p/lib" -maxdepth 1 -name 'libtcl[0-9]*.dylib' -print | head -n 1)"
-          tk_lib="$(find -L "$p/lib" -maxdepth 1 -name 'libtk[0-9]*.dylib' -print | head -n 1)"
-          test -n "$tcl_header" && test -n "$tk_header" && test -n "$tcl_lib" && test -n "$tk_lib"
+          # Homebrew installs headers in include/tcl-tk. Tcl 9 Tk
+          # libraries may be named libtcl9tk9.x, not libtk9.x.
+          # Use the installed package's own library filenames.
+          tcl_lib="$(. "$p/lib/tclConfig.sh"; printf '%s' "$TCL_LIB_FILE")"
+          tk_lib="$(. "$p/lib/tkConfig.sh"; printf '%s' "$TK_LIB_FILE")"
+          printf 'Tcl library: %s\nTk library: %s\n' "$tcl_lib" "$tk_lib"
+          test -f "$p/include/tcl-tk/tcl.h"
+          test -f "$p/include/tcl-tk/tk.h"
+          test -f "$p/lib/$tcl_lib"
+          test -f "$p/lib/$tk_lib"
           cmake -S . -B build -DCMAKE_FIND_FRAMEWORK=NEVER -DCMAKE_BUILD_TYPE=Debug \
-            -DTCL_LIBRARY="$tcl_lib" -DTK_LIBRARY="$tk_lib" \
-            -DTCL_INCLUDE_PATH="$(dirname "$tcl_header")" -DTK_INCLUDE_PATH="$(dirname "$tk_header")"
+            -DTCL_TCLSH="$p/bin/tclsh" \
+            -DTCL_LIBRARY="$p/lib/$tcl_lib" -DTK_LIBRARY="$p/lib/$tk_lib" \
+            -DTCL_INCLUDE_PATH="$p/include/tcl-tk" -DTK_INCLUDE_PATH="$p/include/tcl-tk"
           cmake --build build --parallel 2
+          otool -L ./build/ide
       - name: Test core
-        run: ctest --test-dir build --output-on-failure
+        env:
+          IDE_TEST_TCL_MAJOR: "9"
+        run: ctest --test-dir build --output-on-failure --verbose

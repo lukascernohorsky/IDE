@@ -3,6 +3,10 @@ package require tcltest 2
 namespace import ::tcltest::test
 set dir [::tcltest::temporaryDirectory]
 set path [file join $dir ide-test-[pid].txt]
+puts "Embedded Tcl runtime: [info patchlevel]"
+if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] .] 0] ne $::env(IDE_TEST_TCL_MAJOR)} {
+    error "Unexpected embedded Tcl major version"
+}
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
