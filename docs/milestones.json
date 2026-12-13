@@ -38,6 +38,16 @@
     ]
   },
   {
+    "title": "0.6 – Visual interface designer",
+    "description": "Shared visual editor and standalone Tcl/Tk GUI, ncurses TUI and HTML/CSS/JS web generation.",
+    "issues": [
+      10,
+      11,
+      12,
+      13
+    ]
+  },
+  {
     "title": "1.0 – Stable release",
     "description": "Mobile UX, packaging, security and cross-platform release gates.",
     "issues": [

@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- FreeBSD 15.1 amd64 VM CI with native Tcl/Tk 8.6, core, GUI and installed-runtime checks; macOS GUI smoke test (verification pending, issues #1 and #2).
+- Design specification and tracked roadmap for a visual GUI/TUI/web interface builder (planned, issues #10–#13; no implemented designer yet).
+- FreeBSD 15.1 amd64 VM CI with native Tcl/Tk 8.6, core, GUI and installed-runtime checks; macOS GUI smoke test (macOS verified; FreeBSD compilation blocked, issues #1 and #2).
 - Independent C17 application with Tcl/Tk initialization, C/Tcl command bridge and headless script mode.
 - Single-document Tk editor with New, Open, Save, Save As, and Tk undo/redo.
 - UTF-8 document handling, BOM and uniform line-ending preservation, temporary-file replacement and detected external-change protection.
@@ -17,6 +18,6 @@
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations
-- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; new macOS GUI and FreeBSD VM checks remain pending. No full release has been made.
+- Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM compilation is blocked by X11 headers. No full release has been made.
 - Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
 - Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.

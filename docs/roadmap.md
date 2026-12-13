@@ -4,11 +4,12 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 
 | Target | Scope | Status | Issues |
 | --- | --- | --- | --- |
-| 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian and macOS core tests passed; macOS GUI and FreeBSD VM checks pending | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
+| 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian and macOS core/GUI tests passed; FreeBSD X11 header failure | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
 | 0.2 | Workspace, file tree, tabs, document model, search, syntax, safe process abstraction | Planned | [#4](https://github.com/lukascernohorsky/IDE/issues/4) |
 | 0.3 | HTTP/JSON, Ollama and llama.cpp streaming chat; BitKeeper primary and Git alternative, capability-aware status/diff/history/commit/merge | Planned | [#5](https://github.com/lukascernohorsky/IDE/issues/5), [#6](https://github.com/lukascernohorsky/IDE/issues/6) |
 | 0.4 | Cloud adapters, agent permission gateway, patch review, bounded internal agent, ACP/Codex/Claude/Vibe/Goose and MCP | Planned | [#7](https://github.com/lukascernohorsky/IDE/issues/7) |
 | 0.5 | SSH/SFTP remote workspace, build/test tasks, terminal, remote agents, LSP and DAP | Planned | [#8](https://github.com/lukascernohorsky/IDE/issues/8) |
+| 0.6 | Visual interface designer: shared model and drag/drop editor, Tcl/Tk GUI, C/ncurses TUI, HTML/CSS/JS web output | Planned | [#10](https://github.com/lukascernohorsky/IDE/issues/10), [#11](https://github.com/lukascernohorsky/IDE/issues/11), [#12](https://github.com/lukascernohorsky/IDE/issues/12), [#13](https://github.com/lukascernohorsky/IDE/issues/13) |
 | 1.0 | Mobile UX, cross-platform packaging, security/performance, optional platform WebPreview, documentation | Planned | [#9](https://github.com/lukascernohorsky/IDE/issues/9) |
 
 ## Release gates
@@ -18,6 +19,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 - 0.3: provider protocol and streaming tests; real BitKeeper/Git integration fixtures. Chat does not implicitly expose source code.
 - 0.4: enforced permissions, isolation, audit, cancellation, diff review and no automatic cloud fallback.
 - 0.5: tested remote development and language/debug protocols.
+- 0.6: visually create, save, reopen, preview and deterministically generate standalone GUI, TUI and web applications; verify native GUI, terminal PTY and browser behavior. See [specification](visual-designer.md).
 - 1.0: verified release builds for declared target platforms including Android and both ChromeOS variants, package and security verification, user documentation. WebPreview is optional; no mandatory Gecko.
 
 No dates are assigned until there is sufficient implementation evidence. Milestone grouping is described by [milestones.json](milestones.json).

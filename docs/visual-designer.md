@@ -1,0 +1,32 @@
+# Visual interface designer (planned)
+
+## Scope and architecture
+Add an IDE-native designer written in Tcl/Tk with C services where needed. A shared, versioned and non-executable JSON document (.ideui) describes a typed widget tree, stable IDs, layout constraints, properties, events, resources and target capabilities. Target adapters provide widget catalog, validation, layout, preview and deterministic code export. Target-specific metadata must round-trip; no implicit lossy conversion between GUI, TUI and web. Keep runtime dependencies of generated applications independent of IDE.
+
+## Shared visual editor
+- Palette grouped by widget type; drag/drop into nested containers, selection/multiselect, alignment, snapping, resize handles, reorder, copy/paste, delete, undo/redo.
+- Canvas, hierarchy/DOM tree, property inspector, event editor, layout inspector, code preview and diagnostics; keyboard-accessible alternatives to mouse operations.
+- Save/reopen, reusable components/templates, custom widgets via plugins, themes, resource management and localization keys.
+- Show layout constraints and invalid states rather than silently forcing absolute positioning. Stable IDs and human-readable deterministic serialization suitable for BitKeeper and Git.
+- Separate generated files from handwritten callbacks/behavior. Do not overwrite user code when regenerating. Import only supported subsets and report limitations; arbitrary code is not round-trippable.
+- AI may read/edit designs or generate callbacks only within the configured permissions and review gateway. Opening a design never evaluates its contents or launches commands.
+
+## Native GUI target
+Initial target Tcl/Tk 8.6 and 9.x, including Tk and ttk widgets: windows, frames, labels, buttons, entries, comboboxes, check/radio buttons, text, lists, trees, notebook, paned windows, canvas, menu, scrollbars and dialogs. Support grid/pack/place with per-container manager rules, row/column weights, padding, minimum sizes, resizing and focus order. Prefer grid for adaptive layouts; optional place for absolute positioning. Real Tk preview and standalone Tcl/Tk source output; optional C embedding skeleton. Later optional GTK/Qt or other toolkits through adapters, not mandatory core dependencies.
+
+## Terminal UI target
+Design in character cells, not pixels; selectable terminal size (80x24, 120x40 or custom), resizing, min sizes, alignment, border, color and Unicode display-width rules. Palette includes labels, input fields, buttons, check/radio, lists, tables, menus, forms, panels, progress bars, status line and dialog. Focus traversal, keyboard shortcuts, terminal capability checks and optional mouse. Initial standalone C17/ncursesw export with menu/form/panel when available. Preview simulated canvas and real PTY; restore terminal on exit/error. Later optional PDCurses or other adapters after verifying platform capabilities. Terminal backend availability differs by target OS.
+
+## Web target
+Semantic HTML5 palette: structural elements (header, nav, main, section, article, footer), headings, text, links, images, icons, cards, buttons, form controls, tables, lists and reusable components. DOM tree, element attributes, CSS box model, typography, colors, borders, spacing, CSS variables and classes. Flexbox and Grid, responsive breakpoints with phone/tablet/desktop/custom viewport; visual editing updates constraints and DOM order rather than relying on pixel coordinates. Preview hover/focus/disabled states and responsive sizes; accessibility labels, keyboard navigation, contrast checks and semantic landmarks.
+- Export standalone HTML, CSS and JavaScript with no mandatory framework or runtime. Separate generated markup/styles from user-authored behavior; optional template/framework adapters (including Zotonic templates) later.
+- Live preview via optional platform WebPreview or external browser; actual browser rendering is authoritative, not a Tk approximation. No mandatory Gecko. Explicit preview permission for executing local JS; isolate untrusted content, do not automatically fetch remote assets or expose local credentials.
+- Import supported static HTML/CSS subset without executing JavaScript; preserve unsupported content separately or report it. No promise of arbitrary HTML/CSS/JS round-trip.
+- Local assets and reusable components; form validation and event binding without hard-coded backend service.
+
+## Delivery and gates
+1. #10 shared model, validation, drag/drop canvas and inspector, persistence/undo tests.
+2. #11 Tk/ttk adapter, actual preview, standalone Tcl output with layout/resize and escaping tests.
+3. #12 ncursesw adapter, cell-based preview and PTY-tested C export.
+4. #13 web adapter, semantic responsive layout, standalone HTML/CSS/JS export, real browser preview at several widths, accessibility and escaping tests.
+Milestone 0.6; prototypes may be developed earlier once editor/workspace foundation is stable. All three are required before the milestone is complete. Test on supported platforms, including touch-friendly editing on Android/ChromeOS where feasible; desktop mouse is primary and keyboard alternatives required. No implementation is claimed by this document.

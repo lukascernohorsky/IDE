@@ -4,14 +4,14 @@ Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
 
 ## Verification snapshot
 
-Tested code commit: [91cfb3f](https://github.com/lukascernohorsky/IDE/commit/91cfb3f868c03083323d22772b70bf6da4428e93).
-[Build and test run 49087657999](https://github.com/lukascernohorsky/IDE/actions/runs/49087657999): overall **success**. Debian Tcl 8.6.16 and macOS Tcl 9.1.0 both passed all five core tests. This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
+Tested code commit: [59e3011](https://github.com/lukascernohorsky/IDE/commit/59e3011c1aac9c888e1d9cdac5bff1ae94059e9e).
+[Build and test run 49090618499](https://github.com/lukascernohorsky/IDE/actions/runs/49090618499): overall **failed** (Debian and macOS passed, including GUI; FreeBSD VM reached compilation but Tk's X11/Xlib.h was not found). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
 
 | Platform / toolchain | Evidence / status |
 | --- | --- |
 | Debian Trixie, GCC 14.2, Tcl/Tk 8.6 | Build, core CTest, GUI smoke test and installed runtime passed |
-| macOS, Homebrew Tcl/Tk 9.1 | Build and 5/5 core tests passed, embedded Tcl 9.1.0 verified; graphical smoke test added, pending |
-| FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Native VM CI added; build, core, GUI and installed-runtime verification pending |
+| macOS, Homebrew Tcl/Tk 9.1 | Build and 5/5 core tests passed, embedded Tcl 9.1.0 verified; graphical smoke test passed |
+| FreeBSD 15.1, amd64, Tcl/Tk 8.6 | Native VM boot and dependency installation reached compilation; failed on X11/Xlib.h, tests pending |
 | NetBSD / OpenBSD | Not tested |
 | Windows | Not tested |
 | Android native APK | Not implemented |
@@ -30,15 +30,16 @@ Tested code commit: [91cfb3f](https://github.com/lukascernohorsky/IDE/commit/91c
 | BitKeeper and Git | Planned | #6 |
 | AI agent modes, ACP, MCP, cloud adapters | Planned | #7 |
 | SSH/SFTP, build/terminal, LSP/DAP | Planned | #8 |
+| Visual GUI, TUI and web designer | Planned | #10–#13; specification in [visual-designer.md](visual-designer.md) |
 | Mobile UX, packaging, WebPreview | Planned | #9 |
 
 ## Immediate next action
 
-1. Verify new macOS graphical smoke test ([#1](https://github.com/lukascernohorsky/IDE/issues/1)).
-2. Verify new FreeBSD 15.1 VM CI, then expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
+1. Resolve FreeBSD Tk X11 header include path (issue #2); macOS graphical smoke test passed.
+2. Re-run FreeBSD 15.1 VM CI, then expand platform verification ([#2](https://github.com/lukascernohorsky/IDE/issues/2)), then test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
 3. Only claim platform support once the relevant build/runtime checks pass.
 
-Remaining macOS verification: [IDE-01](https://github.com/lukascernohorsky/IDE/issues/1).
+Current build blocker: [IDE-02](https://github.com/lukascernohorsky/IDE/issues/2).
 
 ## History
 
@@ -52,3 +53,5 @@ Remaining macOS verification: [IDE-01](https://github.com/lukascernohorsky/IDE/i
 - 2026-12-13: run 49087562302 proved correct Homebrew library selection (`libtcl9.1.dylib`, `libtcl9tk9.1.dylib`); Debian passed. Replaced removed `-encoding binary` with portable `-translation binary` and added a non-ASCII byte-level regression test. Full core matrix subsequently passed in run 49087657999.
 
 - 2026-12-13: run 49087657999 verifies the binary-channel fix and non-ASCII byte round-trip on both Tcl versions. Added native FreeBSD 15.1 amd64 VM build/core/GUI/install checks using pinned vmactions/freebsd-vm v1.6.0, and a macOS GUI smoke test. New checks pending; issues #1 and #2 remain open.
+
+- 2026-12-13: macOS GUI verified; FreeBSD compilation fails at X11/Xlib.h. Added visual designer requirements for GUI/TUI/web, four tracked issues and milestone 0.6 definitions. No designer implementation yet.

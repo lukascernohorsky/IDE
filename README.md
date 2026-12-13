@@ -6,9 +6,13 @@ Independent, offline-first, cross-platform integrated development environment wr
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 foundation, not a released or production-ready IDE. Debian Trixie with Tcl/Tk 8.6 has passed the build, core tests, GUI smoke test and installed-runtime checks. macOS Tcl/Tk 9.1 builds and passes all five core tests; macOS GUI and newly added FreeBSD 15.1 VM checks await verification. Other platforms are not verified. See the [dated verification record](docs/progress.md) for the exact tested commit and run.
+**Development status:** 0.1.0 foundation, not a released or production-ready IDE. Debian Trixie with Tcl/Tk 8.6 has passed the build, core tests, GUI smoke test and installed-runtime checks. macOS Tcl/Tk 9.1 builds and passes all five core tests; macOS GUI also passed; FreeBSD 15.1 VM compilation currently fails to locate X11 headers. Other platforms are not verified. See the [dated verification record](docs/progress.md) for the exact tested commit and run.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
+
+## Planned visual interface designer
+
+A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). This is planned, not implemented.
 
 ## Build
 

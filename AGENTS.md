@@ -13,3 +13,9 @@
 - Every functional change must update docs/progress.md and CHANGELOG.md in the same commit (or a follow-up documentation commit). Update roadmap status when a gate changes. Record the tested SHA, CI run URL, platform/toolchain, results, limitations and next step. Never mark a pending result as passed.
 - Close issues only when their acceptance criteria are actually verified; use an issue comment for evidence and outstanding limitations. Preserve milestone assignments and user-created issues. Keep README status aligned with the progress record.
 - Do not create duplicate issues or milestones; consult existing ones. Do not assign arbitrary deadlines.
+
+## Visual interface designer
+- Implement the shared declarative designer and separate GUI, TUI and web adapters as specified in docs/visual-designer.md (issues #10–#13).
+- Keep designs versioned, deterministic, non-executable and portable; never evaluate untrusted design files. Keep generated output separate from user-written behavior; preserve user code on regeneration.
+- Initial targets: Tcl/Tk 8.6/9.x, C17/ncursesw and semantic HTML/CSS/JavaScript. Extend via adapters, not mandatory external runtimes. Web preview is optional and isolated; no mandatory Gecko.
+- Do not let a preview implicitly grant AI or script execution permissions; validate generated output and exercise real GUI, PTY and browser tests before claiming support.
