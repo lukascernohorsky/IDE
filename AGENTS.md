@@ -6,3 +6,10 @@
 - Prefer small, reviewable commits and tests. Do not claim unsupported platforms or stubbed functionality as complete. Do not disable tests to make CI pass.
 - Preserve user files and existing changes. No credentials in repository or logs; no automatic cloud fallback or telemetry.
 - Document decisions and limitations. Keep dependencies pinned and auditable; prefer system libraries.
+
+## Progress reporting (required)
+- Before changing code, read docs/progress.md, docs/roadmap.md, CHANGELOG.md and open issues; inspect the current main SHA and its latest build/test workflow. If CI is running, do not start a competing code change.
+- Prioritize verified failures before new functionality. Work on one actionable issue at a time; link the issue in commit messages and record the precise result.
+- Every functional change must update docs/progress.md and CHANGELOG.md in the same commit (or a follow-up documentation commit). Update roadmap status when a gate changes. Record the tested SHA, CI run URL, platform/toolchain, results, limitations and next step. Never mark a pending result as passed.
+- Close issues only when their acceptance criteria are actually verified; use an issue comment for evidence and outstanding limitations. Preserve milestone assignments and user-created issues. Keep README status aligned with the progress record.
+- Do not create duplicate issues or milestones; consult existing ones. Do not assign arbitrary deadlines.

@@ -1,0 +1,48 @@
+name: Synchronize release milestones
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/milestones.json
+      - .github/workflows/milestones.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: ide-milestones
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create missing milestones and associate listed issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          while IFS= read -r row; do
+            title="$(jq -r '.title' <<< "$row")"
+            description="$(jq -r '.description' <<< "$row")"
+            number="$(gh api --paginate "repos/$repo/milestones?state=all&per_page=100" --jq '.[]' | jq -rs --arg title "$title" '[.[] | select(.title == $title)][0].number // empty')"
+            if [[ -z "$number" ]]; then
+              number="$(gh api -X POST "repos/$repo/milestones" -f title="$title" -f description="$description" --jq .number)"
+            fi
+            printf 'Milestone %s: %s\n' "$number" "$title"
+            while IFS= read -r issue; do
+              current="$(gh api "repos/$repo/issues/$issue" --jq '.milestone.number // empty')"
+              if [[ -z "$current" ]]; then
+                gh api -X PATCH "repos/$repo/issues/$issue" -F milestone="$number" --jq '"Associated issue #" + (.number|tostring)'
+              elif [[ "$current" != "$number" ]]; then
+                printf 'Issue #%s already has a different milestone; preserving it.\n' "$issue" >&2
+                exit 1
+              fi
+            done < <(jq -r '.issues[]' <<< "$row")
+          done < <(jq -c '.[]' docs/milestones.json)

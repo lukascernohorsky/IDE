@@ -1,0 +1,19 @@
+# Changelog
+
+## Unreleased (0.1.0 development)
+
+### Added
+- Independent C17 application with Tcl/Tk initialization, C/Tcl command bridge and headless script mode.
+- Single-document Tk editor with New, Open, Save, Save As, and Tk undo/redo.
+- UTF-8 document handling, BOM and uniform line-ending preservation, temporary-file replacement and detected external-change protection.
+- CMake build/install and Tcltest/CTest suite; graphical smoke test.
+- GitHub Actions for Debian Trixie and macOS.
+- Project instructions, progress report, roadmap, issue tracking and milestone definitions.
+
+### Changed
+- Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
+
+### Known limitations
+- Debian Trixie/Tcl/Tk 8.6 passed initial verification; macOS Homebrew discovery still fails (issue #1). No full release has been made.
+- Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
+- Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.
