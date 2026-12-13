@@ -66,3 +66,53 @@ jobs:
         env:
           IDE_TEST_TCL_MAJOR: "9"
         run: ctest --test-dir build --output-on-failure --verbose
+      - name: Test graphical startup
+        timeout-minutes: 2
+        run: ./build/ide --script tests/gui-smoke.tcl
+  freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and test in FreeBSD 15.1
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: "15.1"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            pkg install -y cmake tcl86 tk86 xorg-vfbserver xdpyinfo dejavu
+          run: |
+            set -eu
+            freebsd-version
+            cc --version
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+              -DTCL_TCLSH=/usr/local/bin/tclsh8.6 \
+              -DTCL_LIBRARY=/usr/local/lib/libtcl86.so \
+              -DTK_LIBRARY=/usr/local/lib/libtk86.so \
+              -DTCL_INCLUDE_PATH=/usr/local/include/tcl8.6 \
+              -DTK_INCLUDE_PATH=/usr/local/include/tk8.6
+            cmake --build build --parallel 2
+            IDE_TEST_TCL_MAJOR=8 ctest --test-dir build --output-on-failure --verbose
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            ./build/ide --script tests/gui-smoke.tcl
+            prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
+            cmake --install build --prefix "$prefix"
+            IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
+            "$prefix/bin/ide" --script tests/gui-smoke.tcl
