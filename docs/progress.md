@@ -82,3 +82,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## B02.2: Ollama reply decoding
 
 2026-12-14: B02.1 verified at `1eaa3ba0b6d84864070f2f091078b7631d1be220` by [CI #15](https://github.com/lukascernohorsky/IDE/actions/runs/49293185494). Added bounded reply extraction, decoded UTF-8 including embedded NUL, strict field types and duplicate decoded-key rejection throughout objects. Caller-owned buffers; maximum 1024 tokens. Error replies must not mix chat fields. CTest coverage added; local compiler not run in connector execution; CI pending. Next: B03 serialization after green CI. No transport or workspace access.
+
+## B03: Ollama chat request serialization
+
+2026-12-14: B02.2 verified at `9cd1f9d5d487668a13e2730691171df3ad57e155` by [CI #16](https://github.com/lukascernohorsky/IDE/actions/runs/49305661391). Added allocation-free C17 chat request serializer with explicit lengths, system/user/assistant roles, streaming flag, strict UTF-8, control-byte escaping and bounded output (1 MiB, 1024 messages). Caller owns disjoint buffers. CTest covers exact wire format, parser round-trip, capacity and invalid inputs. Local compilation not performed in connector execution; CI pending. No HTTP, tools or workspace access. Next: B04 HTTP transport.
