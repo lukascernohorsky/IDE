@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Bounded C17 NDJSON stream framing and regression tests (#5; CI pending).
+- Bounded allocation-free C17 JSON tokenizer and regression tests (#5; CI pending).
+- Bounded C17 NDJSON stream framing and regression tests (#5; CI #14 verified).
 - OpenBSD 8.0 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; pending).
 - NetBSD 11.1 amd64 native VM build/core/GUI/installed-runtime CI (issue #2; verified).
 - Windows native UCRT64 GCC/Ninja build, core, GUI and installed-runtime CI (issue #2; verified).

@@ -74,3 +74,7 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 Last verified SHA: `7d3b042711a15e68578dc778c2bc01a87171915a`; [CI #13](https://github.com/lukascernohorsky/IDE/actions/runs/49125899106) succeeded. Android native APK/runtime remains unverified; defer device-dependent work without blocking desktop development.
 
 Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callback failure and truncated EOF handling. Acceptance: CTest ndjson passes on the desktop matrix; tests exercise every two-chunk split and terminal failures. New CI pending; no local test result claimed. JSON decoding, HTTP and chat UI are not implemented. Next: JSON response decoding (#5).
+
+## B02: bounded JSON tokenizer
+
+2026-12-14: B01 verified at `8acf316cbbd318426d3a21e24937d3b5764bebe8` by [CI #14](https://github.com/lukascernohorsky/IDE/actions/runs/49240858978). Added allocation-free C17 JSON syntax validation and preorder tokens, strict UTF-8 and surrogate checks, 1 MiB input and 32-level depth limits, caller-owned token capacity and CTest regression coverage. Local compiler not run in this connector execution; CI pending. Duplicate keys remain syntactically accepted; next step must reject ambiguous provider fields and decode Ollama message.content/done/error. No HTTP or workspace access added.
