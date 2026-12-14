@@ -78,3 +78,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## B02: bounded JSON tokenizer
 
 2026-12-14: B01 verified at `8acf316cbbd318426d3a21e24937d3b5764bebe8` by [CI #14](https://github.com/lukascernohorsky/IDE/actions/runs/49240858978). Added allocation-free C17 JSON syntax validation and preorder tokens, strict UTF-8 and surrogate checks, 1 MiB input and 32-level depth limits, caller-owned token capacity and CTest regression coverage. Local compiler not run in this connector execution; CI pending. Duplicate keys remain syntactically accepted; next step must reject ambiguous provider fields and decode Ollama message.content/done/error. No HTTP or workspace access added.
+
+## B02.2: Ollama reply decoding
+
+2026-12-14: B02.1 verified at `1eaa3ba0b6d84864070f2f091078b7631d1be220` by [CI #15](https://github.com/lukascernohorsky/IDE/actions/runs/49293185494). Added bounded reply extraction, decoded UTF-8 including embedded NUL, strict field types and duplicate decoded-key rejection throughout objects. Caller-owned buffers; maximum 1024 tokens. Error replies must not mix chat fields. CTest coverage added; local compiler not run in connector execution; CI pending. Next: B03 serialization after green CI. No transport or workspace access.
