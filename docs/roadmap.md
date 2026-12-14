@@ -14,6 +14,8 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 
 ## Release gates
 
+Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
+
 - 0.1: actual tested desktop foundation with Tcl/Tk 8.6 and 9.x, early Android/ChromeOS feasibility evidence; document unsupported platforms.
 - 0.2: reliable multi-document project editing; regression tests for safe saving and process boundaries.
 - 0.3: provider protocol and streaming tests; real BitKeeper/Git integration fixtures. Chat does not implicitly expose source code.

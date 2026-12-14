@@ -21,6 +21,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Separate macOS CI from the five-platform development gate without removing tests; require all declared release platforms to pass on the release SHA (#2; new workflows pending).
 - Preserve discovered external library runtime paths in NetBSD installations to resolve pkgsrc libcurl (#5; CI pending).
 - Scope nounset relaxation to NetBSD Tcl/Tk package config discovery; verify actual library files before CMake (issue #2; verified).
 - Install matching NetBSD native X11 distribution sets before pkgsrc Tk dependencies, checking SHA512 and required headers/libraries (issue #2; dependency preparation verified).

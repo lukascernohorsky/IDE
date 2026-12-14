@@ -19,3 +19,6 @@
 - Keep designs versioned, deterministic, non-executable and portable; never evaluate untrusted design files. Keep generated output separate from user-written behavior; preserve user code on regeneration.
 - Initial targets: Tcl/Tk 8.6/9.x, C17/ncursesw and semantic HTML/CSS/JavaScript. Extend via adapters, not mandatory external runtimes. Web preview is optional and isolated; no mandatory Gecko.
 - Do not let a preview implicitly grant AI or script execution permissions; validate generated output and exercise real GUI, PTY and browser tests before claiming support.
+
+## CI infrastructure exception
+- Main development gate is Build and test (Debian, FreeBSD, NetBSD, OpenBSD, Windows) for the exact main SHA. macOS build and test runs separately with unchanged tests. Only a cancelled macOS job with no executed steps may be treated as infrastructure-blocked, never as passed. Retry that job at most three times per SHA; do not retry active jobs. Investigate actual macOS build/test failures before new functionality. Require successful checks on every declared release platform for the release SHA.

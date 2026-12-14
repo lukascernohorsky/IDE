@@ -1,0 +1,46 @@
+name: macOS build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ide-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Tcl/Tk
+        run: brew install tcl-tk curl
+      - name: Configure and build
+        run: |
+          p="$(brew --prefix tcl-tk)"
+          # Homebrew installs headers in include/tcl-tk. Tcl 9 Tk
+          # libraries may be named libtcl9tk9.x, not libtk9.x.
+          # Use the installed package's own library filenames.
+          tcl_lib="$(. "$p/lib/tclConfig.sh"; printf '%s' "$TCL_LIB_FILE")"
+          tk_lib="$(. "$p/lib/tkConfig.sh"; printf '%s' "$TK_LIB_FILE")"
+          printf 'Tcl library: %s\nTk library: %s\n' "$tcl_lib" "$tk_lib"
+          test -f "$p/include/tcl-tk/tcl.h"
+          test -f "$p/include/tcl-tk/tk.h"
+          test -f "$p/lib/$tcl_lib"
+          test -f "$p/lib/$tk_lib"
+          cmake -S . -B build -DCMAKE_FIND_FRAMEWORK=NEVER -DCMAKE_BUILD_TYPE=Debug \
+            -DTCL_TCLSH="$p/bin/tclsh" \
+            -DTCL_LIBRARY="$p/lib/$tcl_lib" -DTK_LIBRARY="$p/lib/$tk_lib" \
+            -DTCL_INCLUDE_PATH="$p/include/tcl-tk" -DTK_INCLUDE_PATH="$p/include/tcl-tk"
+          cmake --build build --parallel 2
+          otool -L ./build/ide
+      - name: Test core
+        env:
+          IDE_TEST_TCL_MAJOR: "9"
+        run: ctest --test-dir build --output-on-failure --verbose
+      - name: Test graphical startup
+        timeout-minutes: 2
+        run: ./build/ide --script tests/gui-smoke.tcl
