@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Bounded Ollama chat request JSON serialization and regression tests (#5; CI pending).
+- Bounded libcurl HTTP transport and loopback tests (#5; CI pending).
+- Bounded Ollama chat request JSON serialization and regression tests (#5; CI #17 verified).
 - Ollama reply decoder with bounded buffers, Unicode decoding and duplicate-key rejection (#5; CI #16 verified).
 - Bounded allocation-free C17 JSON tokenizer and regression tests (#5; CI #15 verified).
 - Bounded C17 NDJSON stream framing and regression tests (#5; CI #14 verified).

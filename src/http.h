@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef IDE_HTTP_H
+#define IDE_HTTP_H
+#include <stddef.h>
+typedef int (*ide_http_sink)(const char *,size_t,void *);
+typedef enum { IDE_HTTP_OK, IDE_HTTP_INVALID, IDE_HTTP_TRANSPORT,
+    IDE_HTTP_STATUS, IDE_HTTP_LIMIT, IDE_HTTP_SINK } ide_http_result;
+/* Initialize once before starting threads; cleanup after all requests.
+ * Requests are synchronous; use a worker for GUI integration.
+ * NULL body selects GET; non-NULL selects POST with JSON content type.
+ * Sink receives arbitrary chunks, including HTTP error bodies.
+ * Discard partial data on failure. No redirects, proxies or retries. */
+int ide_http_init(void);
+void ide_http_cleanup(void);
+ide_http_result ide_http_request(const char *url,const char *body,size_t len,
+    long timeout_ms,size_t max_response,ide_http_sink sink,void *arg,long *status);
+#endif

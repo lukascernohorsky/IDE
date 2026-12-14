@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# Run the client asynchronously so the Tcl event loop can serve loopback HTTP.
+proc accept {ch addr port} {
+    fconfigure $ch -blocking 0 -translation binary -buffering none
+    fileevent $ch readable [list request $ch]
+}
+proc request {ch} {
+    global buffers
+    append buffers($ch) [read $ch]
+    set end [string first "\r\n\r\n" $buffers($ch)]
+    if {$end < 0 && ![eof $ch]} {return}
+    if {[regexp -nocase {Content-Length: ([0-9]+)} $buffers($ch) -> n] &&
+        [string length $buffers($ch)] < $end+4+$n && ![eof $ch]} {return}
+    if {[string match "GET /redirect *" $buffers($ch)]} {
+        puts -nonewline $ch "HTTP/1.1 302 Found\r\nLocation: /ok\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    } elseif {[string match "GET /ok *" $buffers($ch)] ||
+        ([string match "POST /ok *" $buffers($ch)] && [string range $buffers($ch) [expr {$end+4}] end] eq "{}")} {
+        puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef"
+    } else {
+        puts -nonewline $ch "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+    unset buffers($ch)
+    close $ch
+}
+proc finished {ch} {
+    if {[eof $ch]} {
+        fconfigure $ch -blocking 1
+        set ::result [catch {close $ch} msg]
+        if {$::result} {puts stderr $msg}
+    } else {puts -nonewline [read $ch]}
+}
+set server [socket -server accept -myaddr 127.0.0.1 0]
+set port [lindex [fconfigure $server -sockname] end]
+set child [open [list | [lindex $argv 0] http://127.0.0.1:$port 2>@1] r]
+fconfigure $child -blocking 0
+fileevent $child readable [list finished $child]
+after 20000 {set ::result 1}
+vwait ::result
+close $server
+exit $::result

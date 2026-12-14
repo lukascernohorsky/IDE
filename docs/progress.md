@@ -86,3 +86,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## B03: Ollama chat request serialization
 
 2026-12-14: B02.2 verified at `9cd1f9d5d487668a13e2730691171df3ad57e155` by [CI #16](https://github.com/lukascernohorsky/IDE/actions/runs/49305661391). Added allocation-free C17 chat request serializer with explicit lengths, system/user/assistant roles, streaming flag, strict UTF-8, control-byte escaping and bounded output (1 MiB, 1024 messages). Caller owns disjoint buffers. CTest covers exact wire format, parser round-trip, capacity and invalid inputs. Local compilation not performed in connector execution; CI pending. No HTTP, tools or workspace access. Next: B04 HTTP transport.
+
+## B04: HTTP transport
+
+2026-12-14: B03 verified at 0d920d967427f53a114bbcd01e8d0e2be1f43c40 by [CI #17](https://github.com/lukascernohorsky/IDE/actions/runs/49309800804). Added synchronous libcurl HTTP GET/JSON POST with streaming callback, response limit, timeout, status and transport errors, TLS verification, no proxy/redirect or URL credentials. System libcurl >=7.62 required; CI package lists updated. Loopback Tcl fixture tests POST, response limit and redirect rejection. Local compilation not performed; CI pending. GUI worker integration and cancellation remain later steps. No implicit network requests or workspace access. Next B05 provider interface.

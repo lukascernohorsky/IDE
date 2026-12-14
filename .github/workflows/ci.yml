@@ -17,7 +17,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake tcl8.6-dev tk8.6-dev xvfb xauth
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake libcurl4-openssl-dev tcl8.6-dev tk8.6-dev xvfb xauth
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Tcl/Tk
-        run: brew install tcl-tk
+        run: brew install tcl-tk curl
       - name: Configure and build
         run: |
           p="$(brew --prefix tcl-tk)"
@@ -85,7 +85,7 @@ jobs:
           mem: 4096
           copyback: false
           prepare: |
-            pkg install -y cmake tcl86 tk86 xorg-vfbserver xdpyinfo dejavu
+            pkg install -y cmake curl tcl86 tk86 xorg-vfbserver xdpyinfo dejavu
           run: |
             set -eu
             freebsd-version
@@ -134,6 +134,7 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-tcl
             mingw-w64-ucrt-x86_64-tk
       - name: Configure and build
@@ -191,7 +192,7 @@ jobs:
             fi
             test -f /usr/X11R7/lib/libX11.so.7
             test -f /usr/X11R7/include/X11/Xlib.h
-            /usr/sbin/pkg_add -u cmake tcl tk dejavu-ttf
+            /usr/sbin/pkg_add -u cmake curl tcl tk dejavu-ttf
             export PATH="/usr/X11R7/bin:/usr/pkg/bin:$PATH"
             if ! command -v Xvfb >/dev/null 2>&1; then
               /usr/sbin/pkg_add -u modular-xorg-server
@@ -255,7 +256,7 @@ jobs:
           mem: 4096
           copyback: false
           prepare: |
-            pkg_add cmake tcl%8.6 tk%8.6
+            pkg_add cmake curl tcl%8.6 tk%8.6
           run: |
             set -eu
             export PATH="/usr/local/bin:/usr/X11R6/bin:$PATH"
