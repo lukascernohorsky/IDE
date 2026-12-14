@@ -68,3 +68,9 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 - 2026-12-13: run [49113702105](https://github.com/lukascernohorsky/IDE/actions/runs/49113702105), commit `670b00e`, passed Debian, FreeBSD, Windows and macOS. NetBSD X11 and pkgsrc dependency preparation passed; GCC 12.5.0 detected, but sourcing tclConfig.sh under `set -u` failed on optional `_TCL_NOTHREAD`. Disable nounset only in Tcl/Tk config command substitutions, retain errexit and explicitly check nonempty library names and existing files. All build/core/GUI/install tests retained; new CI pending.
 
 - 2026-12-13: run 49119118099 passed all five jobs, including NetBSD Tcl 8.6.18 (5/5 core tests, GUI and installed runtime). Added OpenBSD 8.0 native VM CI using pinned vmactions/openbsd-vm v1.4.9, with real build/core/GUI/install checks; package discovery and X11 availability pending verification.
+
+## Current implementation: #5 / B01
+
+Last verified SHA: `7d3b042711a15e68578dc778c2bc01a87171915a`; [CI #13](https://github.com/lukascernohorsky/IDE/actions/runs/49125899106) succeeded. Android native APK/runtime remains unverified; defer device-dependent work without blocking desktop development.
+
+Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callback failure and truncated EOF handling. Acceptance: CTest ndjson passes on the desktop matrix; tests exercise every two-chunk split and terminal failures. New CI pending; no local test result claimed. JSON decoding, HTTP and chat UI are not implemented. Next: JSON response decoding (#5).
