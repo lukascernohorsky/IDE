@@ -21,6 +21,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Preserve discovered external library runtime paths in NetBSD installations to resolve pkgsrc libcurl (#5; CI pending).
 - Scope nounset relaxation to NetBSD Tcl/Tk package config discovery; verify actual library files before CMake (issue #2; verified).
 - Install matching NetBSD native X11 distribution sets before pkgsrc Tk dependencies, checking SHA512 and required headers/libraries (issue #2; dependency preparation verified).
 - Discover X11 headers with CMake FindX11 for BSD Tk builds (issue #2; verified).

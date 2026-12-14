@@ -72,6 +72,11 @@ add_library(ide_http STATIC src/http.c)
 target_include_directories(ide_http PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(ide_http PUBLIC CURL::libcurl)
 target_link_libraries(ide PRIVATE ide_http)
+# pkgsrc libraries may live outside the native runtime linker search path.
+# Preserve CMake-discovered external library directories at installation.
+if(CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
+  set_property(TARGET ide PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)
+endif()
 if(BUILD_TESTING)
   add_executable(test_http tests/http.c)
   target_link_libraries(test_http PRIVATE ide_http)
