@@ -94,6 +94,8 @@ proc request {ch} {
             append body "{\"done\":true}\n{\"done\":true}\n"
         } elseif {[string match "POST /stream-truncated *" $buffers($ch)]} {
             append body "{\"done\":true}"
+        } elseif {[string match "POST /stream-length *" $buffers($ch)]} {
+            append body "{\"message\":{\"content\":\"c\"},\"done\":true,\"done_reason\":\"length\"}\n"
         } elseif {[string match "POST /stream-error *" $buffers($ch)]} {
             append body "{\"error\":\"bad\"}\n"
         } elseif {[string match "POST /stream-http *" $buffers($ch)]} {

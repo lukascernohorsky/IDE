@@ -22,3 +22,8 @@ check {[catch {::ide::ai models $base/api/tags 0} msg opts]}
 check {[dict get $opts -errorcode] eq {IDE AI 1 0}}
 check {[catch {::ide::ai chat $base/api/chat 5000 $model {{tool hi}}}]}
 check {[catch {::ide::ai models "http://localhost\u0000" 5000}]}
+
+check {[catch {::ide::ai models $base/api/tags?secret=1 5000} msg opts]}
+check {[dict get $opts -errorcode] eq {IDE AI 1 0}}
+check {[catch {::ide::ai stream $base/stream-length 5000 $model $messages} msg opts]}
+check {[dict get $opts -errorcode] eq {IDE AI 9 0}}

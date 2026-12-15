@@ -68,6 +68,12 @@ check {$data eq {} && $code==6 && $status==500}
 check {[catch {::ide::ai_async poll}]}
 check {[catch {::ide::ai_async start $base/stream-ok 0 abc $messages}]}
 check {[catch {::ide::ai_async start $base/stream-ok 5000 abc [list [list user [string repeat x 1048577]]]}]}
+::ide::ai_async start $base/stream-length 5000 abc $messages
+lassign [wait_job] data code status
+check {$data eq "61006263" && $code==9 && $status==0}
+::ide::ai_async models_llama $base/v1/models?secret=1 5000
+lassign [wait_job] data code status
+check {$data eq {} && $code==1 && $status==0}
 # Interpreter teardown must cancel and join an outstanding request.
 puts "ai_async: interpreter teardown"
 flush stdout

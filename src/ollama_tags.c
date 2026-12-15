@@ -83,6 +83,7 @@ static int record(void *arg,const char *p,size_t n)
         s->failure=IDE_PROVIDER_SINK;return -1;
     }
     if(ide_cancelled(s->cancel)) {s->failure=IDE_PROVIDER_CANCELLED;return -1;}
+    if(reply.truncated) {s->failure=IDE_PROVIDER_REMOTE;return -1;}
     s->done=reply.done;
     return 0;
 }
@@ -145,7 +146,7 @@ static ide_provider_result chat(void *ctx,const ide_provider_request *request,
     if(result!=IDE_PROVIDER_OK) goto done;
     if(ide_ollama_decode(r.data,r.len,tokens,1024,content,IDE_JSON_MAX_BYTES+1u,
         error,IDE_JSON_MAX_BYTES+1u,&reply)) {result=IDE_PROVIDER_PROTOCOL;goto done;}
-    if(reply.has_error) {result=IDE_PROVIDER_REMOTE;goto done;}
+    if(reply.has_error || reply.truncated) {result=IDE_PROVIDER_REMOTE;goto done;}
     if(!reply.has_content || !reply.has_done || !reply.done) {result=IDE_PROVIDER_PROTOCOL;goto done;}
     if(ide_cancelled(request->cancel)) {result=IDE_PROVIDER_CANCELLED;goto done;}
     if(sink(IDE_PROVIDER_CONTENT,(ide_provider_text){content,reply.content_len},arg)) {

@@ -20,6 +20,12 @@ int main(void)
     CHECK(RUN("{\"done\":0}")!=0);
     CHECK(RUN("{\"done\":true,\"message\":{\"content\":null}}")!=0);
     CHECK(RUN("{\"done\":true,\"error\":\"bad\"}")!=0);
+    CHECK(RUN("{\"done\":true,\"done_reason\":\"length\"}")==0 && r.truncated);
+    CHECK(RUN("{\"done\":true,\"done_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"ok\",\"tool_calls\":[]}}")==0 && !r.truncated);
+    CHECK(RUN("{\"done\":false,\"done_reason\":\"length\"}")!=0);
+    CHECK(RUN("{\"done\":true,\"done_reason\":\"load\"}")!=0);
+    CHECK(RUN("{\"done\":true,\"message\":{\"role\":\"user\",\"content\":\"bad\"}}")!=0);
+    CHECK(RUN("{\"done\":true,\"message\":{\"content\":\"bad\",\"tool_calls\":[{}]}}")!=0);
     CHECK(RUN("{}")!=0);
     CHECK(RUN("[]")!=0);
     CHECK(RUN("{\"done\":true,}")!=0);

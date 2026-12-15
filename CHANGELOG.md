@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Configurable estimated token context and reply reserve, bounded whole-turn history selection, visible estimates and settings v3 migration (#5 B19; CI pending).
+- B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; CI pending).
+- Configurable estimated token context and reply reserve, bounded whole-turn history selection, visible estimates and settings v3 migration (#5 B19; five main desktop jobs verified, macOS retry pending).
 - Explicit Ollama/llama-server selection in Tcl bridge, native worker and Tk chat; versioned settings migration and provider-isolated history (#5 B18; all six desktop CI jobs verified).
 - Explicit bounded llama-server models, chat and SSE streaming HTTP provider with cancellation and loopback regression tests (#5 B17; five main desktop jobs verified, macOS unverified).
 - Bounded text-only llama-server JSON reply decoder and incremental SSE framing with terminal validation and regression tests (#5 B16; five main desktop jobs verified, macOS pending).

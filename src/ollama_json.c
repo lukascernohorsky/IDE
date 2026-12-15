@@ -24,24 +24,40 @@ int ide_ollama_decode(const char *p, size_t n, ide_json_token *t,
             for (size_t b = t[a+1].next; b < t[i].next; b = t[b+1].next)
                 if (equal(read_token(p,t[a]),read_token(p,t[b]))) return -1;
     }
+    int has_reason = 0;
     for (size_t i = 1; i < count; i = t[i+1].next) {
         ide_json_token x = t[i+1];
         if (key(p,t[i],"done")) {
             if (x.kind != IDE_JSON_TRUE && x.kind != IDE_JSON_FALSE) return -1;
             v.has_done = 1; v.done = x.kind == IDE_JSON_TRUE;
+        } else if (key(p,t[i],"done_reason")) {
+            if (x.kind != IDE_JSON_STRING) return -1;
+            if (!key(p,x,"")) {
+                has_reason = 1;
+                if (key(p,x,"length")) v.truncated = 1;
+                else if (!key(p,x,"stop")) return -1;
+            }
         } else if (key(p,t[i],"error")) {
             if (decode(p,x,error,ec,&v.error_len)) return -1;
             v.has_error = 1;
         } else if (key(p,t[i],"message")) {
             if (x.kind != IDE_JSON_OBJECT) return -1;
-            for (size_t j = i+2; j < x.next; j = t[j+1].next)
+            for (size_t j = i+2; j < x.next; j = t[j+1].next) {
+                ide_json_token y = t[j+1];
                 if (key(p,t[j],"content")) {
-                    if (decode(p,t[j+1],content,cc,&v.content_len)) return -1;
+                    if (decode(p,y,content,cc,&v.content_len)) return -1;
                     v.has_content = 1;
-                }
+                } else if (key(p,t[j],"role")) {
+                    if (y.kind != IDE_JSON_STRING || !key(p,y,"assistant")) return -1;
+                } else if (key(p,t[j],"tool_calls")) {
+                    if (y.kind != IDE_JSON_NULL &&
+                        (y.kind != IDE_JSON_ARRAY || y.next != j+2)) return -1;
+                } else if (key(p,t[j],"function_call") && y.kind != IDE_JSON_NULL) return -1;
+            }
         }
     }
-    if (v.has_error ? (v.has_content || v.has_done) : !v.has_done) return -1;
+    if (v.has_error ? (v.has_content || v.has_done || has_reason) : !v.has_done) return -1;
+    if (has_reason && !v.done) return -1;
     *out = v;
     return 0;
 }

@@ -13,6 +13,10 @@ int main(int argc,char **argv)
     CHECK(!ide_http_init());
     CHECK(ide_http_request("file:///etc/passwd",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
     CHECK(ide_http_request("http://user:pass@localhost/",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
+    CHECK(ide_http_request("http://localhost/?secret=1",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
+    CHECK(ide_http_request("http://localhost/#fragment",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
+    CHECK(ide_http_request("http://localhost/\\path",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
+    CHECK(ide_http_request("http://localhost/\n",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
     CHECK(ide_http_request("http://localhost/",NULL,1,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
     CHECK(ide_http_request("http://localhost/",NULL,0,0,100,sink,&n,&status)==IDE_HTTP_INVALID);
     ide_cancel cancel;

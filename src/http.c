@@ -42,6 +42,14 @@ ide_http_result ide_http_request_cancel(const char *url,const char *body,size_t 
     if(!url || (!body && len) || len>1048576u || timeout_ms<=0 ||
        !max_response || !sink ||
        (strncmp(url,"http://",7) && strncmp(url,"https://",8))) return IDE_HTTP_INVALID;
+    /* Enforce the same endpoint restrictions for native and Tcl callers.
+     * Explicit URLs may select any HTTP(S) host, but not credentials,
+     * query strings, fragments, ambiguous backslashes or control bytes. */
+    size_t url_len=0;
+    for(const unsigned char *p=(const unsigned char *)url; *p; ++p) {
+        if(++url_len>4096u || *p<=32 || *p>=127 || *p=='\\' || *p=='?' || *p=='#')
+            return IDE_HTTP_INVALID;
+    }
     if(ide_cancelled(cancel)) return IDE_HTTP_CANCELLED;
     CURLU *u=curl_url();
     if(!u) return IDE_HTTP_TRANSPORT;
