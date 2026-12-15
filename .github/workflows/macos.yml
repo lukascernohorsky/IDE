@@ -43,4 +43,6 @@ jobs:
         run: ctest --test-dir build --output-on-failure --verbose
       - name: Test graphical startup
         timeout-minutes: 2
-        run: ./build/ide --script tests/gui-smoke.tcl
+        run: |
+          ./build/ide --script tests/gui-smoke.tcl
+          "$(brew --prefix tcl-tk)/bin/tclsh" tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl

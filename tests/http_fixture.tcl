@@ -18,6 +18,18 @@ proc request {ch} {
         [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":false}}} {
         set body {{"message":{"content":"a\u0000b"},"done":true}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "POST /gui/api/chat *" $buffers($ch)]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set status "200 OK"
+        if {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
+            set body "{\"message\":{\"content\":\"hello\"},\"done\":true}\n"
+        } elseif {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"},{"role":"user","content":"again"}],"stream":true}}} {
+            set body "{\"message\":{\"content\":\"second\"},\"done\":true}\n"
+        } else {
+            set status "400 Bad Request"
+            set body {}
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "POST /stream* *" $buffers($ch)] &&
         [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
         set body "{\"message\":{\"content\":\"a\\u0000b\"},\"done\":false}\n"

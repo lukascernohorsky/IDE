@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Versioned data-only AI settings, explicit save and asynchronous Ollama model discovery with bounded configuration and regression tests (#5 B13; CI pending).
+- Real Tk AI integration test with exact loopback request matching, multi-turn history, settings, model discovery and error handling on all six desktop CI jobs (#5 B14; CI pending).
+- Versioned data-only AI settings, explicit save and asynchronous Ollama model discovery with bounded configuration and regression tests (#5 B13; all six desktop CI jobs verified).
 - Native Tcl worker and bounded asynchronous Ollama Tk chat with explicit endpoint/model, streaming, cancellation, safe partial-error display and loopback tests (#5 B12; all six desktop CI jobs verified).
 - Explicit synchronous Tcl provider bridge with binary-safe event lists, structured Tcl errors and headless loopback tests (#5 B11; main and macOS CI verified).
 - Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI #27 and macOS #8 verified).

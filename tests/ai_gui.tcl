@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# Real Tk controls + native worker + deterministic HTTP fixture.
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error "AI GUI assertion failed: $condition"}
+}
+proc wait_idle {} {
+    set deadline [expr {[clock milliseconds]+6000}]
+    while {$::ide::chat::active} {
+        if {[clock milliseconds] > $deadline} {error "GUI request deadline exceeded"}
+        update
+        after 10
+    }
+}
+proc prompt {value} {
+    .ai.prompt insert end $value
+    .ai.send invoke
+}
+# Isolate configuration from the runner's real home directory.
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+file mkdir $tmp
+rename ::ide::ai_config::path ::ide::ai_config::original_path
+proc ::ide::ai_config::path {} {return [file join $::tmp settings]}
+try {
+    .editor.text insert end "PRIVATE_EDITOR_SENTINEL"
+    ::ide::chat::open
+    check {!$::ide::chat::active}
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/api/chat
+    set ::ide::chat::timeout 5000
+    .ai.refresh invoke
+    wait_idle
+    check {[.ai.model cget -values] eq "abc"}
+    set ::ide::chat::model abc
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] model] eq "abc"}
+    prompt hi
+    check {$::ide::chat::active && [.ai.send cget -state] eq "disabled"}
+    wait_idle
+    check {$::ide::chat::status eq "Complete"}
+    check {[string first hello [.ai.output get 1.0 end]] >= 0}
+    check {[llength $::ide::chat::history] == 2}
+    prompt again
+    wait_idle
+    check {$::ide::chat::status eq "Complete"}
+    check {[string first second [.ai.output get 1.0 end]] >= 0}
+    check {[llength $::ide::chat::history] == 4}
+    prompt unexpected
+    wait_idle
+    check {[string first "HTTP 400" $::ide::chat::status] >= 0}
+    check {[llength $::ide::chat::history] == 4}
+    .ai.clear invoke
+    check {$::ide::chat::history eq {}}
+    set ::ide::chat::context 1
+    prompt hi
+    check {!$::ide::chat::active && [string match "Context limit*" $::ide::chat::status]}
+    ::ide::chat::close
+    check {![winfo exists .ai]}
+} finally {
+    file delete -force $tmp
+}
+destroy .

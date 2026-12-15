@@ -28,7 +28,9 @@ jobs:
       - name: Test core
         run: ctest --test-dir build --output-on-failure
       - name: Test graphical startup
-        run: xvfb-run -a ./build/ide --script tests/gui-smoke.tcl
+        run: |
+          xvfb-run -a ./build/ide --script tests/gui-smoke.tcl
+          xvfb-run -a tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           cmake --install build --prefix /tmp/ide-install
@@ -77,6 +79,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
@@ -113,7 +116,9 @@ jobs:
         run: ctest --test-dir build --output-on-failure --verbose
       - name: Test graphical startup
         timeout-minutes: 2
-        run: ./build/ide.exe --script tests/gui-smoke.tcl
+        run: |
+          ./build/ide.exe --script tests/gui-smoke.tcl
+          tclsh tests/http_fixture.tcl ./build/ide.exe --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           set -eu
@@ -201,6 +206,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            /usr/pkg/bin/tclsh tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
@@ -246,6 +252,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
