@@ -32,5 +32,6 @@ ide_provider_result ide_provider_execute(const ide_provider *p, const ide_provid
     default: return IDE_PROVIDER_INVALID;
     }
     if (!run) return IDE_PROVIDER_UNSUPPORTED;
+    if(ide_cancelled(r->cancel)) return IDE_PROVIDER_CANCELLED;
     return run(p->context,r,sink,arg);
 }

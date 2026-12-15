@@ -15,6 +15,11 @@ int main(int argc,char **argv)
     CHECK(ide_http_request("http://user:pass@localhost/",NULL,0,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
     CHECK(ide_http_request("http://localhost/",NULL,1,100,100,sink,&n,&status)==IDE_HTTP_INVALID);
     CHECK(ide_http_request("http://localhost/",NULL,0,0,100,sink,&n,&status)==IDE_HTTP_INVALID);
+    ide_cancel cancel;
+    ide_cancel_init(&cancel);
+    ide_cancel_request(&cancel);
+    CHECK(ide_http_request_cancel("http://localhost/",NULL,0,100,100,sink,&n,&status,&cancel)==IDE_HTTP_CANCELLED);
+    CHECK(n==0 && status==0);
     if(argc==2) {
         char url[256];
         CHECK(snprintf(url,sizeof url,"%s/ok",argv[1])>0);

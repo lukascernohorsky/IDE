@@ -2,9 +2,10 @@
 #ifndef IDE_HTTP_H
 #define IDE_HTTP_H
 #include <stddef.h>
+#include "cancel.h"
 typedef int (*ide_http_sink)(const char *,size_t,void *);
 typedef enum { IDE_HTTP_OK, IDE_HTTP_INVALID, IDE_HTTP_TRANSPORT,
-    IDE_HTTP_STATUS, IDE_HTTP_LIMIT, IDE_HTTP_SINK } ide_http_result;
+    IDE_HTTP_STATUS, IDE_HTTP_LIMIT, IDE_HTTP_SINK, IDE_HTTP_CANCELLED } ide_http_result;
 /* Initialize once before starting threads; cleanup after all requests.
  * Requests are synchronous; use a worker for GUI integration.
  * NULL body selects GET; non-NULL selects POST with JSON content type.
@@ -14,4 +15,7 @@ int ide_http_init(void);
 void ide_http_cleanup(void);
 ide_http_result ide_http_request(const char *url,const char *body,size_t len,
     long timeout_ms,size_t max_response,ide_http_sink sink,void *arg,long *status);
+ide_http_result ide_http_request_cancel(const char *url,const char *body,size_t len,
+    long timeout_ms,size_t max_response,ide_http_sink sink,void *arg,long *status,
+    const ide_cancel *cancel);
 #endif

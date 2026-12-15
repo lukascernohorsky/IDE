@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"line %d\n",__LINE__);return 1;}}while(0)
-typedef struct {int count,done,reject;} state;
+typedef struct {int count,done,reject; ide_cancel *cancel;} state;
 static int sink(ide_provider_event e,ide_provider_text t,void *arg)
 {
     state *s=arg;
@@ -17,6 +17,7 @@ static int sink(ide_provider_event e,ide_provider_text t,void *arg)
         if(t.len!=3 || memcmp(t.data,"a\0b",3)) return -1;
     } else if(s->count!=1 || t.len!=1 || memcmp(t.data,"c",1)) return -1;
     ++s->count;
+    if(s->cancel) ide_cancel_request(s->cancel);
     return s->reject;
 }
 int main(int argc,char **argv)
@@ -36,6 +37,16 @@ int main(int argc,char **argv)
         CHECK(s.done==(i==0));
         CHECK(s.count==(i==0?2:i==5?0:1));
     }
+    ide_cancel cancel;
+    ide_cancel_init(&cancel);
+    req.cancel=&cancel;
+    CHECK(snprintf(url,sizeof url,"%s/stream-ok",argv[1])>0);
+    state s={0,0,0,&cancel};
+    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_CANCELLED);
+    CHECK(s.count==1 && !s.done);
+    s.count=0;
+    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_CANCELLED);
+    CHECK(!s.count && !s.done);
     ide_http_cleanup();
     return 0;
 }
