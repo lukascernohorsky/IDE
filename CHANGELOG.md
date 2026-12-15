@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Provider-neutral bounded request dispatch and adapter contract with CTest coverage (#5 B05; CI pending).
+- Explicit Ollama model listing adapter with bounded JSON validation and loopback tests (#5 B06; CI pending).
+- Provider-neutral bounded request dispatch and adapter contract with CTest coverage (#5 B05; CI #21 and macOS #2 verified).
 - Bounded libcurl HTTP transport and loopback tests (#5; CI pending).
 - Bounded Ollama chat request JSON serialization and regression tests (#5; CI #17 verified).
 - Ollama reply decoder with bounded buffers, Unicode decoding and duplicate-key rejection (#5; CI #16 verified).

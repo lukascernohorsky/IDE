@@ -100,3 +100,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## B05: provider interface
 
 2026-12-15: SHA 3922aa9c60d4f478fc3c7c8fbbe42b12516882ee verified by [main CI #20](https://github.com/lukascernohorsky/IDE/actions/runs/49399314567) and [macOS CI #1](https://github.com/lukascernohorsky/IDE/actions/runs/49399314708), all six jobs successful. Added synchronous provider-neutral dispatch for model listing, chat and streaming, explicit adapter/context, length-bearing text, bounded request validation and unsupported-operation rejection without fallback. CTest exercises dispatch, binary-safe events, sink failure and invalid inputs with a test adapter. No production adapter or network call added; B06 implements model listing. Local compilation not performed in connector execution; new CI pending.
+
+## B06: Ollama model listing
+
+2026-12-15: B05 verified at 6f47941b8ab0721ee1ca701327aa5441811adce9 by [main CI #21](https://github.com/lukascernohorsky/IDE/actions/runs/49426653418) and [macOS CI #2](https://github.com/lukascernohorsky/IDE/actions/runs/49426653506), all six platforms successful. Added explicit synchronous Ollama tags adapter using existing HTTP transport and JSON decoder, bounded 1 MiB response, 4096 tokens and 1023-byte model names, duplicate decoded-key rejection and validation before model events. Caller supplies full tags URL and initializes HTTP. Chat/stream unsupported until later steps. Loopback and malformed-response tests added; local compilation not performed in connector execution; CI pending. Next B07.

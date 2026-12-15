@@ -11,7 +11,10 @@ proc request {ch} {
     if {$end < 0 && ![eof $ch]} {return}
     if {[regexp -nocase {Content-Length: ([0-9]+)} $buffers($ch) -> n] &&
         [string length $buffers($ch)] < $end+4+$n && ![eof $ch]} {return}
-    if {[string match "GET /redirect *" $buffers($ch)]} {
+    if {[string match "GET /api/tags *" $buffers($ch)]} {
+        set body {{"models":[{"name":"abc"}]}}
+        puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "GET /redirect *" $buffers($ch)]} {
         puts -nonewline $ch "HTTP/1.1 302 Found\r\nLocation: /ok\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     } elseif {[string match "GET /ok *" $buffers($ch)] ||
         ([string match "POST /ok *" $buffers($ch)] && [string range $buffers($ch) [expr {$end+4}] end] eq "{}")} {
