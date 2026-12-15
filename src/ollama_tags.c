@@ -104,13 +104,13 @@ static ide_provider_result chat(void *ctx,const ide_provider_request *request,
         stream_state s={0};
         s.tokens=tokens; s.content=content; s.error=error; s.sink=sink; s.arg=arg; s.cancel=request->cancel;
         ide_ndjson_init(&s.framing,r.data,IDE_JSON_MAX_BYTES);
-        if(ide_http_request(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
+        if(ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
             stream_receive,&s,&status,request->cancel)!=IDE_HTTP_OK || ide_ndjson_finish(&s.framing) ||
             !s.done || ide_cancelled(request->cancel) || sink(IDE_PROVIDER_DONE,(ide_provider_text){NULL,0},arg)) goto done;
         result=IDE_PROVIDER_OK;
         goto done;
     }
-    if(ide_http_request(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
+    if(ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
         collect,&r,&status,request->cancel)!=IDE_HTTP_OK) goto done;
     if(ide_ollama_decode(r.data,r.len,tokens,1024,content,IDE_JSON_MAX_BYTES+1u,
         error,IDE_JSON_MAX_BYTES+1u,&reply) || reply.has_error ||
