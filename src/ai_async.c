@@ -38,11 +38,16 @@ static int receive(ide_provider_event event,ide_provider_text data,void *arg)
     job *j=arg;
     if(ide_cancelled(&j->cancel)) return -1;
     if(event==IDE_PROVIDER_DONE) return 0;
-    if(event!=IDE_PROVIDER_CONTENT) return -1;
+    /* Model-list results use NUL-separated names; the tags decoder rejects
+     * control characters in names. Stream content remains binary-safe. */
+    size_t sep=event==IDE_PROVIDER_MODEL?1u:0u;
+    if(j->request.operation==IDE_PROVIDER_MODELS ?
+        event!=IDE_PROVIDER_MODEL : event!=IDE_PROVIDER_CONTENT) return -1;
     size_t n=atomic_load_explicit(&j->published,memory_order_relaxed);
-    if(data.len>LIMIT-n) return -1;
+    if(sep>LIMIT-n || data.len>LIMIT-n-sep) return -1;
     if(data.len) memcpy(j->output+n,data.data,data.len);
-    atomic_store_explicit(&j->published,n+data.len,memory_order_release);
+    if(sep) j->output[n+data.len]=0;
+    atomic_store_explicit(&j->published,n+data.len+sep,memory_order_release);
     return 0;
 }
 static Tcl_ThreadCreateType worker(ClientData arg)
@@ -96,19 +101,19 @@ static int copy_bytes(Tcl_Obj *obj,job *j,size_t *used,ide_provider_text *out)
     *used+=(size_t)n;
     return 0;
 }
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[])
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
         return TCL_ERROR;
     }
-    count_t len,n;
+    count_t len,n=0;
     long timeout;
-    Tcl_Obj **items;
+    Tcl_Obj **items=NULL;
     const char *url=Tcl_GetStringFromObj(v[2],&len);
     if(Tcl_GetLongFromObj(i,v[3],&timeout)!=TCL_OK ||
-       Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK) return TCL_ERROR;
-    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || n<=0 || (size_t)n>MESSAGES)
+       (!models && Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK)) return TCL_ERROR;
+    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || (!models && (n<=0 || (size_t)n>MESSAGES)))
         return failure(i,IDE_PROVIDER_INVALID);
     for(count_t k=0;k<len;++k)
         if((unsigned char)url[k]<=32 || (unsigned char)url[k]>=127)
@@ -116,17 +121,17 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[])
     job *j=calloc(1,sizeof *j);
     if(!j) return failure(i,IDE_PROVIDER_MEMORY);
     memcpy(j->url,url,(size_t)len);
-    j->config=(ide_ollama_config){NULL,timeout,j->url};
+    j->config=(ide_ollama_config){models?j->url:NULL,timeout,models?NULL:j->url};
     ide_cancel_init(&j->cancel);
     atomic_init(&j->published,0);
     atomic_init(&j->finished,false);
-    j->request.operation=IDE_PROVIDER_STREAM;
-    j->request.messages=j->messages;
+    j->request.operation=models?IDE_PROVIDER_MODELS:IDE_PROVIDER_STREAM;
+    j->request.messages=models?NULL:j->messages;
     j->request.count=(size_t)n;
     j->request.cancel=&j->cancel;
     j->request.error=&j->error;
     size_t used=0;
-    if(copy_bytes(v[4],j,&used,&j->request.model) || !used) goto invalid;
+    if(!models && (copy_bytes(v[4],j,&used,&j->request.model) || !used)) goto invalid;
     static const char *const roles[]={"system","user","assistant",NULL};
     for(count_t k=0;k<n;++k) {
         count_t fields;
@@ -156,14 +161,18 @@ bad:
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel",NULL};
+    static const char *const ops[]={"start","poll","cancel","models",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
     if(op==0) {
         if(objc!=6) goto usage;
-        return start(s,i,objv);
+        return start(s,i,objv,0);
+    }
+    if(op==3) {
+        if(objc!=4) goto usage;
+        return start(s,i,objv,1);
     }
     if(objc!=2) goto usage;
     job *j=s->active;
@@ -192,7 +201,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start url timeoutMs modelBytes messages | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start url timeoutMs modelBytes messages | models url timeoutMs | poll | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

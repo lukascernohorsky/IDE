@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error "AI config assertion failed: $condition"}
+}
+set ch [file tempfile path]
+close $ch
+file delete $path
+try {
+    set d [::ide::ai_config::defaults]
+    check {[::ide::ai_config::load $path] eq $d}
+    set d [dict replace $d endpoint http://localhost:11434/proxy/api/chat model {test; [error executed]} timeout 5000 context 4096]
+    ::ide::ai_config::save $path $d
+    check {[::ide::ai_config::load $path] eq $d}
+    check {[::ide::ai_config::tags_url $d] eq "http://localhost:11434/proxy/api/tags"}
+    foreach bad [list [dict replace $d endpoint http://user:password@localhost/api/chat] \
+        [dict replace $d endpoint https://localhost/api/chat?secret=1] \
+        [dict replace $d model "bad\u0000name"] [dict replace $d timeout 0] \
+        [dict replace $d context 1048577] [dict replace $d version 2] \
+        [lreplace $d 0 1 model duplicate]] {
+        check {[catch {::ide::ai_config::save $path $bad}]}
+        check {[::ide::ai_config::load $path] eq $d}
+    }
+    set ch [open $path wb]
+    puts -nonewline $ch {set ::executed 1}
+    close $ch
+    check {[catch {::ide::ai_config::load $path}] && ![info exists ::executed]}
+    set ch [open $path wb]
+    puts -nonewline $ch [string repeat x 16385]
+    close $ch
+    check {[catch {::ide::ai_config::load $path}]}
+} finally {file delete -force $path}

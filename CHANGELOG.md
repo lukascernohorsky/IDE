@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Native Tcl worker and bounded asynchronous Ollama Tk chat with explicit endpoint/model, streaming, cancellation, safe partial-error display and loopback tests (#5 B12; CI pending).
+- Versioned data-only AI settings, explicit save and asynchronous Ollama model discovery with bounded configuration and regression tests (#5 B13; CI pending).
+- Native Tcl worker and bounded asynchronous Ollama Tk chat with explicit endpoint/model, streaming, cancellation, safe partial-error display and loopback tests (#5 B12; all six desktop CI jobs verified).
 - Explicit synchronous Tcl provider bridge with binary-safe event lists, structured Tcl errors and headless loopback tests (#5 B11; main and macOS CI verified).
 - Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI #27 and macOS #8 verified).
 - Cooperative atomic cancellation for HTTP and Ollama provider requests with regression tests (#5 B09; CI #26 and macOS #7 verified).
@@ -29,7 +30,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
-- Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix pending CI).
+- Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
 - Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).
 - Separate macOS CI from the five-platform development gate without removing tests; require all declared release platforms to pass on the release SHA (#2; new workflows pending).
 - Preserve discovered external library runtime paths in NetBSD installations to resolve pkgsrc libcurl (#5; CI pending).

@@ -21,6 +21,12 @@ proc wait_job {{cancel 0}} {
     }
 }
 set messages {{user hi}}
+::ide::ai_async models $base/api/tags 5000
+lassign [wait_job] data code status
+check {$data eq "61626300" && $code==0 && $status==0}
+::ide::ai_async models $base/missing 5000
+lassign [wait_job] data code status
+check {$data eq {} && $code==6 && $status==400}
 # Repeated successful completions exercise the native join path, including
 # Windows Tcl 8.6, before running slower streaming and cancellation cases.
 for {set iteration 0} {$iteration < 8} {incr iteration} {

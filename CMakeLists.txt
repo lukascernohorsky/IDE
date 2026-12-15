@@ -127,3 +127,7 @@ if(BUILD_TESTING)
   add_test(NAME ai_async COMMAND "${TCL_TCLSH}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/http_fixture.tcl" $<TARGET_FILE:ide> --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_async.test")
   set_tests_properties(ai_async PROPERTIES TIMEOUT 25)
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME ai_config COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_config.test")
+endif()

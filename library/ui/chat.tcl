@@ -2,6 +2,10 @@
 namespace eval ::ide::chat {
     variable endpoint http://127.0.0.1:11434/api/chat
     variable model {}
+    variable timeout 120000
+    variable context 1048576
+    variable loaded 0
+    variable mode chat
     variable active 0
     variable status Idle
     variable history {}
@@ -21,7 +25,7 @@ proc ::ide::chat::append_text {value} {
     .ai.output see end
 }
 proc ::ide::chat::controls {busy} {
-    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt} {
+    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.save .ai.refresh} {
         $w configure -state [expr {$busy ? "disabled" : "normal"}]
     }
     .ai.stop configure -state [expr {$busy ? "normal" : "disabled"}]
@@ -34,7 +38,44 @@ proc ::ide::chat::clear {} {
     .ai.output delete 1.0 end
     .ai.output configure -state disabled
 }
+proc ::ide::chat::settings {} {
+    variable endpoint; variable model; variable timeout; variable context
+    return [::ide::ai_config::validate [list version 1 endpoint $endpoint model $model timeout $timeout context $context]]
+}
+proc ::ide::chat::load_settings {} {
+    variable loaded; variable status
+    if {$loaded} {return}
+    set loaded 1
+    if {[catch {::ide::ai_config::load [::ide::ai_config::path]} cfg]} {
+        set status "Invalid saved AI settings; defaults retained"
+        return
+    }
+    foreach k {endpoint model timeout context} {
+        variable $k
+        set $k [dict get $cfg $k]
+    }
+}
+proc ::ide::chat::save_settings {} {
+    variable active; variable status
+    if {$active} {return}
+    if {[catch {settings} cfg]} {set status $cfg; return}
+    if {[catch {::ide::ai_config::save [::ide::ai_config::path] $cfg}]} {
+        set status "Cannot save AI settings"; return
+    }
+    set status "AI settings saved"
+}
+proc ::ide::chat::refresh {} {
+    variable active; variable status; variable mode; variable reply; variable timeout
+    if {$active} {return}
+    if {[catch {::ide::ai_config::tags_url [settings]} url]} {set status $url; return}
+    if {[catch {::ide::ai_async models $url $timeout} err]} {set status $err; return}
+    set mode models; set reply {}; set active 1; set status "Loading models"
+    .ai.model configure -values {}
+    controls 1
+    schedule
+}
 proc ::ide::chat::open {} {
+    load_settings
     if {[winfo exists .ai]} {wm deiconify .ai; raise .ai; return}
     toplevel .ai
     wm title .ai "Local AI chat"
@@ -43,7 +84,13 @@ proc ::ide::chat::open {} {
     ttk::label .ai.el -text "Ollama chat URL"
     ttk::entry .ai.endpoint -textvariable ::ide::chat::endpoint
     ttk::label .ai.ml -text Model
-    ttk::entry .ai.model -textvariable ::ide::chat::model
+    ttk::combobox .ai.model -textvariable ::ide::chat::model
+    ttk::button .ai.refresh -text "List models" -command ::ide::chat::refresh
+    ttk::button .ai.save -text "Save settings" -command ::ide::chat::save_settings
+    ttk::label .ai.tl -text "Timeout (ms)"
+    ttk::entry .ai.timeout -textvariable ::ide::chat::timeout
+    ttk::label .ai.cl -text "Context (bytes)"
+    ttk::entry .ai.context -textvariable ::ide::chat::context
     text .ai.output -wrap word -state disabled -yscrollcommand {.ai.scroll set}
     ttk::scrollbar .ai.scroll -command {.ai.output yview}
     text .ai.prompt -height 4 -wrap word
@@ -54,14 +101,20 @@ proc ::ide::chat::open {} {
     grid .ai.el -row 0 -column 0 -sticky w
     grid .ai.endpoint -row 0 -column 1 -columnspan 3 -sticky ew
     grid .ai.ml -row 1 -column 0 -sticky w
-    grid .ai.model -row 1 -column 1 -columnspan 3 -sticky ew
+    grid .ai.model -row 1 -column 1 -columnspan 2 -sticky ew
+    grid .ai.refresh -row 1 -column 3 -sticky ew
     grid .ai.output -row 2 -column 0 -columnspan 3 -sticky nsew
     grid .ai.scroll -row 2 -column 3 -sticky ns
     grid .ai.prompt -row 3 -column 0 -columnspan 4 -sticky ew
     grid .ai.send -row 4 -column 0 -sticky ew
     grid .ai.stop -row 4 -column 1 -sticky ew
     grid .ai.clear -row 4 -column 2 -sticky ew
-    grid .ai.status -row 5 -column 0 -columnspan 4 -sticky ew
+    grid .ai.tl -row 5 -column 0 -sticky w
+    grid .ai.timeout -row 5 -column 1 -sticky ew
+    grid .ai.cl -row 6 -column 0 -sticky w
+    grid .ai.context -row 6 -column 1 -sticky ew
+    grid .ai.save -row 6 -column 2 -columnspan 2 -sticky ew
+    grid .ai.status -row 7 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
     controls 0
@@ -69,7 +122,9 @@ proc ::ide::chat::open {} {
 proc ::ide::chat::send {} {
     variable endpoint; variable model; variable active; variable status
     variable history; variable session; variable pending; variable reply
+    variable timeout; variable context; variable mode
     if {$active} {return}
+    if {[catch {settings} err]} {set status $err; return}
     set prompt [.ai.prompt get 1.0 end-1c]
     if {[string trim $prompt] eq {} || [string trim $model] eq {}} {
         set status "Enter a model and message"; return
@@ -83,13 +138,13 @@ proc ::ide::chat::send {} {
     set modelBytes [encoding convertto utf-8 $model]
     set total [string length $modelBytes]
     foreach m $messages {incr total [string length [lindex $m 1]]}
-    if {$total > 1048576 || [llength $messages] > 1024} {
+    if {$total > $context || [llength $messages] > 1024} {
         set status "Context limit reached; clear the conversation"; return
     }
-    if {[catch {::ide::ai_async start $endpoint 120000 $modelBytes $messages} err]} {
+    if {[catch {::ide::ai_async start $endpoint $timeout $modelBytes $messages} err]} {
         set status $err; return
     }
-    set reply {}; set active 1; set status Generating
+    set mode chat; set reply {}; set active 1; set status Generating
     append_text "You: $prompt\nAssistant: "
     .ai.prompt delete 1.0 end
     controls 1
@@ -101,9 +156,28 @@ proc ::ide::chat::schedule {} {
 }
 proc ::ide::chat::poll {} {
     variable timer {}; variable active; variable status
-    variable history; variable pending; variable reply
+    variable history; variable pending; variable reply; variable mode
     if {!$active} {return}
     lassign [::ide::ai_async poll] bytes done code http message
+    if {$mode eq "models"} {
+        append reply $bytes
+        if {!$done} {schedule; return}
+        set active 0
+        if {$code == 0} {
+            set names [lrange [split [encoding convertfrom utf-8 $reply] \u0000] 0 end-1]
+            set status "[llength $names] models available"
+            if {[winfo exists .ai]} {.ai.model configure -values $names}
+        } else {
+            set status $message
+            if {$http} {append status " (HTTP $http)"}
+        }
+        set reply {}
+        if {[winfo exists .ai]} {
+            controls 0
+            if {[wm state .ai] eq "withdrawn"} {destroy .ai; set history {}; variable session {}}
+        }
+        return
+    }
     if {[string length $bytes]} {
         # The C worker publishes complete UTF-8 provider events.
         set text [encoding convertfrom utf-8 $bytes]

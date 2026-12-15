@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+# Versioned data-only Tcl list. Never source or eval a settings file.
+namespace eval ::ide::ai_config {}
+proc ::ide::ai_config::defaults {} {
+    return {version 1 endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576}
+}
+proc ::ide::ai_config::path {} {
+    if {$::tcl_platform(platform) eq "windows" &&
+        [info exists ::env(APPDATA)] && [file pathtype $::env(APPDATA)] eq "absolute"} {
+        return [file join $::env(APPDATA) IDE ai-settings-v1]
+    }
+    if {[info exists ::env(XDG_CONFIG_HOME)] &&
+        [file pathtype $::env(XDG_CONFIG_HOME)] eq "absolute"} {
+        return [file join $::env(XDG_CONFIG_HOME) ide ai-settings-v1]
+    }
+    if {$::tcl_platform(os) eq "Darwin"} {
+        return [file join ~ Library {Application Support} IDE ai-settings-v1]
+    }
+    return [file join ~ .config ide ai-settings-v1]
+}
+proc ::ide::ai_config::validate {value} {
+    if {[llength $value] != 10} {error "Invalid AI settings"}
+    set d {}
+    foreach {k v} $value {
+        if {$k ni {version endpoint model timeout context} || [dict exists $d $k]} {
+            error "Invalid AI settings key"
+        }
+        dict set d $k $v
+    }
+    if {[dict get $d version] ne "1"} {error "Unsupported AI settings version"}
+    set url [dict get $d endpoint]
+    # Explicit HTTP(S) chat endpoint, no credentials, query, fragment or
+    # backslash; tags discovery stays on the same origin and path prefix.
+    if {[string length $url] > 4096 ||
+        ![regexp {^[!-~]+$} $url] ||
+        [string first "\\" $url] >= 0 ||
+        ![regexp {^https?://[^/@?#]+(/[^?#]*)?/api/chat$} $url]} {
+        error "Enter a valid HTTP(S) Ollama URL ending in /api/chat"
+    }
+    set model [dict get $d model]
+    if {[string length [encoding convertto utf-8 $model]] > 1023 ||
+        [regexp {[\x00-\x1f\x7f]} $model]} {error "Invalid model name"}
+    foreach {k max} {timeout 120000 context 1048576} {
+        set v [dict get $d $k]
+        if {![regexp {^[1-9][0-9]{0,6}$} $v] || $v > $max} {
+            error "Invalid AI settings limit"
+        }
+    }
+    return [list version 1 endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context]]
+}
+proc ::ide::ai_config::tags_url {settings} {
+    set url [dict get [validate $settings] endpoint]
+    return [string replace $url end-3 end tags]
+}
+proc ::ide::ai_config::load {file} {
+    if {![file exists $file]} {return [defaults]}
+    if {[file type $file] ne "file"} {error "Invalid AI settings file"}
+    set ch [open $file rb]
+    try {
+        set bytes [read $ch 16385]
+    } finally {close $ch}
+    if {[string length $bytes] > 16384} {error "AI settings file too large"}
+    set value [encoding convertfrom utf-8 $bytes]
+    if {[encoding convertto utf-8 $value] ne $bytes} {error "Invalid settings encoding"}
+    return [validate $value]
+}
+proc ::ide::ai_config::save {file settings} {
+    set bytes [encoding convertto utf-8 [validate $settings]]
+    if {[string length $bytes] > 16384} {error "AI settings file too large"}
+    file mkdir [file dirname $file]
+    set ch [file tempfile tmp [file join [file dirname $file] .ai-settings-XXXXXX]]
+    try {
+        fconfigure $ch -translation binary
+        puts -nonewline $ch $bytes
+        close $ch
+        set ch {}
+        file rename -force $tmp $file
+    } finally {
+        if {$ch ne {}} {catch {close $ch}}
+        if {[file exists $tmp]} {file delete $tmp}
+    }
+}
