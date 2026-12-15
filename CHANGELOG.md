@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI pending).
+- Explicit synchronous Tcl provider bridge with binary-safe event lists, structured Tcl errors and headless loopback tests (#5 B11; CI pending).
+- Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI #27 and macOS #8 verified).
 - Cooperative atomic cancellation for HTTP and Ollama provider requests with regression tests (#5 B09; CI #26 and macOS #7 verified).
 - Incremental Ollama NDJSON streaming with bounded response, terminal validation and loopback tests (#5 B08; CI #24 and macOS #5 verified).
 - Explicit synchronous Ollama non-streaming chat with bounded response validation and loopback tests (#5 B07; CI #23 and macOS #4 verified).
@@ -27,7 +28,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
-- Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI pending).
+- Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).
 - Separate macOS CI from the five-platform development gate without removing tests; require all declared release platforms to pass on the release SHA (#2; new workflows pending).
 - Preserve discovered external library runtime paths in NetBSD installations to resolve pkgsrc libcurl (#5; CI pending).
 - Scope nounset relaxation to NetBSD Tcl/Tk package config discovery; verify actual library files before CMake (issue #2; verified).

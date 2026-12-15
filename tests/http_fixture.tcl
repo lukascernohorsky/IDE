@@ -58,7 +58,12 @@ proc finished {ch} {
 }
 set server [socket -server accept -myaddr 127.0.0.1 0]
 set port [lindex [fconfigure $server -sockname] end]
-set child [open [list | [lindex $argv 0] http://127.0.0.1:$port 2>@1] r]
+set ::env(IDE_TEST_ENDPOINT) http://127.0.0.1:$port
+if {[llength $argv] == 1} {
+    set child [open [list | [lindex $argv 0] $::env(IDE_TEST_ENDPOINT) 2>@1] r]
+} else {
+    set child [open [list | {*}$argv 2>@1] r]
+}
 fconfigure $child -blocking 0
 fileevent $child readable [list finished $child]
 after 20000 {set ::result 1}

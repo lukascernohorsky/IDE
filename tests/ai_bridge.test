@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+set base $::env(IDE_TEST_ENDPOINT)
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error "AI bridge assertion failed: $condition"}
+}
+set messages [list [list user [encoding convertto utf-8 hi]]]
+set model [encoding convertto utf-8 abc]
+set events [::ide::ai models $base/api/tags 5000]
+check {$events eq {{model abc}}}
+set events [::ide::ai chat $base/api/chat 5000 $model $messages]
+check {[llength $events] == 2}
+check {[lindex $events 0 0] eq "content"}
+check {[binary encode hex [lindex $events 0 1]] eq "610062"}
+check {[lindex $events 1] eq {done {}}}
+set events [::ide::ai stream $base/stream-ok 5000 $model $messages]
+check {[llength $events] == 3 && [lindex $events 1] eq {content c}}
+check {[catch {::ide::ai chat $base/missing 5000 $model $messages} msg opts]}
+check {[dict get $opts -errorcode] eq {IDE AI 6 400}}
+check {[catch {::ide::ai stream $base/stream-error 5000 $model $messages} msg opts]}
+check {[dict get $opts -errorcode] eq {IDE AI 9 0}}
+check {[catch {::ide::ai models $base/api/tags 0} msg opts]}
+check {[dict get $opts -errorcode] eq {IDE AI 1 0}}
+check {[catch {::ide::ai chat $base/api/chat 5000 $model {{tool hi}}}]}
+check {[catch {::ide::ai models "http://localhost\u0000" 5000}]}

@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include "ai_bridge.h"
+#include "ollama_tags.h"
+#include "http.h"
+#include <string.h>
+#if TCL_MAJOR_VERSION >= 9
+typedef Tcl_Size count_t;
+#else
+typedef int count_t;
+#endif
+static int fail(Tcl_Interp *i,ide_provider_result code,long status)
+{
+    Tcl_Obj *parts[4]={Tcl_NewStringObj("IDE",-1),Tcl_NewStringObj("AI",-1),
+        Tcl_NewIntObj(code),Tcl_NewLongObj(status)};
+    Tcl_SetObjErrorCode(i,Tcl_NewListObj(4,parts));
+    Tcl_SetObjResult(i,Tcl_NewStringObj(ide_provider_result_message(code),-1));
+    return TCL_ERROR;
+}
+static int collect_event(ide_provider_event e,ide_provider_text t,void *arg)
+{
+    Tcl_Obj *events=arg;
+    const char *name=e==IDE_PROVIDER_MODEL?"model":e==IDE_PROVIDER_CONTENT?"content":"done";
+    Tcl_Obj *pair[2]={Tcl_NewStringObj(name,-1),
+        Tcl_NewByteArrayObj((const unsigned char *)t.data,(count_t)t.len)};
+    return Tcl_ListObjAppendElement(NULL,events,Tcl_NewListObj(2,pair))!=TCL_OK;
+}
+/* Inputs and event payloads are standard UTF-8 byte arrays, not Tcl's
+ * internal modified UTF-8. Scripts use encoding convertto/convertfrom utf-8.
+ * Synchronous, no event loop reentry, no evaluation of provider data. */
+static int execute(Tcl_Obj *owned,ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
+{
+    (void)data;
+    static const char *const operations[]={"models","chat","stream",NULL};
+    static const char *const roles[]={"system","user","assistant",NULL};
+    int op;
+    long timeout;
+    count_t url_len;
+    if(objc!=4 && objc!=6) {
+        Tcl_WrongNumArgs(i,1,objv,"models|chat|stream url timeoutMs ?modelBytes messages?");
+        return TCL_ERROR;
+    }
+    if(Tcl_GetIndexFromObj(i,objv[1],operations,"operation",TCL_EXACT,&op)!=TCL_OK ||
+       Tcl_GetLongFromObj(i,objv[3],&timeout)!=TCL_OK) return TCL_ERROR;
+    if((op==0?objc!=4:objc!=6) || timeout<=0 || timeout>120000)
+        return fail(i,IDE_PROVIDER_INVALID,0);
+    Tcl_Obj *endpoint=Tcl_DuplicateObj(objv[2]);
+    Tcl_ListObjAppendElement(NULL,owned,endpoint);
+    const char *url=Tcl_GetStringFromObj(endpoint,&url_len);
+    if(url_len<=0 || url_len>4096) return fail(i,IDE_PROVIDER_INVALID,0);
+    /* Restrict endpoint syntax to printable ASCII; rejects embedded NUL
+     * including Tcl modified UTF-8 and non-ASCII hostnames. */
+    for(count_t k=0;k<url_len;++k)
+        if((unsigned char)url[k]<=32 || (unsigned char)url[k]>=127)
+            return fail(i,IDE_PROVIDER_INVALID,0);
+    ide_provider_error error={0};
+    ide_provider_request req={0};
+    ide_provider_message messages[1024];
+    req.operation=(ide_provider_operation)op;
+    req.error=&error;
+    if(op!=0) {
+        count_t n, len;
+        Tcl_Obj **items;
+        Tcl_Obj *model=Tcl_DuplicateObj(objv[4]);
+        Tcl_ListObjAppendElement(NULL,owned,model);
+        req.model.data=(const char *)Tcl_GetByteArrayFromObj(model,&len);
+        req.model.len=(size_t)len;
+        if(Tcl_ListObjGetElements(i,objv[5],&n,&items)!=TCL_OK) return TCL_ERROR;
+        if(n<=0 || n>1024) return fail(i,IDE_PROVIDER_INVALID,0);
+        req.count=(size_t)n;
+        req.messages=messages;
+        for(count_t k=0;k<n;++k) {
+            count_t fields;
+            Tcl_Obj **pair;
+            int role;
+            if(Tcl_ListObjGetElements(i,items[k],&fields,&pair)!=TCL_OK) return TCL_ERROR;
+            if(fields!=2) return fail(i,IDE_PROVIDER_INVALID,0);
+            if(Tcl_GetIndexFromObj(i,pair[0],roles,"role",TCL_EXACT,&role)!=TCL_OK) return TCL_ERROR;
+            messages[k].role=(ide_provider_role)role;
+            Tcl_Obj *bytes=Tcl_DuplicateObj(pair[1]);
+            Tcl_ListObjAppendElement(NULL,owned,bytes);
+            messages[k].content.data=(const char *)Tcl_GetByteArrayFromObj(bytes,&len);
+            messages[k].content.len=(size_t)len;
+        }
+    }
+    ide_ollama_config cfg={op==0?url:NULL,timeout,op==0?NULL:url};
+    ide_provider p=ide_ollama_provider(&cfg);
+    Tcl_Obj *events=Tcl_NewListObj(0,NULL);
+    Tcl_IncrRefCount(events);
+    ide_provider_result rc=ide_provider_execute(&p,&req,collect_event,events);
+    if(rc==IDE_PROVIDER_OK) Tcl_SetObjResult(i,events);
+    Tcl_DecrRefCount(events);
+    return rc==IDE_PROVIDER_OK?TCL_OK:fail(i,rc,error.http_status);
+}
+static int command(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
+{
+    Tcl_Obj *owned=Tcl_NewListObj(0,NULL);
+    Tcl_IncrRefCount(owned);
+    int rc=execute(owned,data,i,objc,objv);
+    Tcl_DecrRefCount(owned);
+    return rc;
+}
+int ide_ai_register(Tcl_Interp *i)
+{
+    return Tcl_CreateObjCommand(i,"::ide::ai",command,NULL,NULL)?TCL_OK:TCL_ERROR;
+}
