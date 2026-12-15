@@ -85,6 +85,7 @@ ide_http_result ide_http_request_cancel(const char *url,const char *body,size_t 
     if(curl_easy_getinfo(c,CURLINFO_RESPONSE_CODE,status)!=CURLE_OK) goto done;
     if(ide_cancelled(cancel)) result=IDE_HTTP_CANCELLED;
     else if(r.failure!=IDE_HTTP_OK) result=r.failure;
+    else if(rc==CURLE_OPERATION_TIMEDOUT) result=IDE_HTTP_TIMEOUT;
     else if(rc!=CURLE_OK) result=IDE_HTTP_TRANSPORT;
     else result=*status>=200 && *status<300?IDE_HTTP_OK:IDE_HTTP_STATUS;
 done:

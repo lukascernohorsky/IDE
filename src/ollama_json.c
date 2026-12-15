@@ -137,8 +137,10 @@ ide_provider_result ide_ollama_tags_decode(const char *p, size_t n,
     ide_json_token *t = malloc(4096u * sizeof *t);
     char name[1024];
     size_t count, array = 0, len;
-    ide_provider_result result = IDE_PROVIDER_FAILED;
-    if (!t || !sink || ide_json_parse(p,n,t,4096,&count) ||
+    ide_provider_result result = IDE_PROVIDER_PROTOCOL;
+    if (!t) return IDE_PROVIDER_MEMORY;
+    if (!sink) {result=IDE_PROVIDER_INVALID;goto done;}
+    if (ide_json_parse(p,n,t,4096,&count) ||
         t[0].kind != IDE_JSON_OBJECT) goto done;
     for (size_t i=0; i<count; ++i) {
         if (t[i].kind != IDE_JSON_OBJECT) continue;
@@ -147,7 +149,10 @@ ide_provider_result ide_ollama_tags_decode(const char *p, size_t n,
                 if (equal(read_token(p,t[a]),read_token(p,t[b]))) goto done;
     }
     for (size_t i=1; i<count; i=t[i+1].next) {
-        if (key(p,t[i],"error")) goto done;
+        if (key(p,t[i],"error")) {
+            if (t[i+1].kind==IDE_JSON_STRING) result=IDE_PROVIDER_REMOTE;
+            goto done;
+        }
         if (key(p,t[i],"models")) array=i+1;
     }
     if (!array || t[array].kind != IDE_JSON_ARRAY) goto done;
@@ -161,8 +166,9 @@ ide_provider_result ide_ollama_tags_decode(const char *p, size_t n,
                 goto done;
             for (size_t j=0; j<len; ++j)
                 if ((unsigned char)name[j]<32 || name[j]==127) goto done;
-            if (pass && sink(IDE_PROVIDER_MODEL,(ide_provider_text){name,len},arg))
-                goto done;
+            if (pass && sink(IDE_PROVIDER_MODEL,(ide_provider_text){name,len},arg)) {
+                result=IDE_PROVIDER_SINK;goto done;
+            }
         }
     }
     result=IDE_PROVIDER_OK;

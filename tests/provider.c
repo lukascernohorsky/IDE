@@ -23,7 +23,10 @@ int main(void)
     fixture f={0};
     ide_provider p={&f,run,run,NULL};
     ide_provider_request r={IDE_PROVIDER_MODELS,{NULL,0},NULL,0};
+    ide_provider_error err={IDE_PROVIDER_HTTP_STATUS,503};
+    r.error=&err;
     CHECK(ide_provider_execute(&p,&r,sink,&f)==IDE_PROVIDER_OK);
+    CHECK(err.code==IDE_PROVIDER_OK && !err.http_status);
     CHECK(f.calls==1 && f.events==1 && f.event==IDE_PROVIDER_MODEL);
     ide_provider_message m={IDE_PROVIDER_USER,{"hi",2}};
     r=(ide_provider_request){IDE_PROVIDER_CHAT,{"local",5},&m,1};
@@ -33,7 +36,9 @@ int main(void)
     CHECK(ide_provider_execute(&p,&r,sink,&f)==IDE_PROVIDER_UNSUPPORTED && f.calls==2);
     p.stream=run;
     f.reject=1;
+    r.error=&err;
     CHECK(ide_provider_execute(&p,&r,sink,&f)==IDE_PROVIDER_FAILED && f.calls==3);
+    CHECK(err.code==IDE_PROVIDER_FAILED && !err.http_status);
     m.role=(ide_provider_role)99;
     CHECK(ide_provider_execute(&p,&r,sink,&f)==IDE_PROVIDER_INVALID);
     m.role=IDE_PROVIDER_USER;
@@ -45,5 +50,7 @@ int main(void)
     CHECK(ide_provider_execute(&p,&r,sink,&f)==IDE_PROVIDER_INVALID);
     CHECK(ide_provider_execute(NULL,&r,sink,&f)==IDE_PROVIDER_INVALID);
     CHECK(f.calls==3);
+    CHECK(err.code==IDE_PROVIDER_INVALID && !err.http_status);
+    CHECK(!strcmp(ide_provider_result_message(IDE_PROVIDER_TIMEOUT),"Request timed out"));
     return 0;
 }

@@ -25,19 +25,23 @@ int main(int argc,char **argv)
     ide_provider p=ide_ollama_provider(&cfg);
     ide_provider_message msg={IDE_PROVIDER_USER,{"hi",2}};
     ide_provider_request req={IDE_PROVIDER_CHAT,{"abc",3},&msg,1};
+    ide_provider_error err={0};
+    req.error=&err;
     state s={0,0};
     CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_OK && s.count==2);
     s=(state){0,1};
-    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_FAILED && s.count==1);
+    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_SINK && s.count==1);
     s=(state){0,0};
     n=snprintf(url,sizeof url,"%s/incomplete",argv[1]);
     CHECK(n>0 && (size_t)n<sizeof url);
-    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_FAILED && !s.count);
+    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_PROTOCOL && !s.count);
     n=snprintf(url,sizeof url,"%s/missing",argv[1]);
     CHECK(n>0 && (size_t)n<sizeof url);
-    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_FAILED && !s.count);
+    CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_HTTP_STATUS && !s.count);
+    CHECK(err.code==IDE_PROVIDER_HTTP_STATUS && err.http_status==400);
     cfg.chat_url=NULL;
     CHECK(ide_provider_execute(&p,&req,sink,&s)==IDE_PROVIDER_INVALID && !s.count);
+    CHECK(err.code==IDE_PROVIDER_INVALID && !err.http_status);
     ide_http_cleanup();
     return 0;
 }

@@ -8,6 +8,21 @@
 #include <stdlib.h>
 #include <string.h>
 typedef struct { char *data; size_t len; } response;
+static ide_provider_result http_result(ide_http_result rc,long status,const ide_provider_request *request)
+{
+    switch(rc) {
+    case IDE_HTTP_OK: return IDE_PROVIDER_OK;
+    case IDE_HTTP_INVALID: return IDE_PROVIDER_INVALID;
+    case IDE_HTTP_CANCELLED: return IDE_PROVIDER_CANCELLED;
+    case IDE_HTTP_STATUS:
+        if(request->error) request->error->http_status=status;
+        return IDE_PROVIDER_HTTP_STATUS;
+    case IDE_HTTP_LIMIT: return IDE_PROVIDER_LIMIT;
+    case IDE_HTTP_SINK: return IDE_PROVIDER_SINK;
+    case IDE_HTTP_TIMEOUT: return IDE_PROVIDER_TIMEOUT;
+    default: return IDE_PROVIDER_TRANSPORT;
+    }
+}
 static int collect(const char *p,size_t n,void *arg)
 {
     response *r=arg;
@@ -27,14 +42,15 @@ static ide_provider_result models(void *ctx,const ide_provider_request *request,
     ide_provider_sink sink,void *arg)
 {
     const ide_ollama_config *cfg=ctx;
-    long status;
+    long status=0;
     if(!cfg || !cfg->tags_url || cfg->timeout_ms<=0) return IDE_PROVIDER_INVALID;
     response r={malloc(IDE_JSON_MAX_BYTES),0};
-    if(!r.data) return IDE_PROVIDER_FAILED;
-    ide_provider_result result=IDE_PROVIDER_FAILED;
+    if(!r.data) return IDE_PROVIDER_MEMORY;
     guarded_sink g={sink,arg,request->cancel};
-    if(ide_http_request_cancel(cfg->tags_url,NULL,0,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
-        collect,&r,&status,request->cancel)==IDE_HTTP_OK)
+    ide_http_result rc=ide_http_request_cancel(cfg->tags_url,NULL,0,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
+        collect,&r,&status,request->cancel);
+    ide_provider_result result=http_result(rc,status,request);
+    if(result==IDE_PROVIDER_OK)
         result=ide_ollama_tags_decode(r.data,r.len,guarded_event,&g);
     free(r.data);
     return ide_cancelled(request->cancel)?IDE_PROVIDER_CANCELLED:result;
@@ -46,34 +62,43 @@ typedef struct {
     ide_provider_sink sink;
     void *arg;
     int done;
+    ide_provider_result failure;
     const ide_cancel *cancel;
 } stream_state;
 static int record(void *arg,const char *p,size_t n)
 {
     stream_state *s=arg;
     ide_ollama_reply reply;
-    if(ide_cancelled(s->cancel) || s->done || ide_ollama_decode(p,n,s->tokens,1024,s->content,
-        IDE_JSON_MAX_BYTES+1u,s->error,IDE_JSON_MAX_BYTES+1u,&reply) ||
-        reply.has_error || !reply.has_done || (!reply.has_content && !reply.done))
-        return -1;
+    if(ide_cancelled(s->cancel)) {s->failure=IDE_PROVIDER_CANCELLED;return -1;}
+    if(s->done || ide_ollama_decode(p,n,s->tokens,1024,s->content,
+        IDE_JSON_MAX_BYTES+1u,s->error,IDE_JSON_MAX_BYTES+1u,&reply)) {
+        s->failure=IDE_PROVIDER_PROTOCOL;return -1;
+    }
+    if(reply.has_error) {s->failure=IDE_PROVIDER_REMOTE;return -1;}
+    if(!reply.has_done || (!reply.has_content && !reply.done)) {
+        s->failure=IDE_PROVIDER_PROTOCOL;return -1;
+    }
     if(reply.has_content && reply.content_len &&
-        s->sink(IDE_PROVIDER_CONTENT,(ide_provider_text){s->content,reply.content_len},s->arg))
-        return -1;
-    if(ide_cancelled(s->cancel)) return -1;
+        s->sink(IDE_PROVIDER_CONTENT,(ide_provider_text){s->content,reply.content_len},s->arg)) {
+        s->failure=IDE_PROVIDER_SINK;return -1;
+    }
+    if(ide_cancelled(s->cancel)) {s->failure=IDE_PROVIDER_CANCELLED;return -1;}
     s->done=reply.done;
     return 0;
 }
 static int stream_receive(const char *p,size_t n,void *arg)
 {
     stream_state *s=arg;
-    return ide_ndjson_feed(&s->framing,p,n,record,s);
+    int rc=ide_ndjson_feed(&s->framing,p,n,record,s);
+    if(rc && s->failure==IDE_PROVIDER_OK) s->failure=IDE_PROVIDER_PROTOCOL;
+    return rc;
 }
 static ide_provider_result chat(void *ctx,const ide_provider_request *request,
     ide_provider_sink sink,void *arg)
 {
     const ide_ollama_config *cfg=ctx;
     if(!cfg || !cfg->chat_url || cfg->timeout_ms<=0) return IDE_PROVIDER_INVALID;
-    ide_provider_result result=IDE_PROVIDER_FAILED;
+    ide_provider_result result=IDE_PROVIDER_MEMORY;
     ide_ollama_message *messages=malloc(request->count*sizeof *messages);
     char *body=malloc(IDE_JSON_MAX_BYTES+1u);
     response r={malloc(IDE_JSON_MAX_BYTES),0};
@@ -82,7 +107,7 @@ static ide_provider_result chat(void *ctx,const ide_provider_request *request,
     char *error=malloc(IDE_JSON_MAX_BYTES+1u);
     size_t len;
     int streaming=request->operation==IDE_PROVIDER_STREAM;
-    long status;
+    long status=0;
     ide_ollama_reply reply;
     if(!messages || !body || !r.data || !tokens || !content || !error) goto done;
     for(size_t i=0;i<request->count;++i) {
@@ -104,20 +129,30 @@ static ide_provider_result chat(void *ctx,const ide_provider_request *request,
         stream_state s={0};
         s.tokens=tokens; s.content=content; s.error=error; s.sink=sink; s.arg=arg; s.cancel=request->cancel;
         ide_ndjson_init(&s.framing,r.data,IDE_JSON_MAX_BYTES);
-        if(ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
-            stream_receive,&s,&status,request->cancel)!=IDE_HTTP_OK || ide_ndjson_finish(&s.framing) ||
-            !s.done || ide_cancelled(request->cancel) || sink(IDE_PROVIDER_DONE,(ide_provider_text){NULL,0},arg)) goto done;
-        result=IDE_PROVIDER_OK;
+        ide_http_result rc=ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
+            stream_receive,&s,&status,request->cancel);
+        result=http_result(rc,status,request);
+        if(rc==IDE_HTTP_SINK && s.failure!=IDE_PROVIDER_OK) result=s.failure;
+        if(result!=IDE_PROVIDER_OK) goto done;
+        if(ide_ndjson_finish(&s.framing) || !s.done) {result=IDE_PROVIDER_PROTOCOL;goto done;}
+        if(ide_cancelled(request->cancel)) {result=IDE_PROVIDER_CANCELLED;goto done;}
+        if(sink(IDE_PROVIDER_DONE,(ide_provider_text){NULL,0},arg)) result=IDE_PROVIDER_SINK;
         goto done;
     }
-    if(ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
-        collect,&r,&status,request->cancel)!=IDE_HTTP_OK) goto done;
+    ide_http_result rc=ide_http_request_cancel(cfg->chat_url,body,len,cfg->timeout_ms,IDE_JSON_MAX_BYTES,
+        collect,&r,&status,request->cancel);
+    result=http_result(rc,status,request);
+    if(result!=IDE_PROVIDER_OK) goto done;
     if(ide_ollama_decode(r.data,r.len,tokens,1024,content,IDE_JSON_MAX_BYTES+1u,
-        error,IDE_JSON_MAX_BYTES+1u,&reply) || reply.has_error ||
-        !reply.has_content || !reply.has_done || !reply.done) goto done;
-    if(ide_cancelled(request->cancel) || sink(IDE_PROVIDER_CONTENT,(ide_provider_text){content,reply.content_len},arg) || ide_cancelled(request->cancel) ||
-        sink(IDE_PROVIDER_DONE,(ide_provider_text){NULL,0},arg)) goto done;
-    result=IDE_PROVIDER_OK;
+        error,IDE_JSON_MAX_BYTES+1u,&reply)) {result=IDE_PROVIDER_PROTOCOL;goto done;}
+    if(reply.has_error) {result=IDE_PROVIDER_REMOTE;goto done;}
+    if(!reply.has_content || !reply.has_done || !reply.done) {result=IDE_PROVIDER_PROTOCOL;goto done;}
+    if(ide_cancelled(request->cancel)) {result=IDE_PROVIDER_CANCELLED;goto done;}
+    if(sink(IDE_PROVIDER_CONTENT,(ide_provider_text){content,reply.content_len},arg)) {
+        result=IDE_PROVIDER_SINK;goto done;
+    }
+    if(ide_cancelled(request->cancel)) {result=IDE_PROVIDER_CANCELLED;goto done;}
+    if(sink(IDE_PROVIDER_DONE,(ide_provider_text){NULL,0},arg)) result=IDE_PROVIDER_SINK;
 done:
     free(error); free(content); free(tokens); free(r.data); free(body); free(messages);
     return ide_cancelled(request->cancel)?IDE_PROVIDER_CANCELLED:result;

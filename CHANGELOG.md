@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Cooperative atomic cancellation for HTTP and Ollama provider requests with regression tests (#5 B09; CI pending).
+- Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI pending).
+- Cooperative atomic cancellation for HTTP and Ollama provider requests with regression tests (#5 B09; CI #26 and macOS #7 verified).
 - Incremental Ollama NDJSON streaming with bounded response, terminal validation and loopback tests (#5 B08; CI #24 and macOS #5 verified).
 - Explicit synchronous Ollama non-streaming chat with bounded response validation and loopback tests (#5 B07; CI #23 and macOS #4 verified).
 - Explicit Ollama model listing adapter with bounded JSON validation and loopback tests (#5 B06; CI #22 and macOS #3 verified).

@@ -22,11 +22,11 @@ int main(int argc,char **argv)
         "{\"models\":[],\"error\":\"bad\"}", "{\"models\":{}}", "{}"};
     for(size_t i=0;i<sizeof bad/sizeof *bad;++i) {
         s.count=0;
-        CHECK(ide_ollama_tags_decode(bad[i],strlen(bad[i]),sink,&s)==IDE_PROVIDER_FAILED && !s.count);
+        CHECK(ide_ollama_tags_decode(bad[i],strlen(bad[i]),sink,&s)==(i==3?IDE_PROVIDER_REMOTE:IDE_PROVIDER_PROTOCOL) && !s.count);
     }
     CHECK(ide_ollama_tags_decode("{\"models\":[]}",13,sink,&s)==IDE_PROVIDER_OK && !s.count);
     s.reject=1;
-    CHECK(ide_ollama_tags_decode(good,strlen(good),sink,&s)==IDE_PROVIDER_FAILED);
+    CHECK(ide_ollama_tags_decode(good,strlen(good),sink,&s)==IDE_PROVIDER_SINK);
     CHECK(argc==2);
     char url[512];
     int n=snprintf(url,sizeof url,"%s/api/tags",argv[1]);

@@ -2,7 +2,7 @@
 #include "provider.h"
 #define MAX_BYTES 1048576u
 #define MAX_MESSAGES 1024u
-ide_provider_result ide_provider_execute(const ide_provider *p, const ide_provider_request *r,
+static ide_provider_result dispatch(const ide_provider *p, const ide_provider_request *r,
     ide_provider_sink sink, void *arg)
 {
     ide_provider_run run;
@@ -34,4 +34,34 @@ ide_provider_result ide_provider_execute(const ide_provider *p, const ide_provid
     if (!run) return IDE_PROVIDER_UNSUPPORTED;
     if(ide_cancelled(r->cancel)) return IDE_PROVIDER_CANCELLED;
     return run(p->context,r,sink,arg);
+}
+
+ide_provider_result ide_provider_execute(const ide_provider *p,const ide_provider_request *r,
+    ide_provider_sink sink,void *arg)
+{
+    if(r && r->error) *r->error=(ide_provider_error){IDE_PROVIDER_OK,0};
+    ide_provider_result result=dispatch(p,r,sink,arg);
+    if(r && r->error) {
+        r->error->code=result;
+        if(result!=IDE_PROVIDER_HTTP_STATUS) r->error->http_status=0;
+    }
+    return result;
+}
+const char *ide_provider_result_message(ide_provider_result result)
+{
+    switch(result) {
+    case IDE_PROVIDER_OK: return "Success";
+    case IDE_PROVIDER_INVALID: return "Invalid request or configuration";
+    case IDE_PROVIDER_UNSUPPORTED: return "Unsupported operation";
+    case IDE_PROVIDER_CANCELLED: return "Request cancelled";
+    case IDE_PROVIDER_TRANSPORT: return "Transport failed";
+    case IDE_PROVIDER_HTTP_STATUS: return "HTTP request rejected";
+    case IDE_PROVIDER_LIMIT: return "Response size limit exceeded";
+    case IDE_PROVIDER_PROTOCOL: return "Invalid or incomplete provider response";
+    case IDE_PROVIDER_REMOTE: return "Provider reported an error";
+    case IDE_PROVIDER_SINK: return "Event consumer rejected data";
+    case IDE_PROVIDER_MEMORY: return "Allocation failed";
+    case IDE_PROVIDER_TIMEOUT: return "Request timed out";
+    default: return "Provider operation failed";
+    }
 }
