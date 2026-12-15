@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Explicit Ollama model listing adapter with bounded JSON validation and loopback tests (#5 B06; CI pending).
+- Explicit synchronous Ollama non-streaming chat with bounded response validation and loopback tests (#5 B07; CI pending).
+- Explicit Ollama model listing adapter with bounded JSON validation and loopback tests (#5 B06; CI #22 and macOS #3 verified).
 - Provider-neutral bounded request dispatch and adapter contract with CTest coverage (#5 B05; CI #21 and macOS #2 verified).
 - Bounded libcurl HTTP transport and loopback tests (#5; CI pending).
 - Bounded Ollama chat request JSON serialization and regression tests (#5; CI #17 verified).

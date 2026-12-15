@@ -104,3 +104,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## B06: Ollama model listing
 
 2026-12-15: B05 verified at 6f47941b8ab0721ee1ca701327aa5441811adce9 by [main CI #21](https://github.com/lukascernohorsky/IDE/actions/runs/49426653418) and [macOS CI #2](https://github.com/lukascernohorsky/IDE/actions/runs/49426653506), all six platforms successful. Added explicit synchronous Ollama tags adapter using existing HTTP transport and JSON decoder, bounded 1 MiB response, 4096 tokens and 1023-byte model names, duplicate decoded-key rejection and validation before model events. Caller supplies full tags URL and initializes HTTP. Chat/stream unsupported until later steps. Loopback and malformed-response tests added; local compilation not performed in connector execution; CI pending. Next B07.
+
+## B07: Ollama non-streaming chat
+
+2026-12-15: B06 verified at 2c68176d181ffad078ea5728f231b7255d00956c by [main CI #22](https://github.com/lukascernohorsky/IDE/actions/runs/49435488314) and [macOS CI #3](https://github.com/lukascernohorsky/IDE/actions/runs/49435488303), all six platforms successful. Added explicit chat URL, synchronous bounded POST with stream=false, full reply validation before content/done events, sink failure propagation and loopback tests for binary-safe content, incomplete replies, HTTP failure and missing configuration. Streaming and detailed error propagation remain later steps. No implicit network or workspace access. Local compilation not performed in connector execution; CI pending. Next B08.

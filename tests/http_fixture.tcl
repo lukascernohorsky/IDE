@@ -14,6 +14,13 @@ proc request {ch} {
     if {[string match "GET /api/tags *" $buffers($ch)]} {
         set body {{"models":[{"name":"abc"}]}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "POST /api/chat *" $buffers($ch)] &&
+        [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":false}}} {
+        set body {{"message":{"content":"a\u0000b"},"done":true}}
+        puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "POST /incomplete *" $buffers($ch)]} {
+        set body {{"message":{"content":"partial"},"done":false}}
+        puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "GET /redirect *" $buffers($ch)]} {
         puts -nonewline $ch "HTTP/1.1 302 Found\r\nLocation: /ok\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     } elseif {[string match "GET /ok *" $buffers($ch)] ||

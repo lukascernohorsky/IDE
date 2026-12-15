@@ -32,7 +32,7 @@ int main(int argc,char **argv)
     int n=snprintf(url,sizeof url,"%s/api/tags",argv[1]);
     CHECK(n>0 && (size_t)n<sizeof url);
     CHECK(ide_http_init()==0);
-    ide_ollama_config cfg={url,5000};
+    ide_ollama_config cfg={url,5000,NULL};
     ide_provider p=ide_ollama_provider(&cfg);
     ide_provider_request req={0};
     s=(state){0,0};
