@@ -41,6 +41,7 @@ try {
     check {$::ide::chat::status eq "Complete"}
     check {[string first hello [.ai.output get 1.0 end]] >= 0}
     check {[llength $::ide::chat::history] == 2}
+    check {[string match "Estimated input*Not measured*" $::ide::chat::usage]}
     prompt again
     wait_idle
     check {$::ide::chat::status eq "Complete"}

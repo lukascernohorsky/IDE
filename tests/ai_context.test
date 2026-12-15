@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error "AI context assertion failed: $condition"}
+}
+set cfg [::ide::ai_config::defaults]
+set h {{user old} {assistant first} {user recent} {assistant second}}
+set p [::ide::ai_context::plan abc $h hi $cfg]
+check {[dict get $p history] eq $h && [dict get $p dropped]==0}
+check {[dict get $p estimated]==56 && [dict get $p bytes]==25}
+set p [::ide::ai_context::plan abc $h hi [dict replace $cfg tokens 38 reserve 1]]
+check {[dict get $p history] eq [lrange $h 2 end] && [dict get $p dropped]==1}
+check {[lindex [dict get $p messages] end] eq {user hi}}
+set p [::ide::ai_context::plan abc $h hi [dict replace $cfg context 5]]
+check {[dict get $p history] eq {} && [dict get $p bytes]==5}
+check {[catch {::ide::ai_context::plan abc $h hi [dict replace $cfg context 4]}]}
+check {[catch {::ide::ai_context::plan abc $h hi [dict replace $cfg tokens 17 reserve 1]}]}
+set unicode [encoding convertto utf-8 "\u010d\u6f22"]
+set p [::ide::ai_context::plan abc {} $unicode $cfg]
+check {[dict get $p bytes]==8 && [dict get $p estimated]==18}
+set many [lrepeat 1026 {user x}]
+for {set i 1} {$i < [llength $many]} {incr i 2} {lset many $i {assistant y}}
+set p [::ide::ai_context::plan abc $many hi [dict replace $cfg tokens 1048576]]
+check {[llength [dict get $p messages]]==1023 && [dict get $p dropped]==2}
+check {[catch {::ide::ai_context::plan abc {{user orphan}} hi $cfg}]}

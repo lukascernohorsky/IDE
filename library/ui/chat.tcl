@@ -5,6 +5,10 @@ namespace eval ::ide::chat {
     variable provider ollama
     variable timeout 120000
     variable context 1048576
+    variable tokens 32768
+    variable reserve 4096
+    variable usage {Token estimate: not calculated}
+    variable sent_history {}
     variable loaded 0
     variable mode chat
     variable active 0
@@ -26,7 +30,7 @@ proc ::ide::chat::append_text {value} {
     .ai.output see end
 }
 proc ::ide::chat::controls {busy} {
-    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.save .ai.refresh} {
+    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.tokens .ai.reserve .ai.save .ai.refresh} {
         $w configure -state [expr {$busy ? "disabled" : "normal"}]
     }
     .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
@@ -36,13 +40,15 @@ proc ::ide::chat::clear {} {
     variable active; variable history; variable session
     if {$active} {return}
     set history {}; set session {}
+    variable usage {Token estimate: not calculated}
     .ai.output configure -state normal
     .ai.output delete 1.0 end
     .ai.output configure -state disabled
 }
 proc ::ide::chat::settings {} {
     variable endpoint; variable model; variable timeout; variable context; variable provider
-    return [::ide::ai_config::validate [list version 2 provider $provider endpoint $endpoint model $model timeout $timeout context $context]]
+    variable tokens; variable reserve
+    return [::ide::ai_config::validate [list version 3 provider $provider endpoint $endpoint model $model timeout $timeout context $context tokens $tokens reserve $reserve]]
 }
 proc ::ide::chat::load_settings {} {
     variable loaded; variable status
@@ -52,7 +58,7 @@ proc ::ide::chat::load_settings {} {
         set status "Invalid saved AI settings; defaults retained"
         return
     }
-    foreach k {provider endpoint model timeout context} {
+    foreach k {provider endpoint model timeout context tokens reserve} {
         variable $k
         set $k [dict get $cfg $k]
     }
@@ -112,6 +118,11 @@ proc ::ide::chat::open {} {
     ttk::button .ai.send -text Send -command ::ide::chat::send
     ttk::button .ai.stop -text Stop -command ::ide::chat::stop
     ttk::button .ai.clear -text Clear -command ::ide::chat::clear
+    ttk::label .ai.kl -text "Context tokens"
+    ttk::entry .ai.tokens -textvariable ::ide::chat::tokens
+    ttk::label .ai.rl -text "Reply reserve"
+    ttk::entry .ai.reserve -textvariable ::ide::chat::reserve
+    ttk::label .ai.usage -textvariable ::ide::chat::usage -wraplength 580
     ttk::label .ai.status -textvariable ::ide::chat::status -wraplength 580
     grid .ai.el -row 0 -column 0 -sticky w
     grid .ai.endpoint -row 0 -column 1 -columnspan 3 -sticky ew
@@ -131,7 +142,12 @@ proc ::ide::chat::open {} {
     grid .ai.save -row 6 -column 2 -columnspan 2 -sticky ew
     grid .ai.pl -row 7 -column 0 -sticky w
     grid .ai.provider -row 7 -column 1 -columnspan 3 -sticky ew
-    grid .ai.status -row 8 -column 0 -columnspan 4 -sticky ew
+    grid .ai.kl -row 8 -column 0 -sticky w
+    grid .ai.tokens -row 8 -column 1 -sticky ew
+    grid .ai.rl -row 8 -column 2 -sticky w
+    grid .ai.reserve -row 8 -column 3 -sticky ew
+    grid .ai.usage -row 9 -column 0 -columnspan 4 -sticky ew
+    grid .ai.status -row 10 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
     controls 0
@@ -140,8 +156,9 @@ proc ::ide::chat::send {} {
     variable endpoint; variable model; variable active; variable status
     variable history; variable session; variable pending; variable reply
     variable timeout; variable context; variable mode; variable provider
+    variable usage; variable sent_history
     if {$active} {return}
-    if {[catch {settings} err]} {set status $err; return}
+    if {[catch {settings} cfg]} {set status $cfg; return}
     set prompt [.ai.prompt get 1.0 end-1c]
     if {[string trim $prompt] eq {} || [string trim $model] eq {}} {
         set status "Enter a model and message"; return
@@ -150,18 +167,19 @@ proc ::ide::chat::send {} {
         clear
         set session [list $provider $endpoint $model]
     }
-    set pending [encoding convertto utf-8 $prompt]
-    set messages [concat $history [list [list user $pending]]]
+    set promptBytes [encoding convertto utf-8 $prompt]
     set modelBytes [encoding convertto utf-8 $model]
-    set total [string length $modelBytes]
-    foreach m $messages {incr total [string length [lindex $m 1]]}
-    if {$total > $context || [llength $messages] > 1024} {
-        set status "Context limit reached; clear the conversation"; return
+    if {[catch {::ide::ai_context::plan $modelBytes $history $promptBytes $cfg} plan]} {
+        set status $plan; return
     }
+    set messages [dict get $plan messages]
+    set usage "Estimated input [dict get $plan estimated] + reserve [dict get $plan reserve] / [dict get $plan window] tokens; [dict get $plan dropped] old turns omitted. Not measured."
     set op [expr {$provider eq "llama" ? "start_llama" : "start"}]
     if {[catch {::ide::ai_async $op $endpoint $timeout $modelBytes $messages} err]} {
         set status $err; return
     }
+    set pending $promptBytes
+    set sent_history [dict get $plan history]
     set mode chat; set reply {}; set active 1; set status Generating
     append_text "You: $prompt\nAssistant: "
     .ai.prompt delete 1.0 end
@@ -175,6 +193,7 @@ proc ::ide::chat::schedule {} {
 proc ::ide::chat::poll {} {
     variable timer {}; variable active; variable status
     variable history; variable pending; variable reply; variable mode
+    variable sent_history; variable context; variable usage
     if {!$active} {return}
     lassign [::ide::ai_async poll] bytes done code http message
     if {$mode eq "models"} {
@@ -205,14 +224,25 @@ proc ::ide::chat::poll {} {
     if {!$done} {schedule; return}
     set active 0
     if {$code == 0} {
+        set history $sent_history
         lappend history [list user $pending] [list assistant [binary format a* $reply]]
+        # Retain no more than the hard history byte/message bounds, even if
+        # a server ignores the estimated reply reserve.
+        set size 0
+        foreach m $history {incr size [string length [lindex $m 1]]}
+        while {$size > 1048576 || [llength $history] > 1024} {
+            incr size -[string length [lindex [lindex $history 0] 1]]
+            incr size -[string length [lindex [lindex $history 1] 1]]
+            set history [lrange $history 2 end]
+        }
+        append usage "; estimated reply [expr {([string length $reply]+3)/4}] tokens"
         set status Complete
     } else {
         set status $message
         if {$http} {append status " (HTTP $http)"}
         if {[winfo exists .ai]} {append_text "\n\[Incomplete: $status\]"}
     }
-    set pending {}; set reply {}
+    set pending {}; set reply {}; set sent_history {}
     if {[winfo exists .ai]} {
         append_text "\n\n"
         controls 0

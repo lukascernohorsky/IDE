@@ -157,3 +157,7 @@ if(BUILD_TESTING)
   add_test(NAME llama_provider COMMAND "${TCL_TCLSH}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/http_fixture.tcl" $<TARGET_FILE:test_llama_provider>)
   set_tests_properties(llama_provider PROPERTIES TIMEOUT 25)
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME ai_context COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_context.test")
+endif()
