@@ -15,11 +15,19 @@ try {
     foreach bad [list [dict replace $d endpoint http://user:password@localhost/api/chat] \
         [dict replace $d endpoint https://localhost/api/chat?secret=1] \
         [dict replace $d model "bad\u0000name"] [dict replace $d timeout 0] \
-        [dict replace $d context 1048577] [dict replace $d version 2] \
+        [dict replace $d context 1048577] [dict replace $d version 3] \
         [lreplace $d 0 1 model duplicate]] {
         check {[catch {::ide::ai_config::save $path $bad}]}
         check {[::ide::ai_config::load $path] eq $d}
     }
+    set legacy [dict remove [dict replace $d version 1] provider]
+    check {[::ide::ai_config::validate $legacy] eq $d}
+    set llama [dict replace $d provider llama endpoint http://localhost:8080/proxy/v1/chat/completions]
+    ::ide::ai_config::save $path $llama
+    check {[::ide::ai_config::load $path] eq $llama}
+    check {[::ide::ai_config::tags_url $llama] eq "http://localhost:8080/proxy/v1/models"}
+    check {[catch {::ide::ai_config::validate [dict replace $llama provider ollama]}]}
+    check {[catch {::ide::ai_config::validate [dict replace $llama provider unknown]}]}
     set ch [open $path wb]
     puts -nonewline $ch {set ::executed 1}
     close $ch

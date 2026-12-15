@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "ai_bridge.h"
 #include "ollama_tags.h"
+#include "llama_provider.h"
 #include "http.h"
 #include <string.h>
 #if TCL_MAJOR_VERSION >= 9
@@ -30,17 +31,19 @@ static int collect_event(ide_provider_event e,ide_provider_text t,void *arg)
 static int execute(Tcl_Obj *owned,ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     (void)data;
-    static const char *const operations[]={"models","chat","stream",NULL};
+    static const char *const operations[]={"models","chat","stream","models_llama","chat_llama","stream_llama",NULL};
     static const char *const roles[]={"system","user","assistant",NULL};
     int op;
     long timeout;
     count_t url_len;
     if(objc!=4 && objc!=6) {
-        Tcl_WrongNumArgs(i,1,objv,"models|chat|stream url timeoutMs ?modelBytes messages?");
+        Tcl_WrongNumArgs(i,1,objv,"models|chat|stream|models_llama|chat_llama|stream_llama url timeoutMs ?modelBytes messages?");
         return TCL_ERROR;
     }
     if(Tcl_GetIndexFromObj(i,objv[1],operations,"operation",TCL_EXACT,&op)!=TCL_OK ||
        Tcl_GetLongFromObj(i,objv[3],&timeout)!=TCL_OK) return TCL_ERROR;
+    int use_llama=op>=3;
+    if(use_llama) op-=3;
     if((op==0?objc!=4:objc!=6) || timeout<=0 || timeout>120000)
         return fail(i,IDE_PROVIDER_INVALID,0);
     Tcl_Obj *endpoint=Tcl_DuplicateObj(objv[2]);
@@ -83,7 +86,8 @@ static int execute(Tcl_Obj *owned,ClientData data,Tcl_Interp *i,count_t objc,Tcl
         }
     }
     ide_ollama_config cfg={op==0?url:NULL,timeout,op==0?NULL:url};
-    ide_provider p=ide_ollama_provider(&cfg);
+    ide_llama_config llama={op==0?url:NULL,timeout,op==0?NULL:url};
+    ide_provider p=use_llama?ide_llama_provider(&llama):ide_ollama_provider(&cfg);
     Tcl_Obj *events=Tcl_NewListObj(0,NULL);
     Tcl_IncrRefCount(events);
     ide_provider_result rc=ide_provider_execute(&p,&req,collect_event,events);

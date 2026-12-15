@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "ai_async.h"
 #include "ollama_tags.h"
+#include "llama_provider.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdatomic.h>
@@ -23,6 +24,8 @@ typedef struct {
     ide_provider_error error;
     ide_provider_request request;
     ide_ollama_config config;
+    ide_llama_config llama;
+    int use_llama;
     ide_provider_message messages[MESSAGES];
     char url[4097];
     char input[LIMIT];
@@ -53,7 +56,7 @@ static int receive(ide_provider_event event,ide_provider_text data,void *arg)
 static Tcl_ThreadCreateType worker(ClientData arg)
 {
     job *j=arg;
-    ide_provider p=ide_ollama_provider(&j->config);
+    ide_provider p=j->use_llama?ide_llama_provider(&j->llama):ide_ollama_provider(&j->config);
     (void)ide_provider_execute(&p,&j->request,receive,j);
     atomic_store_explicit(&j->finished,true,memory_order_release);
     Tcl_ExitThread(0);
@@ -101,7 +104,7 @@ static int copy_bytes(Tcl_Obj *obj,job *j,size_t *used,ide_provider_text *out)
     *used+=(size_t)n;
     return 0;
 }
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models)
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
@@ -122,6 +125,8 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models)
     if(!j) return failure(i,IDE_PROVIDER_MEMORY);
     memcpy(j->url,url,(size_t)len);
     j->config=(ide_ollama_config){models?j->url:NULL,timeout,models?NULL:j->url};
+    j->llama=(ide_llama_config){models?j->url:NULL,timeout,models?NULL:j->url};
+    j->use_llama=use_llama;
     ide_cancel_init(&j->cancel);
     atomic_init(&j->published,0);
     atomic_init(&j->finished,false);
@@ -161,18 +166,18 @@ bad:
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
-    if(op==0) {
+    if(op==0 || op==4) {
         if(objc!=6) goto usage;
-        return start(s,i,objv,0);
+        return start(s,i,objv,0,op==4);
     }
-    if(op==3) {
+    if(op==3 || op==5) {
         if(objc!=4) goto usage;
-        return start(s,i,objv,1);
+        return start(s,i,objv,1,op==5);
     }
     if(objc!=2) goto usage;
     job *j=s->active;
@@ -201,7 +206,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start url timeoutMs modelBytes messages | models url timeoutMs | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | poll | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

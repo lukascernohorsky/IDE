@@ -50,6 +50,22 @@ try {
     wait_idle
     check {[string first "HTTP 400" $::ide::chat::status] >= 0}
     check {[llength $::ide::chat::history] == 4}
+    .ai.provider current 1
+    event generate .ai.provider <<ComboboxSelected>>
+    update
+    check {$::ide::chat::provider eq "llama" && $::ide::chat::history eq {} && $::ide::chat::model eq {}}
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/v1/chat/completions
+    .ai.refresh invoke
+    wait_idle
+    check {[.ai.model cget -values] eq {abc def}}
+    set ::ide::chat::model abc
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] provider] eq "llama"}
+    .ai.provider current 0
+    event generate .ai.provider <<ComboboxSelected>>
+    update
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
+    set ::ide::chat::model abc
     .ai.clear invoke
     check {$::ide::chat::history eq {}}
     set ::ide::chat::context 1

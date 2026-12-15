@@ -2,7 +2,7 @@
 # Versioned data-only Tcl list. Never source or eval a settings file.
 namespace eval ::ide::ai_config {}
 proc ::ide::ai_config::defaults {} {
-    return {version 1 endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576}
+    return {version 2 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576}
 }
 proc ::ide::ai_config::path {} {
     if {$::tcl_platform(platform) eq "windows" &&
@@ -19,23 +19,31 @@ proc ::ide::ai_config::path {} {
     return [file join ~ .config ide ai-settings-v1]
 }
 proc ::ide::ai_config::validate {value} {
-    if {[llength $value] != 10} {error "Invalid AI settings"}
+    if {[llength $value] ni {10 12}} {error "Invalid AI settings"}
     set d {}
     foreach {k v} $value {
-        if {$k ni {version endpoint model timeout context} || [dict exists $d $k]} {
+        if {$k ni {version provider endpoint model timeout context} || [dict exists $d $k]} {
             error "Invalid AI settings key"
         }
         dict set d $k $v
     }
-    if {[dict get $d version] ne "1"} {error "Unsupported AI settings version"}
+    if {[dict get $d version] eq "1" && [dict size $d] == 5 && ![dict exists $d provider]} {
+        dict set d provider ollama
+    } elseif {[dict get $d version] ne "2" || [dict size $d] != 6} {
+        error "Unsupported AI settings version"
+    }
+    set provider [dict get $d provider]
+    if {$provider ni {ollama llama}} {error "Unsupported AI provider"}
+    set suffix [expr {$provider eq "ollama" ? "/api/chat" : "/v1/chat/completions"}]
     set url [dict get $d endpoint]
     # Explicit HTTP(S) chat endpoint, no credentials, query, fragment or
     # backslash; tags discovery stays on the same origin and path prefix.
     if {[string length $url] > 4096 ||
         ![regexp {^[!-~]+$} $url] ||
         [string first "\\" $url] >= 0 ||
-        ![regexp {^https?://[^/@?#]+(/[^?#]*)?/api/chat$} $url]} {
-        error "Enter a valid HTTP(S) Ollama URL ending in /api/chat"
+        ![regexp {^https?://[^/@?#]+(/[^?#]*)?$} $url] ||
+        ![string match *$suffix $url]} {
+        error "Enter a valid HTTP(S) URL ending in $suffix"
     }
     set model [dict get $d model]
     if {[string length [encoding convertto utf-8 $model]] > 1023 ||
@@ -46,10 +54,14 @@ proc ::ide::ai_config::validate {value} {
             error "Invalid AI settings limit"
         }
     }
-    return [list version 1 endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context]]
+    return [list version 2 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context]]
 }
 proc ::ide::ai_config::tags_url {settings} {
-    set url [dict get [validate $settings] endpoint]
+    set cfg [validate $settings]
+    set url [dict get $cfg endpoint]
+    if {[dict get $cfg provider] eq "llama"} {
+        return [string replace $url end-15 end models]
+    }
     return [string replace $url end-3 end tags]
 }
 proc ::ide::ai_config::load {file} {

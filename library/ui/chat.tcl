@@ -2,6 +2,7 @@
 namespace eval ::ide::chat {
     variable endpoint http://127.0.0.1:11434/api/chat
     variable model {}
+    variable provider ollama
     variable timeout 120000
     variable context 1048576
     variable loaded 0
@@ -28,6 +29,7 @@ proc ::ide::chat::controls {busy} {
     foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.save .ai.refresh} {
         $w configure -state [expr {$busy ? "disabled" : "normal"}]
     }
+    .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
     .ai.stop configure -state [expr {$busy ? "normal" : "disabled"}]
 }
 proc ::ide::chat::clear {} {
@@ -39,8 +41,8 @@ proc ::ide::chat::clear {} {
     .ai.output configure -state disabled
 }
 proc ::ide::chat::settings {} {
-    variable endpoint; variable model; variable timeout; variable context
-    return [::ide::ai_config::validate [list version 1 endpoint $endpoint model $model timeout $timeout context $context]]
+    variable endpoint; variable model; variable timeout; variable context; variable provider
+    return [::ide::ai_config::validate [list version 2 provider $provider endpoint $endpoint model $model timeout $timeout context $context]]
 }
 proc ::ide::chat::load_settings {} {
     variable loaded; variable status
@@ -50,7 +52,7 @@ proc ::ide::chat::load_settings {} {
         set status "Invalid saved AI settings; defaults retained"
         return
     }
-    foreach k {endpoint model timeout context} {
+    foreach k {provider endpoint model timeout context} {
         variable $k
         set $k [dict get $cfg $k]
     }
@@ -65,14 +67,24 @@ proc ::ide::chat::save_settings {} {
     set status "AI settings saved"
 }
 proc ::ide::chat::refresh {} {
-    variable active; variable status; variable mode; variable reply; variable timeout
+    variable active; variable status; variable mode; variable reply; variable timeout; variable provider
     if {$active} {return}
     if {[catch {::ide::ai_config::tags_url [settings]} url]} {set status $url; return}
-    if {[catch {::ide::ai_async models $url $timeout} err]} {set status $err; return}
+    set op [expr {$provider eq "llama" ? "models_llama" : "models"}]
+    if {[catch {::ide::ai_async $op $url $timeout} err]} {set status $err; return}
     set mode models; set reply {}; set active 1; set status "Loading models"
     .ai.model configure -values {}
     controls 1
     schedule
+}
+proc ::ide::chat::provider_changed {} {
+    variable active; variable provider; variable endpoint; variable model; variable status
+    if {$active} {return}
+    clear
+    set model {}
+    .ai.model configure -values {}
+    set endpoint [expr {$provider eq "llama" ? "http://127.0.0.1:8080/v1/chat/completions" : "http://127.0.0.1:11434/api/chat"}]
+    set status "Provider changed; review endpoint and select model"
 }
 proc ::ide::chat::open {} {
     load_settings
@@ -81,7 +93,10 @@ proc ::ide::chat::open {} {
     wm title .ai "Local AI chat"
     wm geometry .ai 640x560
     wm protocol .ai WM_DELETE_WINDOW ::ide::chat::close
-    ttk::label .ai.el -text "Ollama chat URL"
+    ttk::label .ai.pl -text Provider
+    ttk::combobox .ai.provider -state readonly -values {ollama llama} -textvariable ::ide::chat::provider
+    bind .ai.provider <<ComboboxSelected>> ::ide::chat::provider_changed
+    ttk::label .ai.el -text "Chat URL"
     ttk::entry .ai.endpoint -textvariable ::ide::chat::endpoint
     ttk::label .ai.ml -text Model
     ttk::combobox .ai.model -textvariable ::ide::chat::model
@@ -114,7 +129,9 @@ proc ::ide::chat::open {} {
     grid .ai.cl -row 6 -column 0 -sticky w
     grid .ai.context -row 6 -column 1 -sticky ew
     grid .ai.save -row 6 -column 2 -columnspan 2 -sticky ew
-    grid .ai.status -row 7 -column 0 -columnspan 4 -sticky ew
+    grid .ai.pl -row 7 -column 0 -sticky w
+    grid .ai.provider -row 7 -column 1 -columnspan 3 -sticky ew
+    grid .ai.status -row 8 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
     controls 0
@@ -122,16 +139,16 @@ proc ::ide::chat::open {} {
 proc ::ide::chat::send {} {
     variable endpoint; variable model; variable active; variable status
     variable history; variable session; variable pending; variable reply
-    variable timeout; variable context; variable mode
+    variable timeout; variable context; variable mode; variable provider
     if {$active} {return}
     if {[catch {settings} err]} {set status $err; return}
     set prompt [.ai.prompt get 1.0 end-1c]
     if {[string trim $prompt] eq {} || [string trim $model] eq {}} {
         set status "Enter a model and message"; return
     }
-    if {$session ne [list $endpoint $model]} {
+    if {$session ne [list $provider $endpoint $model]} {
         clear
-        set session [list $endpoint $model]
+        set session [list $provider $endpoint $model]
     }
     set pending [encoding convertto utf-8 $prompt]
     set messages [concat $history [list [list user $pending]]]
@@ -141,7 +158,8 @@ proc ::ide::chat::send {} {
     if {$total > $context || [llength $messages] > 1024} {
         set status "Context limit reached; clear the conversation"; return
     }
-    if {[catch {::ide::ai_async start $endpoint $timeout $modelBytes $messages} err]} {
+    set op [expr {$provider eq "llama" ? "start_llama" : "start"}]
+    if {[catch {::ide::ai_async $op $endpoint $timeout $modelBytes $messages} err]} {
         set status $err; return
     }
     set mode chat; set reply {}; set active 1; set status Generating
