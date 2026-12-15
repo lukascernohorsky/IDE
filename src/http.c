@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 typedef struct {
+    CURL *handle;
     size_t remaining;
     ide_http_sink sink;
     void *arg;
@@ -15,7 +16,11 @@ static size_t receive(char *p,size_t size,size_t count,void *arg)
     if(size && count>SIZE_MAX/size) {r->failure=IDE_HTTP_LIMIT;return 0;}
     size_t n=size*count;
     if(n>r->remaining) {r->failure=IDE_HTTP_LIMIT;return 0;}
-    if(n && r->sink(p,n,r->arg)) {r->failure=IDE_HTTP_SINK;return 0;}
+    long status=0;
+    if(curl_easy_getinfo(r->handle,CURLINFO_RESPONSE_CODE,&status)!=CURLE_OK) {
+        r->failure=IDE_HTTP_TRANSPORT;return 0;
+    }
+    if(n && status>=200 && status<300 && r->sink(p,n,r->arg)) {r->failure=IDE_HTTP_SINK;return 0;}
     r->remaining-=n;
     return n;
 }
@@ -37,7 +42,7 @@ ide_http_result ide_http_request(const char *url,const char *body,size_t len,
     CURL *c=curl_easy_init();
     if(!c) return IDE_HTTP_TRANSPORT;
     struct curl_slist *headers=NULL;
-    receiver r={max_response,sink,arg,IDE_HTTP_OK};
+    receiver r={c,max_response,sink,arg,IDE_HTTP_OK};
     ide_http_result result=IDE_HTTP_TRANSPORT;
 #define SET(k,v) do {if(curl_easy_setopt(c,k,v)!=CURLE_OK) goto done;} while(0)
     SET(CURLOPT_URL,url);

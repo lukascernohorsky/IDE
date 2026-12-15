@@ -18,6 +18,23 @@ proc request {ch} {
         [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":false}}} {
         set body {{"message":{"content":"a\u0000b"},"done":true}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "POST /stream* *" $buffers($ch)] &&
+        [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
+        set body "{\"message\":{\"content\":\"a\\u0000b\"},\"done\":false}\n"
+        set status "200 OK"
+        if {[string match "POST /stream-ok *" $buffers($ch)]} {
+            append body "{\"message\":{\"content\":\"c\"},\"done\":true}\n"
+        } elseif {[string match "POST /stream-trailing *" $buffers($ch)]} {
+            append body "{\"done\":true}\n{\"done\":true}\n"
+        } elseif {[string match "POST /stream-truncated *" $buffers($ch)]} {
+            append body "{\"done\":true}"
+        } elseif {[string match "POST /stream-error *" $buffers($ch)]} {
+            append body "{\"error\":\"bad\"}\n"
+        } elseif {[string match "POST /stream-http *" $buffers($ch)]} {
+            set status "500 Error"
+            append body "{\"done\":true}\n"
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "POST /incomplete *" $buffers($ch)]} {
         set body {{"message":{"content":"partial"},"done":false}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
