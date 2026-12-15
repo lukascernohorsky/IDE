@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Bounded text-only llama-server JSON reply decoder and incremental SSE framing with terminal validation and regression tests (#5 B16; CI pending).
+- Explicit bounded llama-server models, chat and SSE streaming HTTP provider with cancellation and loopback regression tests (#5 B17; CI pending).
+- Bounded text-only llama-server JSON reply decoder and incremental SSE framing with terminal validation and regression tests (#5 B16; five main desktop jobs verified, macOS pending).
 - Shared bounded C17 text-only chat request serialization for llama-server /v1/chat/completions and Ollama, with legacy API compatibility and CTest coverage (#5 B15; all six desktop CI jobs verified).
 - Real Tk AI integration test with exact loopback request matching, multi-turn history, settings, model discovery and error handling on all six desktop CI jobs (#5 B14; all six desktop CI jobs verified).
 - Versioned data-only AI settings, explicit save and asynchronous Ollama model discovery with bounded configuration and regression tests (#5 B13; all six desktop CI jobs verified).

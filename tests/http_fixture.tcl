@@ -14,6 +14,51 @@ proc request {ch} {
     if {[string match "GET /api/tags *" $buffers($ch)]} {
         set body {{"models":[{"name":"abc"}]}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "GET /v1/models *" $buffers($ch)] ||
+        [string match "GET /bad-models *" $buffers($ch)]} {
+        set body {{"object":"list","data":[{"id":"abc"},{"id":"def"}]}}
+        if {[string match "GET /bad-models *" $buffers($ch)]} {
+            set body {{"data":[{"id":"abc"},{"id":"bad\u0000name"}]}}
+        }
+        puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[string match "POST /llama-* *" $buffers($ch)]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set status "200 OK"
+        set body {}
+        if {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":false}} &&
+            [string match "POST /llama-chat *" $buffers($ch)]} {
+            set body {{"choices":[{"index":0,"message":{"role":"assistant","content":"a\u0000b"},"finish_reason":"stop"}]}}
+        } elseif {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
+            set chunk {{"choices":[{"index":0,"delta":{"content":"a\u0000b"},"finish_reason":null}]}}
+            set tail {{"choices":[{"index":0,"delta":{"content":"c"},"finish_reason":"stop"}]}}
+            set body "data: $chunk\r\n\r\n"
+            if {[string match "POST /llama-ok *" $buffers($ch)]} {
+                append body "data: $tail\n\ndata: \[DONE\]\n\n"
+            } elseif {[string match "POST /llama-missing *" $buffers($ch)]} {
+                append body "data: $tail\n\n"
+            } elseif {[string match "POST /llama-early *" $buffers($ch)]} {
+                append body "data: \[DONE\]\n\n"
+            } elseif {[string match "POST /llama-trailing *" $buffers($ch)]} {
+                append body "data: $tail\n\ndata: \[DONE\]\n\ndata: $chunk\n\n"
+            } elseif {[string match "POST /llama-length *" $buffers($ch)]} {
+                set tail [string map {stop length} $tail]
+                append body "data: $tail\n\ndata: \[DONE\]\n\n"
+            } elseif {[string match "POST /llama-error *" $buffers($ch)]} {
+                set err {{"error":{"message":"untrusted"}}}
+                append body "data: $err\n\n"
+            } elseif {[string match "POST /llama-http *" $buffers($ch)]} {
+                set status "500 Error"
+            } elseif {[string match "POST /llama-slow *" $buffers($ch)]} {
+                set tail "data: $tail\n\ndata: \[DONE\]\n\n"
+                set total [expr {[string length $body]+[string length $tail]}]
+                puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: $total\r\nConnection: close\r\n\r\n$body"
+                fileevent $ch readable {}
+                unset buffers($ch)
+                after 1500 [list slow_finish $ch $tail]
+                return
+            } else {set status "400 Bad Request";set body {}}
+        } else {set status "400 Bad Request"}
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "POST /api/chat *" $buffers($ch)] &&
         [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":false}}} {
         set body {{"message":{"content":"a\u0000b"},"done":true}}
