@@ -6,7 +6,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 | --- | --- | --- | --- |
 | 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian, macOS, FreeBSD and Windows core/GUI tests passed; NetBSD core/GUI tests passed; OpenBSD core/GUI tests passed | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
 | 0.2 | Workspace, file tree, tabs, document model, search, syntax, safe process abstraction | Planned | [#4](https://github.com/lukascernohorsky/IDE/issues/4) |
-| 0.3 | HTTP/JSON, Ollama and llama.cpp streaming chat; BitKeeper primary and Git alternative, capability-aware status/diff/history/commit/merge | In progress; Ollama B12 verified, persistent AI configuration B13 verified, desktop integration B14 pending CI | [#5](https://github.com/lukascernohorsky/IDE/issues/5), [#6](https://github.com/lukascernohorsky/IDE/issues/6) |
+| 0.3 | HTTP/JSON, Ollama and llama.cpp streaming chat; BitKeeper primary and Git alternative, capability-aware status/diff/history/commit/merge | In progress; Ollama B12 verified, persistent AI configuration B13 verified, desktop integration B14 verified, shared llama-server request B15 pending CI | [#5](https://github.com/lukascernohorsky/IDE/issues/5), [#6](https://github.com/lukascernohorsky/IDE/issues/6) |
 | 0.4 | Cloud adapters, agent permission gateway, patch review, bounded internal agent, ACP/Codex/Claude/Vibe/Goose and MCP | Planned | [#7](https://github.com/lukascernohorsky/IDE/issues/7) |
 | 0.5 | SSH/SFTP remote workspace, build/test tasks, terminal, remote agents, LSP and DAP | Planned | [#8](https://github.com/lukascernohorsky/IDE/issues/8) |
 | 0.6 | Visual interface designer: shared model and drag/drop editor, Tcl/Tk GUI, C/ncurses TUI, HTML/CSS/JS web output | Planned | [#10](https://github.com/lukascernohorsky/IDE/issues/10), [#11](https://github.com/lukascernohorsky/IDE/issues/11), [#12](https://github.com/lukascernohorsky/IDE/issues/12), [#13](https://github.com/lukascernohorsky/IDE/issues/13) |
@@ -25,3 +25,13 @@ Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs ind
 - 1.0: verified release builds for declared target platforms including Android and both ChromeOS variants, package and security verification, user documentation. WebPreview is optional; no mandatory Gecko.
 
 No dates are assigned until there is sufficient implementation evidence. Milestone grouping is described by [milestones.json](milestones.json).
+
+## Approved next implementation stages (2026-12-15)
+
+IDE-05 (#5): B15 shared llama-server request serialization; B16 bounded JSON reply and SSE framing; B17 model listing and provider adapter; B18 explicit provider/model selection and GUI settings; B19 bounded context/token accounting (distinguish estimates from provider measurements); B20 security audit and actual provider validation when available. No implicit workspace access, external tool execution or cloud fallback.
+
+IDE-04 (#4): C01 document tabs; C02 file tree; C03 projects/workspace; C04 syntax highlighting; C05 project search/replace; C06 session recovery and safe autosave; C07 portable process abstraction; C08 build/run tasks; C09 terminal; C10 integration/regression tests. Complete this before granting agents access to workspace.
+
+Then IDE-06 (#6): BitKeeper primary, Git peer backend, capability-aware status/diff/history/commit/branch/merge. Then IDE-07 (#7): explicit permissions, audit and review gateway, agent adapters. Keep Android/ChromeOS feasibility and subsequent milestones in scope.
+
+Separate CI-only optimization: measure dependency setup and evaluate verified FreeBSD package caching/prepared VM options without weakening tests or release gates. Do not mix with functional stages.
