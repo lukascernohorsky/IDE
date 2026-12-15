@@ -96,3 +96,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## CI infrastructure separation
 
 2026-12-14: [CI #19](https://github.com/lukascernohorsky/IDE/actions/runs/49334859256), SHA `591c1dda5a3498f0bc9c960d2e7fa1b434eaf171`: Debian, FreeBSD, NetBSD, OpenBSD and Windows passed; macOS cancelled without recorded steps (job 151932867436). Exact cancellation cause unconfirmed. NetBSD install RPATH fix verified. Separate macOS workflow with identical job and independent concurrency group; five-platform main development gate, macOS infrastructure cancellation tracked separately, at most three retries per SHA. Actual macOS test failures remain actionable; all release platforms must pass on release SHA. New workflow runs pending. Next B05 after main CI passes and no actual macOS failure.
+
+## B05: provider interface
+
+2026-12-15: SHA 3922aa9c60d4f478fc3c7c8fbbe42b12516882ee verified by [main CI #20](https://github.com/lukascernohorsky/IDE/actions/runs/49399314567) and [macOS CI #1](https://github.com/lukascernohorsky/IDE/actions/runs/49399314708), all six jobs successful. Added synchronous provider-neutral dispatch for model listing, chat and streaming, explicit adapter/context, length-bearing text, bounded request validation and unsupported-operation rejection without fallback. CTest exercises dispatch, binary-safe events, sink failure and invalid inputs with a test adapter. No production adapter or network call added; B06 implements model listing. Local compilation not performed in connector execution; new CI pending.
