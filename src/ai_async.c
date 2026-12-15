@@ -62,7 +62,9 @@ static void release_job(state *s)
     /* Join before releasing copied inputs or global HTTP state. A valid
      * joinable thread is expected to join successfully; if it does not,
      * still wait for the worker to stop accessing its request storage. */
-    if(Tcl_JoinThread(j->thread,NULL)!=TCL_OK) {
+    /* Tcl 8.6 Windows join implementation writes through this pointer. */
+    int exit_code=0;
+    if(Tcl_JoinThread(j->thread,&exit_code)!=TCL_OK) {
         while(!atomic_load_explicit(&j->finished,memory_order_acquire))
             Tcl_Sleep(10);
     }
@@ -106,7 +108,7 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[])
     const char *url=Tcl_GetStringFromObj(v[2],&len);
     if(Tcl_GetLongFromObj(i,v[3],&timeout)!=TCL_OK ||
        Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK) return TCL_ERROR;
-    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || n<=0 || n>MESSAGES)
+    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || n<=0 || (size_t)n>MESSAGES)
         return failure(i,IDE_PROVIDER_INVALID);
     for(count_t k=0;k<len;++k)
         if((unsigned char)url[k]<=32 || (unsigned char)url[k]>=127)
