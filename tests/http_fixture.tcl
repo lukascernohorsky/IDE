@@ -21,6 +21,15 @@ proc request {ch} {
     } elseif {[string match "POST /stream* *" $buffers($ch)] &&
         [string range $buffers($ch) [expr {$end+4}] end] eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
         set body "{\"message\":{\"content\":\"a\\u0000b\"},\"done\":false}\n"
+        if {[string match "POST /stream-slow *" $buffers($ch)]} {
+            set tail "{\"message\":{\"content\":\"c\"},\"done\":true}\n"
+            set total [expr {[string length $body]+[string length $tail]}]
+            puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: $total\r\nConnection: close\r\n\r\n$body"
+            fileevent $ch readable {}
+            unset buffers($ch)
+            after 1500 [list slow_finish $ch $tail]
+            return
+        }
         set status "200 OK"
         if {[string match "POST /stream-ok *" $buffers($ch)]} {
             append body "{\"message\":{\"content\":\"c\"},\"done\":true}\n"
@@ -48,6 +57,10 @@ proc request {ch} {
     }
     unset buffers($ch)
     close $ch
+}
+proc slow_finish {ch tail} {
+    catch {puts -nonewline $ch $tail}
+    catch {close $ch}
 }
 proc finished {ch} {
     if {[eof $ch]} {

@@ -83,6 +83,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
+    .menubar add command -label "AI Chat" -command ::ide::chat::open
     ttk::frame .editor
     text .editor.text -undo 1 -wrap none -font TkFixedFont \
         -yscrollcommand {.editor.y set} -xscrollcommand {.editor.x set}

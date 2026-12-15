@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+set base $::env(IDE_TEST_ENDPOINT)
+proc check {condition} {
+    if {![uplevel 1 [list expr $condition]]} {error "AI async assertion failed: $condition"}
+}
+proc wait_job {{cancel 0}} {
+    set all {}; set ticks 0; set partial 0
+    set deadline [expr {[clock milliseconds]+8000}]
+    while {1} {
+        after 10 {set ::tick 1}
+        vwait ::tick
+        incr ticks
+        lassign [::ide::ai_async poll] bytes done code status message
+        append all $bytes
+        if {!$done && [string length $bytes]} {
+            set partial 1
+            if {$cancel} {::ide::ai_async cancel}
+        }
+        if {$done} {return [list [binary encode hex $all] $code $status $partial $ticks]}
+        if {[clock milliseconds]>$deadline} {error "async deadline exceeded"}
+    }
+}
+set messages {{user hi}}
+::ide::ai_async start $base/stream-slow 5000 abc $messages
+check {[catch {::ide::ai_async start $base/stream-ok 5000 abc $messages}]}
+lassign [wait_job] data code status partial ticks
+check {$data eq "61006263" && $code==0 && $status==0 && $partial && $ticks>1}
+::ide::ai_async start $base/stream-slow 5000 abc $messages
+lassign [wait_job 1] data code status partial ticks
+check {$partial && $code==4 && $status==0}
+::ide::ai_async start $base/stream-error 5000 abc $messages
+lassign [wait_job] data code status
+check {$data eq "610062" && $code==9 && $status==0}
+::ide::ai_async start $base/stream-http 5000 abc $messages
+lassign [wait_job] data code status
+check {$data eq {} && $code==6 && $status==500}
+check {[catch {::ide::ai_async poll}]}
+check {[catch {::ide::ai_async start $base/stream-ok 0 abc $messages}]}
+check {[catch {::ide::ai_async start $base/stream-ok 5000 abc [list [list user [string repeat x 1048577]]]}]}
+# Interpreter teardown must cancel and join an outstanding request.
+::ide::ai_async start $base/stream-slow 5000 abc $messages

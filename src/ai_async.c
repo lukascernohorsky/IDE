@@ -1,0 +1,205 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include "ai_async.h"
+#include "ollama_tags.h"
+#include <stdlib.h>
+#include <string.h>
+#include <stdatomic.h>
+
+#if TCL_MAJOR_VERSION >= 9
+typedef Tcl_Size count_t;
+#else
+typedef int count_t;
+#endif
+#define LIMIT 1048576u
+#define MESSAGES 1024u
+
+/* One joinable job per interpreter. No Tcl objects or interpreter access
+ * from the worker. Output is append-only: release publication makes each
+ * complete UTF-8 event visible to the main thread. The main thread alone
+ * owns the read cursor. Memory is bounded even when the GUI does not poll. */
+typedef struct {
+    Tcl_ThreadId thread;
+    ide_cancel cancel;
+    ide_provider_error error;
+    ide_provider_request request;
+    ide_ollama_config config;
+    ide_provider_message messages[MESSAGES];
+    char url[4097];
+    char input[LIMIT];
+    char output[LIMIT];
+    atomic_size_t published;
+    atomic_bool finished;
+    size_t read_offset;
+} job;
+typedef struct { job *active; } state;
+
+static int receive(ide_provider_event event,ide_provider_text data,void *arg)
+{
+    job *j=arg;
+    if(ide_cancelled(&j->cancel)) return -1;
+    if(event==IDE_PROVIDER_DONE) return 0;
+    if(event!=IDE_PROVIDER_CONTENT) return -1;
+    size_t n=atomic_load_explicit(&j->published,memory_order_relaxed);
+    if(data.len>LIMIT-n) return -1;
+    if(data.len) memcpy(j->output+n,data.data,data.len);
+    atomic_store_explicit(&j->published,n+data.len,memory_order_release);
+    return 0;
+}
+static Tcl_ThreadCreateType worker(ClientData arg)
+{
+    job *j=arg;
+    ide_provider p=ide_ollama_provider(&j->config);
+    (void)ide_provider_execute(&p,&j->request,receive,j);
+    atomic_store_explicit(&j->finished,true,memory_order_release);
+    Tcl_ExitThread(0);
+    TCL_THREAD_CREATE_RETURN;
+}
+static void release_job(state *s)
+{
+    job *j=s->active;
+    if(!j) return;
+    ide_cancel_request(&j->cancel);
+    /* Join before releasing copied inputs or global HTTP state. A valid
+     * joinable thread is expected to join successfully; if it does not,
+     * still wait for the worker to stop accessing its request storage. */
+    if(Tcl_JoinThread(j->thread,NULL)!=TCL_OK) {
+        while(!atomic_load_explicit(&j->finished,memory_order_acquire))
+            Tcl_Sleep(10);
+    }
+    free(j);
+    s->active=NULL;
+}
+static void deleted(ClientData arg)
+{
+    state *s=arg;
+    release_job(s);
+    free(s);
+}
+static int failure(Tcl_Interp *i,ide_provider_result code)
+{
+    Tcl_Obj *parts[4]={Tcl_NewStringObj("IDE",-1),Tcl_NewStringObj("AI",-1),
+        Tcl_NewIntObj(code),Tcl_NewIntObj(0)};
+    Tcl_SetObjErrorCode(i,Tcl_NewListObj(4,parts));
+    Tcl_SetObjResult(i,Tcl_NewStringObj(ide_provider_result_message(code),-1));
+    return TCL_ERROR;
+}
+static int copy_bytes(Tcl_Obj *obj,job *j,size_t *used,ide_provider_text *out)
+{
+    count_t n;
+    const unsigned char *p=Tcl_GetByteArrayFromObj(obj,&n);
+    if(n<0 || (size_t)n>LIMIT-*used) return -1;
+    out->data=j->input+*used;
+    out->len=(size_t)n;
+    if(n) memcpy(j->input+*used,p,(size_t)n);
+    *used+=(size_t)n;
+    return 0;
+}
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[])
+{
+    if(s->active) {
+        Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
+        return TCL_ERROR;
+    }
+    count_t len,n;
+    long timeout;
+    Tcl_Obj **items;
+    const char *url=Tcl_GetStringFromObj(v[2],&len);
+    if(Tcl_GetLongFromObj(i,v[3],&timeout)!=TCL_OK ||
+       Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK) return TCL_ERROR;
+    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || n<=0 || n>MESSAGES)
+        return failure(i,IDE_PROVIDER_INVALID);
+    for(count_t k=0;k<len;++k)
+        if((unsigned char)url[k]<=32 || (unsigned char)url[k]>=127)
+            return failure(i,IDE_PROVIDER_INVALID);
+    job *j=calloc(1,sizeof *j);
+    if(!j) return failure(i,IDE_PROVIDER_MEMORY);
+    memcpy(j->url,url,(size_t)len);
+    j->config=(ide_ollama_config){NULL,timeout,j->url};
+    ide_cancel_init(&j->cancel);
+    atomic_init(&j->published,0);
+    atomic_init(&j->finished,false);
+    j->request.operation=IDE_PROVIDER_STREAM;
+    j->request.messages=j->messages;
+    j->request.count=(size_t)n;
+    j->request.cancel=&j->cancel;
+    j->request.error=&j->error;
+    size_t used=0;
+    if(copy_bytes(v[4],j,&used,&j->request.model) || !used) goto invalid;
+    static const char *const roles[]={"system","user","assistant",NULL};
+    for(count_t k=0;k<n;++k) {
+        count_t fields;
+        Tcl_Obj **pair;
+        int role;
+        if(Tcl_ListObjGetElements(i,items[k],&fields,&pair)!=TCL_OK) goto bad;
+        if(fields!=2) goto invalid;
+        if(Tcl_GetIndexFromObj(i,pair[0],roles,"role",TCL_EXACT,&role)!=TCL_OK) goto bad;
+        j->messages[k].role=(ide_provider_role)role;
+        if(copy_bytes(pair[1],j,&used,&j->messages[k].content)) goto invalid;
+    }
+    if(Tcl_CreateThread(&j->thread,worker,j,TCL_THREAD_STACK_DEFAULT,
+                        TCL_THREAD_JOINABLE)!=TCL_OK) {
+        free(j);
+        Tcl_SetObjResult(i,Tcl_NewStringObj("Cannot start Tcl worker thread",-1));
+        return TCL_ERROR;
+    }
+    s->active=j;
+    return TCL_OK;
+invalid:
+    free(j);
+    return failure(i,IDE_PROVIDER_INVALID);
+bad:
+    free(j);
+    return TCL_ERROR;
+}
+static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
+{
+    state *s=arg;
+    static const char *const ops[]={"start","poll","cancel",NULL};
+    int op;
+    if(objc<2) goto usage;
+    if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
+        return TCL_ERROR;
+    if(op==0) {
+        if(objc!=6) goto usage;
+        return start(s,i,objv);
+    }
+    if(objc!=2) goto usage;
+    job *j=s->active;
+    if(!j) {
+        Tcl_SetObjResult(i,Tcl_NewStringObj("No active AI request",-1));
+        return TCL_ERROR;
+    }
+    if(op==2) {
+        ide_cancel_request(&j->cancel);
+        return TCL_OK;
+    }
+    /* Read finished first; when true the subsequent publication load
+     * includes the final bytes and the diagnostic is immutable. */
+    bool done=atomic_load_explicit(&j->finished,memory_order_acquire);
+    size_t end=atomic_load_explicit(&j->published,memory_order_acquire);
+    Tcl_Obj *parts[5]={
+        Tcl_NewByteArrayObj((const unsigned char *)j->output+j->read_offset,
+                            (count_t)(end-j->read_offset)),
+        Tcl_NewBooleanObj(done),
+        Tcl_NewIntObj(done?j->error.code:0),
+        Tcl_NewLongObj(done?j->error.http_status:0),
+        Tcl_NewStringObj(done?ide_provider_result_message(j->error.code):"",-1)
+    };
+    j->read_offset=end;
+    Tcl_SetObjResult(i,Tcl_NewListObj(5,parts));
+    if(done) release_job(s);
+    return TCL_OK;
+usage:
+    Tcl_WrongNumArgs(i,1,objv,"start url timeoutMs modelBytes messages | poll | cancel");
+    return TCL_ERROR;
+}
+int ide_ai_async_register(Tcl_Interp *i)
+{
+    state *s=calloc(1,sizeof *s);
+    if(!s) return TCL_ERROR;
+    if(!Tcl_CreateObjCommand(i,"::ide::ai_async",command,s,deleted)) {
+        free(s);
+        return TCL_ERROR;
+    }
+    return TCL_OK;
+}

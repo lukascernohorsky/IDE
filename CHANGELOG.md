@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- Explicit synchronous Tcl provider bridge with binary-safe event lists, structured Tcl errors and headless loopback tests (#5 B11; CI pending).
+- Native Tcl worker and bounded asynchronous Ollama Tk chat with explicit endpoint/model, streaming, cancellation, safe partial-error display and loopback tests (#5 B12; CI pending).
+- Explicit synchronous Tcl provider bridge with binary-safe event lists, structured Tcl errors and headless loopback tests (#5 B11; main and macOS CI verified).
 - Structured provider result codes and optional HTTP status diagnostics, with fixed safe messages and regression assertions (#5 B10; CI #27 and macOS #8 verified).
 - Cooperative atomic cancellation for HTTP and Ollama provider requests with regression tests (#5 B09; CI #26 and macOS #7 verified).
 - Incremental Ollama NDJSON streaming with bounded response, terminal validation and loopback tests (#5 B08; CI #24 and macOS #5 verified).
