@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; CI pending).
+- C01 multi-document notebook editor, independent undo and save state, duplicate-path protection and close/quit safeguards; expanded GUI regression coverage (#4; CI pending).
+- B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; six desktop CI jobs verified).
 - Configurable estimated token context and reply reserve, bounded whole-turn history selection, visible estimates and settings v3 migration (#5 B19; five main desktop jobs verified, macOS retry pending).
 - Explicit Ollama/llama-server selection in Tcl bridge, native worker and Tk chat; versioned settings migration and provider-isolated history (#5 B18; all six desktop CI jobs verified).
 - Explicit bounded llama-server models, chat and SSE streaming HTTP provider with cancellation and loopback regression tests (#5 B17; five main desktop jobs verified, macOS unverified).
@@ -50,5 +51,5 @@
 
 ### Known limitations
 - Debian Trixie/Tcl/Tk 8.6 and macOS/Tcl 9.1 passed core tests; macOS GUI passed; FreeBSD VM build/core/GUI/install passed; Windows build/core/GUI/install passed; NetBSD build/core/GUI/install passed; OpenBSD CI pending. No full release has been made.
-- Mixed line endings and non-UTF-8 encodings are rejected; only one document at a time.
+- Mixed line endings and non-UTF-8 encodings are rejected; hard-link aliases are not detected by document tabs.
 - Android, ChromeOS, remaining desktop platforms, VCS, AI providers and agents are not yet verified or implemented. See docs/progress.md.

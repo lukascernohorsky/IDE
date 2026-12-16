@@ -1,73 +1,162 @@
 # SPDX-License-Identifier: Apache-2.0
 namespace eval ::ide::ui {
-    variable path {}
-    variable original {}
-    variable eol "\n"
-    variable bom 0
+    variable documents {}
+    variable serial 0
+}
+
+proc ::ide::ui::active {} {
+    return [.editor select]
+}
+
+proc ::ide::ui::widget {{tab {}}} {
+    if {$tab eq {}} {set tab [active]}
+    return $tab.text
+}
+
+proc ::ide::ui::label {tab} {
+    variable documents
+    set path [dict get $documents $tab path]
+    set name [expr {$path eq {} ? "Untitled" : [file tail $path]}]
+    set mark [expr {[$tab.text edit modified] ? "*" : ""}]
+    return "$mark$name"
 }
 
 proc ::ide::ui::title {} {
-    variable path
-    set name [expr {$path eq {} ? "Untitled" : [file tail $path]}]
-    set mark [expr {[.editor.text edit modified] ? "*" : ""}]
-    wm title . "$mark$name - IDE"
+    set tab [active]
+    if {$tab ne {}} {wm title . "[label $tab] - IDE"}
 }
 
-proc ::ide::ui::may_discard {} {
-    if {![.editor.text edit modified]} {return 1}
-    set choice [tk_messageBox -type yesnocancel -icon question -message "Save changes before continuing?"]
-    if {$choice eq "cancel"} {return 0}
-    if {$choice eq "yes"} {return [save]}
-    return 1
+proc ::ide::ui::modified {tab} {
+    variable documents
+    if {![dict exists $documents $tab]} {return}
+    .editor tab $tab -text [label $tab]
+    if {$tab eq [active]} {title}
+}
+
+proc ::ide::ui::selected {} {
+    set tab [active]
+    if {$tab ne {}} {
+        focus $tab.text
+        title
+    }
+}
+
+proc ::ide::ui::create {{path {}} {doc {}}} {
+    variable documents
+    variable serial
+    set tab .editor.d[incr serial]
+    if {$doc eq {}} {
+        set doc [dict create text {} original {} eol "\n" bom 0]
+    }
+    ttk::frame $tab
+    text $tab.text -undo 1 -wrap none -font TkFixedFont \
+        -yscrollcommand [list $tab.y set] -xscrollcommand [list $tab.x set]
+    ttk::scrollbar $tab.y -orient vertical -command [list $tab.text yview]
+    ttk::scrollbar $tab.x -orient horizontal -command [list $tab.text xview]
+    grid $tab.text $tab.y -sticky nsew
+    grid $tab.x -sticky ew
+    grid rowconfigure $tab 0 -weight 1
+    grid columnconfigure $tab 0 -weight 1
+    $tab.text insert 1.0 [dict get $doc text]
+    $tab.text edit reset
+    $tab.text edit modified 0
+    dict set documents $tab [dict remove $doc text]
+    dict set documents $tab path $path
+    .editor add $tab -text [label $tab]
+    bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
+    .editor select $tab
+    selected
+    return $tab
 }
 
 proc ::ide::ui::new {} {
-    if {![may_discard]} {return}
-    variable path {}; variable original {}; variable eol "\n"; variable bom 0
-    .editor.text delete 1.0 end
-    .editor.text edit reset
-    .editor.text edit modified 0
-    title
+    return [create]
 }
 
-proc ::ide::ui::open_file {} {
-    if {![may_discard]} {return}
-    set chosen [tk_getOpenFile]
-    if {$chosen eq {}} {return}
-    if {[catch {::ide::document::read $chosen} doc]} {
-        tk_messageBox -icon error -message $doc
-        return
+proc ::ide::ui::find_path {path} {
+    variable documents
+    dict for {tab doc} $documents {
+        set existing [dict get $doc path]
+        if {$existing ne {} && $existing eq $path} {return $tab}
     }
-    variable path $chosen
-    variable original [dict get $doc original]
-    variable eol [dict get $doc eol]
-    variable bom [dict get $doc bom]
-    .editor.text delete 1.0 end
-    .editor.text insert 1.0 [dict get $doc text]
-    .editor.text edit reset
-    .editor.text edit modified 0
-    title
+    return {}
 }
 
-proc ::ide::ui::save {{as 0}} {
-    variable path; variable original; variable eol; variable bom
+proc ::ide::ui::open_file {{chosen {}}} {
+    if {$chosen eq {}} {set chosen [tk_getOpenFile]}
+    if {$chosen eq {}} {return {}}
+    if {[catch {
+        set chosen [file normalize $chosen]
+        set existing [find_path $chosen]
+        if {$existing eq {}} {set doc [::ide::document::read $chosen]}
+    } message]} {
+        tk_messageBox -icon error -message $message
+        return {}
+    }
+    if {$existing ne {}} {
+        .editor select $existing
+        selected
+        return $existing
+    }
+    return [create $chosen $doc]
+}
+
+proc ::ide::ui::save {{as 0} {tab {}}} {
+    variable documents
+    if {$tab eq {}} {set tab [active]}
+    if {![dict exists $documents $tab]} {return 0}
+    set doc [dict get $documents $tab]
+    set path [dict get $doc path]
     set chosen $path
     if {$as || $chosen eq {}} {set chosen [tk_getSaveFile]}
     if {$chosen eq {}} {return 0}
-    set check [expr {$path ne {} && [file normalize $chosen] eq [file normalize $path]}]
-    if {[catch {::ide::document::save $chosen [.editor.text get 1.0 end-1c] $eol $bom $original $check} result]} {
-        tk_messageBox -icon error -message $result
+    if {[catch {
+        set chosen [file normalize $chosen]
+        set existing [find_path $chosen]
+        if {$existing ne {} && $existing ne $tab} {
+            error "This file is already open in another tab"
+        }
+        set check [expr {$path ne {} && $chosen eq $path}]
+        set result [::ide::document::save $chosen [$tab.text get 1.0 end-1c] \
+            [dict get $doc eol] [dict get $doc bom] [dict get $doc original] $check]
+    } message]} {
+        tk_messageBox -icon error -message $message
         return 0
     }
-    set path $chosen
-    set original $result
-    .editor.text edit modified 0
-    title
+    dict set documents $tab path $chosen
+    dict set documents $tab original $result
+    $tab.text edit modified 0
+    modified $tab
+    return 1
+}
+
+proc ::ide::ui::may_discard {tab} {
+    if {![$tab.text edit modified]} {return 1}
+    set choice [tk_messageBox -type yesnocancel -icon question \
+        -message "Save changes to [label $tab] before continuing?"]
+    if {$choice eq "yes"} {return [save 0 $tab]}
+    return [expr {$choice eq "no"}]
+}
+
+proc ::ide::ui::close {{tab {}}} {
+    variable documents
+    if {$tab eq {}} {set tab [active]}
+    if {![dict exists $documents $tab] || ![may_discard $tab]} {return 0}
+    dict unset documents $tab
+    .editor forget $tab
+    destroy $tab
+    if {[llength [.editor tabs]] == 0} {new}
+    selected
     return 1
 }
 
 proc ::ide::ui::quit {} {
-    if {[may_discard]} {destroy .}
+    # Do not destroy any tab until every dirty document has been considered.
+    foreach tab [.editor tabs] {
+        if {![may_discard $tab]} {return 0}
+    }
+    destroy .
+    return 1
 }
 
 proc ::ide::ui::start {} {
@@ -81,24 +170,17 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label Open -command ::ide::ui::open_file
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
     .menubar add command -label "AI Chat" -command ::ide::chat::open
-    ttk::frame .editor
-    text .editor.text -undo 1 -wrap none -font TkFixedFont \
-        -yscrollcommand {.editor.y set} -xscrollcommand {.editor.x set}
-    ttk::scrollbar .editor.y -orient vertical -command {.editor.text yview}
-    ttk::scrollbar .editor.x -orient horizontal -command {.editor.text xview}
-    grid .editor.text .editor.y -sticky nsew
-    grid .editor.x -sticky ew
-    grid rowconfigure .editor 0 -weight 1
-    grid columnconfigure .editor 0 -weight 1
+    ttk::notebook .editor
     pack .editor -fill both -expand 1
-    bind .editor.text <<Modified>> ::ide::ui::title
+    bind .editor <<NotebookTabChanged>> ::ide::ui::selected
+    ttk::notebook::enableTraversal .editor
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
         bind . <$modifier-$key> "$command; break"
     }
-    focus .editor.text
-    title
+    new
 }

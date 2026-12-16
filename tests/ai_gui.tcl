@@ -23,7 +23,7 @@ file mkdir $tmp
 rename ::ide::ai_config::path ::ide::ai_config::original_path
 proc ::ide::ai_config::path {} {return [file join $::tmp settings]}
 try {
-    .editor.text insert end "PRIVATE_EDITOR_SENTINEL"
+    [::ide::ui::widget] insert end "PRIVATE_EDITOR_SENTINEL"
     ::ide::chat::open
     check {!$::ide::chat::active}
     set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/api/chat
