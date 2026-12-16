@@ -38,6 +38,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, desktop CI pending).
 - Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
 - Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).
 - Separate macOS CI from the five-platform development gate without removing tests; require all declared release platforms to pass on the release SHA (#2; new workflows pending).

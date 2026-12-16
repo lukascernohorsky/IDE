@@ -33,7 +33,7 @@ try {
     check {[$a.text edit modified]}
     .editor select $a
     update
-    check {[::ide::ui::widget] eq $a.text}
+    check {[::ide::ui::widget] eq "${a}.text"}
     check {[string match "*Untitled - IDE" [wm title .]]}
     check {[string index [.editor tab $a -text] 0] eq "*"}
     set destination [file join $tmp a.txt]
