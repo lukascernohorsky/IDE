@@ -73,6 +73,42 @@ try {
     check {[::ide::ui::close $a]}
     check {[llength [.editor tabs]] == 1}
     check {![[::ide::ui::widget] edit modified]}
+    # C02: explicit folder selection, lazy directory loading and safe activation.
+    set folder [file join $tmp {tree space}]
+    file mkdir [file join $folder nested]
+    set source [file join $folder {a [literal].txt}]
+    ::ide::document::save $source hello "\n" 0
+    ::ide::document::save [file join $folder nested child.txt] child "\n" 0
+    ::ide::document::save [file join $folder .hidden] hidden "\n" 0
+    check {[::ide::files::set_root $folder]}
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    set entries [$tree children $root]
+    check {[llength $entries] == 3}
+    set dir [lindex $entries 0]
+    check {[$tree item $dir -text] eq "nested"}
+    set dummy [lindex [$tree children $dir] 0]
+    check {![dict exists $::ide::files::paths $dummy]}
+    ::ide::files::activate $dir
+    set child [lindex [$tree children $dir] 0]
+    check {[$tree item $child -text] eq "child.txt"}
+    set tab [::ide::files::activate $child]
+    check {[$tab.text get 1.0 end-1c] eq "child"}
+    set n [llength [.editor tabs]]
+    check {[::ide::files::activate $child] eq $tab}
+    check {[llength [.editor tabs]] == $n}
+    set found {}
+    foreach item $entries {
+        if {[$tree item $item -text] eq {a [literal].txt}} {set found $item}
+    }
+    check {$found ne {}}
+    set tab [::ide::files::activate $found]
+    check {[$tab.text get 1.0 end-1c] eq "hello"}
+    file delete -- $source
+    ::ide::files::refresh
+    set root [lindex [$tree children {}] 0]
+    check {[llength [$tree children $root]] == 2}
+    check {[$tab.text get 1.0 end-1c] eq "hello"}
 } finally {
     rename tk_messageBox {}
     rename original_messageBox tk_messageBox

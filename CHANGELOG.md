@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- C01 multi-document notebook editor, independent undo and save state, duplicate-path protection and close/quit safeguards; expanded GUI regression coverage (#4; CI pending).
+- C02 read-only lazy folder tree, explicit root selection, refresh and document-tab activation; GUI regression coverage (#4; CI pending).
+- C01 multi-document notebook editor, independent undo and save state, duplicate-path protection and close/quit safeguards; expanded GUI regression coverage (#4; six desktop CI jobs verified).
 - B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; six desktop CI jobs verified).
 - Configurable estimated token context and reply reserve, bounded whole-turn history selection, visible estimates and settings v3 migration (#5 B19; five main desktop jobs verified, macOS retry pending).
 - Explicit Ollama/llama-server selection in Tcl bridge, native worker and Tk chat; versioned settings migration and provider-isolated history (#5 B18; all six desktop CI jobs verified).
@@ -38,7 +39,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
-- Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, desktop CI pending).
+- Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).
 - Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
 - Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).
 - Separate macOS CI from the five-platform development gate without removing tests; require all declared release platforms to pass on the release SHA (#2; new workflows pending).

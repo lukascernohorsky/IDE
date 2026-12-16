@@ -168,6 +168,7 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
     .menubar.file add command -label Open -command ::ide::ui::open_file
+    .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
@@ -175,7 +176,9 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label Exit -command ::ide::ui::quit
     .menubar add command -label "AI Chat" -command ::ide::chat::open
     ttk::notebook .editor
-    pack .editor -fill both -expand 1
+    ::ide::files::start
+    pack .files -side left -fill y
+    pack .editor -side left -fill both -expand 1
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     ttk::notebook::enableTraversal .editor
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]

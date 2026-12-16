@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+namespace eval ::ide::files {
+    variable paths {}
+    variable kinds {}
+    variable root {}
+}
+
+proc ::ide::files::start {} {
+    ttk::frame .files
+    ttk::button .files.choose -text "Open Folder" -command ::ide::files::choose
+    ttk::button .files.refresh -text Refresh -command ::ide::files::refresh
+    ttk::treeview .files.tree -show tree -selectmode browse \
+        -yscrollcommand {.files.scroll set}
+    ttk::scrollbar .files.scroll -orient vertical -command {.files.tree yview}
+    grid .files.choose .files.refresh -sticky ew
+    grid .files.tree .files.scroll -sticky nsew
+    grid rowconfigure .files 1 -weight 1
+    grid columnconfigure .files 0 -weight 1
+    bind .files.tree <<TreeviewOpen>> ::ide::files::expand
+    bind .files.tree <Double-1> {::ide::files::activate [%W identify row %y]}
+    bind .files.tree <Return> {::ide::files::activate [%W focus]; break}
+}
+
+proc ::ide::files::choose {} {
+    set path [tk_chooseDirectory -mustexist 1]
+    if {$path ne {}} {set_root $path}
+}
+
+proc ::ide::files::set_root {path} {
+    variable root
+    if {[catch {
+        set path [file normalize $path]
+        if {![file isdirectory $path]} {error "Not a directory"}
+    } message]} {
+        tk_messageBox -icon error -message $message
+        return 0
+    }
+    set root $path
+    refresh
+    return 1
+}
+
+proc ::ide::files::refresh {} {
+    variable root
+    variable paths {}
+    variable kinds {}
+    set tree .files.tree
+    foreach item [$tree children {}] {$tree delete $item}
+    if {$root eq {}} {return}
+    set item [$tree insert {} end -text $root -open 1]
+    dict set paths $item $root
+    dict set kinds $item directory
+    populate $item
+}
+
+proc ::ide::files::populate {item} {
+    variable paths
+    variable kinds
+    set tree .files.tree
+    if {![dict exists $paths $item] || [dict get $kinds $item] ne "directory"} {return}
+    set path [dict get $paths $item]
+    # A dummy child marks an unloaded directory; never recursively enumerate.
+    set children [$tree children $item]
+    if {[llength $children] && [dict exists $paths [lindex $children 0]]} {return}
+    foreach child $children {$tree delete $child}
+    if {[catch {
+        if {[file type $path] ne "directory"} {error "Directory no longer available"}
+        set names [glob -nocomplain -tails -directory $path -- * .*]
+    } message]} {
+        $tree insert $item end -text "Directory unavailable"
+        return
+    }
+    set dirs {}
+    set files {}
+    foreach name [lsort -dictionary -unique $names] {
+        if {$name in {. ..}} {continue}
+        set full [file join $path $name]
+        if {[catch {file type $full} kind]} {continue}
+        if {$kind eq "directory"} {
+            lappend dirs [list $name $full $kind]
+        } elseif {$kind eq "file"} {
+            lappend files [list $name $full $kind]
+        }
+    }
+    foreach entry [concat $dirs $files] {
+        lassign $entry name full kind
+        set child [$tree insert $item end -text $name]
+        dict set paths $child $full
+        dict set kinds $child $kind
+        if {$kind eq "directory"} {$tree insert $child end -text "Loading..."}
+    }
+}
+
+proc ::ide::files::expand {} {
+    set item [.files.tree focus]
+    if {$item ne {}} {populate $item}
+}
+
+proc ::ide::files::activate {item} {
+    variable paths
+    variable kinds
+    if {![dict exists $paths $item]} {return}
+    set path [dict get $paths $item]
+    if {[dict get $kinds $item] eq "directory"} {
+        populate $item
+        .files.tree item $item -open 1
+    } elseif {![catch {file type $path} kind] && $kind eq "file"} {
+        return [::ide::ui::open_file $path]
+    }
+}
