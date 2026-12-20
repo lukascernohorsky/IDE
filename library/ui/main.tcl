@@ -160,6 +160,10 @@ proc ::ide::ui::close {{tab {}}} {
 }
 
 proc ::ide::ui::quit {} {
+    if {[::ide::process::running]} {
+        tk_messageBox -message "A process is still attached; wait for its output to end."
+        return 0
+    }
     # Do not destroy any tab until every dirty document has been considered.
     foreach tab [.editor tabs] {
         if {![may_discard $tab]} {return 0}

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set fixture [file normalize [file join [file dirname [info script]] process_fixture.tcl]]
+set exe [file normalize [info nameofexecutable]]
+set cwd [file dirname $fixture]
+set command [list $exe $fixture]
+if {[string match -nocase ide* [file tail $exe]]} {set command [list $exe --headless --script $fixture]}
+proc event {kind data} {
+    if {$kind eq "output"} {append ::output $data}
+    if {$kind eq "ended"} {set ::ended $data}
+}
+test process-1 {reject pipeline and redirection} -body {
+    list [catch {::ide::process::validate [concat $command [list | x]]}] [catch {::ide::process::validate [concat $command [list >file]]}]
+} -result {1 1}
+test process-2 {explicit background command and working directory} -body {
+    set output {}
+    unset -nocomplain ended
+    set old [pwd]
+    set id [::ide::process::start $command $cwd event]
+    set timeout [after 5000 {set ::ended TIMEOUT}]
+    vwait ::ended
+    after cancel $timeout
+    list [expr {$old eq [pwd]}] [string match "fixture:*" $output] [string match "*unverified" $ended] [::ide::process::running]
+} -result {1 1 1 0}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}

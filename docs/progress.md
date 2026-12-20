@@ -192,3 +192,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C06
 
 2026-12-20: Draft for #4. Add opt-in recovery snapshots and detached restoration Autosaves a user-selected separate file; no automatic recovery at startup, source paths not reused. File contents may be sensitive, no encryption; optimistic check not race-free. Local validation: Tcl 8.6 recovery tests 4/4; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C07
+
+2026-12-20: Draft for #4. Add explicit asynchronous argv-only process channel No implicit shell, agent access, or redirection from user arguments; output is bounded per read. Portable cancellation, reliable child exit status, process groups and sandboxing are still outstanding; EOF does not prove child exit. Local validation: Tcl 8.6 real child fixture 2/2; BSD/Windows/macOS unverified. Cross-platform CI intentionally pending user approval; no release claim.

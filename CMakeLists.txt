@@ -177,3 +177,8 @@ endif()
 if(BUILD_TESTING)
   add_test(NAME recovery COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/recovery.test")
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME process COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/process.test")
+  set_tests_properties(process PROPERTIES TIMEOUT 15)
+endif()

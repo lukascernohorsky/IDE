@@ -6,6 +6,7 @@ source [file join $::ide::library core project.tcl]
 source [file join $::ide::library core syntax.tcl]
 source [file join $::ide::library core search.tcl]
 source [file join $::ide::library core recovery.tcl]
+source [file join $::ide::library core process.tcl]
 if {!$::ide::headless} {
     source [file join $::ide::library ui main.tcl]
     source [file join $::ide::library ui files.tcl]
