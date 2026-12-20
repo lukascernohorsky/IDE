@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+file mkdir [file join $tmp sub]
+try {
+    ::ide::document::save [file join $tmp sub a.txt] {a [x] [x]} "\n" 0
+    ::ide::document::save [file join $tmp b.txt] unrelated "\n" 0
+    test search-1 {literal metacharacters and recursion} -body {
+        set hits [dict get [::ide::search::scan $tmp {[x]}] hits]
+        list [llength $hits] [file tail [dict get [lindex $hits 0] path]] [dict get [lindex $hits 0] count]
+    } -result {1 a.txt 2}
+    test search-2 {literal replace without evaluating data} -body {
+        ::ide::search::replace_text {a [x] [x]} {[x]} {$foo}
+    } -result {a $foo $foo}
+    test search-3 {empty needle is rejected} -body {
+        catch {::ide::search::scan $tmp {}}
+    } -result 1
+} finally {file delete -force -- $tmp}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}

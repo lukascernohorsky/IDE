@@ -184,3 +184,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C04
 
 2026-12-20: Draft for #4. Add bounded lexical syntax highlighting C-family, Tcl/Python/shell and Erlang approximations, not full parsers; large documents are not colored; no LSP. Local validation: Tcl 8.6 lexical tests; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C05
+
+2026-12-20: Draft for #4. Add literal project search and reviewed editor replacement Searches saved files only; bounded file size, depth and result count, but synchronous glob/slow mounts may stall. Replaces one explicitly selected document in its unsaved editor, never mass-writes files. No race-free filesystem confinement. Local validation: Tcl 8.6 search tests 3/3; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.

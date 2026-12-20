@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- C05: Add literal project search and reviewed editor replacement (#4; draft, CI pending approval).
 - C04: Add bounded lexical syntax highlighting (#4; draft, CI pending approval).
 - C03: Add explicit project metadata and workspace selection (#4; draft, CI pending approval).
 - C02 read-only lazy folder tree, explicit root selection, refresh and document-tab activation; GUI regression coverage (#4; six desktop CI jobs verified).

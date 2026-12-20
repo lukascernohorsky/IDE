@@ -6,6 +6,10 @@ namespace eval ::ide::document {}
 proc ::ide::document::read {path} {
     set ch [open $path rb]
     try { set bytes [::read $ch] } finally { close $ch }
+    return [decode $bytes]
+}
+
+proc ::ide::document::decode {bytes} {
     set bom [expr {[string range $bytes 0 2] eq [binary format H* efbbbf]}]
     set payload [expr {$bom ? [string range $bytes 3 end] : $bytes}]
     set text [encoding convertfrom utf-8 $payload]
