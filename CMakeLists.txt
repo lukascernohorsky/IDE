@@ -161,3 +161,7 @@ endif()
 if(BUILD_TESTING)
   add_test(NAME ai_context COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_context.test")
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME project COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/project.test")
+endif()

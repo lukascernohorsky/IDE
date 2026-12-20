@@ -3,7 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- C02 read-only lazy folder tree, explicit root selection, refresh and document-tab activation; GUI regression coverage (#4; CI pending).
+- C03: Add explicit project metadata and workspace selection (#4; draft, CI pending approval).
+- C02 read-only lazy folder tree, explicit root selection, refresh and document-tab activation; GUI regression coverage (#4; six desktop CI jobs verified).
 - C01 multi-document notebook editor, independent undo and save state, duplicate-path protection and close/quit safeguards; expanded GUI regression coverage (#4; six desktop CI jobs verified).
 - B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; six desktop CI jobs verified).
 - Configurable estimated token context and reply reserve, bounded whole-turn history selection, visible estimates and settings v3 migration (#5 B19; five main desktop jobs verified, macOS retry pending).

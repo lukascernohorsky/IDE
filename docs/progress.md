@@ -174,3 +174,9 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C02: file tree
 
 2026-12-16: C01 verified at `45f983e12b6730755d9a69f5def6d366db3c63c4` by [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/49727769580) and [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/49727769684), all six desktop jobs successful. Add explicit folder chooser, read-only Tk tree, lazy one-level directory expansion, directories first, hidden files, refresh and file activation through existing document tabs. Skip symlinks and special files; no automatic scan at startup, no AI access, no project persistence. GUI regression extends existing smoke test with temporary nested directory, hidden file, literal metacharacters, lazy expansion, duplicate opening and refresh preserving open buffers. Directory enumeration is synchronous and unbounded per directory; large directories or slow mounts may stall UI. No filesystem sandbox or race-free path confinement is claimed. Local tests not executed in this run; new CI pending. Next C03 after green CI. Issue #4 remains open.
+
+2026-12-16: C02 at `d3fd879151198c65d77fa6eafe56a1146a0a2cf4` passed [main CI #41](https://github.com/lukascernohorsky/IDE/actions/runs/49740382390) (Debian, FreeBSD, NetBSD, OpenBSD, Windows) and [macOS CI #22](https://github.com/lukascernohorsky/IDE/actions/runs/49740382410). C02 is verified; earlier limitations remain.
+
+## C03
+
+2026-12-20: Draft for #4. Add explicit project metadata and workspace selection No implicit file execution or scan; single active root; project switch preserves all open tabs. Local validation: Tcl 8.6 headless project tests 4/4; native GUI not tested. Cross-platform CI intentionally pending user approval; no release claim.

@@ -2,9 +2,11 @@
 source [file join $::ide::library core document.tcl]
 source [file join $::ide::library core ai_config.tcl]
 source [file join $::ide::library core ai_context.tcl]
+source [file join $::ide::library core project.tcl]
 if {!$::ide::headless} {
     source [file join $::ide::library ui main.tcl]
     source [file join $::ide::library ui files.tcl]
     source [file join $::ide::library ui chat.tcl]
+    source [file join $::ide::library ui project.tcl]
     ::ide::ui::start
 }

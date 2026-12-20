@@ -23,7 +23,10 @@ proc ::ide::files::start {} {
 
 proc ::ide::files::choose {} {
     set path [tk_chooseDirectory -mustexist 1]
-    if {$path ne {}} {set_root $path}
+    if {$path ne {} && [set_root $path]} {
+        ::ide::project::clear
+        ::ide::ui::title
+    }
 }
 
 proc ::ide::files::set_root {path} {

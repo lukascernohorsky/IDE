@@ -23,7 +23,11 @@ proc ::ide::ui::label {tab} {
 
 proc ::ide::ui::title {} {
     set tab [active]
-    if {$tab ne {}} {wm title . "[label $tab] - IDE"}
+    if {$tab ne {}} {
+        set suffix {}
+        if {$::ide::project::current ne {}} {set suffix " — [dict get $::ide::project::current name]"}
+        wm title . "[label $tab] - IDE$suffix"
+    }
 }
 
 proc ::ide::ui::modified {tab} {
@@ -174,6 +178,11 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
+    menu .menubar.project -tearoff 0
+    .menubar add cascade -label Project -menu .menubar.project
+    .menubar.project add command -label "New Project" -command ::ide::project_ui::new
+    .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
+    .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar add command -label "AI Chat" -command ::ide::chat::open
     ttk::notebook .editor
     ::ide::files::start

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+file mkdir $tmp
+try {
+    set p [file join $tmp project.ideproject]
+    test project-1 {create and select data} -body {
+        ::ide::project::create $p {Test [literal]}
+        set state [::ide::project::select $p]
+        list [dict get $state name] [expr {[dict get $state root] eq [file normalize $tmp]}]
+    } -result {{Test [literal]} 1}
+    test project-2 {reject overwrite and preserve original} -body {
+        list [catch {::ide::project::create $p Other}] [dict get [::ide::project::load $p] name]
+    } -result {1 {Test [literal]}}
+    test project-3 {strict schema} -body {
+        list [catch {::ide::project::validate {version 1 version 1}}] [catch {::ide::project::validate {version 2 name X}}] [catch {::ide::project::validate {version 1 script X}}]
+    } -result {1 1 1}
+    test project-4 {data is not evaluated} -body {
+        unset -nocomplain ::injected
+        set data [::ide::project::validate {version 1 name {[set ::injected 1]}}]
+        list [dict get $data name] [info exists ::injected]
+    } -result {{[set ::injected 1]} 0}
+} finally {file delete -force -- $tmp}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}
