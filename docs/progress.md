@@ -204,3 +204,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C09
 
 2026-12-20: Draft for #4. Add explicit line-oriented interactive subprocess console This is a preliminary console, not a full terminal: no PTY/ConPTY, cursor control, resize, signal forwarding, password hiding or ANSI interpretation. Do not mark the terminal acceptance gate complete. Local validation: Tcl 8.6 interactive child test 1/1 after correcting literal pattern assertion; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C10
+
+2026-12-20: Draft for #4. Add integrated workspace and GUI regression coverage All new tests registered with existing CTest/GUI workflows. C07 native process lifecycle and C09 full terminal remain open; no acceptance closure or release claim. Local validation: Tcl 8.6: 22/22 headless tests across eight scripts; UI sources load; no native compiler build or GUI display available. Cross-platform CI intentionally pending user approval; no release claim.

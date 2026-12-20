@@ -109,6 +109,39 @@ try {
     set root [lindex [$tree children {}] 0]
     check {[llength [$tree children $root]] == 2}
     check {[$tab.text get 1.0 end-1c] eq "hello"}
+    # C03-C06: project selection, syntax tags, search and recovery integration.
+    set project [file join $folder project.ideproject]
+    ::ide::project::create $project Demo
+    check {[::ide::project_ui::open $project]}
+    check {[dict get $::ide::project::current name] eq "Demo"}
+    check {[winfo exists $tab.text]}
+    set cfile [file join $folder demo.c]
+    ::ide::document::save $cfile {int count = 1;} "\n" 0
+    set ctab [::ide::ui::open_file $cfile]
+    ::ide::syntax_ui::refresh $ctab
+    check {[llength [$ctab.text tag ranges ide-keyword]] == 2}
+    ::ide::search_ui::open
+    set ::ide::search_ui::needle count
+    ::ide::search_ui::run
+    check {[.search.results size] == 1}
+    .search.results selection set 0
+    set ::ide::search_ui::replacement total
+    set answer yes
+    ::ide::search_ui::replace
+    check {[$ctab.text edit modified]}
+    check {[$ctab.text get 1.0 end-1c] eq "int total = 1;"}
+    check {[dict get [::ide::document::read $cfile] text] eq "int count = 1;"}
+    set data [::ide::recovery_ui::snapshot]
+    set recfile [file join $tmp copy.iderecovery]
+    ::ide::recovery::create $recfile $data
+    check {[::ide::recovery::load $recfile] eq $data}
+    ::ide::tasks_ui::open
+    check {[winfo exists .tasks.output]}
+    ::ide::terminal::open
+    check {[winfo exists .terminal.output]}
+    ::ide::project_ui::close
+    check {$::ide::project::current eq {}}
+    check {[winfo exists $ctab.text]}
 } finally {
     rename tk_messageBox {}
     rename original_messageBox tk_messageBox

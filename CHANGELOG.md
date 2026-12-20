@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- C10: Add integrated workspace and GUI regression coverage (#4; draft, CI pending approval).
 - C09: Add explicit line-oriented interactive subprocess console (#4; draft, CI pending approval).
 - C08: Add explicit project build and run task dialog (#4; draft, CI pending approval).
 - C07: Add explicit asynchronous argv-only process channel (#4; draft, CI pending approval).

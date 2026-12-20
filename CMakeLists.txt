@@ -191,3 +191,7 @@ if(BUILD_TESTING)
   add_test(NAME terminal COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/terminal.test")
   set_tests_properties(terminal PROPERTIES TIMEOUT 15)
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME workspace COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace.test")
+endif()

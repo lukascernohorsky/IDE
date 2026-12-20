@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+file mkdir $tmp
+set project [file join $tmp project.ideproject]
+set sourcefile [file join $tmp sample.c]
+set recovery [file join $tmp recovery.data]
+try {
+    test workspace-1 {project, search, syntax, recover and safe disk save} -body {
+        ::ide::project::create $project Demo
+        set state [::ide::project::select $project]
+        set old [::ide::document::save $sourcefile "int count = 1;\n" "\r\n" 1]
+        set doc [::ide::document::read $sourcefile]
+        set hits [dict get [::ide::search::scan [dict get $state root] count] hits]
+        set text [::ide::search::replace_text [dict get $doc text] count total]
+        set spans [::ide::syntax::spans $text [::ide::syntax::language $sourcefile]]
+        set snapshot [list version 1 documents [list [list $sourcefile $text [dict get $doc eol] [dict get $doc bom]]]]
+        ::ide::recovery::create $recovery $snapshot
+        set restored [::ide::recovery::load $recovery]
+        # Recovery is independent from source; simulate another writer.
+        ::ide::document::save $sourcefile "external\n" "\r\n" 1
+        set refused [catch {::ide::document::save $sourcefile $text "\r\n" 1 $old 1}]
+        list [dict get $state name] [llength $hits] [lindex [lindex $spans 0] 0] [expr {$restored eq $snapshot}] $refused [dict get [::ide::document::read $sourcefile] text]
+    } -result [list Demo 1 keyword 1 1 "external\n"]
+    test workspace-2 {project data and tasks cannot execute on load} -body {
+        set path [file join $tmp .idetasks]
+        set task [list version 1 build [list /tool {[set ::ran 1]}] run {}]
+        ::ide::tasks::save $path $task
+        set loaded [::ide::tasks::load $path]
+        ::ide::project::clear
+        list [dict get $loaded data build] [info exists ::ran] $::ide::project::current
+    } -result {{/tool {[set ::ran 1]}} 0 {}}
+} finally {file delete -force -- $tmp}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}
