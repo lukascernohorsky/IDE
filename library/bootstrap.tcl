@@ -17,5 +17,6 @@ if {!$::ide::headless} {
     source [file join $::ide::library ui search.tcl]
     source [file join $::ide::library ui recovery.tcl]
     source [file join $::ide::library ui tasks.tcl]
+    source [file join $::ide::library ui terminal.tcl]
     ::ide::ui::start
 }

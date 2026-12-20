@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set fixture [file normalize [file join [file dirname [info script]] terminal_fixture.tcl]]
+set exe [file normalize [info nameofexecutable]]
+set command [list $exe $fixture]
+if {[string match -nocase ide* [file tail $exe]]} {set command [list $exe --headless --script $fixture]}
+proc terminal_event {kind data} {
+    if {$kind eq "output"} {append ::output $data}
+    if {$kind eq "ended"} {set ::ended $data}
+}
+test terminal-1 {interactive pipe receives literal lines} -body {
+    set output {}
+    unset -nocomplain ended
+    set id [::ide::process::start $command [file dirname $fixture] terminal_event 1]
+    ::ide::process::send $id {hello [literal]}
+    ::ide::process::eof_input $id
+    set timeout [after 5000 {set ::ended TIMEOUT}]
+    vwait ::ended
+    after cancel $timeout
+    list [expr {[string first {reply:hello [literal]} $output] >= 0}] [string match "*unverified" $ended] [::ide::process::running]
+} -result {1 1 0}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}

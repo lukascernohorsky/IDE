@@ -200,3 +200,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C08
 
 2026-12-20: Draft for #4. Add explicit project build and run task dialog Task metadata is never executed on load, requires confirmation, and runs with normal user permissions. Output bounded; process exit status remains unverified. No automatic task discovery. Local validation: Tcl 8.6 task tests 3/3; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C09
+
+2026-12-20: Draft for #4. Add explicit line-oriented interactive subprocess console This is a preliminary console, not a full terminal: no PTY/ConPTY, cursor control, resize, signal forwarding, password hiding or ANSI interpretation. Do not mark the terminal acceptance gate complete. Local validation: Tcl 8.6 interactive child test 1/1 after correcting literal pattern assertion; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.
