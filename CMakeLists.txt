@@ -182,3 +182,7 @@ if(BUILD_TESTING)
   add_test(NAME process COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/process.test")
   set_tests_properties(process PROPERTIES TIMEOUT 15)
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME tasks COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/tasks.test")
+endif()

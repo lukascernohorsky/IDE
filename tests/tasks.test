@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+try {
+    set data [list version 1 build [list /tool {[literal]}] run {}]
+    test tasks-1 {data roundtrip without execution} -body {
+        set bytes [::ide::tasks::save $tmp $data]
+        set loaded [::ide::tasks::load $tmp]
+        list [dict get $loaded data build] [expr {[dict get $loaded original] eq $bytes}]
+    } -result {{/tool {[literal]}} 1}
+    test tasks-2 {explicit overwrite with original check} -body {
+        set next [list version 1 build {} run {/tool arg}]
+        ::ide::tasks::save $tmp $next $bytes 1
+        list [dict get [::ide::tasks::load $tmp] data run] [catch {::ide::tasks::save $tmp $data $bytes 1}]
+    } -result {{/tool arg} 1}
+    test tasks-3 {strict data validation} -body {
+        catch {::ide::tasks::validate {version 1 build {} exec bad}}
+    } -result 1
+} finally {file delete -force -- $tmp}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}

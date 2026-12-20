@@ -196,3 +196,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C07
 
 2026-12-20: Draft for #4. Add explicit asynchronous argv-only process channel No implicit shell, agent access, or redirection from user arguments; output is bounded per read. Portable cancellation, reliable child exit status, process groups and sandboxing are still outstanding; EOF does not prove child exit. Local validation: Tcl 8.6 real child fixture 2/2; BSD/Windows/macOS unverified. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C08
+
+2026-12-20: Draft for #4. Add explicit project build and run task dialog Task metadata is never executed on load, requires confirmation, and runs with normal user permissions. Output bounded; process exit status remains unverified. No automatic task discovery. Local validation: Tcl 8.6 task tests 3/3; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.

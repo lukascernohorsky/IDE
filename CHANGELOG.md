@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- C08: Add explicit project build and run task dialog (#4; draft, CI pending approval).
 - C07: Add explicit asynchronous argv-only process channel (#4; draft, CI pending approval).
 - C06: Add opt-in recovery snapshots and detached restoration (#4; draft, CI pending approval).
 - C05: Add literal project search and reviewed editor replacement (#4; draft, CI pending approval).
