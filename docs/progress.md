@@ -180,3 +180,7 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C03
 
 2026-12-20: Draft for #4. Add explicit project metadata and workspace selection No implicit file execution or scan; single active root; project switch preserves all open tabs. Local validation: Tcl 8.6 headless project tests 4/4; native GUI not tested. Cross-platform CI intentionally pending user approval; no release claim.
+
+## C04
+
+2026-12-20: Draft for #4. Add bounded lexical syntax highlighting C-family, Tcl/Python/shell and Erlang approximations, not full parsers; large documents are not colored; no LSP. Local validation: Tcl 8.6 lexical tests; GUI unverified. Cross-platform CI intentionally pending user approval; no release claim.

@@ -68,6 +68,10 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     dict set documents $tab path $path
     .editor add $tab -text [label $tab]
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
+    foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
+        bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
+    }
+    ::ide::syntax_ui::schedule $tab
     .editor select $tab
     selected
     return $tab
@@ -131,6 +135,7 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     dict set documents $tab original $result
     $tab.text edit modified 0
     modified $tab
+    ::ide::syntax_ui::schedule $tab
     return 1
 }
 

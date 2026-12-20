@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+proc tokens {text lang} {
+    set result {}
+    foreach span [::ide::syntax::spans $text $lang] {
+        lassign $span kind a b
+        lappend result [list $kind [string range $text $a [expr {$b-1}]]]
+    }
+    return $result
+}
+test syntax-1 {strings and comments shield keywords} -body {
+    tokens {int a = 12; "return"; // while} c
+} -result {{keyword int} {number 12} {string {"return"}} {comment {// while}}}
+test syntax-2 {hash comments and UTF-8 positions} -body {
+    tokens "set č 2 # return" hash
+} -result {{keyword set} {number 2} {comment {# return}}}
+test syntax-3 {unknown and large input} -body {
+    list [::ide::syntax::language image.png] [::ide::syntax::spans [string repeat x 262145] c]
+} -result {plain {}}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}
