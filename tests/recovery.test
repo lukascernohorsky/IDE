@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set ch [file tempfile tmp]
+close $ch
+file delete $tmp
+try {
+    set data [list version 1 documents [list [list /original {[set ::injected 1]} "\r\n" 1]]]
+    test recovery-1 {snapshot keeps data, no evaluation} -body {
+        set bytes [::ide::recovery::create $tmp $data]
+        list [expr {[::ide::recovery::load $tmp] eq $data}] [info exists ::injected]
+    } -result {1 0}
+    test recovery-2 {exclusive creation} -body {
+        catch {::ide::recovery::create $tmp $data}
+    } -result 1
+    test recovery-3 {updated snapshot with optimistic check} -body {
+        set next [list version 1 documents {}]
+        ::ide::recovery::update $tmp $next $bytes
+        list [expr {[::ide::recovery::load $tmp] eq $next}] [catch {::ide::recovery::update $tmp $data $bytes}]
+    } -result {1 1}
+    test recovery-4 {reject invalid schema} -body {
+        catch {::ide::recovery::validate {version 1 documents {{x y z 2}}}}
+    } -result 1
+} finally {file delete -force -- $tmp}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed tests failed"}

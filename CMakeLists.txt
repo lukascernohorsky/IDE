@@ -173,3 +173,7 @@ endif()
 if(BUILD_TESTING)
   add_test(NAME search COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/search.test")
 endif()
+
+if(BUILD_TESTING)
+  add_test(NAME recovery COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/recovery.test")
+endif()

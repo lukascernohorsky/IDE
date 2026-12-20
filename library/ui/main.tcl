@@ -164,6 +164,7 @@ proc ::ide::ui::quit {} {
     foreach tab [.editor tabs] {
         if {![may_discard $tab]} {return 0}
     }
+    ::ide::recovery_ui::stop
     destroy .
     return 1
 }
@@ -181,6 +182,9 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
+    .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
+    .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
+    .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
     menu .menubar.project -tearoff 0
