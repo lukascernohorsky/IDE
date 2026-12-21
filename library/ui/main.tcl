@@ -161,7 +161,7 @@ proc ::ide::ui::close {{tab {}}} {
 
 proc ::ide::ui::quit {} {
     if {[::ide::process::running]} {
-        tk_messageBox -message "A process is still attached; wait for its output to end."
+        tk_messageBox -message "Stop active tasks and terminal sessions before quitting."
         return 0
     }
     # Do not destroy any tab until every dirty document has been considered.
@@ -198,7 +198,7 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
     .menubar.project add command -label "Build and Run" -command ::ide::tasks_ui::open
-    .menubar.project add command -label "Interactive Console" -command ::ide::terminal::open
+    .menubar.project add command -label "Terminal" -command ::ide::terminal::open
     .menubar add command -label "AI Chat" -command ::ide::chat::open
     ttk::notebook .editor
     ::ide::files::start

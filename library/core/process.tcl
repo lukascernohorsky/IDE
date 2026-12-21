@@ -25,66 +25,96 @@ proc ::ide::process::running {} {
     variable jobs
     return [dict size $jobs]
 }
-proc ::ide::process::start {argv cwd callback {interactive 0}} {
+proc ::ide::process::start {argv cwd callback {mode 0}} {
     variable jobs
     variable serial
     validate $argv
-    if {[dict size $jobs] >= 4} {error "At most four processes may run at once"}
     set cwd [file normalize $cwd]
     if {![file isdirectory $cwd]} {error "Invalid working directory"}
-    set old [pwd]
-    # No event-loop entry while cwd is changed; restore immediately after spawn.
-    try {
-        cd $cwd
-        set mode [expr {$interactive ? "r+" : "r"}]
-        set pipeline [list | {*}$argv]
-        if {!$interactive} {lappend pipeline << {}}
-        lappend pipeline 2>@1
-        set ch [open $pipeline $mode]
-    } finally {cd $old}
-    fconfigure $ch -blocking 0 -encoding utf-8 -translation lf -buffering none
+    set bytes [lmap arg [linsert $argv 0 $cwd] {encoding convertto utf-8 $arg}]
+    set slot [::ide::native_process start $mode {*}$bytes]
     set id [incr serial]
-    dict set jobs $id [dict create channel $ch callback $callback interactive $interactive]
-    fileevent $ch readable [list ::ide::process::readable $id]
+    dict set jobs $id [dict create slot $slot callback $callback mode $mode pending {} tail {} eof 0 drain 0 quiet 0]
+    after 1 [list ::ide::process::poll $id]
     return $id
 }
-proc ::ide::process::notify {callback type value} {
-    # Only trusted internal callbacks are passed to this API.
-    if {[catch {{*}$callback $type $value} message]} {puts stderr "Process callback failed"}
-}
-proc ::ide::process::finish {id reason} {
+proc ::ide::process::stop {id {force 0}} {
     variable jobs
-    if {![dict exists $jobs $id]} {return}
-    set job [dict get $jobs $id]
-    set ch [dict get $job channel]
-    dict unset jobs $id
-    fileevent $ch readable {}
-    # A nonblocking close avoids waiting for a child that closed its output
-    # early. Its exit status may not be available: never report success.
-    if {[catch {close $ch} message]} {set reason "Channel close failed: $message"}
-    notify [dict get $job callback] ended $reason
+    if {![dict exists $jobs $id]} return
+    ::ide::native_process stop [dict get $jobs $id slot] $force
+    if {!$force} {after 1000 [list ::ide::process::stop $id 1]}
 }
-proc ::ide::process::readable {id} {
+proc ::ide::process::resize {id cols rows} {
     variable jobs
-    if {![dict exists $jobs $id]} {return}
+    ::ide::native_process resize [dict get $jobs $id slot] $cols $rows
+}
+proc ::ide::process::raw {id text} {
+    variable jobs
     set job [dict get $jobs $id]
-    set ch [dict get $job channel]
-    if {[catch {read $ch 4096} data]} {finish $id "Read failed"; return}
-    if {$data ne {}} {notify [dict get $job callback] output $data}
-    if {[dict exists $jobs $id] && [eof $ch]} {finish $id "Output ended; exit status unverified"}
+    if {![dict get $job mode] || [dict get $job eof]} {error "Input closed"}
+    set bytes [encoding convertto utf-8 $text]
+    if {[string length $bytes]+[string length [dict get $job pending]] > 65536} {error "Input queue full"}
+    dict append job pending $bytes
+    dict set jobs $id $job
 }
 proc ::ide::process::send {id line} {
-    variable jobs
-    if {![dict exists $jobs $id] || ![dict get $jobs $id interactive]} {error "No interactive process"}
-    if {[string length $line] > 4096 || [regexp {[\x00\r\n]} $line]} {error "Invalid input line"}
-    set ch [dict get $jobs $id channel]
-    if {[chan pending output $ch] > 16384} {error "Process input buffer is full"}
-    puts $ch $line
+    if {[string length $line]>4096 || [regexp {[\x00\r\n]} $line]} {error "Invalid line"}
+    raw $id "$line\n"
 }
 proc ::ide::process::eof_input {id} {
     variable jobs
-    if {![dict exists $jobs $id] || ![dict get $jobs $id interactive]} {error "No interactive process"}
-    set ch [dict get $jobs $id channel]
-    chan close $ch write
-    dict set jobs $id interactive 0
+    if {[dict get $jobs $id mode]==2} {raw $id "\x04"; return}
+    dict set jobs $id eof 1
+}
+proc ::ide::process::decode {bytes final} {
+    set n [string length $bytes]
+    if {!$final} {
+        for {set k 1} {$k<=min(3,$n)} {incr k} {
+            scan [string index $bytes [expr {$n-$k}]] %c c
+            if {$c>=128 && $c<192} continue
+            if {$c>=194 && $c<=244 && $k<($c<224?2:($c<240?3:4))} {incr n -$k}
+            break
+        }
+    }
+    return [list [encoding convertfrom utf-8 [string range $bytes 0 [expr {$n-1}]]] [string range $bytes $n end]]
+}
+proc ::ide::process::poll {id} {
+    variable jobs
+    if {![dict exists $jobs $id]} return
+    set job [dict get $jobs $id]
+    set slot [dict get $job slot]
+    set cb [dict get $job callback]
+    set done 0
+    set text {}
+    if {[catch {
+        lassign [::ide::native_process poll $slot] bytes kind code
+        if {$kind} {
+            # Allow the pseudoconsole host to flush its final screen update.
+            if {$bytes eq {}} {dict incr job quiet} else {dict set job quiet 0}
+            set done [expr {[dict get $job quiet]>=5 || [dict incr job drain]>=64}]
+        } else {
+            set queue [dict get $job pending]
+            if {$queue ne {}} {
+                set sent [::ide::native_process write $slot $queue]
+                dict set job pending [string range $queue $sent end]
+            } elseif {[dict get $job eof]==1 && ![::ide::native_process eof $slot]} {
+                dict set job eof 2
+            }
+        }
+        lassign [decode [dict get $job tail]$bytes $done] text tail
+        dict set job tail $tail
+        if {$done} {set result [list [lindex {running exit signal error} $kind] $code]}
+    } message]} {
+        set done 1
+        set result [list error $message]
+    }
+    if {$done} {
+        dict unset jobs $id
+        ::ide::native_process release $slot
+    } else {
+        dict set jobs $id $job
+        after 10 [list ::ide::process::poll $id]
+    }
+    if {$text ne {}} {catch {{*}$cb output $text} err}
+    if {$done} {{*}$cb ended $result}
 }

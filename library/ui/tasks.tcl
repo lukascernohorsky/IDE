@@ -25,10 +25,11 @@ proc ::ide::tasks_ui::open {} {
     ttk::entry .tasks.run -textvariable ::ide::tasks_ui::run
     ttk::button .tasks.b -text Build -command {::ide::tasks_ui::launch build}
     ttk::button .tasks.r -text Run -command {::ide::tasks_ui::launch run}
+    ttk::button .tasks.stop -text Stop -command {::ide::process::stop $::ide::tasks_ui::active}
     ttk::button .tasks.load -text "Load project tasks" -command ::ide::tasks_ui::load
     ttk::button .tasks.save -text "Save project tasks" -command ::ide::tasks_ui::save
     text .tasks.output -width 80 -height 16 -state disabled -font TkFixedFont
-    foreach w {root help build b run r load save output} {pack .tasks.$w -fill x -padx 8 -pady 3}
+    foreach w {root help build b run r stop load save output} {pack .tasks.$w -fill x -padx 8 -pady 3}
     wm protocol .tasks WM_DELETE_WINDOW ::ide::tasks_ui::close
 }
 proc ::ide::tasks_ui::close {} {
@@ -89,6 +90,6 @@ proc ::ide::tasks_ui::launch {kind} {
         tk_messageBox -icon error -message $result
         return
     }
-    set active 1
+    set active $result
     emit output "\n--- $kind ---\n"
 }

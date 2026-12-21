@@ -3,14 +3,14 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
-- C10: Add integrated workspace and GUI regression coverage (#4; draft, CI pending approval).
-- C09: Add explicit line-oriented interactive subprocess console (#4; draft, CI pending approval).
-- C08: Add explicit project build and run task dialog (#4; draft, CI pending approval).
-- C07: Add explicit asynchronous argv-only process channel (#4; draft, CI pending approval).
-- C06: Add opt-in recovery snapshots and detached restoration (#4; draft, CI pending approval).
-- C05: Add literal project search and reviewed editor replacement (#4; draft, CI pending approval).
-- C04: Add bounded lexical syntax highlighting (#4; draft, CI pending approval).
-- C03: Add explicit project metadata and workspace selection (#4; draft, CI pending approval).
+- C10: Add integrated workspace and GUI regression coverage (#4; desktop CI pending).
+- C09: Add PTY/ConPTY terminal, keyboard input, resize and basic ANSI screen (#4; desktop CI pending).
+- C08: Add explicit project build and run task dialog (#4; desktop CI pending).
+- C07: Add native process lifecycle, group cancellation and exit status (#4; desktop CI pending).
+- C06: Add opt-in recovery snapshots and detached restoration (#4; desktop CI pending).
+- C05: Add literal project search and reviewed editor replacement (#4; desktop CI pending).
+- C04: Add bounded lexical syntax highlighting (#4; desktop CI pending).
+- C03: Add explicit project metadata and workspace selection (#4; desktop CI pending).
 - C02 read-only lazy folder tree, explicit root selection, refresh and document-tab activation; GUI regression coverage (#4; six desktop CI jobs verified).
 - C01 multi-document notebook editor, independent undo and save state, duplicate-path protection and close/quit safeguards; expanded GUI regression coverage (#4; six desktop CI jobs verified).
 - B20 security review: enforce native HTTP endpoint restrictions and reject truncated or unsupported Ollama completions from successful history; regression tests (#5; six desktop CI jobs verified).

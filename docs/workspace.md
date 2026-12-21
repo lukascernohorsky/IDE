@@ -1,4 +1,4 @@
-# Workspace draft (C03–C10)
+# Workspace (C03–C10)
 
 The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree is read-only. Project files and task data are created exclusively, not silently overwritten.
 
@@ -8,8 +8,12 @@ Recovery is explicitly enabled for a user-selected new separate file. It records
 
 Task configuration (`.idetasks`) is a data-only Tcl list: `version 1 build {/absolute/tool arg} run {}`. Load and save are explicit; running a task requires explicit confirmation. No shell is added, Tcl pipeline/redirection tokens are rejected, and the executable must be an absolute path (native .exe on Windows). Child processes run with the user's permissions; this is not an agent permission boundary or a sandbox.
 
-The C07 process abstraction and C09 console are preliminary. EOF is not proof of process exit or success. Native POSIX process management and Windows process handles, tested cancellation, reliable exit status, PTY/ConPTY, terminal emulation, resize and signal handling remain acceptance blockers. Before completing IDE-04 or granting AI agents workspace access, address these blockers in focused follow-up changes. Other limitations: single workspace root, no race-free confinement, no automatic cloud access, no implicit AI workspace access.
+## Native process and terminal support
+
+Build and Run use native pipes. The IDE reports the direct child exit code or signal, including failures after output closes. Stop requests SIGTERM for the Unix process group and terminal foreground group, with SIGKILL after one second if the leader remains active. A descendant that changes sessions or outlives the leader can escape group cleanup. Windows starts the child suspended, assigns a Job Object and terminates the job on Stop. Execution uses the current user account. No AI command interface is enabled.
+
+Project → Terminal opens a PTY on Unix or ConPTY on supported Windows systems. Choose an absolute executable and arguments, confirm Start, then type directly in the terminal. Ctrl-C sends the interrupt character. Use Stop to terminate the session. Closing the window hides an active session. The screen supports cursor positioning, erasing, scrolling, basic foreground colors, arrow keys and resize. It assumes single-cell characters and lacks full xterm support, alternate screens and scrollback. Unsupported control strings are ignored. Input is capped at 64 KiB and post-exit draining is bounded. Slow filesystems can delay launch.
 
 ## Tests
 
-After approval, build with CMake and run CTest; the existing main and macOS workflows execute graphical smoke tests as well as native core/fixture tests. On Linux use an X server or Xvfb for graphical smoke. Tests exercise data schema validation, file replacement, external changes, lexical offsets, recovery, subprocess output and interactive input, workspace integration and GUI selection. Do not equate headless Tcl fixture results with native or cross-platform verification. All CI checks pending approval, and no issue closed until acceptance evidence is available.
+Build with CMake and run CTest; the existing main and macOS workflows execute graphical smoke tests as well as native core/fixture tests. On Linux use an X server or Xvfb for graphical smoke. Tests exercise data schema validation, file replacement, external changes, lexical offsets, recovery, subprocess output and interactive input, workspace integration and GUI selection. Do not equate headless Tcl fixture results with native or cross-platform verification. The terminal test includes a real pseudoconsole round trip and resize.

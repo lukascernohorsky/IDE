@@ -6,6 +6,7 @@
 #include "ai_bridge.h"
 #include "ai_async.h"
 #include "http.h"
+int ide_process_register(Tcl_Interp *);
 
 #if TCL_MAJOR_VERSION < 8 || (TCL_MAJOR_VERSION == 8 && TCL_MINOR_VERSION < 6)
 #error "IDE requires Tcl 8.6 or newer"
@@ -73,6 +74,7 @@ int main(int argc, char **argv)
     Tcl_CreateObjCommand(interp, "::ide::version", version_command, NULL, NULL);
     if (ide_http_init()!=0) { status=1; goto done; }
     http_ready=1;
+    if (ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
     if (ide_ai_register(interp)!=TCL_OK || ide_ai_async_register(interp)!=TCL_OK) { status=report_error(interp); goto done; }
     Tcl_SetVar(interp, "::ide::headless", headless ? "1" : "0", TCL_GLOBAL_ONLY);
     if (Tcl_Eval(interp,

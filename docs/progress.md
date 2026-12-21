@@ -208,3 +208,9 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 ## C10
 
 2026-12-20: Draft for #4. Add integrated workspace and GUI regression coverage All new tests registered with existing CTest/GUI workflows. C07 native process lifecycle and C09 full terminal remain open; no acceptance closure or release claim. Local validation: Tcl 8.6: 22/22 headless tests across eight scripts; UI sources load; no native compiler build or GUI display available. Cross-platform CI intentionally pending user approval; no release claim.
+
+## 2026-12-21 — C03–C10 integration, issue #4
+
+Integrate PRs #14–#21 from 12abbee2cb0994990b1aff79c7d2e120e4582f7a, preserving the stack. Previous verified main d3fd879 passed [CI #41](https://github.com/lukascernohorsky/IDE/actions/runs/49740382390) and [macOS #22](https://github.com/lukascernohorsky/IDE/actions/runs/49740382410). C07 now uses native process groups or Windows Job Objects and direct child exit status. C09 includes PTY/ConPTY, keyboard input, resize, basic VT screen and a real terminal fixture. See workspace.md for remaining compatibility limits.
+
+Linux local check with cc C17, warnings as errors, and Tcl 8.6.16 passed 28/28 tests across project, syntax, search, recovery, process, tasks, terminal and workspace. The local process bridge was loaded as a shared library using temporary declarations against the system Tcl runtime because development headers, CMake and the graphical test environment were unavailable. Native IDE build, GUI, Windows, macOS and BSD verification await CI on the integration SHA. Keep #4 open until acceptance evidence is available.

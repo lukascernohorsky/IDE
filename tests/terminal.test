@@ -18,8 +18,40 @@ test terminal-1 {interactive pipe receives literal lines} -body {
     set timeout [after 5000 {set ::ended TIMEOUT}]
     vwait ::ended
     after cancel $timeout
-    list [expr {[string first {reply:hello [literal]} $output] >= 0}] [string match "*unverified" $ended] [::ide::process::running]
+    list [expr {[string first {reply:hello [literal]} $output] >= 0}] [expr {$ended eq "exit 0"}] [::ide::process::running]
 } -result {1 1 0}
+test screen-1 {chunked control codes, erase and color} -body {
+    ::ide::screen::init 8 3
+    ::ide::screen::feed "abc\r\n\x1b\[3"
+    ::ide::screen::feed "1mX\x1b\[mY\x1b\[1;2H\x1b\[K"
+    list [string trim [lindex $::ide::screen::lines 0]] [string trim [lindex $::ide::screen::lines 1]] [lindex $::ide::screen::colors 1]
+} -result {a XY 1ddddddd}
+test screen-2 {discard OSC, scroll and resize} -body {
+    ::ide::screen::init 4 2
+    ::ide::screen::feed "one\r\ntwo\r\n\x1b\]52;ignored\x07new"
+    ::ide::screen::resize 3 2
+    set ::ide::screen::lines
+} -result {two new}
+proc pty_event {kind data} {
+    terminal_event $kind $data
+    if {!$::sent && [string first READY $::output]>=0} {
+        set ::sent 1
+        ::ide::process::raw $::id "sample\r"
+    }
+}
+test terminal-2 {native PTY, resize and key input} -body {
+    set output {}
+    set sent 0
+    unset -nocomplain ended
+    set cwd [file dirname $fixture]
+    set cmd [lreplace $command end end [file join $cwd pty_fixture.tcl]]
+    set id [::ide::process::start $cmd $cwd pty_event 2]
+    ::ide::process::resize $id 90 30
+    set timeout [after 8000 {set ::ended TIMEOUT}]
+    vwait ::ended
+    after cancel $timeout
+    list $sent [string match *PTY_REPLY* $output] $ended [::ide::process::running]
+} -result {1 1 {exit 0} 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

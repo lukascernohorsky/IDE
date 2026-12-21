@@ -21,8 +21,36 @@ test process-2 {explicit background command and working directory} -body {
     set timeout [after 5000 {set ::ended TIMEOUT}]
     vwait ::ended
     after cancel $timeout
-    list [expr {$old eq [pwd]}] [string match "fixture:*" $output] [string match "*unverified" $ended] [::ide::process::running]
+    list [expr {$old eq [pwd]}] [string match "fixture:*" $output] [expr {$ended eq "exit 0"}] [::ide::process::running]
 } -result {1 1 1 0}
+proc child_command {name} {
+    global command cwd
+    return [lreplace $command end end [file join $cwd $name]]
+}
+test process-3 {propagate nonzero exit and drain output} -body {
+    set output {}
+    unset -nocomplain ended
+    ::ide::process::start [child_command process_exit.tcl] $cwd event
+    set timer [after 5000 {set ::ended timeout}]
+    vwait ::ended
+    after cancel $timer
+    list $ended [string match *before* $output] [::ide::process::running]
+} -result {{exit 37} 1 0}
+test process-4 {cancel sleeping process and release slot} -body {
+    unset -nocomplain ended
+    set id [::ide::process::start [child_command process_wait.tcl] $cwd event]
+    after 100 [list ::ide::process::stop $id]
+    set timer [after 5000 {set ::ended timeout}]
+    vwait ::ended
+    after cancel $timer
+    list [expr {$ended in {{signal 15} {signal 9} {exit 130}}}] [::ide::process::running]
+} -result {1 0}
+test process-5 {UTF-8 across native chunks} -body {
+    set bytes [encoding convertto utf-8 "ač"]
+    lassign [::ide::process::decode [string range $bytes 0 1] 0] first tail
+    lassign [::ide::process::decode $tail[string range $bytes 2 end] 1] second tail
+    list $first $second $tail
+} -result {a č {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
