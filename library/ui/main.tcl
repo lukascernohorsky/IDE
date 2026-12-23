@@ -304,7 +304,10 @@ proc ::ide::ui::start {} {
     ttk::panedwindow .workspace -orient horizontal
     image create photo ::ide::ui::closeImage -width 12 -height 12
     set ink [ttk::style lookup TNotebook.Tab -foreground]
-    if {$ink eq {}} {set ink black}
+    if {$ink eq {} || [catch {winfo rgb . $ink} rgb]} {
+        set rgb {0 0 0}
+    }
+    set ink [format #%04x%04x%04x {*}$rgb]
     for {set i 3} {$i < 9} {incr i} {
         ::ide::ui::closeImage put $ink -to $i $i
         ::ide::ui::closeImage put $ink -to $i [expr {11-$i}]
