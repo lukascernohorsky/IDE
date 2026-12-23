@@ -140,7 +140,7 @@ try {
     ::ide::recovery::create $recfile $data
     check {[::ide::recovery::load $recfile] eq $data}
     ::ide::tasks_ui::open
-    check {[winfo exists .tasks.output]}
+    check {[winfo exists .buildoutput.text]}
     ::ide::terminal::open
     check {[winfo exists .terminal.output]}
     ::ide::project_ui::close
