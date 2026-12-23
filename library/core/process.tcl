@@ -91,7 +91,16 @@ proc ::ide::process::poll {id} {
         if {$kind} {
             # Allow the pseudoconsole host to flush its final screen update.
             if {$bytes eq {}} {dict incr job quiet} else {dict set job quiet 0}
-            set done [expr {[dict get $job quiet]>=5 || [dict incr job drain]>=64}]
+            # ConPTY renders asynchronously after the child exits. Keep the
+            # output channel alive for a longer bounded quiet period on Windows.
+            set quietLimit 5
+            set drainLimit 64
+            if {$::tcl_platform(platform) eq "windows" && [dict get $job mode]==2} {
+                set quietLimit 50
+                set drainLimit 200
+            }
+            dict incr job drain
+            set done [expr {[dict get $job quiet]>=$quietLimit || [dict get $job drain]>=$drainLimit}]
         } else {
             set queue [dict get $job pending]
             if {$queue ne {}} {
