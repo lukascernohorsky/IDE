@@ -254,10 +254,12 @@ proc ::ide::ui::start {} {
     if {$::ide::ai_enabled} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open
     }
+    ttk::panedwindow .workspace -orient horizontal
     ttk::notebook .editor
     ::ide::files::start
-    pack .files -side left -fill y
-    pack .editor -side left -fill both -expand 1
+    .workspace add .files -weight 0
+    .workspace add .editor -weight 1
+    pack .workspace -fill both -expand 1
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
     bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
