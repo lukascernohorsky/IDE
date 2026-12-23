@@ -199,6 +199,28 @@ proc ::ide::ui::tab_middle {x y} {
     set tab [tab_at $x $y]
     if {$tab ne {}} {close $tab}
 }
+proc ::ide::ui::tab_move {tab delta} {
+    if {$tab ni [.editor tabs]} {return}
+    set i [expr {[.editor index $tab]+$delta}]
+    if {$i >= 0 && $i < [llength [.editor tabs]]} {.editor insert $i $tab}
+}
+proc ::ide::ui::tab_close_others {tab} {
+    foreach other [.editor tabs] {
+        if {$other ne $tab && ![close $other]} {return}
+    }
+}
+proc ::ide::ui::tab_menu {x y X Y} {
+    set tab [tab_at $x $y]
+    if {$tab eq {}} {return}
+    if {[winfo exists .tabmenu]} {destroy .tabmenu}
+    menu .tabmenu -tearoff 0
+    .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
+    .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
+    .tabmenu add separator
+    .tabmenu add command -label "Move Left" -command [list ::ide::ui::tab_move $tab -1]
+    .tabmenu add command -label "Move Right" -command [list ::ide::ui::tab_move $tab 1]
+    tk_popup .tabmenu $X $Y
+}
 proc ::ide::ui::start {} {
     scale_tree
     bind . <<ThemeChanged>> +{::ide::ui::scale_tree}
@@ -239,6 +261,7 @@ proc ::ide::ui::start {} {
     bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
     bind .editor <ButtonRelease-1> {set ::ide::ui::dragTab {}}
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
+    bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
