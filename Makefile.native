@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Invoke with make -f Makefile.config -f Makefile.native
+CFLAGS = -O2 -Wall -Wextra -Wpedantic
+DESTDIR =
+SOURCES = src/main.c src/process_bridge.c src/process_posix.c
+
+all: native-build/ide
+
+native-build/ide: $(SOURCES)
+	mkdir -p native-build
+	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide $(TCLTK_LIBS) $(PLATFORM_LIBS)
+	cp -R library native-build/
+
+check: all
+	./native-build/ide --headless --script tests/core.test
+	./native-build/ide --headless --script tests/project.test
+	./native-build/ide --headless --script tests/syntax.test
+	./native-build/ide --headless --script tests/search.test
+	./native-build/ide --headless --script tests/recovery.test
+	./native-build/ide --headless --script tests/process.test
+	./native-build/ide --headless --script tests/tasks.test
+	./native-build/ide --headless --script tests/terminal.test
+	./native-build/ide --headless --script tests/workspace.test
+
+install: all
+	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/ide"
+	cp native-build/ide "$(DESTDIR)$(PREFIX)/bin/ide"
+	cp -R library "$(DESTDIR)$(PREFIX)/share/ide/"
+
+clean:
+	rm -rf native-build
