@@ -41,8 +41,11 @@ proc ::ide::process::start {argv cwd callback {mode 0}} {
 proc ::ide::process::stop {id {force 0}} {
     variable jobs
     if {![dict exists $jobs $id]} return
+    if {!$force && [dict exists $jobs $id stopTimer]} return
     ::ide::native_process stop [dict get $jobs $id slot] $force
-    if {!$force} {after 1000 [list ::ide::process::stop $id 1]}
+    if {!$force} {
+        dict set jobs $id stopTimer [after 1000 [list ::ide::process::stop $id 1]]
+    }
 }
 proc ::ide::process::resize {id cols rows} {
     variable jobs
@@ -118,6 +121,7 @@ proc ::ide::process::poll {id} {
         set result [list error $message]
     }
     if {$done} {
+        if {[dict exists $job stopTimer]} {after cancel [dict get $job stopTimer]}
         dict unset jobs $id
         ::ide::native_process release $slot
     } else {
