@@ -100,4 +100,65 @@ test gui-events-8 {Tree row height follows scaling} -setup {
     tk scaling $oldScale
     ::ide::ui::scale_tree
 } -result {1 1 1 1}
+# Locate the label element rather than the close image or theme-specific pixels.
+proc qa_tab_point {tab} {
+    update idletasks
+    for {set y 0} {$y < min(80,[winfo height .editor])} {incr y 2} {
+        for {set x 0} {$x < [winfo width .editor]} {incr x 2} {
+            if {[::ide::ui::tab_at $x $y] eq $tab &&
+                [string match *label* [.editor identify $x $y]]} {
+                return [list $x $y]
+            }
+        }
+    }
+    error "No visible label for $tab"
+}
+test gui-events-9 {Keyboard shortcut creates document} -body {
+    set n [llength [.editor tabs]]
+    set w [::ide::ui::widget]
+    focus -force $w
+    update
+    set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $w <$mod-KeyPress-n>
+    update
+    expr {[llength [.editor tabs]] == $n+1}
+} -result 1
+test gui-events-10 {Mouse drag reorders notebook tabs} -setup {
+    set a [::ide::ui::new]
+    set b [::ide::ui::new]
+    wm geometry . 1200x700
+    update
+} -body {
+    lassign [qa_tab_point $a] x y
+    lassign [qa_tab_point $b] X Y
+    event generate .editor <ButtonPress-1> -x $x -y $y
+    event generate .editor <B1-Motion> -x $X -y $Y
+    event generate .editor <ButtonRelease-1> -x $X -y $Y
+    update
+    expr {[.editor index $a] > [.editor index $b]}
+} -cleanup {
+    ::ide::ui::close $a
+    ::ide::ui::close $b
+} -result 1
+test gui-events-11 {Middle click closes clean tab} -setup {
+    set tab [::ide::ui::new]
+    update
+} -body {
+    lassign [qa_tab_point $tab] x y
+    event generate .editor <ButtonPress-2> -x $x -y $y
+    event generate .editor <ButtonRelease-2> -x $x -y $y
+    update
+    expr {$tab ni [.editor tabs]}
+} -result 1
+test gui-events-12 {Workspace sash resizes project panel} -body {
+    update
+    set old [.workspace sashpos 0]
+    set target [expr {$old+40}]
+    .workspace sashpos 0 $target
+    update
+    set moved [.workspace sashpos 0]
+    .workspace sashpos 0 $old
+    update
+    expr {$moved>$old && [winfo ismapped .files] && [winfo ismapped .editor]}
+} -result 1
 ::qa_finish
