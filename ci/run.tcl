@@ -4,19 +4,27 @@ set root [file dirname [file dirname [file normalize [info script]]]]
 cd $root
 set make make
 set stage {}
+set libai {}
 foreach arg $argv {
     if {[regexp {^--make=(make|bmake|gmake)$} $arg -> value]} {set make $value
     } elseif {[regexp {^--stage=(.+)$} $arg -> value]} {set stage [file normalize $value]
+    } elseif {[regexp {^--with-libai=(.+)$} $arg -> value]} {set libai [file normalize $value]
     } else {error "Unknown option: $arg"}
 }
 proc run {args} {
     puts [list {*}$args]
     exec {*}$args >@stdout 2>@stderr
 }
-run [info nameofexecutable] configure.tcl --disable-ai --disable-agent
+if {$libai eq {}} {
+    run [info nameofexecutable] configure.tcl --disable-ai --disable-agent
+} else {
+    run [info nameofexecutable] configure.tcl --enable-ai --with-libai=$libai --disable-agent
+}
 run $make
 run $make check
 if {$stage ne {}} {
     run $make install DESTDIR=$stage PREFIX=/usr/local
-    if {![file isfile [file join $stage usr local bin ide]]} {error "Missing installed artifact"}
+    set exe [file join $stage usr local bin ide]
+    if {![file isfile $exe]} {error "Missing installed artifact"}
+    run $exe --version
 }
