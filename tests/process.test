@@ -51,6 +51,24 @@ test process-5 {UTF-8 across native chunks} -body {
     lassign [::ide::process::decode $tail[string range $bytes 2 end] 1] second tail
     list $first $second $tail
 } -result {a č {}}
+test process-6 {Repeated process launch and slot release} -body {
+    set results {}
+    for {set i 0} {$i<8} {incr i} {
+        set output {}
+        unset -nocomplain ended
+        set id [::ide::process::start $command $cwd event]
+        set timer [after 5000 {set ::ended timeout}]
+        vwait ::ended
+        after cancel $timer
+        lappend results [expr {$ended eq "exit 0" && [string match "fixture:*" $output] && ![::ide::process::running]}]
+        if {$ended eq "timeout"} {::ide::process::stop $id 1; break}
+    }
+    set results
+} -result {1 1 1 1 1 1 1 1}
+test process-7 {Invalid working directory does not allocate a job} -body {
+    set before [::ide::process::running]
+    list [catch {::ide::process::start $command $fixture event}] [expr {$before == [::ide::process::running]}]
+} -result {1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
