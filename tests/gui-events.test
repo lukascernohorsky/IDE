@@ -17,7 +17,7 @@ test gui-events-2 {All appearance presets preserve editor widgets} -body {
     set w [::ide::ui::widget]
     set result {}
     foreach theme {{Modern Light} {Modern Dark} Nord {Komodo Modern} Graphite {High Contrast}} {
-        ::ide::ui::appearance::apply $theme
+        ::ide::appearance::apply $theme
         update idletasks
         lappend result [winfo exists $w]
     }
