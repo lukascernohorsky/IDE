@@ -161,4 +161,36 @@ test gui-events-12 {Workspace sash resizes project panel} -body {
     update
     expr {$moved>$old && [winfo ismapped .files] && [winfo ismapped .editor]}
 } -result 1
+test gui-events-13 {Editor undo and redo preserve Unicode} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w edit reset
+    $w insert 1.0 "Žluťoučký kůň"
+    $w edit separator
+    $w insert end-1c "!"
+    $w edit separator
+    $w edit undo
+    set undone [$w get 1.0 end-1c]
+    $w edit redo
+    list $undone [$w get 1.0 end-1c]
+} -result {{Žluťoučký kůň} {Žluťoučký kůň!}}
+test gui-events-14 {Editor selection replacement} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 abcdef
+    $w tag add sel 1.1 1.4
+    $w mark set insert 1.1
+    focus -force $w
+    update
+    event generate $w <KeyPress-x>
+    update
+    $w get 1.0 end-1c
+} -result axef
+test gui-events-15 {Editor handles one MiB of text without truncation} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    set payload [string repeat "0123456789abcde\n" 65536]
+    $w insert 1.0 $payload
+    expr {[$w get 1.0 end-1c] eq $payload}
+} -result 1
 ::qa_finish
