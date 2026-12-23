@@ -307,7 +307,7 @@ proc ::ide::ui::start {} {
     if {$ink eq {} || [catch {winfo rgb . $ink} rgb]} {
         set rgb {0 0 0}
     }
-    set ink [format #%04x%04x%04x {*}$rgb]
+    set ink [format #%02x%02x%02x {*}[lmap c $rgb {expr {$c >> 8}}]]
     for {set i 3} {$i < 9} {incr i} {
         ::ide::ui::closeImage put $ink -to $i $i
         ::ide::ui::closeImage put $ink -to $i [expr {11-$i}]
