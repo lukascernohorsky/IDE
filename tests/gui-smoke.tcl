@@ -16,6 +16,10 @@ proc tk_messageBox {args} {
 rename tk_getSaveFile original_getSaveFile
 proc tk_getSaveFile {args} {return $::destination}
 try {
+    if {!$::ide::ai_enabled} {
+        check {[llength [info commands ::ide::chat::open]] == 0}
+        check {[llength [info commands ::ide::ai_config::path]] == 0}
+    }
     set a [::ide::ui::active]
     set w [::ide::ui::widget]
     check {[winfo exists $w]}
