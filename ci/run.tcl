@@ -23,6 +23,8 @@ if {$libai eq {}} {
 } else {
     run [info nameofexecutable] configure.tcl --enable-ai --with-libai=$libai --disable-agent
 }
+set suffix [expr {$::tcl_platform(platform) eq "windows" ? ".exe" : ""}]
+set binary ./native-build/ide$suffix
 run $make
 if {$::tcl_platform(platform) eq "windows"} {
     run $make native-build/pty_windows.exe
@@ -31,26 +33,26 @@ if {$::tcl_platform(platform) eq "windows"} {
 run $make check
 if {$::tcl_platform(platform) eq "windows"} {
     for {set i 0} {$i<5} {incr i} {
-        run ./native-build/ide.exe --headless --script tests/terminal.test
+        run $binary --headless --script tests/terminal.test
     }
 }
 if {[auto_execok xvfb-run] ne {}} {
-    run xvfb-run -a ./native-build/ide --script tests/gui-smoke.tcl
+    run xvfb-run -a $binary --script tests/gui-smoke.tcl
     if {$libai ne {}} {
-        run xvfb-run -a [info nameofexecutable] tests/http_fixture.tcl ./native-build/ide --script tests/ai_gui.tcl
+        run xvfb-run -a [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
     }
 }
 if {$libai ne {}} {
     foreach test {ai_config ai_context} {
-        run ./native-build/ide --headless --script tests/$test.test
+        run $binary --headless --script tests/$test.test
     }
     foreach test {ai_bridge ai_async} {
-        run [info nameofexecutable] tests/http_fixture.tcl ./native-build/ide --headless --script tests/$test.test
+        run [info nameofexecutable] tests/http_fixture.tcl $binary --headless --script tests/$test.test
     }
 }
 if {$stage ne {}} {
     run $make install DESTDIR=$stage PREFIX=/usr/local
-    set exe [file join $stage usr local bin ide]
+    set exe [file join $stage usr local bin ide$suffix]
     if {![file isfile $exe]} {error "Missing installed artifact"}
     run $exe --version
     run $exe --headless --script tests/core.test
