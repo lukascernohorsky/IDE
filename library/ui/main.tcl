@@ -273,11 +273,27 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
-    .menubar.project add command -label "Build and Run" -command ::ide::tasks_ui::open
+    .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
     .menubar.project add command -label "Terminal" -command ::ide::terminal::open
     if {$::ide::ai_enabled} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open
     }
+    ttk::frame .toolbar -padding {6 4}
+    foreach {id label command} {
+        new New ::ide::ui::new
+        open Open ::ide::files::choose
+        save Save ::ide::ui::save
+        build Build {::ide::tasks_ui::launch build}
+        clean Clean {::ide::tasks_ui::launch clean}
+        run Run {::ide::tasks_ui::launch run}
+        stop Stop {::ide::process::stop $::ide::tasks_ui::active}
+        settings Settings ::ide::tasks_ui::open
+    } {
+        ttk::button .toolbar.$id -text $label -command $command
+        pack .toolbar.$id -side left -padx 2
+    }
+    pack .toolbar -side top -fill x
+    ::ide::tasks_ui::panel
     ttk::panedwindow .workspace -orient horizontal
     image create photo ::ide::ui::closeImage -width 12 -height 12
     set ink [ttk::style lookup TNotebook.Tab -foreground]
@@ -295,6 +311,7 @@ proc ::ide::ui::start {} {
     ttk::label .status -anchor e -padding {6 3}
     pack .status -side bottom -fill x
     pack .workspace -fill both -expand 1
+    bind . <F7> {::ide::tasks_ui::launch build; break}
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
     bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
