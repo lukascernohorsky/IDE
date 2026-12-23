@@ -37,11 +37,19 @@ proc ::ide::ui::modified {tab} {
     if {$tab eq [active]} {title}
 }
 
+proc ::ide::ui::update_status {} {
+    if {![winfo exists .status]} {return}
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {.status configure -text {}; return}
+    lassign [split [$tab.text index insert] .] line column
+    .status configure -text "Ln $line, Col [expr {$column+1}]"
+}
 proc ::ide::ui::selected {} {
     set tab [active]
     if {$tab ne {}} {
         focus $tab.text
         title
+        update_status
     }
 }
 
@@ -67,6 +75,9 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
     .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
+    foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
+        bind $tab.text $event +{after idle ::ide::ui::update_status}
+    }
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
@@ -281,6 +292,8 @@ proc ::ide::ui::start {} {
     ::ide::files::start
     .workspace add .files -weight 0
     .workspace add .editor -weight 1
+    ttk::label .status -anchor e -padding {6 3}
+    pack .status -side bottom -fill x
     pack .workspace -fill both -expand 1
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
