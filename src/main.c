@@ -6,7 +6,7 @@
 #ifdef IDE_ENABLE_AI
 #include "ai_bridge.h"
 #include "ai_async.h"
-#include "http.h"
+#include <http.h>
 #endif
 int ide_process_register(Tcl_Interp *);
 
