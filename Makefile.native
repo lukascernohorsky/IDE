@@ -2,14 +2,14 @@
 # Invoke with make -f Makefile.config -f Makefile.native
 CFLAGS = -O2 -Wall -Wextra -Wpedantic
 DESTDIR =
-SOURCES = src/main.c src/process_bridge.c src/process_posix.c $(AI_SOURCES)
+SOURCES = src/main.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
 
 all: native-build/ide
+	cp -R library native-build/
 
-native-build/ide: $(SOURCES) Makefile.config Makefile.native
+native-build/ide: $(SOURCES) Makefile.config Makefile.native configure.tcl
 	mkdir -p native-build
 	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
-	cp -R library native-build/
 
 check: all
 	./native-build/ide --headless --script tests/core.test
