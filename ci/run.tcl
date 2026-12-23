@@ -35,4 +35,5 @@ if {$stage ne {}} {
     set exe [file join $stage usr local bin ide]
     if {![file isfile $exe]} {error "Missing installed artifact"}
     run $exe --version
+    run $exe --headless --script tests/core.test
 }
