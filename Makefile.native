@@ -11,6 +11,9 @@ native-build/ide: $(SOURCES) src/*.h Makefile.config Makefile.native configure.t
 	mkdir -p native-build
 	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
 
+native-build/pty_windows.exe: tests/pty_windows.c
+	mkdir -p native-build
+	$(CC) $(CFLAGS) -std=c17 tests/pty_windows.c -o native-build/pty_windows.exe
 check: all
 	./native-build/ide --headless --script tests/core.test
 	./native-build/ide --headless --script tests/project.test
