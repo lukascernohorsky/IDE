@@ -17,7 +17,7 @@ proc ::ide::files::start {} {
     grid columnconfigure .files 0 -weight 1
     after 1000 ::ide::files::poll
     bind .files.tree <<TreeviewOpen>> ::ide::files::expand
-    bind .files.tree <Double-1> {::ide::files::activate [%W identify row %y]}
+    bind .files.tree <Double-1> {::ide::files::activate [%W identify item %x %y]}
     bind .files.tree <Return> {::ide::files::activate [%W focus]; break}
 }
 
