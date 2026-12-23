@@ -72,7 +72,9 @@ static void child_fail(int fd)
 {
     int error = errno;
     /* The status pipe is empty, the write fits PIPE_BUF. */
-    (void)write(fd, &error, sizeof(error));
+    ssize_t n;
+    do { n = write(fd, &error, sizeof(error)); } while (n < 0 && errno == EINTR);
+    if (n != (ssize_t)sizeof(error)) _exit(126);
     _exit(127);
 }
 
