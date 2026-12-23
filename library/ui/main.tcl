@@ -199,7 +199,9 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
     .menubar.project add command -label "Build and Run" -command ::ide::tasks_ui::open
     .menubar.project add command -label "Terminal" -command ::ide::terminal::open
-    .menubar add command -label "AI Chat" -command ::ide::chat::open
+    if {$::ide::ai_enabled} {
+        .menubar add command -label "AI Chat" -command ::ide::chat::open
+    }
     ttk::notebook .editor
     ::ide::files::start
     pack .files -side left -fill y
