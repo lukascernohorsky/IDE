@@ -7,33 +7,18 @@ namespace eval ::ide::tasks_ui {
     variable existing 0
     variable active 0
 }
-proc ::ide::tasks_ui::open {} {
+proc ::ide::tasks_ui::prepare {} {
     variable root
     variable build
     variable run
     variable existing
     variable original
-    if {$::ide::files::root eq {}} {tk_messageBox -parent . -message "Open a folder first"; return}
-    if {[winfo exists .tasks]} {wm deiconify .tasks; raise .tasks; return}
-    set build {}; set run {}; set existing 0; set original {}
+    variable active
+    if {$::ide::files::root eq {}} {error "Open a folder first"}
+    if {$root eq $::ide::files::root} {return}
+    if {$active} {error "Stop the active task first"}
     set root $::ide::files::root
-    toplevel .tasks
-    wm title .tasks "Build and run"
-    wm transient .tasks .
-    ttk::label .tasks.root -text $root
-    ttk::label .tasks.help -text "Enter Tcl lists: absolute executable followed by arguments. No shell expansion."
-    ttk::label .tasks.buildlabel -text "Build command"
-    ttk::entry .tasks.build -textvariable ::ide::tasks_ui::build
-    ttk::label .tasks.runlabel -text "Run command"
-    ttk::entry .tasks.run -textvariable ::ide::tasks_ui::run
-    ttk::button .tasks.b -text Build -command {::ide::tasks_ui::launch build}
-    ttk::button .tasks.r -text Run -command {::ide::tasks_ui::launch run}
-    ttk::button .tasks.stop -text Stop -command {::ide::process::stop $::ide::tasks_ui::active}
-    ttk::button .tasks.load -text "Load project tasks" -command ::ide::tasks_ui::load
-    ttk::button .tasks.save -text "Save project tasks" -command ::ide::tasks_ui::save
-    text .tasks.output -width 80 -height 16 -state disabled -font TkFixedFont
-    foreach w {root help buildlabel build b runlabel run r stop load save output} {pack .tasks.$w -fill x -padx 8 -pady 3}
-    wm protocol .tasks WM_DELETE_WINDOW ::ide::tasks_ui::close
+    set build {}; set run {}; set existing 0; set original {}
     if {[file exists [file join $root .idetasks]]} {
         load
     } else {
@@ -46,9 +31,33 @@ proc ::ide::tasks_ui::open {} {
         }
     }
 }
-proc ::ide::tasks_ui::close {} {
-    variable active
-    if {$active} {wm withdraw .tasks} else {destroy .tasks}
+proc ::ide::tasks_ui::open {} {
+    if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
+    if {[winfo exists .tasks]} {raise .tasks; return}
+    toplevel .tasks
+    wm title .tasks "Project build settings"
+    wm transient .tasks .
+    ttk::label .tasks.buildlabel -text "Build command (Tcl argument list)"
+    ttk::entry .tasks.build -textvariable ::ide::tasks_ui::build -width 65
+    ttk::label .tasks.runlabel -text "Run command (Tcl argument list)"
+    ttk::entry .tasks.run -textvariable ::ide::tasks_ui::run
+    ttk::button .tasks.save -text Save -command ::ide::tasks_ui::save
+    ttk::button .tasks.close -text Close -command {destroy .tasks}
+    foreach w {buildlabel build runlabel run save close} {pack .tasks.$w -fill x -padx 8 -pady 3}
+}
+proc ::ide::tasks_ui::panel {} {
+    ttk::frame .buildoutput
+    ttk::label .buildoutput.title -text "Build Output"
+    ttk::button .buildoutput.hide -text "Hide" -command {pack forget .buildoutput}
+    text .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont -yscrollcommand {.buildoutput.scroll set}
+    ttk::scrollbar .buildoutput.scroll -command {.buildoutput.text yview}
+    grid .buildoutput.title .buildoutput.hide -sticky ew
+    grid .buildoutput.text .buildoutput.scroll -sticky nsew
+    grid columnconfigure .buildoutput 0 -weight 1
+    grid rowconfigure .buildoutput 1 -weight 1
+}
+proc ::ide::tasks_ui::show {} {
+    pack .buildoutput -side bottom -fill x -before .workspace
 }
 proc ::ide::tasks_ui::path {} {
     variable root
@@ -60,7 +69,7 @@ proc ::ide::tasks_ui::load {} {
     variable run
     variable original
     variable existing
-    if {[catch {::ide::tasks::load [path]} result]} {tk_messageBox -parent .tasks -icon error -message $result; return}
+    if {[catch {::ide::tasks::load [path]} result]} {tk_messageBox -parent . -icon error -message $result; return}
     set data [dict get $result data]
     set build [dict get $data build]
     set run [dict get $data run]
@@ -73,7 +82,7 @@ proc ::ide::tasks_ui::save {} {
     variable original
     variable existing
     if {[catch {::ide::tasks::save [path] [list version 1 build $build run $run] $original $existing} result]} {
-        tk_messageBox -parent .tasks -icon error -message $result
+        tk_messageBox -parent . -icon error -message $result
         return
     }
     set original $result
@@ -82,8 +91,8 @@ proc ::ide::tasks_ui::save {} {
 proc ::ide::tasks_ui::emit {kind value} {
     variable active
     if {$kind eq "ended"} {set active 0; set value "\n$value\n"}
-    if {![winfo exists .tasks.output]} {return}
-    set w .tasks.output
+    if {![winfo exists .buildoutput.text]} {return}
+    set w .buildoutput.text
     $w configure -state normal
     $w insert end $value
     set size [lindex [$w count -chars 1.0 end] 0]
@@ -97,15 +106,24 @@ proc ::ide::tasks_ui::launch {kind} {
     variable build
     variable run
     if {$active} {return}
-    set command [expr {$kind eq "build" ? $build : $run}]
+    if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
+    set command [expr {$kind eq "run" ? $run : $build}]
+    if {$kind eq "clean"} {
+        if {[llength $build]!=1 || [file rootname [file tail [lindex $build 0]]] ni {make gmake bmake}} {
+            tk_messageBox -parent . -message "Clean requires a plain make command."
+            return
+        }
+        lappend command clean
+    }
+    show
     if {[string trim $command] eq {}} {
-        tk_messageBox -parent .tasks -icon error -message "Configure the $kind command first."
+        tk_messageBox -parent . -icon error -message "Configure the $kind command first."
         return
     }
-    if {[catch {path; ::ide::process::validate $command} message]} {tk_messageBox -parent .tasks -icon error -message $message; return}
-    if {[tk_messageBox -parent .tasks -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"] ne "yes"} {return}
+    if {[catch {path; ::ide::process::validate $command} message]} {tk_messageBox -parent . -icon error -message $message; return}
+    if {[tk_messageBox -parent . -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"] ne "yes"} {return}
     if {[catch {path; ::ide::process::start $command $root ::ide::tasks_ui::emit} result]} {
-        tk_messageBox -parent .tasks -icon error -message $result
+        tk_messageBox -parent . -icon error -message $result
         return
     }
     set active $result
