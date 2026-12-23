@@ -72,6 +72,15 @@ test document-11 {CR line endings round trip} -body {
 test document-12 {NUL input is rejected} -body {
     catch {::ide::document::decode [binary format H* 610062]}
 } -result 1
+::tcltest::testConstraint largeDocument [expr {[info exists ::env(IDE_TEST_LARGE)] && $::env(IDE_TEST_LARGE) eq "1"}]
+test document-13 {100 MiB lossless document round trip} -constraints largeDocument -body {
+    set payload [string repeat "0123456789abcde\n" 6553600]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {
+    unset -nocomplain payload
+    file delete -force -- $path
+} -result {104857600 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
