@@ -81,6 +81,24 @@ test document-13 {100 MiB lossless document round trip} -constraints largeDocume
     unset -nocomplain payload
     file delete -force -- $path
 } -result {104857600 1}
+test document-14 {Invalid UTF-8 is rejected} -body {
+    lmap hex {ff c0af e282 80} {
+        catch {::ide::document::decode [binary format H* $hex]}
+    }
+} -result {1 1 1 1}
+test document-15 {Saving through a symbolic link is rejected} -constraints unix -setup {
+    set target "$path.target"
+    ::ide::document::save $target original "\n" 0
+    file link -symbolic $path $target
+} -body {
+    list [catch {::ide::document::save $path replacement "\n" 0}] [file type $path] [dict get [::ide::document::read $target] text]
+} -cleanup {
+    file delete -force -- $path $target
+} -result {1 link original}
+test document-16 {Missing document reports an error} -body {
+    file delete -force -- $path
+    catch {::ide::document::read $path}
+} -result 1
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
