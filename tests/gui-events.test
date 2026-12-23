@@ -360,4 +360,40 @@ test gui-events-25 {Switching notebook tabs preserves independent editor content
     }
     set states
 } -result {first second first}
+test gui-events-26 {Tree replaces file with directory and back} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    close [open [file join $tmp entry] w]
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set old [lindex [.files.tree children $root] 0]
+    file delete [file join $tmp entry]
+    file mkdir [file join $tmp entry]
+    close [open [file join $tmp entry child] w]
+    ::ide::files::reconcile $root
+    set dir [lindex [.files.tree children $root] 0]
+    ::ide::files::activate $dir
+    set children [qa_tree_names $dir]
+    file delete -force [file join $tmp entry]
+    close [open [file join $tmp entry] w]
+    ::ide::files::reconcile $root
+    set new [lindex [.files.tree children $root] 0]
+    list [expr {$old ne $dir && $dir ne $new}] $children [.files.tree children $new]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {1 child {}}
+test gui-events-27 {Notebook selection transfers focus to editor} -body {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    focus -force $b.text
+    update
+    .editor select $a
+    update
+    expr {[focus] eq "$a.text"}
+} -result 1
 ::qa_finish
