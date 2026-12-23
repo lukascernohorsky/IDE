@@ -69,6 +69,27 @@ test process-7 {Invalid working directory does not allocate a job} -body {
     set before [::ide::process::running]
     list [catch {::ide::process::start $command $fixture event}] [expr {$before == [::ide::process::running]}]
 } -result {1 1}
+proc parallel_event {key kind data} {
+    if {$kind eq "output"} {append ::parallelOutput($key) $data}
+    if {$kind eq "ended"} {set ::parallelEnd($key) $data; incr ::parallelDone}
+}
+test process-8 {Independent concurrent process output and exit status} -body {
+    array unset parallelOutput
+    array unset parallelEnd
+    set parallelDone 0
+    set ids {}
+    set timer {}
+    try {
+        lappend ids [::ide::process::start $command $cwd [list parallel_event first]]
+        lappend ids [::ide::process::start [child_command process_exit.tcl] $cwd [list parallel_event second]]
+        set timer [after 5000 {set ::parallelDone -1}]
+        while {$parallelDone >= 0 && $parallelDone < 2} {vwait ::parallelDone}
+        list $parallelDone $parallelEnd(first) $parallelEnd(second) [string match "fixture:*" $parallelOutput(first)] [string match *before* $parallelOutput(second)] [::ide::process::running]
+    } finally {
+        if {$timer ne {}} {after cancel $timer}
+        foreach id $ids {::ide::process::stop $id 1}
+    }
+} -result {2 {exit 0} {exit 37} 1 1 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
