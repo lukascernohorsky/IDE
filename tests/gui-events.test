@@ -437,4 +437,18 @@ test gui-events-28 {Actual context menu closes only its target tab} -setup {
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
 } -result {{Close {Close Others} {Close Tabs to the Right}} 1}
+test gui-events-29 {Notebook lookup yields one tab or no tab, never the tab list} -setup {
+    ::ide::ui::new
+    set tab [.editor select]
+    update
+} -body {
+    lassign [qa_tab_point $tab] x y
+    set before [.editor tabs]
+    list [expr {[::ide::ui::tab_at $x $y] eq $tab}] \
+        [::ide::ui::tab_at -10 -10] \
+        [::ide::ui::tab_at [expr {[winfo width .editor]+10}] [expr {[winfo height .editor]+10}]] \
+        [expr {[.editor tabs] eq $before}]
+} -cleanup {
+    ::ide::ui::close $tab
+} -result {1 {} {} 1}
 ::qa_finish
