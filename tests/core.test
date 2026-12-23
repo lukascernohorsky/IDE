@@ -47,6 +47,31 @@ test document-7 {One MiB document round trip} -body {
     ::ide::document::save $path $payload "\n" 0
     expr {[dict get [::ide::document::read $path] text] eq $payload}
 } -cleanup {file delete -force -- $path} -result 1
+test document-8 {Ten MiB round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 655360]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {file delete -force -- $path} -result {10485760 1}
+test document-9 {Save preserves Unix permission bits} -constraints unix -body {
+    ::ide::document::save $path original "\n" 0
+    file attributes $path -permissions 0640
+    set before [file attributes $path -permissions]
+    ::ide::document::save $path replacement "\n" 0
+    list [expr {[file attributes $path -permissions] eq $before}] [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 replacement}
+test document-10 {Directory destination is rejected} -setup {
+    file mkdir $path
+} -body {
+    list [catch {::ide::document::save $path text "\n" 0}] [file isdirectory $path]
+} -cleanup {file delete -force -- $path} -result {1 1}
+test document-11 {CR line endings round trip} -body {
+    ::ide::document::save $path "a\nb\n" "\r" 0
+    set doc [::ide::document::read $path]
+    list [dict get $doc text] [dict get $doc eol]
+} -cleanup {file delete -force -- $path} -result [list "a\nb\n" "\r"]
+test document-12 {NUL input is rejected} -body {
+    catch {::ide::document::decode [binary format H* 610062]}
+} -result 1
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
