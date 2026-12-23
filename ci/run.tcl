@@ -29,6 +29,11 @@ if {$::tcl_platform(platform) eq "windows"} {
     set ::env(IDE_PTY_FIXTURE) [file normalize native-build/pty_windows.exe]
 }
 run $make check
+if {$::tcl_platform(platform) eq "windows"} {
+    for {set i 0} {$i<5} {incr i} {
+        run ./native-build/ide.exe --headless --script tests/terminal.test
+    }
+}
 if {[auto_execok xvfb-run] ne {}} {
     run xvfb-run -a ./native-build/ide --script tests/gui-smoke.tcl
     if {$libai ne {}} {
