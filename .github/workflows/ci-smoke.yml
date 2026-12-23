@@ -10,7 +10,9 @@ jobs:
     steps:
       - name: Runner shell
         run: echo runner-ready
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Tcl startup
         run: |
           command -v tclsh
