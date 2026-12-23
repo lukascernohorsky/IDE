@@ -191,18 +191,23 @@ proc ::ide::ui::tab_drag {x y} {
     variable dragTab
     if {![info exists dragTab] || $dragTab eq {} || $dragTab ni [.editor tabs]} {return}
     set target [tab_at $x $y]
-    if {$target ne {} && $target ne $dragTab} {
-        .editor insert [.editor index $target] $dragTab
+    .editor configure -cursor [expr {$target ne {} && $target ne $dragTab ? "hand2" : ""}]
+}
+proc ::ide::ui::tab_release {x y} {
+    variable dragTab
+    .editor configure -cursor {}
+    if {![info exists dragTab]} {return}
+    set source $dragTab
+    set dragTab {}
+    set target [tab_at $x $y]
+    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target ne $source} {
+        .editor insert [.editor index $target] $source
+        .editor select $source
     }
 }
 proc ::ide::ui::tab_middle {x y} {
     set tab [tab_at $x $y]
     if {$tab ne {}} {close $tab}
-}
-proc ::ide::ui::tab_move {tab delta} {
-    if {$tab ni [.editor tabs]} {return}
-    set i [expr {[.editor index $tab]+$delta}]
-    if {$i >= 0 && $i < [llength [.editor tabs]]} {.editor insert $i $tab}
 }
 proc ::ide::ui::tab_close_others {tab} {
     foreach other [.editor tabs] {
@@ -216,9 +221,6 @@ proc ::ide::ui::tab_menu {x y X Y} {
     menu .tabmenu -tearoff 0
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
-    .tabmenu add separator
-    .tabmenu add command -label "Move Left" -command [list ::ide::ui::tab_move $tab -1]
-    .tabmenu add command -label "Move Right" -command [list ::ide::ui::tab_move $tab 1]
     tk_popup .tabmenu $X $Y
 }
 proc ::ide::ui::start {} {
@@ -259,7 +261,7 @@ proc ::ide::ui::start {} {
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
     bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
-    bind .editor <ButtonRelease-1> {set ::ide::ui::dragTab {}}
+    bind .editor <ButtonRelease-1> {::ide::ui::tab_release %x %y}
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
