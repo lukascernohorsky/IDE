@@ -77,7 +77,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     dict set documents $tab path $path
     .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
-        bind $tab.text $event +{after idle ::ide::ui::update_status}
+        bind $tab.text $event {+after idle ::ide::ui::update_status}
     }
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
@@ -251,7 +251,7 @@ proc ::ide::ui::tab_menu {x y X Y} {
 }
 proc ::ide::ui::start {} {
     scale_tree
-    bind . <<ThemeChanged>> +{::ide::ui::scale_tree}
+    bind . <<ThemeChanged>> {+::ide::ui::scale_tree}
     wm geometry . 900x600
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
     menu .menubar
