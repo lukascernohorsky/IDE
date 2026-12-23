@@ -66,3 +66,16 @@ jobs:
           name: native-ci-macos
           path: native-ci.log
           if-no-files-found: warn
+  native-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+      - name: Run portable CI
+        shell: msys2 {0}
+        run: tclsh ci/run.tcl
