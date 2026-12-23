@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+proc ::qa_finish {} {
+    set failed $::tcltest::numTests(Failed)
+    ::tcltest::cleanupTests
+    destroy .
+    exit [expr {$failed != 0}]
+}
+test gui-events-1 {Real toolbar creates an editor tab} -body {
+    set n [llength [.editor tabs]]
+    .toolbar.new invoke
+    update
+    expr {[llength [.editor tabs]] == $n+1}
+} -result 1
+test gui-events-2 {All appearance presets preserve editor widgets} -body {
+    set w [::ide::ui::widget]
+    set result {}
+    foreach theme {{Modern Light} {Modern Dark} Nord {Komodo Modern} Graphite {High Contrast}} {
+        ::ide::ui::appearance::apply $theme
+        update idletasks
+        lappend result [winfo exists $w]
+    }
+    set result
+} -result {1 1 1 1 1 1}
+test gui-events-3 {Tree row height accommodates font} -body {
+    set face [ttk::style lookup Treeview -font]
+    if {$face eq {}} {set face TkDefaultFont}
+    expr {[ttk::style lookup Treeview -rowheight] >= [font metrics $face -linespace]}
+} -result 1
+::qa_finish
