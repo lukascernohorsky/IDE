@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+source [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
@@ -82,6 +83,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
     }
+    ::ide::appearance::paint $tab
     ::ide::syntax_ui::schedule $tab
     .editor select $tab
     selected
@@ -278,6 +280,11 @@ proc ::ide::ui::start {} {
     if {$::ide::ai_enabled} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open
     }
+    menu .menubar.appearance -tearoff 0
+    .menubar add cascade -label Appearance -menu .menubar.appearance
+    foreach name [dict keys $::ide::appearance::palettes] {
+        .menubar.appearance add radiobutton -label $name -variable ::ide::appearance::current -value $name -command [list ::ide::appearance::apply $name]
+    }
     ttk::frame .toolbar -padding {6 4}
     foreach {id label command} {
         new New ::ide::ui::new
@@ -324,4 +331,5 @@ proc ::ide::ui::start {} {
         bind . <$modifier-$key> "$command; break"
     }
     new
+    ::ide::appearance::apply $::ide::appearance::current
 }
