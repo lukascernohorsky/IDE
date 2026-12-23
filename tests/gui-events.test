@@ -257,4 +257,39 @@ test gui-events-18 {Tree does not recurse into symbolic link cycle} -setup {
 } -cleanup {
     file delete -force -- $tmp
 } -constraints unix -result {}
+
+test gui-events-19 {Invalid tab drop preserves notebook order} -body {
+    ::ide::ui::new
+    set tab [.editor select]
+    set before [.editor tabs]
+    lassign [qa_tab_point $tab] x y
+    event generate .editor <ButtonPress-1> -x $x -y $y
+    event generate .editor <B1-Motion> -x -10 -y -10
+    event generate .editor <ButtonRelease-1> -x -10 -y -10
+    update
+    expr {[.editor tabs] eq $before && [.editor cget -cursor] eq {}}
+} -result 1
+test gui-events-20 {Clipboard copy and paste preserve Unicode} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 "kůň"
+    $w tag add sel 1.0 end-1c
+    focus -force $w
+    update
+    event generate $w <<Copy>>
+    $w tag remove sel 1.0 end
+    $w mark set insert end-1c
+    event generate $w <<Paste>>
+    update
+    $w get 1.0 end-1c
+} -result {kůňkůň}
+test gui-events-21 {Context menu close-right retains selected clean tab} -body {
+    # Use isolated clean tabs; existing modified documents must not be closed.
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    ::ide::ui::tab_close_right $a
+    list [expr {$a in [.editor tabs]}] [expr {$b ni [.editor tabs]}]
+} -result {1 1}
 ::qa_finish
