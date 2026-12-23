@@ -69,4 +69,35 @@ test gui-events-5 {Tree reconciliation discovers new file} -setup {
 } -cleanup {
     file delete -force -- $tmp
 } -result added.txt
+test gui-events-6 {Editor retains Unicode across appearance changes} -body {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "Příliš žluťoučký kůň"
+    ::ide::appearance::apply {Modern Light}
+    ::ide::appearance::apply {Modern Dark}
+    update idletasks
+    $w get 1.0 end-1c
+} -result {Příliš žluťoučký kůň}
+test gui-events-7 {Closing an unmodified tab preserves other tabs} -body {
+    set tab [::ide::ui::new]
+    set before [llength [.editor tabs]]
+    ::ide::ui::close $tab
+    expr {![winfo exists $tab] && [llength [.editor tabs]] == $before-1}
+} -result 1
+test gui-events-8 {Tree row height follows scaling} -setup {
+    set oldScale [tk scaling]
+} -body {
+    set results {}
+    foreach scale {1.0 1.5 2.0 3.0} {
+        tk scaling $scale
+        ::ide::ui::scale_tree
+        set face [ttk::style lookup Treeview -font]
+        if {$face eq {}} {set face TkDefaultFont}
+        lappend results [expr {[ttk::style lookup Treeview -rowheight] >= [font metrics $face -linespace]}]
+    }
+    set results
+} -cleanup {
+    tk scaling $oldScale
+    ::ide::ui::scale_tree
+} -result {1 1 1 1}
 ::qa_finish
