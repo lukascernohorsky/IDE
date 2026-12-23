@@ -4,30 +4,30 @@ CFLAGS = -O2 -Wall -Wextra -Wpedantic
 DESTDIR =
 SOURCES = src/main.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
 
-all: native-build/ide
+all: native-build/ide$(EXE_SUFFIX)
 	cp -R library native-build/
 
-native-build/ide: $(SOURCES) src/*.h Makefile.config Makefile.native configure.tcl
+native-build/ide$(EXE_SUFFIX): $(SOURCES) src/*.h Makefile.config Makefile.native configure.tcl
 	mkdir -p native-build
-	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
+	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide$(EXE_SUFFIX) $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
 
 native-build/pty_windows.exe: tests/pty_windows.c
 	mkdir -p native-build
 	$(CC) $(CFLAGS) -std=c17 tests/pty_windows.c -o native-build/pty_windows.exe
 check: all
-	./native-build/ide --headless --script tests/core.test
-	./native-build/ide --headless --script tests/project.test
-	./native-build/ide --headless --script tests/syntax.test
-	./native-build/ide --headless --script tests/search.test
-	./native-build/ide --headless --script tests/recovery.test
-	./native-build/ide --headless --script tests/process.test
-	./native-build/ide --headless --script tests/tasks.test
-	./native-build/ide --headless --script tests/terminal.test
-	./native-build/ide --headless --script tests/workspace.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/core.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/project.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/syntax.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/search.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/recovery.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/process.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/tasks.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/terminal.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/workspace.test
 
 install: all
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/ide"
-	cp native-build/ide "$(DESTDIR)$(PREFIX)/bin/ide"
+	cp native-build/ide$(EXE_SUFFIX) "$(DESTDIR)$(PREFIX)/bin/ide$(EXE_SUFFIX)"
 	cp -R library "$(DESTDIR)$(PREFIX)/share/ide/"
 
 clean:
