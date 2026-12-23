@@ -3,9 +3,11 @@
 #include <string.h>
 #include <tcl.h>
 #include <tk.h>
+#ifdef IDE_ENABLE_AI
 #include "ai_bridge.h"
 #include "ai_async.h"
 #include "http.h"
+#endif
 int ide_process_register(Tcl_Interp *);
 
 #if TCL_MAJOR_VERSION < 8 || (TCL_MAJOR_VERSION == 8 && TCL_MINOR_VERSION < 6)
@@ -41,7 +43,9 @@ int main(int argc, char **argv)
 {
     int headless = 0;
     int status = 0;
+#ifdef IDE_ENABLE_AI
     int http_ready = 0;
+#endif
     const char *script = NULL;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--headless") == 0) {
@@ -72,10 +76,15 @@ int main(int argc, char **argv)
         goto done;
     }
     Tcl_CreateObjCommand(interp, "::ide::version", version_command, NULL, NULL);
+    if (ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
+#ifdef IDE_ENABLE_AI
     if (ide_http_init()!=0) { status=1; goto done; }
     http_ready=1;
-    if (ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
     if (ide_ai_register(interp)!=TCL_OK || ide_ai_async_register(interp)!=TCL_OK) { status=report_error(interp); goto done; }
+    Tcl_SetVar(interp, "::ide::ai_enabled", "1", TCL_GLOBAL_ONLY);
+#else
+    Tcl_SetVar(interp, "::ide::ai_enabled", "0", TCL_GLOBAL_ONLY);
+#endif
     Tcl_SetVar(interp, "::ide::headless", headless ? "1" : "0", TCL_GLOBAL_ONLY);
     if (Tcl_Eval(interp,
         "set ::ide::library {}\n"
@@ -101,7 +110,9 @@ int main(int argc, char **argv)
     }
 done:
     Tcl_DeleteInterp(interp);
+#ifdef IDE_ENABLE_AI
     if (http_ready) ide_http_cleanup();
+#endif
     Tcl_Finalize();
     return status;
 }
