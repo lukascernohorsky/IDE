@@ -46,6 +46,7 @@ if {[auto_execok xvfb-run] ne {}} {
 }
 if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
+    run {*}$guiRunner $binary --script tests/gui-events.test
     if {$libai ne {}} {
         run {*}$guiRunner [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
     }
