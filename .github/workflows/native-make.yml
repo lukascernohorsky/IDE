@@ -1,7 +1,6 @@
 name: Native make
 on:
   push:
-    branches: ['feature/mk01-native-make']
   pull_request:
   workflow_dispatch:
 permissions:
