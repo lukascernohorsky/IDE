@@ -24,6 +24,10 @@ if {$libai eq {}} {
     run [info nameofexecutable] configure.tcl --enable-ai --with-libai=$libai --disable-agent
 }
 run $make
+if {$::tcl_platform(platform) eq "windows"} {
+    run $make native-build/pty_windows.exe
+    set ::env(IDE_PTY_FIXTURE) [file normalize native-build/pty_windows.exe]
+}
 run $make check
 if {[auto_execok xvfb-run] ne {}} {
     run xvfb-run -a ./native-build/ide --script tests/gui-smoke.tcl
