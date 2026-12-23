@@ -6,6 +6,7 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+option(IDE_ENABLE_AI "Enable external AI integration" OFF)
 set(IDE_LIBAI_ROOT "" CACHE PATH "Installed libai prefix (required)")
 find_package(TCL REQUIRED)
 if(NOT TK_LIBRARY OR NOT TK_INCLUDE_PATH)
@@ -36,6 +37,8 @@ if(BUILD_TESTING)
   add_test(NAME core COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/core.test")
 endif()
 
+if(IDE_ENABLE_AI)
+target_compile_definitions(ide PRIVATE IDE_ENABLE_AI=1)
 find_package(CURL 7.62 REQUIRED)
 if(NOT IDE_LIBAI_ROOT)
   message(FATAL_ERROR "Set IDE_LIBAI_ROOT to the installed standalone libai prefix")
@@ -176,6 +179,8 @@ endif()
 if(BUILD_TESTING)
   add_test(NAME ai_context COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_context.test")
 endif()
+
+endif() # IDE_ENABLE_AI
 
 if(BUILD_TESTING)
   add_test(NAME project COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/project.test")
