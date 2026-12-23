@@ -13,15 +13,18 @@ proc ::ide::tasks_ui::open {} {
     variable run
     variable existing
     variable original
-    if {$::ide::files::root eq {}} {tk_messageBox -message "Open a folder first"; return}
+    if {$::ide::files::root eq {}} {tk_messageBox -parent . -message "Open a folder first"; return}
     if {[winfo exists .tasks]} {wm deiconify .tasks; raise .tasks; return}
     set build {}; set run {}; set existing 0; set original {}
     set root $::ide::files::root
     toplevel .tasks
     wm title .tasks "Build and run"
+    wm transient .tasks .
     ttk::label .tasks.root -text $root
     ttk::label .tasks.help -text "Enter Tcl lists: absolute executable followed by arguments. No shell expansion."
+    ttk::label .tasks.buildlabel -text "Build command"
     ttk::entry .tasks.build -textvariable ::ide::tasks_ui::build
+    ttk::label .tasks.runlabel -text "Run command"
     ttk::entry .tasks.run -textvariable ::ide::tasks_ui::run
     ttk::button .tasks.b -text Build -command {::ide::tasks_ui::launch build}
     ttk::button .tasks.r -text Run -command {::ide::tasks_ui::launch run}
@@ -29,8 +32,19 @@ proc ::ide::tasks_ui::open {} {
     ttk::button .tasks.load -text "Load project tasks" -command ::ide::tasks_ui::load
     ttk::button .tasks.save -text "Save project tasks" -command ::ide::tasks_ui::save
     text .tasks.output -width 80 -height 16 -state disabled -font TkFixedFont
-    foreach w {root help build b run r stop load save output} {pack .tasks.$w -fill x -padx 8 -pady 3}
+    foreach w {root help buildlabel build b runlabel run r stop load save output} {pack .tasks.$w -fill x -padx 8 -pady 3}
     wm protocol .tasks WM_DELETE_WINDOW ::ide::tasks_ui::close
+    if {[file exists [file join $root .idetasks]]} {
+        load
+    } else {
+        foreach name {Makefile makefile GNUmakefile} {
+            if {[file isfile [file join $root $name]]} {
+                set exe [auto_execok make]
+                if {[llength $exe]==1 && [file pathtype [lindex $exe 0]] eq "absolute"} {set build $exe}
+                break
+            }
+        }
+    }
 }
 proc ::ide::tasks_ui::close {} {
     variable active
@@ -46,7 +60,7 @@ proc ::ide::tasks_ui::load {} {
     variable run
     variable original
     variable existing
-    if {[catch {::ide::tasks::load [path]} result]} {tk_messageBox -icon error -message $result; return}
+    if {[catch {::ide::tasks::load [path]} result]} {tk_messageBox -parent .tasks -icon error -message $result; return}
     set data [dict get $result data]
     set build [dict get $data build]
     set run [dict get $data run]
@@ -59,7 +73,7 @@ proc ::ide::tasks_ui::save {} {
     variable original
     variable existing
     if {[catch {::ide::tasks::save [path] [list version 1 build $build run $run] $original $existing} result]} {
-        tk_messageBox -icon error -message $result
+        tk_messageBox -parent .tasks -icon error -message $result
         return
     }
     set original $result
@@ -84,10 +98,14 @@ proc ::ide::tasks_ui::launch {kind} {
     variable run
     if {$active} {return}
     set command [expr {$kind eq "build" ? $build : $run}]
-    if {[catch {path; ::ide::process::validate $command} message]} {tk_messageBox -icon error -message $message; return}
-    if {[tk_messageBox -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"] ne "yes"} {return}
+    if {[string trim $command] eq {}} {
+        tk_messageBox -parent .tasks -icon error -message "Configure the $kind command first."
+        return
+    }
+    if {[catch {path; ::ide::process::validate $command} message]} {tk_messageBox -parent .tasks -icon error -message $message; return}
+    if {[tk_messageBox -parent .tasks -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"] ne "yes"} {return}
     if {[catch {path; ::ide::process::start $command $root ::ide::tasks_ui::emit} result]} {
-        tk_messageBox -icon error -message $result
+        tk_messageBox -parent .tasks -icon error -message $result
         return
     }
     set active $result
