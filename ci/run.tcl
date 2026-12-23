@@ -36,10 +36,18 @@ if {$::tcl_platform(platform) eq "windows"} {
         run $binary --headless --script tests/terminal.test
     }
 }
+set guiRunner {}
 if {[auto_execok xvfb-run] ne {}} {
-    run xvfb-run -a $binary --script tests/gui-smoke.tcl
+    set guiRunner {xvfb-run -a}
+} elseif {$::tcl_platform(platform) eq "windows" || $::tcl_platform(os) eq "Darwin" || [info exists ::env(DISPLAY)]} {
+    set guiRunner [list]
+} else {
+    set guiRunner skip
+}
+if {$guiRunner ne "skip"} {
+    run {*}$guiRunner $binary --script tests/gui-smoke.tcl
     if {$libai ne {}} {
-        run xvfb-run -a [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
+        run {*}$guiRunner [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
     }
 }
 if {$libai ne {}} {
