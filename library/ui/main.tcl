@@ -190,7 +190,11 @@ proc ::ide::ui::scale_tree {} {
     set face [ttk::style lookup Treeview -font]
     if {$face eq {}} {set face TkDefaultFont}
     set padding [expr {max(4, round(4 * [tk scaling]))}]
-    ttk::style configure Treeview -rowheight [expr {[font metrics $face -linespace] + $padding}]
+    set height [expr {[font metrics $face -linespace] + $padding}]
+    # Style changes can themselves emit ThemeChanged. Avoid a feedback loop.
+    if {[ttk::style lookup Treeview -rowheight] ne $height} {
+        ttk::style configure Treeview -rowheight $height
+    }
 }
 
 proc ::ide::ui::tab_at {x y} {
