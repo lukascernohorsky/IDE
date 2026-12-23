@@ -37,11 +37,34 @@ proc ::ide::appearance::apply {name} {
     ttk::style map TNotebook.Tab -background [list selected $bg]
     ttk::style configure TEntry -fieldbackground $bg -foreground $fg -insertcolor $fg
     paint .
+    icons
     if {[llength [info commands ::ide::ui::closeImage]]} {
         ::ide::ui::closeImage blank
         for {set i 3} {$i<9} {incr i} {
             ::ide::ui::closeImage put $fg -to $i $i
             ::ide::ui::closeImage put $fg -to $i [expr {11-$i}]
         }
+    }
+}
+
+proc ::ide::appearance::icons {} {
+    variable current
+    variable palettes
+    lassign [dict get $palettes $current] bg panel bar fg accent
+    foreach {id pixels} {
+        new {{4 2 11 3} {4 3 5 13} {4 12 12 13} {11 2 12 13} {6 7 10 8} {8 5 9 10}}
+        open {{2 5 14 6} {2 6 3 13} {2 12 14 13} {13 5 14 13} {3 3 8 5}}
+        save {{3 2 13 3} {3 3 4 14} {12 3 13 14} {3 13 13 14} {5 3 10 6} {5 9 11 13}}
+        build {{3 3 10 5} {7 5 9 14} {2 4 4 7}}
+        clean {{4 5 12 6} {5 6 6 13} {10 6 11 13} {5 12 11 13} {7 3 9 5}}
+        run {{4 3 6 13} {6 4 8 12} {8 5 10 11} {10 6 12 10} {12 7 14 9}}
+        stop {{4 4 12 12}}
+        settings {{3 3 13 5} {3 7 13 9} {3 11 13 13} {5 2 7 6} {9 6 11 10} {5 10 7 14}}
+    } {
+        set img ::ide::appearance::icon_$id
+        if {$img ni [image names]} {image create photo $img -width 16 -height 16}
+        $img blank
+        foreach rect $pixels {$img put $fg -to {*}$rect}
+        if {[winfo exists .toolbar.$id]} {.toolbar.$id configure -image $img -compound left}
     }
 }
