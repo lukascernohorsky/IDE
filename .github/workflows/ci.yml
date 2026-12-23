@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   debian:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 15
     steps:
@@ -37,7 +37,7 @@ jobs:
           /tmp/ide-install/bin/ide --headless --script tests/core.test
           xvfb-run -a /tmp/ide-install/bin/ide --script tests/gui-smoke.tcl
   freebsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -127,7 +127,7 @@ jobs:
           "$prefix/bin/ide.exe" --headless --script tests/core.test
           "$prefix/bin/ide.exe" --script tests/gui-smoke.tcl
   netbsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -212,7 +212,7 @@ jobs:
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
             "$prefix/bin/ide" --script tests/gui-smoke.tcl
   openbsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
