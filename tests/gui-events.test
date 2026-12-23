@@ -28,4 +28,45 @@ test gui-events-3 {Tree row height accommodates font} -body {
     if {$face eq {}} {set face TkDefaultFont}
     expr {[ttk::style lookup Treeview -rowheight] >= [font metrics $face -linespace]}
 } -result 1
+test gui-events-4 {Tree double click opens actual document} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp sample.txt] sample "\n" 0
+} -body {
+    ::ide::files::set_root $tmp
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    set item [lindex [$tree children $root] 0]
+    $tree see $item
+    update
+    lassign [$tree bbox $item] x y w h
+    set x [expr {$x+$w/2}]
+    set y [expr {$y+$h/2}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate $tree <ButtonPress-1> -x $x -y $y
+        event generate $tree <ButtonRelease-1> -x $x -y $y
+    }
+    update
+    [::ide::ui::widget] get 1.0 end-1c
+} -cleanup {
+    file delete -force -- $tmp
+} -result sample
+test gui-events-5 {Tree reconciliation discovers new file} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+} -body {
+    ::ide::files::set_root $tmp
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    ::ide::document::save [file join $tmp added.txt] added "\n" 0
+    ::ide::files::reconcile $root
+    set item [lindex [$tree children $root] 0]
+    $tree item $item -text
+} -cleanup {
+    file delete -force -- $tmp
+} -result added.txt
 ::qa_finish
