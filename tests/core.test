@@ -32,6 +32,21 @@ test document-4 {non-ASCII UTF-8 bytes and CRLF preserved} -body {
     set doc [::ide::document::read $path]
     list [binary encode hex $bytes] [expr {[dict get $doc text] eq $text}]
 } -cleanup {file delete -force -- $path} -result {efbbbfc48dc3a90d0a 1}
+test document-5 {Empty document round trip} -body {
+    ::ide::document::save $path {} "\n" 0
+    dict get [::ide::document::read $path] text
+} -cleanup {file delete -force -- $path} -result {}
+test document-6 {Rejected save preserves external content} -body {
+    set old [::ide::document::save $path original "\n" 0]
+    ::ide::document::save $path external "\n" 0
+    set rejected [catch {::ide::document::save $path replacement "\n" 0 $old 1}]
+    list $rejected [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 external}
+test document-7 {One MiB document round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 65536]
+    ::ide::document::save $path $payload "\n" 0
+    expr {[dict get [::ide::document::read $path] text] eq $payload}
+} -cleanup {file delete -force -- $path} -result 1
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
