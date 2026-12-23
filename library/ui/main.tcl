@@ -214,6 +214,12 @@ proc ::ide::ui::tab_close_others {tab} {
         if {$other ne $tab && ![close $other]} {return}
     }
 }
+proc ::ide::ui::tab_close_right {tab} {
+    if {$tab ni [.editor tabs]} {return}
+    foreach other [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end] {
+        if {![close $other]} {return}
+    }
+}
 proc ::ide::ui::tab_menu {x y X Y} {
     set tab [tab_at $x $y]
     if {$tab eq {}} {return}
@@ -221,6 +227,7 @@ proc ::ide::ui::tab_menu {x y X Y} {
     menu .tabmenu -tearoff 0
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
+    .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
     tk_popup .tabmenu $X $Y
 }
 proc ::ide::ui::start {} {
@@ -256,6 +263,8 @@ proc ::ide::ui::start {} {
     }
     ttk::panedwindow .workspace -orient horizontal
     ttk::notebook .editor
+    ttk::style configure Editor.TNotebook.Tab -padding {8 4}
+    .editor configure -style Editor.TNotebook
     ::ide::files::start
     .workspace add .files -weight 0
     .workspace add .editor -weight 1
