@@ -46,11 +46,8 @@ test terminal-2 {native PTY, resize and key input} -body {
     set cwd [file dirname $fixture]
     set cmd [lreplace $command end end [file join $cwd pty_fixture.tcl]]
     if {$::tcl_platform(platform) eq "windows"} {
-        # Use the console-subsystem Tcl interpreter for ConPTY input.
-        set shell [auto_execok tclsh]
-        if {$shell eq {}} {set shell [auto_execok tclsh86]}
-        if {$shell eq {}} {error "Console Tcl interpreter required for PTY test"}
-        set cmd [list [file normalize [lindex $shell 0]] [file join $cwd pty_fixture.tcl]]
+        if {![info exists ::env(IDE_PTY_FIXTURE)]} {error "Native Windows PTY fixture required"}
+        set cmd [list [file normalize $::env(IDE_PTY_FIXTURE)]]
     }
     set id [::ide::process::start $cmd $cwd pty_event 2]
     ::ide::process::resize $id 90 30
