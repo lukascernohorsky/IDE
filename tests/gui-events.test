@@ -193,4 +193,68 @@ test gui-events-15 {Editor handles one MiB of text without truncation} -body {
     $w insert 1.0 $payload
     expr {[$w get 1.0 end-1c] eq $payload}
 } -result 1
+
+proc qa_tree_names {root} {
+    set names {}
+    foreach item [.files.tree children $root] {
+        lappend names [.files.tree item $item -text]
+    }
+    return $names
+}
+test gui-events-16 {Tree reconciles rename and deletion without replacing unchanged item} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    foreach name {keep.txt old.txt remove.txt} {
+        ::ide::document::save [file join $tmp $name] data "\n" 0
+    }
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set keep [lindex [.files.tree children $root] 0]
+    file rename [file join $tmp old.txt] [file join $tmp new.txt]
+    file delete [file join $tmp remove.txt]
+    ::ide::files::reconcile $root
+    list [qa_tree_names $root] [expr {$keep eq [lindex [.files.tree children $root] 0]}]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {{keep.txt new.txt} 1}
+test gui-events-17 {Tree enumerates 2000 files and reconciles changes} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    for {set i 0} {$i<2000} {incr i} {
+        close [open [file join $tmp [format f%04d $i]] w]
+    }
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set before [llength [.files.tree children $root]]
+    file delete [file join $tmp f0000]
+    close [open [file join $tmp f2000] w]
+    ::ide::files::reconcile $root
+    set names [qa_tree_names $root]
+    list $before [llength $names] [lindex $names 0] [lindex $names end]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {2000 2000 f0001 f2000}
+test gui-events-18 {Tree does not recurse into symbolic link cycle} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir [file join $tmp sub]
+    set linked [expr {![catch {file link -symbolic [file join $tmp sub loop] $tmp}]}]
+} -body {
+    if {!$linked} {return -code error "Symbolic links unavailable"}
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set sub [lindex [.files.tree children $root] 0]
+    ::ide::files::activate $sub
+    ::ide::files::reconcile $root
+    qa_tree_names $sub
+} -cleanup {
+    file delete -force -- $tmp
+} -constraints unix -result {}
 ::qa_finish
