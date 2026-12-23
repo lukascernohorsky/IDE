@@ -173,7 +173,16 @@ proc ::ide::ui::quit {} {
     return 1
 }
 
+proc ::ide::ui::scale_tree {} {
+    set face [ttk::style lookup Treeview -font]
+    if {$face eq {}} {set face TkDefaultFont}
+    set padding [expr {max(4, round(4 * [tk scaling]))}]
+    ttk::style configure Treeview -rowheight [expr {[font metrics $face -linespace] + $padding}]
+}
+
 proc ::ide::ui::start {} {
+    scale_tree
+    bind . <<ThemeChanged>> +{::ide::ui::scale_tree}
     wm geometry . 900x600
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
     menu .menubar
