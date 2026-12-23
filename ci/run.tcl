@@ -22,6 +22,14 @@ if {$libai eq {}} {
 }
 run $make
 run $make check
+if {$libai ne {}} {
+    foreach test {ai_config ai_context} {
+        run ./native-build/ide --headless --script tests/$test.test
+    }
+    foreach test {ai_bridge ai_async} {
+        run [info nameofexecutable] tests/http_fixture.tcl ./native-build/ide --headless --script tests/$test.test
+    }
+}
 if {$stage ne {}} {
     run $make install DESTDIR=$stage PREFIX=/usr/local
     set exe [file join $stage usr local bin ide]
