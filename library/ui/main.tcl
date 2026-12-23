@@ -66,7 +66,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
-    .editor add $tab -text [label $tab]
+    .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
@@ -186,6 +186,12 @@ proc ::ide::ui::tab_at {x y} {
 }
 proc ::ide::ui::tab_press {x y} {
     variable dragTab [tab_at $x $y]
+    if {$dragTab ne {} && [string match *image* [.editor identify $x $y]]} {
+        set tab $dragTab
+        set dragTab {}
+        close $tab
+        return -code break
+    }
 }
 proc ::ide::ui::tab_drag {x y} {
     variable dragTab
@@ -262,6 +268,13 @@ proc ::ide::ui::start {} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open
     }
     ttk::panedwindow .workspace -orient horizontal
+    image create photo ::ide::ui::closeImage -width 12 -height 12
+    set ink [ttk::style lookup TNotebook.Tab -foreground]
+    if {$ink eq {}} {set ink black}
+    for {set i 3} {$i < 9} {incr i} {
+        ::ide::ui::closeImage put $ink -to $i $i
+        ::ide::ui::closeImage put $ink -to $i [expr {11-$i}]
+    }
     ttk::notebook .editor
     ttk::style configure Editor.TNotebook.Tab -padding {8 4}
     .editor configure -style Editor.TNotebook
