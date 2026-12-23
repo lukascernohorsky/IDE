@@ -396,4 +396,32 @@ test gui-events-27 {Notebook selection transfers focus to editor} -body {
     update
     expr {[focus] eq "$a.text"}
 } -result 1
+test gui-events-28 {Actual context menu closes only its target tab} -setup {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    update
+} -body {
+    lassign [qa_tab_point $b] x y
+    event generate .editor <ButtonPress-3> -x $x -y $y \
+        -rootx [expr {[winfo rootx .editor]+$x}] \
+        -rooty [expr {[winfo rooty .editor]+$y}]
+    update
+    set labels {}
+    for {set i 0} {$i<= [.tabmenu index end]} {incr i} {
+        lappend labels [.tabmenu entrycget $i -label]
+    }
+    .tabmenu unpost
+    grab release .tabmenu
+    .tabmenu invoke 0
+    list $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
+} -cleanup {
+    if {[winfo exists .tabmenu]} {
+        catch {grab release .tabmenu}
+        destroy .tabmenu
+    }
+    if {$a in [.editor tabs]} {::ide::ui::close $a}
+    if {$b in [.editor tabs]} {::ide::ui::close $b}
+} -result {{Close {Close Others} {Close Tabs to the Right}} 1}
 ::qa_finish
