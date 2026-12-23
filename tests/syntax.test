@@ -18,6 +18,19 @@ test syntax-2 {hash comments and UTF-8 positions} -body {
 test syntax-3 {unknown and large input} -body {
     list [::ide::syntax::language image.png] [::ide::syntax::spans [string repeat x 262145] c]
 } -result {plain {}}
+test syntax-4 {Erlang comments and keywords} -body {
+    tokens "receive 42 % end\nend" erlang
+} -result {{keyword receive} {number 42} {comment {% end}} {keyword end}}
+test syntax-5 {C block comments shield keywords across lines} -body {
+    tokens "int /* return\nwhile */ char" c
+} -result [list {keyword int} [list comment "/* return\nwhile */"] {keyword char}]
+test syntax-6 {Language detection is case insensitive} -body {
+    lmap p {a.C a.HPP a.TCL a.PY a.ERL a.HRL a.bin} {::ide::syntax::language $p}
+} -result {c c hash hash erlang erlang plain}
+test syntax-7 {Highlighting size boundary} -body {
+    set text "int [string repeat x 262140]"
+    list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
+} -result {{{keyword 0 3}} {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
