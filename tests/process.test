@@ -90,6 +90,18 @@ test process-8 {Independent concurrent process output and exit status} -body {
         foreach id $ids {::ide::process::stop $id 1}
     }
 } -result {2 {exit 0} {exit 37} 1 1 0}
+test process-9 {Repeated stop requests share one escalation timer} -body {
+    unset -nocomplain ended
+    set id [::ide::process::start [child_command process_wait.tcl] $cwd event]
+    ::ide::process::stop $id
+    set escalation [dict get $::ide::process::jobs $id stopTimer]
+    ::ide::process::stop $id
+    set same [expr {$escalation eq [dict get $::ide::process::jobs $id stopTimer]}]
+    set timer [after 5000 {set ::ended timeout}]
+    vwait ::ended
+    after cancel $timer
+    list $same [expr {$ended ne "timeout"}] [expr {[lsearch -exact [after info] $escalation]<0}] [::ide::process::running]
+} -result {1 1 1 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
