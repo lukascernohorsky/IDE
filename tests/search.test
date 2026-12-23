@@ -27,6 +27,10 @@ try {
     test search-6 {Unicode search and replacement} -body {
         ::ide::search::replace_text {kůň a kůň} kůň žába
     } -result {žába a žába}
+    test search-7 {Large literal replacement preserves all occurrences} -body {
+        set data [string repeat "abc kůň\n" 131072]
+        expr {[::ide::search::replace_text $data kůň pes] eq [string repeat "abc pes\n" 131072]}
+    } -result 1
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
