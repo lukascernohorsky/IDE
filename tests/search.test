@@ -18,6 +18,15 @@ try {
     test search-3 {empty needle is rejected} -body {
         catch {::ide::search::scan $tmp {}}
     } -result 1
+    test search-4 {No match leaves text unchanged} -body {
+        ::ide::search::replace_text abc xyz replacement
+    } -result abc
+    test search-5 {Replacement is not recursively applied} -body {
+        ::ide::search::replace_text aaa a aa
+    } -result aaaaaa
+    test search-6 {Unicode search and replacement} -body {
+        ::ide::search::replace_text {kůň a kůň} kůň žába
+    } -result {žába a žába}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
