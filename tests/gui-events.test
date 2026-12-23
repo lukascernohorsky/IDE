@@ -314,4 +314,50 @@ test gui-events-22 {Unavailable directory reconciliation preserves existing tree
 } -cleanup {
     file delete -force -- $tmp
 } -result 1
+test gui-events-23 {Cut and paste preserve selected Unicode text} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 "ačřb"
+    $w tag add sel 1.1 1.3
+    focus -force $w
+    update
+    event generate $w <<Cut>>
+    set cut [$w get 1.0 end-1c]
+    $w mark set insert end-1c
+    event generate $w <<Paste>>
+    update
+    list $cut [$w get 1.0 end-1c]
+} -result {ab abčř}
+test gui-events-24 {Multiple undo and redo groups preserve edit order} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w edit reset
+    $w insert 1.0 abc
+    $w edit separator
+    $w delete 1.1 1.2
+    $w edit separator
+    $w insert end-1c d
+    $w edit separator
+    set states {}
+    foreach op {undo undo redo redo} {
+        $w edit $op
+        lappend states [$w get 1.0 end-1c]
+    }
+    set states
+} -result {ac abc ac acd}
+test gui-events-25 {Switching notebook tabs preserves independent editor contents} -body {
+    ::ide::ui::new
+    set a [.editor select]
+    $a.text insert 1.0 first
+    ::ide::ui::new
+    set b [.editor select]
+    $b.text insert 1.0 second
+    set states {}
+    foreach tab [list $a $b $a] {
+        .editor select $tab
+        update
+        lappend states [[::ide::ui::widget] get 1.0 end-1c]
+    }
+    set states
+} -result {first second first}
 ::qa_finish
