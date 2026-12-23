@@ -180,6 +180,25 @@ proc ::ide::ui::scale_tree {} {
     ttk::style configure Treeview -rowheight [expr {[font metrics $face -linespace] + $padding}]
 }
 
+proc ::ide::ui::tab_at {x y} {
+    if {[catch {.editor index @$x,$y} i]} {return {}}
+    return [lindex [.editor tabs] $i]
+}
+proc ::ide::ui::tab_press {x y} {
+    variable dragTab [tab_at $x $y]
+}
+proc ::ide::ui::tab_drag {x y} {
+    variable dragTab
+    if {![info exists dragTab] || $dragTab eq {} || $dragTab ni [.editor tabs]} {return}
+    set target [tab_at $x $y]
+    if {$target ne {} && $target ne $dragTab} {
+        .editor insert [.editor index $target] $dragTab
+    }
+}
+proc ::ide::ui::tab_middle {x y} {
+    set tab [tab_at $x $y]
+    if {$tab ne {}} {close $tab}
+}
 proc ::ide::ui::start {} {
     scale_tree
     bind . <<ThemeChanged>> +{::ide::ui::scale_tree}
@@ -216,6 +235,10 @@ proc ::ide::ui::start {} {
     pack .files -side left -fill y
     pack .editor -side left -fill both -expand 1
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
+    bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
+    bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
+    bind .editor <ButtonRelease-1> {set ::ide::ui::dragTab {}}
+    bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     ttk::notebook::enableTraversal .editor
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
