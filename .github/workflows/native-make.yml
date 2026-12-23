@@ -17,14 +17,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential bmake pkg-config tcl-dev tk-dev xvfb
-      - name: Configure AI-free build
-        run: tclsh configure.tcl --disable-ai --disable-agent
-      - name: Build and test
-        run: |
-          ${{ matrix.make }}
-          ${{ matrix.make }} check
-          xvfb-run -a ./native-build/ide --script tests/gui-smoke.tcl
-      - name: Staged installation
-        run: |
-          ${{ matrix.make }} install DESTDIR="$RUNNER_TEMP/stage" PREFIX=/usr/local
-          "$RUNNER_TEMP/stage/usr/local/bin/ide" --headless --script tests/core.test
+      - name: Run portable CI
+        run: tclsh ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage"
