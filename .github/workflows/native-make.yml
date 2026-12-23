@@ -13,19 +13,35 @@ jobs:
       fail-fast: false
       matrix:
         make: [make, bmake]
+        ai: ['off', 'on']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bmake pkg-config tcl-dev tk-dev xvfb
+        run: sudo apt-get update && sudo apt-get install -y build-essential bmake pkg-config tcl-dev tk-dev xvfb libcurl4-openssl-dev tcl
+      - name: Checkout libai
+        if: matrix.ai == 'on'
+        uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: feature/native-make-install
+          path: .ci-libai
+          persist-credentials: false
+      - name: Build libai
+        if: matrix.ai == 'on'
+        run: tclsh .ci-libai/ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/libai"
       - name: Run portable CI
         shell: bash
         run: |
           set -o pipefail
-          tclsh ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
+          args=()
+          if [ "${{ matrix.ai }}" = on ]; then args+=(--with-libai="$RUNNER_TEMP/libai/usr/local"); fi
+          tclsh ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
       - name: Preserve CI diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: native-ci-${{ matrix.make }}
+          name: native-ci-${{ matrix.make }}-${{ matrix.ai }}
           path: native-ci.log
           if-no-files-found: warn
