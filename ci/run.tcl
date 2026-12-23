@@ -25,6 +25,12 @@ if {$libai eq {}} {
 }
 run $make
 run $make check
+if {[auto_execok xvfb-run] ne {}} {
+    run xvfb-run -a ./native-build/ide --script tests/gui-smoke.tcl
+    if {$libai ne {}} {
+        run xvfb-run -a [info nameofexecutable] tests/http_fixture.tcl ./native-build/ide --script tests/ai_gui.tcl
+    }
+}
 if {$libai ne {}} {
     foreach test {ai_config ai_context} {
         run ./native-build/ide --headless --script tests/$test.test
