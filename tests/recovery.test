@@ -53,6 +53,9 @@ try {
         set docs [list [list $path one "\n" 0] [list $alias two "\n" 0]]
         catch {::ide::recovery::restore_plan [list version 1 documents $docs]}
     } -result 1
+    test recovery-11 {Empty restore and malformed schema} -body {
+        list [::ide::recovery::restore_plan {version 1 documents {}}] [catch {::ide::recovery::restore_plan {version 2 documents {}}}]
+    } -result {{} 1}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
