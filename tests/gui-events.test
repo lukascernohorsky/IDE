@@ -1183,4 +1183,95 @@ test gui-events-48 {Save All stops and selects conflicting or cancelled tab} -se
     }
     file delete -force -- $tmp
 } -result {0 1 1 alocal 0 external 1 c 1 0 1 1 draft 1}
+test gui-events-49 {Closing a batch keeps every tab open if later dirty prompt is cancelled} -setup {
+    set oldTabs [.editor tabs]
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp first.txt]
+    ::ide::document::save $path first "\n" 0
+    set keep [::ide::ui::new]
+    set first [::ide::ui::open_file $path]
+    $first.text insert end-1c changed
+    set second [::ide::ui::new]
+    $second.text insert 1.0 draft
+    set ::qa_close_answers {yes cancel}
+    rename ::tk_messageBox ::qa_close_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesnocancel" &&
+            [llength $::qa_close_answers]} {
+            set answer [lindex $::qa_close_answers 0]
+            set ::qa_close_answers [lrange $::qa_close_answers 1 end]
+            return $answer
+        }
+        return [::qa_close_message {*}$args]
+    }
+} -body {
+    set before [.editor tabs]
+    set menu [::ide::ui::build_tab_menu $keep]
+    set result [list [$menu invoke "Close Tabs to the Right"] \
+        [expr {$before eq [.editor tabs]}] [expr {$second eq [.editor select]}] \
+        [$first.text edit modified] [$second.text edit modified] \
+        [dict get [::ide::document::read $path] text] [$second.text get 1.0 end-1c]]
+    set ::qa_close_answers {no}
+    lappend result [$menu invoke "Close Tabs to the Right"] \
+        [expr {$first ni [.editor tabs] && $second ni [.editor tabs]}] \
+        [expr {$keep eq [.editor select]}]
+    set before [.editor tabs]
+    lappend result [::ide::ui::tab_close_others .editor.nonexistent] \
+        [expr {$before eq [.editor tabs]}] $::qa_close_answers
+    set result
+} -cleanup {
+    if {[llength [info commands ::qa_close_message]]} {
+        rename ::tk_messageBox {}
+        rename ::qa_close_message ::tk_messageBox
+        unset -nocomplain ::qa_close_answers
+    }
+    catch {destroy .tabmenu}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {
+            $tab.text edit modified 0
+            ::ide::ui::close $tab
+        }
+    }
+    file delete -force -- $tmp
+} -result {0 1 1 0 1 firstchanged draft 1 1 1 0 1 {}}
+test gui-events-50 {Batch close never discards changes after an earlier approval} -setup {
+    set oldTabs [.editor tabs]
+    set keep [::ide::ui::new]
+    set first [::ide::ui::new]
+    set second [::ide::ui::new]
+    $first.text insert 1.0 original
+    $second.text insert 1.0 draft
+    set ::qa_close_first $first
+    set ::qa_close_prompt 0
+    rename ::tk_messageBox ::qa_close_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesnocancel"} {
+            if {[incr ::qa_close_prompt] == 2} {
+                $::qa_close_first.text insert end-1c changed
+            }
+            return no
+        }
+        return [::qa_close_message {*}$args]
+    }
+} -body {
+    set before [.editor tabs]
+    list [::ide::ui::tab_close_right $keep] $::qa_close_prompt \
+        [expr {$before eq [.editor tabs]}] [expr {$first eq [.editor select]}] \
+        [$first.text get 1.0 end-1c] [$first.text edit modified]
+} -cleanup {
+    if {[llength [info commands ::qa_close_message]]} {
+        rename ::tk_messageBox {}
+        rename ::qa_close_message ::tk_messageBox
+        unset -nocomplain ::qa_close_first ::qa_close_prompt
+    }
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {
+            $tab.text edit modified 0
+            ::ide::ui::close $tab
+        }
+    }
+} -result {0 2 1 1 originalchanged 1}
 ::qa_finish
