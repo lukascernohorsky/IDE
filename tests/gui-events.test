@@ -409,34 +409,51 @@ test gui-events-27 {Notebook selection transfers focus to editor} -body {
     update
     expr {[focus] eq "$a.text"}
 } -result 1
-test gui-events-28 {Actual context menu closes only its target tab} -setup {
+test gui-events-28 {Context menu closes only its target tab} -setup {
     ::ide::ui::new
     set a [.editor select]
     ::ide::ui::new
     set b [.editor select]
     update
+    # Native Windows and macOS popups run modal menu loops. Record the post request
+    # instead of blocking the synthetic-event test; keep real menu creation
+    # and invocation. X11 exercises the actual popup unchanged.
+    set nativePopup [expr {[tk windowingsystem] in {win32 aqua}}]
+    if {$nativePopup} {
+        set ::qa_popup {}
+        rename ::tk_popup ::qa_real_popup
+        proc ::tk_popup {menu x y args} {set ::qa_popup [list $menu $x $y]}
+    }
 } -body {
     lassign [qa_tab_point $b] x y
-    event generate .editor <ButtonPress-3> -x $x -y $y \
-        -rootx [expr {[winfo rootx .editor]+$x}] \
-        -rooty [expr {[winfo rooty .editor]+$y}]
+    set X [expr {[winfo rootx .editor]+$x}]
+    set Y [expr {[winfo rooty .editor]+$y}]
+    event generate .editor <ButtonPress-3> -x $x -y $y -rootx $X -rooty $Y
     update
+    set posted [expr {!$nativePopup || $::qa_popup eq [list .tabmenu $X $Y]}]
     set labels {}
     for {set i 0} {$i<= [.tabmenu index end]} {incr i} {
         lappend labels [.tabmenu entrycget $i -label]
     }
-    .tabmenu unpost
-    grab release .tabmenu
+    if {!$nativePopup} {
+        .tabmenu unpost
+        grab release .tabmenu
+    }
     .tabmenu invoke 0
-    list $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
+    list $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}] $posted
 } -cleanup {
+    if {[llength [info commands ::qa_real_popup]]} {
+        rename ::tk_popup {}
+        rename ::qa_real_popup ::tk_popup
+        unset -nocomplain ::qa_popup
+    }
     if {[winfo exists .tabmenu]} {
         catch {grab release .tabmenu}
         destroy .tabmenu
     }
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
-} -result {{Close {Close Others} {Close Tabs to the Right}} 1}
+} -result {{Close {Close Others} {Close Tabs to the Right}} 1 1}
 test gui-events-29 {Notebook lookup yields one tab or no tab, never the tab list} -setup {
     ::ide::ui::new
     set tab [.editor select]

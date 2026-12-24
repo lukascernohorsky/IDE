@@ -32,6 +32,16 @@ test screen-2 {discard OSC, scroll and resize} -body {
     ::ide::screen::resize 3 2
     set ::ide::screen::lines
 } -result {two new}
+test screen-3 {DEC cursor restore survives intervening private visibility sequence} -body {
+    ::ide::screen::init 8 3
+    ::ide::screen::feed "abc\u001b7\r\n\x1b\[?25l\u001b8X"
+    list [string trimright [lindex $::ide::screen::lines 0]] [string trimright [lindex $::ide::screen::lines 1]] $::ide::screen::visible
+} -result {abcX {} 0}
+test screen-4 {DEC cursor restore survives intervening CSI cursor movement} -body {
+    ::ide::screen::init 8 3
+    ::ide::screen::feed "a\u001b7\x1b\[2;4H\u001b8b"
+    list [string trimright [lindex $::ide::screen::lines 0]] [string trimright [lindex $::ide::screen::lines 1]]
+} -result {ab {}}
 proc pty_event {kind data} {
     terminal_event $kind $data
     if {!$::sent && [string first READY $::output]>=0} {

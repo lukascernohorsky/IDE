@@ -96,14 +96,20 @@ int main(int argc, char **argv)
         "  }\n"
         "}\n"
         "if {$::ide::library eq {}} {error {IDE runtime library not found}}\n"
-        "source [file join $::ide::library bootstrap.tcl]\n"
+        "source -encoding utf-8 [file join $::ide::library bootstrap.tcl]\n"
         ) != TCL_OK) {
         status = report_error(interp);
         goto done;
     }
-    if (script && Tcl_EvalFile(interp, script) != TCL_OK) {
-        status = report_error(interp);
-        goto done;
+    if (script) {
+        Tcl_Obj *path = Tcl_NewStringObj(script, -1);
+        Tcl_IncrRefCount(path);
+        int result = Tcl_FSEvalFileEx(interp, path, "utf-8");
+        Tcl_DecrRefCount(path);
+        if (result != TCL_OK) {
+            status = report_error(interp);
+            goto done;
+        }
     }
     if (!headless) {
         Tk_MainLoop();

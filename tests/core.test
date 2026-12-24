@@ -8,6 +8,7 @@ if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] 
     error "Unexpected embedded Tcl major version"
 }
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
+test runtime-encoding-1 {Source scripts are UTF-8 independently of locale} -body {scan "čř" %c%c} -result {269 345}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]
@@ -99,6 +100,26 @@ test document-16 {Missing document reports an error} -body {
     file delete -force -- $path
     catch {::ide::document::read $path}
 } -result 1
+test document-17 {Numeric-only documents preserve their exact text} -body {
+    set preserved {}
+    foreach text {0001 +01 -0 10.000 1e3 {  42  }} {
+        set bytes [encoding convertto utf-8 $text]
+        set doc [::ide::document::decode $bytes]
+        lappend preserved [expr {[dict get $doc text] eq $text && [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]] eq $bytes}]
+    }
+    set preserved
+} -result {1 1 1 1 1 1}
+test document-18 {BOM-prefixed numeric-only documents preserve their exact text} -body {
+    set bytes [binary format H* efbbbf30303031]
+    set doc [::ide::document::decode $bytes]
+    list [dict get $doc text] [dict get $doc bom] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {0001 1 efbbbf30303031}
+test document-19 {Non-numeric UTF-8 CRLF text still round-trips exactly} -body {
+    set bytes [binary format H* efbbbfc48d0d0a31300d0a]
+    set doc [::ide::document::decode $bytes]
+    list [expr {[dict get $doc text] eq "\u010d\n10\n"}] [expr {[dict get $doc eol] eq "\r\n"}] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {1 1 efbbbfc48d0d0a31300d0a}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
