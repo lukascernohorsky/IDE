@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Terminal screen (C09, #4): support ANSI insert, delete and erase characters with aligned palette rows and bounded cursor-relative cell counts.
 - C10: Add integrated workspace and GUI regression coverage (#4; desktop CI pending).
 - C09: Add PTY/ConPTY terminal, keyboard input, resize and basic ANSI screen (#4; desktop CI pending).
 - C08: Add explicit project build and run task dialog (#4; desktop CI pending).
