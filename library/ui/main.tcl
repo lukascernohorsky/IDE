@@ -107,6 +107,31 @@ proc ::ide::ui::indent_lines {mode} {
     return 1
 }
 
+# Apply explicit whole-document formatting as a separate undoable edit.
+proc ::ide::ui::format_document {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set text [$w get 1.0 end-1c]
+    switch -- $mode {
+        trim {set replacement [::ide::document::trim_trailing_whitespace $text]}
+        final_newline {set replacement [::ide::document::ensure_final_newline $text]}
+        default {error "Unknown formatting operation"}
+    }
+    if {$text eq $replacement} {return 0}
+    set cursor [$w index insert]
+    $w edit separator
+    $w replace 1.0 end-1c $replacement
+    $w edit separator
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor > end-1c]} {set cursor end-1c}
+    $w mark set insert $cursor
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 proc ::ide::ui::reveal_active {} {
     variable documents
     set tab [active]
@@ -442,6 +467,9 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add separator
+    .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
+    .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open

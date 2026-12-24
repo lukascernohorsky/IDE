@@ -73,6 +73,18 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Explicit editor formatting operations, never performed implicitly on save.
+# Work on normalized LF text and preserve non-ASCII whitespace, internal
+# spaces and the exact existing line-break count when trimming.
+proc ::ide::document::trim_trailing_whitespace {text} {
+    return [regsub -all -line -- {[ \t]+$} $text {}]
+}
+proc ::ide::document::ensure_final_newline {text} {
+    if {$text eq {} || [string index $text end] eq "\n"} {return $text}
+    append text "\n"
+    return $text
+}
+
 # Work with normalized editor text: a line-ending choice changes only
 # how the next explicit save encodes line breaks, not the editor contents.
 proc ::ide::document::with_line_ending {doc ending} {
