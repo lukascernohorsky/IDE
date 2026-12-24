@@ -120,6 +120,15 @@ test document-19 {Non-numeric UTF-8 CRLF text still round-trips exactly} -body {
     list [expr {[dict get $doc text] eq "\u010d\n10\n"}] [expr {[dict get $doc eol] eq "\r\n"}] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
 } -result {1 1 efbbbfc48d0d0a31300d0a}
 
+test document-line-1 {Line navigation interprets valid input as decimal} -body {
+    lmap value {1 0010 0008 {  09  } 99} {::ide::document::line_number $value 99}
+} -result {1 10 8 9 99}
+test document-line-2 {Line navigation rejects nondecimal and outside document input} -body {
+    lmap value [list {} 0 000 -1 +2 2.0 0x10 1e1 100 [string repeat 9 1000]] {
+        catch {::ide::document::line_number $value 99}
+    }
+} -result {1 1 1 1 1 1 1 1 1 1}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
