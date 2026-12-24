@@ -14,6 +14,8 @@ The editor status bar reports cursor position, UTF-8/BOM and the line-ending for
 
 Edit → Duplicate Current Line inserts a copy immediately below the cursor's logical line (not the wrapped display row), including an empty line or a final line without a newline. Selection is cleared and the cursor keeps its column on the copy. The operation changes only the active editor and is undoable as one edit.
 
+Edit → Move Current Line Up / Down swaps the cursor's logical line with its adjacent line (including empty or final lines), retains the column, clears selection on a successful move and is undoable as one edit. At the first or last line, movement beyond the document is a no-op. Identical adjacent lines move the cursor without dirtying the editor.
+
 Edit → Trim Trailing Whitespace removes only ASCII spaces and tabs at the end of each line; it leaves internal whitespace, Unicode spaces and existing line breaks unchanged. Use it deliberately where trailing spaces are meaningful (for example Markdown hard line breaks). Edit → Ensure Final Newline adds one LF to normalized nonempty text only if no final newline exists. Both act on the whole active editor, are independently undoable, and are never applied automatically on save.
 
 View → Word Wrap wraps long lines at word boundaries without editing the text; the horizontal scrollbar is hidden while wrapping and restored when wrapping is disabled. This is a per-tab, session-only view setting, not a document format.
