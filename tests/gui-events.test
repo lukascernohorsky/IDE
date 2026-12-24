@@ -1274,4 +1274,45 @@ test gui-events-50 {Batch close never discards changes after an earlier approval
         }
     }
 } -result {0 2 1 1 originalchanged 1}
+test gui-events-51 {Duplicate logical line with Unicode, cursor and independent undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "alpha\nčárka\nlast"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 2.2
+    $w tag add sel 1.0 2.1
+} -body {
+    .menubar.edit invoke "Duplicate Current Line"
+    set result [list [$w get 1.0 end-1c] [$w index insert] [$w edit modified] [$w tag ranges sel]]
+    $w mark set insert 4.4
+    .menubar.edit invoke "Duplicate Current Line"
+    lappend result [$w get 1.0 end-1c] [$w index insert]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "alpha\nčárka\nčárka\nlast" 3.2 1 {} "alpha\nčárka\nčárka\nlast\nlast" 5.4 "alpha\nčárka\nčárka\nlast" 1]
+test gui-events-52 {Duplicate empty final line creates one logical newline} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w mark set insert 1.0
+} -body {
+    .menubar.edit invoke "Duplicate Current Line"
+    set result [list [$w get 1.0 end-1c] [$w index insert] [$w edit modified]]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "\n" 2.0 1 {}]
 ::qa_finish
