@@ -437,4 +437,12 @@ test gui-events-28 {Actual context menu closes only its target tab} -setup {
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
 } -result {{Close {Close Others} {Close Tabs to the Right}} 1}
+test gui-events-29 {Notebook hit testing outside tabs returns empty} -body {
+    update
+    set results {}
+    foreach point [list {-10 -10} [list [winfo width .editor] 0] [list 0 [winfo height .editor]] [list 10 [expr {[winfo height .editor]-1}]]] {
+        lappend results [expr {[::ide::ui::tab_at {*}$point] eq {}}]
+    }
+    set results
+} -result {1 1 1 1}
 ::qa_finish
