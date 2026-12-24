@@ -67,6 +67,19 @@ try {
     test search-17 {Case-insensitive matches remain literal and nonoverlapping} -body {
         list [::ide::search::matches {aAaA [X] [x]} aa 0] [::ide::search::replace_text {aAaA [X] [x]} {[x]} {$foo} 0]
     } -result {2 {aAaA $foo $foo}}
+    test search-18 {First match navigation follows current text and last run's match case} -body {
+        set original "before\n\nŽÁBA\nžába"
+        set edited "added\n$original"
+        list [::ide::search::first_match_line $original žába 0] \
+            [::ide::search::first_match_line $edited žába 0] \
+            [::ide::search::first_match_line $edited žába] \
+            [::ide::search::first_match_line $edited absent]
+    } -result {3 4 5 0}
+    test search-19 {First match navigation is literal and handles initial line and multiline terms} -body {
+        list [::ide::search::first_match_line {[x]} {[x]}] \
+            [::ide::search::first_match_line "a\n\nbeta\ngamma" "beta\ngamma"] \
+            [catch {::ide::search::first_match_line text {}}]
+    } -result {1 3 1}
 } finally {file delete -force -- $tmp}
 # The pure y/row geometry predicate can also run without an X server.
 set root [file dirname [file dirname [file normalize [info script]]]]

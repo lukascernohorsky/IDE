@@ -671,4 +671,53 @@ test gui-events-36 {Native right-click requests the menu for the selected tab} -
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
 } -result {1 1 {Close {Close Others} {Close Tabs to the Right}} 1}
+test gui-events-37 {Project search navigates current editor without modifying it} -setup {
+    set oldRoot $::ide::files::root
+    set oldCase $::ide::search_ui::matchCase
+    set oldNeedle $::ide::search_ui::needle
+    set oldTabs [.editor tabs]
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp a.txt] "before\n\nŽÁBA" "\n" 0
+    ::ide::files::set_root $tmp
+    set ::ide::search_ui::matchCase 0
+    set ::ide::search_ui::needle žába
+    ::ide::search_ui::open
+    update
+} -body {
+    .search.go invoke
+    .search.results selection set 0
+    .search.open invoke
+    set w [::ide::ui::widget]
+    set result [list [$w index insert] [$w edit modified]]
+    $w insert 1.0 "added\n"
+    .search.open invoke
+    lappend result [$w index insert] [$w edit modified]
+    $w delete 4.0 4.end
+    $w mark set insert 1.2
+    .search.open invoke
+    lappend result [$w index insert] [$w edit modified] \
+        [.search.status cget -text] [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    catch {destroy .search}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {
+            $tab.text edit modified 0
+            ::ide::ui::close $tab
+        }
+    }
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::needle $oldNeedle
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+    file delete -force -- $tmp
+} -result [list 3.0 0 4.0 1 1.2 1 {Match no longer found in current editor.} "added\nbefore\n\n"]
 ::qa_finish
