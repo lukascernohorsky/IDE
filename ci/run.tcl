@@ -66,3 +66,5 @@ if {$stage ne {}} {
     run $exe --version
     run $exe --headless --script tests/core.test
 }
+
+# Coordinated validation against the tested libai revision.
