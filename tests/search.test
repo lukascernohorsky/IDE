@@ -50,6 +50,23 @@ try {
         set hit [lindex [dict get [::ide::search::scan $folder žába] hits] 0]
         list [file tail [dict get $hit path]] [dict get $hit count] [dict get $hit first_line]
     } -result {match.txt 2 3}
+    test search-14 {Default remains case-sensitive, optional case-insensitive Czech matching} -body {
+        set data "před\nŽÁBA žába\nŽába"
+        list [::ide::search::match_summary $data žába] [::ide::search::match_summary $data žába 0]
+    } -result {{count 1 first_line 2} {count 3 first_line 2}}
+    test search-15 {Case-insensitive replacement preserves nonmatching original case} -body {
+        ::ide::search::replace_text {PES [KŮŇ] kůň KůŇ} {kůň} {Žába} 0
+    } -result {PES [Žába] Žába Žába}
+    test search-16 {Case-insensitive project scan preserves case and line numbers} -body {
+        set folder [file join $tmp nocase]
+        file mkdir $folder
+        ::ide::document::save [file join $folder Mixed.txt] "First\nALPHA\nAlpha" "\n" 0
+        set hits [dict get [::ide::search::scan $folder alpha 0] hits]
+        list [llength [dict get [::ide::search::scan $folder alpha] hits]] [file tail [dict get [lindex $hits 0] path]] [dict get [lindex $hits 0] count] [dict get [lindex $hits 0] first_line]
+    } -result {0 Mixed.txt 2 2}
+    test search-17 {Case-insensitive matches remain literal and nonoverlapping} -body {
+        list [::ide::search::matches {aAaA [X] [x]} aa 0] [::ide::search::replace_text {aAaA [X] [x]} {[x]} {$foo} 0]
+    } -result {2 {aAaA $foo $foo}}
 } finally {file delete -force -- $tmp}
 # The pure y/row geometry predicate can also run without an X server.
 set root [file dirname [file dirname [file normalize [info script]]]]

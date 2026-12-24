@@ -7,8 +7,12 @@ proc ::ide::search::read_file {path} {
     if {[string length $bytes] > 1048576} {error "File too large"}
     return [::ide::document::decode $bytes]
 }
-proc ::ide::search::match_summary {text needle} {
+proc ::ide::search::match_summary {text needle {matchCase 1}} {
     if {$needle eq {}} {error "Search term is empty"}
+    if {!$matchCase} {
+        set text [string tolower $text]
+        set needle [string tolower $needle]
+    }
     set n 0
     set from 0
     set first_line 0
@@ -19,10 +23,10 @@ proc ::ide::search::match_summary {text needle} {
     }
     return [dict create count $n first_line $first_line]
 }
-proc ::ide::search::matches {text needle} {
-    return [dict get [match_summary $text $needle] count]
+proc ::ide::search::matches {text needle {matchCase 1}} {
+    return [dict get [match_summary $text $needle $matchCase] count]
 }
-proc ::ide::search::scan {root needle} {
+proc ::ide::search::scan {root needle {matchCase 1}} {
     if {$needle eq {} || [string length $needle] > 1024} {error "Invalid search term"}
     set queue [list [list [file normalize $root] 0]]
     set hits {}
@@ -53,14 +57,15 @@ proc ::ide::search::scan {root needle} {
             if {$kind ne "file"} {incr skipped; continue}
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
-            set summary [match_summary $text $needle]
+            set summary [match_summary $text $needle $matchCase]
             if {[dict get $summary count]} {lappend hits [dict merge [dict create path $path] $summary]}
         }
         if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
     }
     return [dict create hits $hits examined $examined skipped $skipped truncated $truncated]
 }
-proc ::ide::search::replace_text {text needle replacement} {
+proc ::ide::search::replace_text {text needle replacement {matchCase 1}} {
     if {$needle eq {}} {error "Search term is empty"}
+    if {!$matchCase} {return [string map -nocase [list $needle $replacement] $text]}
     return [string map [list $needle $replacement] $text]
 }

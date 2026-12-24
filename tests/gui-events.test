@@ -598,4 +598,42 @@ test gui-events-34 {Build output scrolls horizontally and clears without changin
     if {!$wasVisible} {.buildoutput.hide invoke}
     update
 } -result {1 1 disabled 1 ready disabled 1 1}
+test gui-events-35 {Project search case switch and stale selection handling} -setup {
+    set oldRoot $::ide::files::root
+    set oldCase $::ide::search_ui::matchCase
+    set oldNeedle $::ide::search_ui::needle
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp a.txt] {ŽÁBA Žába} "\n" 0
+    ::ide::files::set_root $tmp
+    set ::ide::search_ui::matchCase 1
+    set ::ide::search_ui::needle žába
+    ::ide::search_ui::open
+    update
+} -body {
+    .search.go invoke
+    set before [.search.results size]
+    .search.case invoke
+    .search.go invoke
+    set after [.search.results size]
+    set count [dict get [lindex $::ide::search_ui::results 0] count]
+    .search.results selection set 0
+    .search.case invoke
+    set oldTabs [.editor tabs]
+    .search.replace invoke
+    list $before $after $count [expr {$oldTabs eq [.editor tabs]}]
+} -cleanup {
+    catch {destroy .search}
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::needle $oldNeedle
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+} -result {0 1 2 1}
 ::qa_finish
