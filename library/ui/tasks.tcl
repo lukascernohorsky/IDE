@@ -20,7 +20,10 @@ proc ::ide::tasks_ui::prepare {} {
     set root $::ide::files::root
     set build {}; set run {}; set existing 0; set original {}
     if {[file exists [file join $root .idetasks]]} {
-        load
+        if {[catch {load} message options]} {
+            set root {}
+            return -options $options $message
+        }
     } else {
         foreach name {Makefile makefile GNUmakefile} {
             if {[file isfile [file join $root $name]]} {
@@ -69,7 +72,7 @@ proc ::ide::tasks_ui::load {} {
     variable run
     variable original
     variable existing
-    if {[catch {::ide::tasks::load [path]} result]} {tk_messageBox -parent . -icon error -message $result; return}
+    set result [::ide::tasks::load [path]]
     set data [dict get $result data]
     set build [dict get $data build]
     set run [dict get $data run]
