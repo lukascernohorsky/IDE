@@ -24,6 +24,7 @@ proc ::ide::search::scan {root needle} {
     set examined 0
     set truncated 0
     set skipped 0
+    set stop 0
     while {[llength $queue]} {
         lassign [lindex $queue 0] dir depth
         set queue [lrange $queue 1 end]
@@ -33,10 +34,12 @@ proc ::ide::search::scan {root needle} {
         }]} {incr skipped; continue}
         foreach name [lsort -dictionary -unique $names] {
             if {$name in {. .. .git BitKeeper SCCS}} {continue}
-            if {[incr examined] > 5000 || [llength $hits] >= 200} {
+            if {$examined >= 5000} {
                 set truncated 1
+                set stop 1
                 break
             }
+            incr examined
             set path [file join $dir $name]
             if {[catch {file type $path} kind]} {incr skipped; continue}
             if {$kind eq "directory"} {
@@ -49,9 +52,16 @@ proc ::ide::search::scan {root needle} {
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
             set count [matches $text $needle]
-            if {$count} {lappend hits [dict create path $path count $count]}
+            if {$count} {
+                if {[llength $hits] >= 200} {
+                    set truncated 1
+                    set stop 1
+                    break
+                }
+                lappend hits [dict create path $path count $count]
+            }
         }
-        if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
+        if {$stop} {break}
     }
     return [dict create hits $hits examined $examined skipped $skipped truncated $truncated]
 }

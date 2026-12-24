@@ -31,6 +31,31 @@ try {
         set data [string repeat "abc kůň\n" 131072]
         expr {[::ide::search::replace_text $data kůň pes] eq [string repeat "abc pes\n" 131072]}
     } -result 1
+    test search-8 {numeric-only text retains leading zeros during project search} -body {
+        set path [file join $tmp numeric.txt]
+        ::ide::document::save $path 0001 "\n" 0
+        set hits [dict get [::ide::search::scan $tmp 0001] hits]
+        list [dict get [::ide::search::read_file $path] text] [llength $hits] [file tail [dict get [lindex $hits 0] path]]
+    } -result {0001 1 numeric.txt}
+    test search-9 {BOM and CRLF preserve normalized Unicode search matches} -body {
+        set path [file join $tmp unicode.txt]
+        ::ide::document::save $path "kůň\npes\nkůň" "\r\n" 1
+        set doc [::ide::search::read_file $path]
+        set hits [dict get [::ide::search::scan $tmp kůň] hits]
+        list [dict get $doc bom] [expr {[dict get $doc eol] eq "\r\n"}] [llength $hits] [dict get [lindex $hits 0] count]
+    } -result {1 1 1 2}
+    test search-10 {exact hit limit is complete, extra match is truncated} -body {
+        set capdir [file join $tmp cap]
+        file mkdir $capdir
+        for {set i 0} {$i < 200} {incr i} {
+            ::ide::document::save [file join $capdir [format "%03d.txt" $i]] cap-match "\n" 0
+        }
+        ::ide::document::save [file join $capdir unrelated.txt] unrelated "\n" 0
+        set exact [::ide::search::scan $capdir cap-match]
+        ::ide::document::save [file join $capdir extra.txt] cap-match "\n" 0
+        set extra [::ide::search::scan $capdir cap-match]
+        list [llength [dict get $exact hits]] [dict get $exact truncated] [llength [dict get $extra hits]] [dict get $extra truncated]
+    } -result {200 0 200 1}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
