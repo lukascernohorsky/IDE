@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): indent and outdent selected lines or the current line, preserving content and grouping the change into one undo operation.
 - Editor (#4): Reload from Disk for saved documents, with explicit confirmation before discarding unsaved edits and refreshed save metadata.
 - Editor navigation (#4): Go to Line from Navigate or Ctrl+G/Command+G, with decimal line validation and unchanged editor content.
 - Project search (C05, #4): show paths relative to the project root and provide horizontal and vertical scrollbars in the resizable result list.

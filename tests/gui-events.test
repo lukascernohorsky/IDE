@@ -877,4 +877,40 @@ test gui-events-41 {Reload from disk preserves tab and honors explicit discard c
     }
     file delete -force -- $tmp
 } -result [list normal 1 "nový\nx" 2.1 0 1 "\r\n" 1 "nový\nxlocal" 1 "nový\nx" 0 1 disabled]
+test gui-events-42 {Indent and outdent selected editor lines with one undo group} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "a\nb\n  c\nd"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 2.1 4.0
+    $w mark set insert 4.0
+} -body {
+    .menubar.edit invoke 0
+    set indented [$w get 1.0 end-1c]
+    set result [list $indented [$w tag ranges sel] [$w edit modified]]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    $w edit redo
+    lappend result [expr {[$w get 1.0 end-1c] eq $indented}]
+    $w tag remove sel 1.0 end
+    $w tag add sel 2.0 4.0
+    .menubar.edit invoke 1
+    lappend result [$w get 1.0 end-1c]
+    $w tag remove sel 1.0 end
+    $w mark set insert 3.2
+    focus -force $w
+    update
+    set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $w <$mod-KeyPress-bracketleft>
+    update
+    lappend result [$w get 1.0 end-1c] [$w index insert]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "a\n    b\n      c\nd" {2.0 3.7} 1 1 1 "a\nb\n  c\nd" "a\nb\nc\nd" 3.0]
 ::qa_finish

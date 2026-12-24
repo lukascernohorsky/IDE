@@ -153,6 +153,17 @@ test document-reload-2 {Reload refuses detached, missing and undecodable disk so
     list $detached $invalid $missing [dict get $doc text] [binary encode hex $unchanged]
 } -cleanup {file delete -force -- $path} -result {1 1 1 original 610d0a620a}
 
+test document-indent-1 {Indent and outdent preserve literal lines and Unicode} -body {
+    set text "kůň \$value\n\tžába\n\n  end"
+    set indented [::ide::document::indent_lines $text indent]
+    list $indented [expr {[::ide::document::indent_lines $indented outdent] eq $text}]
+} -result [list "    kůň \$value\n    \tžába\n    \n      end" 1]
+test document-indent-2 {Outdent removes at most one tab or four leading spaces} -body {
+    list [::ide::document::indent_lines "  a\n\t\tb\n      c\nd\n " outdent] \
+        [::ide::document::indent_lines {} indent] [::ide::document::indent_lines {} outdent] \
+        [catch {::ide::document::indent_lines text other}]
+} -result [list "a\n\tb\n  c\nd\n" "    " {} 1]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -52,6 +52,27 @@ proc ::ide::document::line_number {value limit} {
     return $value
 }
 
+# Indent full editor lines by four spaces, or remove one leading tab
+# or up to four leading spaces. Preserve all content after indentation.
+proc ::ide::document::indent_lines {text mode} {
+    if {$mode ni {indent outdent}} {error "Invalid indentation mode"}
+    set lines [split $text "\n"]
+    if {$text eq {}} {set lines [list {}]}
+    set result {}
+    foreach line $lines {
+        if {$mode eq "indent"} {
+            lappend result "    $line"
+        } elseif {[string index $line 0] eq "\t"} {
+            lappend result [string range $line 1 end]
+        } else {
+            set n 0
+            while {$n < 4 && [string index $line $n] eq " "} {incr n}
+            lappend result [string range $line $n end]
+        }
+    }
+    return [join $result "\n"]
+}
+
 proc ::ide::document::encode {text eol bom} {
     if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
         [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {
