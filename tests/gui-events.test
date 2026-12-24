@@ -1039,4 +1039,33 @@ test gui-events-45 {Explicit editor formatting preserves line breaks and separat
         ::ide::ui::close $tab
     }
 } -result [list "a\n b\n\nlast" 4.3 1 "a\n b\n\nlast\n" 1 1]
+test gui-events-46 {Word wrap is a per-tab view setting, not a document edit} -setup {
+    set b {}
+    set a [::ide::ui::new]
+    set text [string repeat "long word " 100]
+    $a.text insert 1.0 $text
+    $a.text edit modified 0
+    $a.text mark set insert 1.10
+    update
+} -body {
+    set result [list [$a.text cget -wrap] $::ide::ui::wordWrap [winfo ismapped $a.x]]
+    .menubar.view invoke "Word Wrap"
+    update idletasks
+    lappend result [$a.text cget -wrap] $::ide::ui::wordWrap [winfo ismapped $a.x] \
+        [$a.text edit modified] [$a.text index insert] [expr {[$a.text get 1.0 end-1c] eq $text}]
+    set b [::ide::ui::new]
+    update idletasks
+    lappend result [$b.text cget -wrap] $::ide::ui::wordWrap
+    .editor select $a
+    update
+    lappend result [$a.text cget -wrap] $::ide::ui::wordWrap
+    .menubar.view invoke "Word Wrap"
+    update idletasks
+    lappend result [$a.text cget -wrap] [winfo ismapped $a.x] \
+        [$a.text edit modified] [expr {[$a.text get 1.0 end-1c] eq $text}]
+    set result
+} -cleanup {
+    if {$b ne {} && $b in [.editor tabs]} {::ide::ui::close $b}
+    if {$a in [.editor tabs]} {::ide::ui::close $a}
+} -result {none 0 1 word 1 0 0 1.10 1 none 0 word 1 none 1 0 1}
 ::qa_finish
