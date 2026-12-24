@@ -185,6 +185,18 @@ test document-format-2 {Explicit format save retains original-byte protection} -
     list [::ide::document::format_label $refreshed] [binary encode hex $saved] $stale [expr {[dict get $refreshed original] eq $saved}]
 } -cleanup {file delete -force -- $path} -result {{UTF-8 | CRLF} 610d0a620d0a 1 1}
 
+test document-format-3 {Trim trailing ASCII spaces and tabs while preserving text and line breaks} -body {
+    set text "kůň  \n  žába\t\n\t  \n\nword word\u00a0\t\nlast  "
+    set trimmed [::ide::document::trim_trailing_whitespace $text]
+    list $trimmed [expr {[::ide::document::trim_trailing_whitespace $trimmed] eq $trimmed}]
+} -result [list "kůň\n  žába\n\n\nword word\u00a0\nlast" 1]
+test document-format-4 {Final newline is explicit and idempotent, including empty and Unicode text} -body {
+    lmap text [list {} "a" "kůň\n" "a\n\n" "0005"] {
+        set result [::ide::document::ensure_final_newline $text]
+        list $result [expr {[::ide::document::ensure_final_newline $result] eq $result}]
+    }
+} -result [list [list {} 1] [list "a\n" 1] [list "kůň\n" 1] [list "a\n\n" 1] [list "0005\n" 1]]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

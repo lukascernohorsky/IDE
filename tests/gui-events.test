@@ -1012,4 +1012,31 @@ test gui-events-44 {Save with selected line ending updates disk and status only 
     }
     file delete -force -- $tmp
 } -result [list 1 1 efbbbf610a620a 1 1 0 1 1 1 "external\n"]
+test gui-events-45 {Explicit editor formatting preserves line breaks and separate undo groups} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "a  \n b\t\n\nlast "
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 4.3
+} -body {
+    .menubar.edit invoke "Trim Trailing Whitespace"
+    set trimmed [$w get 1.0 end-1c]
+    set result [list $trimmed [$w index insert] [$w edit modified]]
+    .menubar.edit invoke "Ensure Final Newline"
+    lappend result [$w get 1.0 end-1c]
+    # Repeating the operation does not insert a second newline or undo entry.
+    .menubar.edit invoke "Ensure Final Newline"
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $trimmed}]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "a\n b\n\nlast" 4.3 1 "a\n b\n\nlast\n" 1 1]
 ::qa_finish
