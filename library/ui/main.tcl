@@ -371,16 +371,71 @@ proc ::ide::ui::may_discard {tab} {
     return [expr {$choice eq "no"}]
 }
 
-proc ::ide::ui::close {{tab {}}} {
+# Remove only an already-approved editor. The caller handles selection
+# and creation of a replacement blank tab after the entire operation.
+proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
-    if {$tab eq {}} {set tab [active]}
-    if {![dict exists $documents $tab] || ![may_discard $tab]} {return 0}
     dict unset documents $tab
     .editor forget $tab
     destroy $tab
-    if {[llength [.editor tabs]] == 0} {new}
+}
+
+proc ::ide::ui::close_cancelled {tab {changed 0}} {
+    if {$tab in [.editor tabs]} {
+        .editor select $tab
+        selected
+        if {$changed} {.status configure -text "Document changed while closing; review changes."}
+    }
+    return 0
+}
+# Preflight every target before destroying any editor. A cancelled save or
+# discard prompt leaves the entire set of tabs open. Successful saves that
+# happened during preflight remain on disk.
+proc ::ide::ui::close_batch {tabs {fallback {}}} {
+    variable documents
+    set original [active]
+    set approvals {}
+    foreach tab $tabs {
+        if {![dict exists $documents $tab]} {return [close_cancelled $tab]}
+        set w $tab.text
+        set dirty [$w edit modified]
+        set before {}
+        if {$dirty} {set before [$w get 1.0 end-1c]}
+        if {![may_discard $tab]} {return [close_cancelled $tab]}
+        if {![dict exists $documents $tab] || ![winfo exists $w]} {return 0}
+        set approvedDirty [$w edit modified]
+        if {$approvedDirty && (!$dirty || [$w get 1.0 end-1c] ne $before)} {
+            return [close_cancelled $tab 1]
+        }
+        if {!$approvedDirty} {set before {}}
+        dict set approvals $tab [list $approvedDirty $before]
+    }
+    # A nested dialog may process events. Do not discard edits that were
+    # not covered by the successful save or explicit discard decision.
+    foreach tab $tabs {
+        if {![dict exists $documents $tab] || $tab ni [.editor tabs]} {return 0}
+        lassign [dict get $approvals $tab] dirty text
+        set w $tab.text
+        if {[$w edit modified] != $dirty || ($dirty && [$w get 1.0 end-1c] ne $text)} {
+            return [close_cancelled $tab 1]
+        }
+    }
+    foreach tab $tabs {forget_approved_tab $tab}
+    set remaining [.editor tabs]
+    if {![llength $remaining]} {
+        new
+    } elseif {$original in $remaining} {
+        .editor select $original
+    } elseif {$fallback in $remaining} {
+        .editor select $fallback
+    }
     selected
     return 1
+}
+
+proc ::ide::ui::close {{tab {}}} {
+    if {$tab eq {}} {set tab [active]}
+    return [close_batch [list $tab]]
 }
 
 proc ::ide::ui::quit {} {
@@ -449,15 +504,20 @@ proc ::ide::ui::tab_middle {x y} {
     if {$tab ne {}} {close $tab}
 }
 proc ::ide::ui::tab_close_others {tab} {
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets {}
     foreach other [.editor tabs] {
-        if {$other ne $tab && ![close $other]} {return}
+        if {$other ne $tab} {lappend targets $other}
     }
+    return [close_batch $targets $tab]
 }
 proc ::ide::ui::tab_close_right {tab} {
-    if {$tab ni [.editor tabs]} {return}
-    foreach other [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end] {
-        if {![close $other]} {return}
-    }
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end]
+    return [close_batch $targets $tab]
+}
+proc ::ide::ui::close_all {} {
+    return [close_batch [.editor tabs]]
 }
 proc ::ide::ui::build_tab_menu {tab} {
     if {$tab ni [.editor tabs]} {return {}}
@@ -496,6 +556,7 @@ proc ::ide::ui::start {} {
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
+    .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
