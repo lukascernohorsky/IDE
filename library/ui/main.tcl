@@ -310,6 +310,24 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     return 1
 }
 
+# Save the modified tabs that are open when requested, using the normal
+# per-document save path. Stop at the first cancelled or unsuccessful save.
+proc ::ide::ui::save_all {} {
+    variable documents
+    foreach tab [.editor tabs] {
+        if {![dict exists $documents $tab] || ![winfo exists $tab.text]} {continue}
+        if {![$tab.text edit modified]} {continue}
+        if {![save 0 $tab]} {
+            if {$tab in [.editor tabs]} {
+                .editor select $tab
+                selected
+            }
+            return 0
+        }
+    }
+    return 1
+}
+
 proc ::ide::ui::reload {} {
     variable documents
     set tab [active]
@@ -470,6 +488,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    .menubar.file add command -label "Save All" -command ::ide::ui::save_all
     menu .menubar.file.saveformat -tearoff 0
     .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
     foreach ending {LF CRLF CR} {
