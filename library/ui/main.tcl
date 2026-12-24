@@ -198,8 +198,11 @@ proc ::ide::ui::scale_tree {} {
 }
 
 proc ::ide::ui::tab_at {x y} {
-    if {[catch {.editor index @$x,$y} i]} {return {}}
-    return [lindex [.editor tabs] $i]
+    if {$x < 0 || $y < 0 || $x >= [winfo width .editor] || $y >= [winfo height .editor]} {return {}}
+    if {[catch {.editor index @$x,$y} i] || ![string is integer -strict $i]} {return {}}
+    set tabs [.editor tabs]
+    if {$i < 0 || $i >= [llength $tabs]} {return {}}
+    return [lindex $tabs $i]
 }
 proc ::ide::ui::tab_press {x y} {
     variable dragTab [tab_at $x $y]
@@ -223,7 +226,7 @@ proc ::ide::ui::tab_release {x y} {
     set source $dragTab
     set dragTab {}
     set target [tab_at $x $y]
-    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target ne $source} {
+    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target in [.editor tabs] && $target ne $source} {
         .editor insert [.editor index $target] $source
         .editor select $source
     }
