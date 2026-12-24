@@ -17,7 +17,7 @@ proc ::ide::ui::widget {{tab {}}} {
 proc ::ide::ui::label {tab} {
     variable documents
     set path [dict get $documents $tab path]
-    set name [expr {$path eq {} ? "Untitled" : [file tail $path]}]
+    if {$path eq {}} {set name Untitled} else {set name [file tail $path]}
     set mark [expr {[$tab.text edit modified] ? "*" : ""}]
     return "$mark$name"
 }
@@ -52,6 +52,49 @@ proc ::ide::ui::selected {} {
         title
         update_status
     }
+}
+
+proc ::ide::ui::goto_open {} {
+    variable gotoTab
+    variable gotoLine
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {[winfo exists .goto]} {destroy .goto}
+    set gotoTab $tab
+    set gotoLine [lindex [split [$tab.text index insert] .] 0]
+    toplevel .goto
+    wm title .goto "Go to Line — [label $tab]"
+    wm transient .goto .
+    ttk::label .goto.prompt -text "Line number"
+    ttk::entry .goto.line -textvariable ::ide::ui::gotoLine
+    ttk::label .goto.status -text ""
+    ttk::button .goto.go -text Go -command ::ide::ui::goto_apply
+    ttk::button .goto.cancel -text Cancel -command {destroy .goto}
+    foreach w {prompt line status go cancel} {pack .goto.$w -fill x -padx 8 -pady 3}
+    bind .goto.line <Return> {::ide::ui::goto_apply; break}
+    bind .goto <Escape> {destroy .goto; break}
+    .goto.line selection range 0 end
+    focus .goto.line
+}
+proc ::ide::ui::goto_apply {} {
+    variable gotoTab
+    variable gotoLine
+    if {[active] ne $gotoTab || ![winfo exists $gotoTab.text]} {
+        .goto.status configure -text "Active document changed; reopen Go to Line."
+        return 0
+    }
+    set w $gotoTab.text
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    if {[catch {::ide::document::line_number $gotoLine $lastLine} line]} {
+        .goto.status configure -text $line
+        return 0
+    }
+    $w mark set insert $line.0
+    $w see insert
+    destroy .goto
+    focus $w
+    update_status
+    return 1
 }
 
 proc ::ide::ui::create {{path {}} {doc {}}} {
@@ -268,6 +311,8 @@ proc ::ide::ui::start {} {
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
     menu .menubar
     . configure -menu .menubar
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    set accel [expr {$modifier eq "Command" ? "Cmd+G" : "Ctrl+G"}]
     menu .menubar.file -tearoff 0
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
@@ -281,6 +326,9 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
+    menu .menubar.navigate -tearoff 0
+    .menubar add cascade -label Navigate -menu .menubar.navigate
+    .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new
@@ -341,8 +389,7 @@ proc ::ide::ui::start {} {
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
-    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open} {
         bind . <$modifier-$key> "$command; break"
     }
     new

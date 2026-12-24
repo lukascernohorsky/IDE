@@ -30,6 +30,18 @@ proc ::ide::document::decode {bytes} {
     return [dict create text [string map [list "\r" "\n"] $normalized] eol $eol bom $bom original $bytes]
 }
 
+# Parse a one-based decimal editor line. Leading zeroes are decimal,
+# not Tcl's octal integer notation. Reject oversized requests before arithmetic.
+proc ::ide::document::line_number {value limit} {
+    set value [string trim $value]
+    if {![regexp {^[0-9]+$} $value]} {error "Enter a line number from 1 to $limit"}
+    set value [string trimleft $value 0]
+    if {$value eq {} || [string length $value] > [string length $limit] || $value > $limit} {
+        error "Enter a line number from 1 to $limit"
+    }
+    return $value
+}
+
 proc ::ide::document::encode {text eol bom} {
     if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
         [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {

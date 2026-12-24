@@ -766,4 +766,61 @@ test gui-events-38 {Project search scrolls relative paths in both directions} -s
     }
     file delete -force -- $tmp
 } -result {1 1 26 1 1}
+test gui-events-39 {Go to Line handles decimal input, range and tab changes} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set text "one\ntwo\nthree\nfour"
+    $w insert 1.0 $text
+    $w mark set insert 1.0
+    $w edit modified 0
+    update
+} -body {
+    .menubar.navigate invoke 0
+    .goto.line delete 0 end
+    .goto.line insert 0 5
+    .goto.go invoke
+    set result [list [winfo exists .goto] [$w index insert]]
+    .goto.line delete 0 end
+    .goto.line insert 0 0003
+    .goto.go invoke
+    lappend result [winfo exists .goto] [$w index insert] [$w edit modified] \
+        [expr {[$w get 1.0 end-1c] eq $text}]
+    focus -force $w
+    update
+    set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $w <$mod-KeyPress-g>
+    update
+    lappend result [winfo exists .goto]
+    set other [::ide::ui::new]
+    .goto.line delete 0 end
+    .goto.line insert 0 1
+    .goto.go invoke
+    lappend result [winfo exists .goto] [$w index insert] [$other.text index insert]
+    set result
+} -cleanup {
+    catch {destroy .goto}
+    if {[info exists other] && $other in [.editor tabs]} {::ide::ui::close $other}
+    if {$tab in [.editor tabs]} {::ide::ui::close $tab}
+} -result {1 1.0 0 3.0 0 1 1 1 3.0 1.0}
+test gui-events-40 {Numeric file names remain literal in editor tab labels} -setup {
+    set oldTabs [.editor tabs]
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+} -body {
+    set names {}
+    foreach name {0005 0010 0x10 1e3} {
+        set path [file join $tmp $name]
+        ::ide::document::save $path sample "\n" 0
+        set tab [::ide::ui::open_file $path]
+        lappend names [.editor tab $tab -text]
+    }
+    set names
+} -cleanup {
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    file delete -force -- $tmp
+} -result {0005 0010 0x10 1e3}
 ::qa_finish

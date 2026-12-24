@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor navigation (#4): Go to Line from Navigate or Ctrl+G/Command+G, with decimal line validation and unchanged editor content.
 - Project search (C05, #4): show paths relative to the project root and provide horizontal and vertical scrollbars in the resizable result list.
 - Project search (C05, #4): opening a result navigates to its first matching line in the current editor, without changing unsaved text.
 - Terminal screen (C09, #4): support ANSI insert, delete and erase characters with aligned palette rows and bounded cursor-relative cell counts.
@@ -50,6 +51,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Preserve literal numeric-only file names in editor tab labels.
 - Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).
 - Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
 - Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).
