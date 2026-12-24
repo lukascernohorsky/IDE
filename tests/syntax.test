@@ -31,6 +31,22 @@ test syntax-7 {Highlighting size boundary} -body {
     set text "int [string repeat x 262140]"
     list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
 } -result {{{keyword 0 3}} {}}
+test syntax-8 {Unfinished C block comment remains comment while typing} -body {
+    tokens "int /* return\nwhile *" c
+} -result [list {keyword int} [list comment "/* return\nwhile *"]]
+test syntax-9 {Closed comments do not swallow the next token or unfinished comment} -body {
+    tokens {/* done */ return /* next **} c
+} -result {{comment {/* done */}} {keyword return} {comment {/* next **}}}
+test syntax-10 {Ordinary division is not interpreted as comment} -body {
+    tokens {int a = 12 / 3;} c
+} -result {{keyword int} {number 12} {number 3}}
+test syntax-11 {Open and empty block comment boundaries} -body {
+    list [tokens {/*} c] [tokens {/**/ int} c] [tokens {int /* a/b **/ char} c]
+} -result {{{comment /*}} {{comment /**/} {keyword int}} {{keyword int} {comment {/* a/b **/}} {keyword char}}}
+test syntax-12 {Unfinished comment respects lexical size boundary} -body {
+    set text "/*[string repeat x 262142]"
+    list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
+} -result {{{comment 0 262144}} {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
