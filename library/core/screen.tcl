@@ -57,7 +57,10 @@ proc ::ide::screen::csi {final} {
         B {incr y $n}
         C {incr x $n}
         D {incr x -$n}
+        E {incr y $n; set x 0}
+        F {incr y -$n; set x 0}
         G {set x [expr {$n-1}]}
+        d {set y [expr {$n-1}]}
         H - f {
             set y [expr {$n-1}]
             set x [expr {[llength $values]>1 ? [lindex $values 1]-1 : 0}]
