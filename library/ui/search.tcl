@@ -72,14 +72,30 @@ proc ::ide::search_ui::activate_at {y} {
     $w activate $row
     return [activate]
 }
-proc ::ide::search_ui::activate {} {
+proc ::ide::search_ui::activate {{locate 1}} {
     variable results
     variable root
+    variable lastNeedle
+    variable lastMatchCase
     set selected [.search.results curselection]
     if {$selected eq {} || $root ne $::ide::files::root} {return {}}
     set path [dict get [lindex $results [lindex $selected 0]] path]
     if {[catch {::ide::search::read_file $path}]} {return {}}
-    return [::ide::ui::open_file $path]
+    set tab [::ide::ui::open_file $path]
+    if {$tab eq {} || !$locate} {return $tab}
+    set w $tab.text
+    # Saved-file results may no longer correspond to an already-open editor.
+    # Recompute the position from the current buffer without changing its text.
+    set line [::ide::search::first_match_line [$w get 1.0 end-1c] $lastNeedle $lastMatchCase]
+    if {$line > 0} {
+        $w mark set insert $line.0
+        $w see insert
+        ::ide::ui::update_status
+        .search.status configure -text "First match in current editor: line $line"
+    } else {
+        .search.status configure -text "Match no longer found in current editor."
+    }
+    return $tab
 }
 proc ::ide::search_ui::replace {} {
     variable lastNeedle
@@ -88,7 +104,7 @@ proc ::ide::search_ui::replace {} {
     variable needle
     variable replacement
     if {$needle ne $lastNeedle || $needle eq {} || $matchCase != $lastMatchCase} {return}
-    set tab [activate]
+    set tab [activate 0]
     if {$tab eq {}} {return}
     set w $tab.text
     set text [$w get 1.0 end-1c]
