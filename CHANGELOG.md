@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): per-tab Word Wrap view with automatic horizontal scrollbar visibility; document content and modified status unchanged.
 - Editor (#4): explicit Trim Trailing Whitespace and Ensure Final Newline operations, each independently undoable.
 - Editor (#4): show UTF-8 BOM and line-ending format in the status bar; explicitly save with LF, CRLF or CR without changing normalized editor text.
 - Workspace (#4): reveal the current saved editor in the project tree, expanding its ancestor folders on demand.
