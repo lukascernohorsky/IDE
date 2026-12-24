@@ -246,15 +246,18 @@ proc ::ide::ui::tab_close_right {tab} {
         if {![close $other]} {return}
     }
 }
-proc ::ide::ui::tab_menu {x y X Y} {
-    set tab [tab_at $x $y]
-    if {$tab eq {}} {return}
+proc ::ide::ui::build_tab_menu {tab} {
+    if {$tab ni [.editor tabs]} {return {}}
     if {[winfo exists .tabmenu]} {destroy .tabmenu}
     menu .tabmenu -tearoff 0
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
     .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
-    tk_popup .tabmenu $X $Y
+    return .tabmenu
+}
+proc ::ide::ui::tab_menu {x y X Y} {
+    set menu [build_tab_menu [tab_at $x $y]]
+    if {$menu ne {}} {tk_popup $menu $X $Y}
 }
 proc ::ide::ui::start {} {
     scale_tree

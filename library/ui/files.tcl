@@ -50,7 +50,9 @@ proc ::ide::files::refresh {} {
     set tree .files.tree
     foreach item [$tree children {}] {$tree delete $item}
     if {$root eq {}} {return}
-    set item [$tree insert {} end -text [expr {[file tail $root] eq {} ? $root : [file tail $root]}] -open 1]
+    set label [file tail $root]
+    if {$label eq {}} {set label $root}
+    set item [$tree insert {} end -text $label -open 1]
     dict set paths $item $root
     dict set kinds $item directory
     populate $item

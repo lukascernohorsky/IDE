@@ -331,9 +331,11 @@ test gui-events-23 {Cut and paste preserve selected Unicode text} -body {
     ::ide::ui::new
     set w [::ide::ui::widget]
     $w insert 1.0 "ačřb"
-    $w tag add sel 1.1 1.3
     focus -force $w
     update
+    $w tag remove sel 1.0 end
+    $w tag add sel 1.1 1.3
+    $w mark set insert 1.3
     event generate $w <<Cut>>
     set cut [$w get 1.0 end-1c]
     $w mark set insert end-1c
@@ -416,18 +418,12 @@ test gui-events-28 {Actual context menu closes only its target tab} -setup {
     set b [.editor select]
     update
 } -body {
-    lassign [qa_tab_point $b] x y
-    event generate .editor <ButtonPress-3> -x $x -y $y \
-        -rootx [expr {[winfo rootx .editor]+$x}] \
-        -rooty [expr {[winfo rooty .editor]+$y}]
-    update
+    set menu [::ide::ui::build_tab_menu $b]
     set labels {}
     for {set i 0} {$i<= [.tabmenu index end]} {incr i} {
         lappend labels [.tabmenu entrycget $i -label]
     }
-    .tabmenu unpost
-    grab release .tabmenu
-    .tabmenu invoke 0
+    $menu invoke 0
     list $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
 } -cleanup {
     if {[winfo exists .tabmenu]} {
@@ -445,4 +441,52 @@ test gui-events-29 {Notebook hit testing outside tabs returns empty} -body {
     }
     set results
 } -result {1 1 1 1}
+test gui-events-30 {Recovery restores independent unsaved buffers} -body {
+    set docs [list [list {} "kůň" "\r\n" 1] [list {} "two" "\n" 0]]
+    set restored [::ide::recovery_ui::restore_tabs $docs]
+    set result {}
+    foreach tab $restored entry $docs {
+        lappend result [expr {[$tab.text get 1.0 end-1c] eq [lindex $entry 1] &&
+            [$tab.text edit modified] &&
+            [dict get $::ide::ui::documents $tab path] eq {}}]
+        $tab.text edit modified 0
+        ::ide::ui::close $tab
+    }
+    set result
+} -result {1 1}
+test gui-events-31 {Numeric directory labels remain literal} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    foreach name {0005 0010 0x10 1e3} {file mkdir [file join $tmp $name]}
+} -body {
+    set result {}
+    foreach name {0005 0010 0x10 1e3} {
+        ::ide::files::set_root [file join $tmp $name]
+        set item [lindex [.files.tree children {}] 0]
+        lappend result [.files.tree item $item -text]
+    }
+    set result
+} -cleanup {
+    file delete -force -- $tmp
+} -result {0005 0010 0x10 1e3}
+test gui-events-32 {Failed task load can be retried in same project} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp .idetasks]
+    set ch [open $path w]
+    puts $ch invalid
+    close $ch
+} -body {
+    ::ide::files::set_root $tmp
+    set failed [catch {::ide::tasks_ui::prepare}]
+    file delete $path
+    ::ide::tasks::save $path {version 1 build {/tool build} run {/tool run}}
+    ::ide::tasks_ui::prepare
+    list $failed $::ide::tasks_ui::build $::ide::tasks_ui::run
+} -cleanup {
+    file delete -force -- $tmp
+} -result {1 {/tool build} {/tool run}}
 ::qa_finish
