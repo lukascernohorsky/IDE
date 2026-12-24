@@ -23,6 +23,18 @@ try {
         set data [::ide::project::validate {version 1 name {[set ::injected 1]}}]
         list [dict get $data name] [info exists ::injected]
     } -result {{[set ::injected 1]} 0}
+    test project-5 {Reveal path uses literal descendant path components} -body {
+        set root [file normalize $tmp]
+        set child [file join $root 0005 {sub folder} {literal [name].txt}]
+        ::ide::project::relative_components $root $child
+    } -result {0005 {sub folder} {literal [name].txt}}
+    test project-6 {Reveal path refuses outside, equal and nonabsolute paths} -body {
+        set root [file normalize $tmp]
+        list [::ide::project::relative_components $root "${root}-old/a.txt"] \
+            [::ide::project::relative_components $root $root] \
+            [::ide::project::relative_components {} $root] \
+            [::ide::project::relative_components $root relative.txt]
+    } -result {{} {} {} {}}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests

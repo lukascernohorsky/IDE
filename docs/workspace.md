@@ -4,6 +4,8 @@ The project format is a versioned Tcl list, never a script: `version 1 name {Exa
 
 Navigate → Go to Line (Ctrl+G, or Command+G on macOS) moves the cursor to the start of a line in the current editor. Line numbers are one-based decimal; a leading zero is harmless. Invalid or out-of-range values are reported in the dialog without changing the document, and switching tabs prevents the pending navigation from acting on a different document.
 
+Navigate → Reveal in Project Tree (Ctrl+Shift+E, or Command+Shift+E on macOS) expands the ancestor folders of the active saved file in the open project folder, selects it and focuses the tree. Other collapsed folders remain collapsed. A new file in an already-expanded folder is reconciled when necessary. Untitled files or files outside the current folder leave the tree selection unchanged.
+
 File → Reload from Disk refreshes a saved editor from the current file, including its line endings and UTF-8 BOM. Unsaved documents cannot be reloaded; modified editors require explicit discard confirmation. A missing or unreadable file leaves the editor unchanged. Reload resets the undo history and establishes the new disk snapshot for later saves.
 
 Edit → Indent Lines (Ctrl+], or Command+] on macOS) adds four spaces to every selected line; Outdent Lines (Ctrl+[, or Command+[) removes one leading tab or up to four leading spaces. Without a selection the current line is edited. A selection ending at the start of the next line does not include that next line. Undo restores the whole operation at once.

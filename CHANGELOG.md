@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Workspace (#4): reveal the current saved editor in the project tree, expanding its ancestor folders on demand.
 - Editor (#4): indent and outdent selected lines or the current line, preserving content and grouping the change into one undo operation.
 - Editor (#4): Reload from Disk for saved documents, with explicit confirmation before discarding unsaved edits and refreshed save metadata.
 - Editor navigation (#4): Go to Line from Navigate or Ctrl+G/Command+G, with decimal line validation and unchanged editor content.

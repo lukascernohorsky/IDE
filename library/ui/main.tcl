@@ -103,6 +103,20 @@ proc ::ide::ui::indent_lines {mode} {
     return 1
 }
 
+proc ::ide::ui::reveal_active {} {
+    variable documents
+    set tab [active]
+    if {![dict exists $documents $tab]} {return {}}
+    set path [dict get $documents $tab path]
+    set item [::ide::files::reveal $path]
+    if {$item eq {}} {
+        .status configure -text "Active file is not available in the open folder."
+    } else {
+        update_status
+    }
+    return $item
+}
+
 proc ::ide::ui::goto_open {} {
     variable gotoTab
     variable gotoLine
@@ -419,6 +433,7 @@ proc ::ide::ui::start {} {
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
+    .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new
@@ -484,6 +499,7 @@ proc ::ide::ui::start {} {
     }
     bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
     bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
+    bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
     new
     ::ide::appearance::apply $::ide::appearance::current
 }
