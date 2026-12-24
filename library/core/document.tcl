@@ -28,6 +28,10 @@ proc ::ide::document::decode {bytes} {
 }
 
 proc ::ide::document::encode {text eol bom} {
+    if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
+        [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {
+        error "Invalid document text or encoding metadata"
+    }
     set payload [encoding convertto utf-8 [string map [list "\n" $eol] $text]]
     if {$bom} { set payload [binary format H* efbbbf]$payload }
     return $payload
