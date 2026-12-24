@@ -489,4 +489,75 @@ test gui-events-32 {Failed task load can be retried in same project} -setup {
 } -cleanup {
     file delete -force -- $tmp
 } -result {1 {/tool build} {/tool run}}
+test gui-events-33 {Project search keyboard and double click open explicit matches} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp a.txt] {one kůň} "\n" 0
+    ::ide::document::save [file join $tmp b.txt] {two kůň kůň} "\n" 0
+    ::ide::files::set_root $tmp
+    ::ide::search_ui::open
+    update
+} -body {
+    .search.q delete 0 end
+    .search.q insert 0 kůň
+    focus -force .search.q
+    update
+    event generate .search.q <KeyPress-Return>
+    update
+    set result [list [.search.results size] [.search.results curselection]]
+
+    .search.results selection set 0
+    .search.results activate 0
+    focus -force .search.results
+    update
+    event generate .search.results <KeyPress-Return>
+    update
+    lappend result [[::ide::ui::widget] get 1.0 end-1c]
+
+    # Blank space beneath the last row must not open another editor.
+    set before [llength [.editor tabs]]
+    set original [.editor select]
+    lassign [.search.results bbox 1] x y width height
+    set clickX [expr {$x+max(1,$width/2)}]
+    set blankY [expr {$y+$height+4}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate .search.results <ButtonPress-1> -x $clickX -y $blankY
+        event generate .search.results <ButtonRelease-1> -x $clickX -y $blankY
+    }
+    update
+    lappend result [expr {[llength [.editor tabs]] == $before && [.editor select] eq $original}]
+
+    # A click on the second row activates it without implicit replacement.
+    set clickY [expr {$y+$height/2}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate .search.results <ButtonPress-1> -x $clickX -y $clickY
+        event generate .search.results <ButtonRelease-1> -x $clickX -y $clickY
+    }
+    update
+    lappend result [[::ide::ui::widget] get 1.0 end-1c]
+
+    focus -force .search.q
+    update
+    event generate .search.q <KeyPress-Escape>
+    update
+    lappend result [winfo exists .search]
+    set result
+} -cleanup {
+    catch {destroy .search}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    file delete -force -- $tmp
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+} -result {2 {} {one kůň} 1 {two kůň kůň} 0}
 ::qa_finish

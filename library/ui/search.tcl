@@ -7,7 +7,12 @@ namespace eval ::ide::search_ui {
     variable root {}
 }
 proc ::ide::search_ui::open {} {
-    if {[winfo exists .search]} {raise .search; return}
+    if {[winfo exists .search]} {
+        wm deiconify .search
+        raise .search
+        focus .search.q
+        return
+    }
     toplevel .search
     wm title .search "Project search"
     ttk::label .search.l -text "Find literal text"
@@ -20,6 +25,11 @@ proc ::ide::search_ui::open {} {
     ttk::button .search.open -text "Open result" -command ::ide::search_ui::activate
     ttk::button .search.replace -text "Replace in selected editor (unsaved)" -command ::ide::search_ui::replace
     foreach w {l q go results status rl r open replace} {pack .search.$w -fill x -padx 8 -pady 3}
+    bind .search.q <Return> {::ide::search_ui::run; break}
+    bind .search.results <Return> {::ide::search_ui::activate; break}
+    bind .search.results <Double-Button-1> {::ide::search_ui::activate_at %y; break}
+    bind .search <Escape> {destroy .search; break}
+    focus .search.q
 }
 proc ::ide::search_ui::run {} {
     variable needle
@@ -38,6 +48,23 @@ proc ::ide::search_ui::run {} {
     set results [dict get $result hits]
     foreach hit $results {.search.results insert end "[dict get $hit count] — [dict get $hit path]"}
     .search.status configure -text "[llength $results] files; skipped [dict get $result skipped]; limited [dict get $result truncated]"
+}
+# The nearest listbox row can be returned even for blank space below it.
+# Only an actual row hit should select and activate a search result.
+proc ::ide::search_ui::row_contains {box y} {
+    if {$box eq {}} {return 0}
+    lassign $box x top width height
+    expr {$y >= $top && $y < $top+$height}
+}
+proc ::ide::search_ui::activate_at {y} {
+    set w .search.results
+    if {[$w size] == 0} {return {}}
+    set row [$w nearest $y]
+    if {![row_contains [$w bbox $row] $y]} {return {}}
+    $w selection clear 0 end
+    $w selection set $row
+    $w activate $row
+    return [activate]
 }
 proc ::ide::search_ui::activate {} {
     variable results

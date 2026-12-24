@@ -32,6 +32,18 @@ try {
         expr {[::ide::search::replace_text $data kůň pes] eq [string repeat "abc pes\n" 131072]}
     } -result 1
 } finally {file delete -force -- $tmp}
+# The pure y/row geometry predicate can also run without an X server.
+set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root library ui search.tcl]
+test search-8 {Only y coordinates inside an actual result row are activated} -body {
+    set box {2 10 80 20}
+    list [::ide::search_ui::row_contains {} 15] \
+        [::ide::search_ui::row_contains $box 9] \
+        [::ide::search_ui::row_contains $box 10] \
+        [::ide::search_ui::row_contains $box 29] \
+        [::ide::search_ui::row_contains $box 30] \
+        [::ide::search_ui::row_contains $box 44]
+} -result {0 0 1 1 0 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
