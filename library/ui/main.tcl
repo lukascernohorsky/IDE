@@ -127,6 +127,28 @@ proc ::ide::ui::indent_lines {mode} {
     return 1
 }
 
+# Duplicate the logical line, independent of wrapping or any selection.
+proc ::ide::ui::duplicate_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    lassign [split [$w index insert] .] line column
+    # Clamp the Tk-only trailing newline to the real document end.
+    if {[$w compare insert > end-1c]} {
+        lassign [split [$w index end-1c] .] line column
+    }
+    set text [$w get $line.0 $line.end]
+    $w edit separator
+    $w insert $line.end "\n$text"
+    $w edit separator
+    $w tag remove sel 1.0 end
+    $w mark set insert "[expr {$line+1}].$column"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -310,6 +332,24 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     return 1
 }
 
+# Save the modified tabs that are open when requested, using the normal
+# per-document save path. Stop at the first cancelled or unsuccessful save.
+proc ::ide::ui::save_all {} {
+    variable documents
+    foreach tab [.editor tabs] {
+        if {![dict exists $documents $tab] || ![winfo exists $tab.text]} {continue}
+        if {![$tab.text edit modified]} {continue}
+        if {![save 0 $tab]} {
+            if {$tab in [.editor tabs]} {
+                .editor select $tab
+                selected
+            }
+            return 0
+        }
+    }
+    return 1
+}
+
 proc ::ide::ui::reload {} {
     variable documents
     set tab [active]
@@ -353,16 +393,71 @@ proc ::ide::ui::may_discard {tab} {
     return [expr {$choice eq "no"}]
 }
 
-proc ::ide::ui::close {{tab {}}} {
+# Remove only an already-approved editor. The caller handles selection
+# and creation of a replacement blank tab after the entire operation.
+proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
-    if {$tab eq {}} {set tab [active]}
-    if {![dict exists $documents $tab] || ![may_discard $tab]} {return 0}
     dict unset documents $tab
     .editor forget $tab
     destroy $tab
-    if {[llength [.editor tabs]] == 0} {new}
+}
+
+proc ::ide::ui::close_cancelled {tab {changed 0}} {
+    if {$tab in [.editor tabs]} {
+        .editor select $tab
+        selected
+        if {$changed} {.status configure -text "Document changed while closing; review changes."}
+    }
+    return 0
+}
+# Preflight every target before destroying any editor. A cancelled save or
+# discard prompt leaves the entire set of tabs open. Successful saves that
+# happened during preflight remain on disk.
+proc ::ide::ui::close_batch {tabs {fallback {}}} {
+    variable documents
+    set original [active]
+    set approvals {}
+    foreach tab $tabs {
+        if {![dict exists $documents $tab]} {return [close_cancelled $tab]}
+        set w $tab.text
+        set dirty [$w edit modified]
+        set before {}
+        if {$dirty} {set before [$w get 1.0 end-1c]}
+        if {![may_discard $tab]} {return [close_cancelled $tab]}
+        if {![dict exists $documents $tab] || ![winfo exists $w]} {return 0}
+        set approvedDirty [$w edit modified]
+        if {$approvedDirty && (!$dirty || [$w get 1.0 end-1c] ne $before)} {
+            return [close_cancelled $tab 1]
+        }
+        if {!$approvedDirty} {set before {}}
+        dict set approvals $tab [list $approvedDirty $before]
+    }
+    # A nested dialog may process events. Do not discard edits that were
+    # not covered by the successful save or explicit discard decision.
+    foreach tab $tabs {
+        if {![dict exists $documents $tab] || $tab ni [.editor tabs]} {return 0}
+        lassign [dict get $approvals $tab] dirty text
+        set w $tab.text
+        if {[$w edit modified] != $dirty || ($dirty && [$w get 1.0 end-1c] ne $text)} {
+            return [close_cancelled $tab 1]
+        }
+    }
+    foreach tab $tabs {forget_approved_tab $tab}
+    set remaining [.editor tabs]
+    if {![llength $remaining]} {
+        new
+    } elseif {$original in $remaining} {
+        .editor select $original
+    } elseif {$fallback in $remaining} {
+        .editor select $fallback
+    }
     selected
     return 1
+}
+
+proc ::ide::ui::close {{tab {}}} {
+    if {$tab eq {}} {set tab [active]}
+    return [close_batch [list $tab]]
 }
 
 proc ::ide::ui::quit {} {
@@ -431,15 +526,20 @@ proc ::ide::ui::tab_middle {x y} {
     if {$tab ne {}} {close $tab}
 }
 proc ::ide::ui::tab_close_others {tab} {
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets {}
     foreach other [.editor tabs] {
-        if {$other ne $tab && ![close $other]} {return}
+        if {$other ne $tab} {lappend targets $other}
     }
+    return [close_batch $targets $tab]
 }
 proc ::ide::ui::tab_close_right {tab} {
-    if {$tab ni [.editor tabs]} {return}
-    foreach other [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end] {
-        if {![close $other]} {return}
-    }
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end]
+    return [close_batch $targets $tab]
+}
+proc ::ide::ui::close_all {} {
+    return [close_batch [.editor tabs]]
 }
 proc ::ide::ui::build_tab_menu {tab} {
     if {$tab ni [.editor tabs]} {return {}}
@@ -470,6 +570,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    .menubar.file add command -label "Save All" -command ::ide::ui::save_all
     menu .menubar.file.saveformat -tearoff 0
     .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
     foreach ending {LF CRLF CR} {
@@ -477,6 +578,7 @@ proc ::ide::ui::start {} {
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
+    .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
@@ -487,6 +589,7 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}

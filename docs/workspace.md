@@ -12,9 +12,15 @@ Edit → Indent Lines (Ctrl+], or Command+] on macOS) adds four spaces to every 
 
 The editor status bar reports cursor position, UTF-8/BOM and the line-ending format. File → Save with Line Endings explicitly writes the current document using LF, CRLF or CR while preserving its existing UTF-8 BOM preference; plain Save retains the last successfully saved format. The editor text remains normalized and external disk-change checks still apply.
 
+Edit → Duplicate Current Line inserts a copy immediately below the cursor's logical line (not the wrapped display row), including an empty line or a final line without a newline. Selection is cleared and the cursor keeps its column on the copy. The operation changes only the active editor and is undoable as one edit.
+
 Edit → Trim Trailing Whitespace removes only ASCII spaces and tabs at the end of each line; it leaves internal whitespace, Unicode spaces and existing line breaks unchanged. Use it deliberately where trailing spaces are meaningful (for example Markdown hard line breaks). Edit → Ensure Final Newline adds one LF to normalized nonempty text only if no final newline exists. Both act on the whole active editor, are independently undoable, and are never applied automatically on save.
 
 View → Word Wrap wraps long lines at word boundaries without editing the text; the horizontal scrollbar is hidden while wrapping and restored when wrapping is disabled. This is a per-tab, session-only view setting, not a document format.
+
+File → Save All saves the currently open modified tabs in notebook order using the ordinary document-save rules. Clean tabs are skipped; a dirty untitled tab opens the usual Save As dialog. If a save is refused, fails or is cancelled, the IDE selects that tab and stops, leaving later tabs untouched. Earlier successful saves remain committed to disk. A successful Save All keeps the current tab selected.
+
+File → Close All Tabs and the tab menu's Close Others / Close Tabs to the Right ask about every modified target before removing any tab. A cancelled save or discard decision leaves all target tabs open. If a target is modified after its earlier confirmation, the operation also stops so the new edits can be reviewed. Earlier successful saves remain on disk. A successful Close All leaves a new blank editor.
 
 Syntax highlights common C-family, hash-comment languages and Erlang tokens; it is an approximation, not a grammar or language server. Files above 262144 characters are not highlighted. Search is literal and case-sensitive by default; uncheck Match case to ignore case using Tcl Unicode case conversion. Searches scan saved UTF-8 files only, skips VCS administrative directories and non-regular entries, and is limited to 1 MiB per file, 5000 examined entries, 24 levels and 200 matching files. Results show the total literal match count and the first matching line (one-based) in each saved file. Enumeration itself is synchronous. Replacement uses the last search case setting and changes one selected editor after confirmation and leaves the changes unsaved; existing dirty editors are rejected. Saving still uses document safeguards.
 

@@ -3,6 +3,9 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Duplicate Current Line inserts a logical line copy while preserving cursor column and grouping undo.
+- Editor (#4): Close All Tabs, and preflight Close Others/Close Tabs to the Right before removing any tabs; cancel leaves them open.
+- Editor (#4): Save All saves modified tabs in notebook order, skips clean tabs and stops at the first cancellation or save error.
 - Editor (#4): per-tab Word Wrap view with automatic horizontal scrollbar visibility; document content and modified status unchanged.
 - Editor (#4): explicit Trim Trailing Whitespace and Ensure Final Newline operations, each independently undoable.
 - Editor (#4): show UTF-8 BOM and line-ending format in the status bar; explicitly save with LF, CRLF or CR without changing normalized editor text.
