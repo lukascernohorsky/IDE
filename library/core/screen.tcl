@@ -35,6 +35,28 @@ proc ::ide::screen::erase {row a b} {
         lset $var $row [string replace [lindex [set $var] $row] $a $b [string repeat $fill [expr {$b-$a+1}]]]
     }
 }
+# Edit cells without moving the cursor, retaining their palette indices.
+proc ::ide::screen::edit_columns {op count} {
+    variable x; variable y; variable w; variable lines; variable colors
+    set x [expr {min($x,$w-1)}]
+    set count [expr {min($count,$w-$x)}]
+    if {$op eq "X"} {
+        erase $y $x [expr {$x+$count-1}]
+        return
+    }
+    foreach {var fill} {lines { } colors d} {
+        set row [lindex [set $var] $y]
+        set prefix [string range $row 0 [expr {$x-1}]]
+        set blanks [string repeat $fill $count]
+        if {$op eq "@"} {
+            set suffix [string range $row $x [expr {$w-$count-1}]]
+            lset $var $y "$prefix$blanks$suffix"
+        } else {
+            set suffix [string range $row [expr {$x+$count}] end]
+            lset $var $y "$prefix$suffix$blanks"
+        }
+    }
+}
 proc ::ide::screen::csi {final} {
     variable params; variable x; variable y; variable w; variable h
     variable color; variable saved; variable visible
@@ -61,6 +83,7 @@ proc ::ide::screen::csi {final} {
         F {incr y -$n; set x 0}
         G {set x [expr {$n-1}]}
         d {set y [expr {$n-1}]}
+        @ - P - X {edit_columns $final $n}
         H - f {
             set y [expr {$n-1}]
             set x [expr {[llength $values]>1 ? [lindex $values 1]-1 : 0}]

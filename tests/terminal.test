@@ -52,6 +52,23 @@ test screen-6 {CSI line movement defaults and screen edge clamping} -body {
     ::ide::screen::feed "A\x1b\[99EB\x1b\[0FC\x1b\[99dD\x1b\[dE"
     lmap line $::ide::screen::lines {string trimright $line}
 } -result {{A E} C BD}
+test screen-7 {CSI insert, delete and erase cells preserve color alignment and cursor} -body {
+    ::ide::screen::init 8 2
+    ::ide::screen::feed "ab\x1b\[31mCD\x1b\[mEF\x1b\[3G\x1b\[2@"
+    set inserted [list [lindex $::ide::screen::lines 0] [lindex $::ide::screen::colors 0] $::ide::screen::x]
+    ::ide::screen::feed "\x1b\[4G\x1b\[2P"
+    set deleted [list [lindex $::ide::screen::lines 0] [lindex $::ide::screen::colors 0] $::ide::screen::x]
+    ::ide::screen::feed "\x1b\[5G\x1b\[2X"
+    list $inserted $deleted [lindex $::ide::screen::lines 0] [lindex $::ide::screen::colors 0] $::ide::screen::x
+} -result {{{ab  CDEF} dddd11dd 2} {{ab DEF  } ddd1dddd 3} {ab D    } ddd1dddd 4}
+test screen-8 {CSI cell editing defaults to one cell and clamps right edge} -body {
+    ::ide::screen::init 5 2
+    ::ide::screen::feed "abcde\r\x1b\[2G\x1b\[@\x1b\[0P"
+    set edited [lindex $::ide::screen::lines 0]
+    ::ide::screen::feed "\x1b\[4G\x1b\[999X"
+    ::ide::screen::feed "\x1b\[999@\x1b\[999P"
+    list $edited [lindex $::ide::screen::lines 0] [lindex $::ide::screen::colors 0] $::ide::screen::x [lindex $::ide::screen::lines 1]
+} -result {{abcd } {abc  } ddddd 3 {     }}
 proc pty_event {kind data} {
     terminal_event $kind $data
     if {!$::sent && [string first READY $::output]>=0} {
