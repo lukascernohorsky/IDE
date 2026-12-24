@@ -31,11 +31,21 @@ proc ::ide::ui::title {} {
     }
 }
 
+proc ::ide::ui::sync_file_menu {} {
+    variable documents
+    set tab [active]
+    set state disabled
+    if {[dict exists $documents $tab] && [dict get $documents $tab path] ne {}} {
+        set state normal
+    }
+    .menubar.file entryconfigure "Reload from Disk" -state $state
+}
+
 proc ::ide::ui::modified {tab} {
     variable documents
     if {![dict exists $documents $tab]} {return}
     .editor tab $tab -text [label $tab]
-    if {$tab eq [active]} {title}
+    if {$tab eq [active]} {title; sync_file_menu}
 }
 
 proc ::ide::ui::update_status {} {
@@ -51,6 +61,7 @@ proc ::ide::ui::selected {} {
         focus $tab.text
         title
         update_status
+        sync_file_menu
     }
 }
 
@@ -195,6 +206,41 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     return 1
 }
 
+proc ::ide::ui::reload {} {
+    variable documents
+    set tab [active]
+    if {![dict exists $documents $tab]} {return 0}
+    set doc [dict get $documents $tab]
+    if {[dict get $doc path] eq {}} {return 0}
+    set w $tab.text
+    if {[$w edit modified]} {
+        set before [$w get 1.0 end-1c]
+        if {[tk_messageBox -parent . -type yesno -icon warning \
+                -message "Discard unsaved changes to [label $tab] and reload from disk?"] ne "yes"} {return 0}
+        if {[active] ne $tab || ![dict exists $documents $tab] ||
+            [dict get $documents $tab] ne $doc || [$w get 1.0 end-1c] ne $before} {return 0}
+    }
+    # Decode the entire replacement successfully before discarding anything.
+    if {[catch {::ide::document::reload $doc} fresh]} {
+        tk_messageBox -parent . -icon error -message $fresh
+        return 0
+    }
+    set cursor [$w index insert]
+    $w delete 1.0 end
+    $w insert 1.0 [dict get $fresh text]
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor > end-1c]} {set cursor end-1c}
+    $w mark set insert $cursor
+    $w see insert
+    $w edit reset
+    $w edit modified 0
+    dict set documents $tab [dict remove $fresh text]
+    modified $tab
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 proc ::ide::ui::may_discard {tab} {
     if {![$tab.text edit modified]} {return 1}
     set choice [tk_messageBox -type yesnocancel -icon question \
@@ -320,6 +366,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop

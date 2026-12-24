@@ -823,4 +823,58 @@ test gui-events-40 {Numeric file names remain literal in editor tab labels} -set
     }
     file delete -force -- $tmp
 } -result {0005 0010 0x10 1e3}
+test gui-events-41 {Reload from disk preserves tab and honors explicit discard choice} -setup {
+    set oldTabs [.editor tabs]
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp sample.txt]
+    ::ide::document::save $path "before\nabcdef" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w mark set insert 2.4
+    set disk [::ide::document::save $path "nový\nx" "\r\n" 1]
+    rename ::tk_messageBox ::qa_reload_messageBox
+    set ::qa_reload_choice no
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {
+            return $::qa_reload_choice
+        }
+        return [::qa_reload_messageBox {*}$args]
+    }
+} -body {
+    set menu .menubar.file
+    set entry "Reload from Disk"
+    set available [$menu entrycget $entry -state]
+    $menu invoke $entry
+    set doc [dict get $::ide::ui::documents $tab]
+    set result [list $available [expr {$tab eq [.editor select]}] \
+        [$w get 1.0 end-1c] [$w index insert] [$w edit modified] \
+        [dict get $doc bom] [dict get $doc eol] [expr {[dict get $doc original] eq $disk}]]
+    $w insert end-1c "local"
+    $menu invoke $entry
+    lappend result [$w get 1.0 end-1c] [$w edit modified]
+    set ::qa_reload_choice yes
+    $menu invoke $entry
+    lappend result [$w get 1.0 end-1c] [$w edit modified]
+    catch {$w edit undo}
+    lappend result [expr {[$w get 1.0 end-1c] eq "nový\nx" && ![$w edit modified]}]
+    set other [::ide::ui::new]
+    lappend result [$menu entrycget $entry -state]
+    set result
+} -cleanup {
+    if {[llength [info commands ::qa_reload_messageBox]]} {
+        rename ::tk_messageBox {}
+        rename ::qa_reload_messageBox ::tk_messageBox
+        unset -nocomplain ::qa_reload_choice
+    }
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {
+            $tab.text edit modified 0
+            ::ide::ui::close $tab
+        }
+    }
+    file delete -force -- $tmp
+} -result [list normal 1 "nový\nx" 2.1 0 1 "\r\n" 1 "nový\nxlocal" 1 "nový\nx" 0 1 disabled]
 ::qa_finish

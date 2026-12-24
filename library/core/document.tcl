@@ -9,6 +9,16 @@ proc ::ide::document::read {path} {
     return [decode $bytes]
 }
 
+# Refresh a saved editor's document snapshot, including encoding metadata
+# and the original bytes used by later saves. Detached/unsaved editors have
+# no disk source. This helper never modifies the file or the input dictionary.
+proc ::ide::document::reload {doc} {
+    set path [dict get $doc path]
+    if {$path eq {}} {error "Save this document before reloading"}
+    if {[file type $path] ne "file"} {error "Not a regular document file"}
+    return [dict merge [read $path] [dict create path $path]]
+}
+
 proc ::ide::document::decode {bytes} {
     set bom [expr {[string range $bytes 0 2] eq [binary format H* efbbbf]}]
     # A Tcl expr ternary coerces numeric-looking byte strings to numbers.

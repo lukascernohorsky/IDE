@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Reload from Disk for saved documents, with explicit confirmation before discarding unsaved edits and refreshed save metadata.
 - Editor navigation (#4): Go to Line from Navigate or Ctrl+G/Command+G, with decimal line validation and unchanged editor content.
 - Project search (C05, #4): show paths relative to the project root and provide horizontal and vertical scrollbars in the resizable result list.
 - Project search (C05, #4): opening a result navigates to its first matching line in the current editor, without changing unsaved text.
