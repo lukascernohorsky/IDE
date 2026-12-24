@@ -43,6 +43,16 @@ try {
     test recovery-8 {Oversized snapshot rejected} -body {
         catch {::ide::recovery::validate [list version 1 documents [list [list {} [string repeat x 2097153] "\n" 0]]]}
     } -result 1
+    test recovery-9 {Restore plan preserves distinct unnamed documents} -body {
+        set docs [list [list {} one "\n" 0] [list {} two "\r\n" 1]]
+        expr {[::ide::recovery::restore_plan [list version 1 documents $docs]] eq $docs}
+    } -result 1
+    test recovery-10 {Restore plan rejects duplicate normalized paths} -body {
+        set path [file join [file dirname $tmp] example]
+        set alias [file join [file dirname $tmp] . example]
+        set docs [list [list $path one "\n" 0] [list $alias two "\n" 0]]
+        catch {::ide::recovery::restore_plan [list version 1 documents $docs]}
+    } -result 1
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
