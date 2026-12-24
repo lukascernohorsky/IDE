@@ -105,7 +105,7 @@ proc ::ide::screen::feed {data} {
                     91 {set state csi; set params {}}
                     93 - 80 - 94 - 95 {set state ignore}
                     55 {set saved [list $x $y]}
-                    56 {csi u}
+                    56 {set params {}; csi u}
                     40 - 41 {set state charset}
                 }
                 continue

@@ -1,0 +1,674 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+::tcltest::configure -verbose {start pass error}
+# Never allow an unexpected modal dialog to hang unattended CI.
+rename ::tk_messageBox ::qa_real_messageBox
+proc ::tk_messageBox {args} {
+    puts stderr "Unexpected modal dialog: $args"
+    error "Unexpected modal dialog in GUI test"
+}
+proc ::bgerror {message} {
+    puts stderr "GUI background error: $message"
+    exit 1
+}
+after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
+
+proc ::qa_finish {} {
+    set failed $::tcltest::numTests(Failed)
+    ::tcltest::cleanupTests
+    destroy .
+    exit [expr {$failed != 0}]
+}
+test gui-events-1 {Real toolbar creates an editor tab} -body {
+    set n [llength [.editor tabs]]
+    .toolbar.new invoke
+    update
+    expr {[llength [.editor tabs]] == $n+1}
+} -result 1
+test gui-events-2 {All appearance presets preserve editor widgets} -body {
+    set w [::ide::ui::widget]
+    set result {}
+    foreach theme {{Modern Light} {Modern Dark} Nord {Komodo Modern} Graphite {High Contrast}} {
+        ::ide::appearance::apply $theme
+        update idletasks
+        lappend result [winfo exists $w]
+    }
+    set result
+} -result {1 1 1 1 1 1}
+test gui-events-3 {Tree row height accommodates font} -body {
+    set face [ttk::style lookup Treeview -font]
+    if {$face eq {}} {set face TkDefaultFont}
+    expr {[ttk::style lookup Treeview -rowheight] >= [font metrics $face -linespace]}
+} -result 1
+test gui-events-4 {Tree double click opens actual document} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp sample.txt] sample "\n" 0
+} -body {
+    ::ide::files::set_root $tmp
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    set item [lindex [$tree children $root] 0]
+    $tree see $item
+    update
+    lassign [$tree bbox $item] x y w h
+    set x [expr {$x+$w/2}]
+    set y [expr {$y+$h/2}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate $tree <ButtonPress-1> -x $x -y $y
+        event generate $tree <ButtonRelease-1> -x $x -y $y
+    }
+    update
+    [::ide::ui::widget] get 1.0 end-1c
+} -cleanup {
+    file delete -force -- $tmp
+} -result sample
+test gui-events-5 {Tree reconciliation discovers new file} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+} -body {
+    ::ide::files::set_root $tmp
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    ::ide::document::save [file join $tmp added.txt] added "\n" 0
+    ::ide::files::reconcile $root
+    set item [lindex [$tree children $root] 0]
+    $tree item $item -text
+} -cleanup {
+    file delete -force -- $tmp
+} -result added.txt
+test gui-events-6 {Editor retains Unicode across appearance changes} -body {
+    ::ide::ui::new
+    set tab [.editor select]
+    set w $tab.text
+    $w insert 1.0 "Příliš žluťoučký kůň"
+    ::ide::appearance::apply {Modern Light}
+    ::ide::appearance::apply {Modern Dark}
+    update idletasks
+    $w get 1.0 end-1c
+} -result {Příliš žluťoučký kůň}
+test gui-events-7 {Closing an unmodified tab preserves other tabs} -body {
+    ::ide::ui::new
+    set tab [.editor select]
+    set before [llength [.editor tabs]]
+    ::ide::ui::close $tab
+    expr {![winfo exists $tab] && [llength [.editor tabs]] == $before-1}
+} -result 1
+test gui-events-8 {Tree row height follows scaling} -setup {
+    set oldScale [tk scaling]
+} -body {
+    set results {}
+    foreach scale {1.0 1.5 2.0 3.0} {
+        tk scaling $scale
+        ::ide::ui::scale_tree
+        set face [ttk::style lookup Treeview -font]
+        if {$face eq {}} {set face TkDefaultFont}
+        lappend results [expr {[ttk::style lookup Treeview -rowheight] >= [font metrics $face -linespace]}]
+    }
+    set results
+} -cleanup {
+    tk scaling $oldScale
+    ::ide::ui::scale_tree
+} -result {1 1 1 1}
+# Locate the label element rather than the close image or theme-specific pixels.
+proc qa_tab_point {tab} {
+    update idletasks
+    for {set y 0} {$y < min(80,[winfo height .editor])} {incr y 2} {
+        for {set x 0} {$x < [winfo width .editor]} {incr x 2} {
+            if {[::ide::ui::tab_at $x $y] eq $tab &&
+                [string match *label* [.editor identify $x $y]]} {
+                return [list $x $y]
+            }
+        }
+    }
+    error "No visible label for $tab"
+}
+test gui-events-9 {Keyboard shortcut creates document} -body {
+    set n [llength [.editor tabs]]
+    set w [::ide::ui::widget]
+    focus -force $w
+    update
+    set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $w <$mod-KeyPress-n>
+    update
+    expr {[llength [.editor tabs]] == $n+1}
+} -result 1
+test gui-events-10 {Mouse drag reorders notebook tabs} -setup {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    wm geometry . 1200x700
+    update
+} -body {
+    lassign [qa_tab_point $a] x y
+    lassign [qa_tab_point $b] X Y
+    event generate .editor <ButtonPress-1> -x $x -y $y
+    event generate .editor <B1-Motion> -x $X -y $Y
+    event generate .editor <ButtonRelease-1> -x $X -y $Y
+    update
+    expr {[.editor index $a] > [.editor index $b]}
+} -cleanup {
+    ::ide::ui::close $a
+    ::ide::ui::close $b
+} -result 1
+test gui-events-11 {Middle click closes clean tab} -setup {
+    ::ide::ui::new
+    set tab [.editor select]
+    update
+} -body {
+    lassign [qa_tab_point $tab] x y
+    event generate .editor <ButtonPress-2> -x $x -y $y
+    event generate .editor <ButtonRelease-2> -x $x -y $y
+    update
+    expr {$tab ni [.editor tabs]}
+} -result 1
+test gui-events-12 {Workspace sash resizes project panel} -body {
+    update
+    set old [.workspace sashpos 0]
+    set target [expr {$old+40}]
+    .workspace sashpos 0 $target
+    update
+    set moved [.workspace sashpos 0]
+    .workspace sashpos 0 $old
+    update
+    expr {$moved>$old && [winfo ismapped .files] && [winfo ismapped .editor]}
+} -result 1
+test gui-events-13 {Editor undo and redo preserve Unicode} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w edit reset
+    $w insert 1.0 "Žluťoučký kůň"
+    $w edit separator
+    $w insert end-1c "!"
+    $w edit separator
+    $w edit undo
+    set undone [$w get 1.0 end-1c]
+    $w edit redo
+    list $undone [$w get 1.0 end-1c]
+} -result {{Žluťoučký kůň} {Žluťoučký kůň!}}
+test gui-events-14 {Editor selection replacement} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 abcdef
+    $w tag add sel 1.1 1.4
+    $w mark set insert 1.1
+    focus -force $w
+    update
+    event generate $w <KeyPress-x>
+    update
+    $w get 1.0 end-1c
+} -result axef
+test gui-events-15 {Editor handles one MiB of text without truncation} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    set payload [string repeat "0123456789abcde\n" 65536]
+    $w insert 1.0 $payload
+    expr {[$w get 1.0 end-1c] eq $payload}
+} -result 1
+
+proc qa_tree_names {root} {
+    set names {}
+    foreach item [.files.tree children $root] {
+        lappend names [.files.tree item $item -text]
+    }
+    return $names
+}
+test gui-events-16 {Tree reconciles rename and deletion without replacing unchanged item} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    foreach name {keep.txt old.txt remove.txt} {
+        ::ide::document::save [file join $tmp $name] data "\n" 0
+    }
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set keep [lindex [.files.tree children $root] 0]
+    file rename [file join $tmp old.txt] [file join $tmp new.txt]
+    file delete [file join $tmp remove.txt]
+    ::ide::files::reconcile $root
+    list [qa_tree_names $root] [expr {$keep eq [lindex [.files.tree children $root] 0]}]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {{keep.txt new.txt} 1}
+test gui-events-17 {Tree enumerates 2000 files and reconciles changes} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    for {set i 0} {$i<2000} {incr i} {
+        close [open [file join $tmp [format f%04d $i]] w]
+    }
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set before [llength [.files.tree children $root]]
+    file delete [file join $tmp f0000]
+    close [open [file join $tmp f2000] w]
+    ::ide::files::reconcile $root
+    set names [qa_tree_names $root]
+    list $before [llength $names] [lindex $names 0] [lindex $names end]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {2000 2000 f0001 f2000}
+test gui-events-18 {Tree does not recurse into symbolic link cycle} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir [file join $tmp sub]
+    set linked [expr {![catch {file link -symbolic [file join $tmp sub loop] $tmp}]}]
+} -body {
+    if {!$linked} {return -code error "Symbolic links unavailable"}
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set sub [lindex [.files.tree children $root] 0]
+    ::ide::files::activate $sub
+    ::ide::files::reconcile $root
+    qa_tree_names $sub
+} -cleanup {
+    file delete -force -- $tmp
+} -constraints unix -result {}
+
+test gui-events-19 {Invalid tab drop preserves notebook order} -body {
+    ::ide::ui::new
+    set tab [.editor select]
+    set before [.editor tabs]
+    lassign [qa_tab_point $tab] x y
+    event generate .editor <ButtonPress-1> -x $x -y $y
+    event generate .editor <B1-Motion> -x -10 -y -10
+    event generate .editor <ButtonRelease-1> -x -10 -y -10
+    update
+    expr {[.editor tabs] eq $before && [.editor cget -cursor] eq {}}
+} -result 1
+test gui-events-20 {Clipboard copy and paste preserve Unicode} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 "kůň"
+    $w tag add sel 1.0 end-1c
+    focus -force $w
+    update
+    event generate $w <<Copy>>
+    $w tag remove sel 1.0 end
+    $w mark set insert end-1c
+    event generate $w <<Paste>>
+    update
+    $w get 1.0 end-1c
+} -result {kůňkůň}
+test gui-events-21 {Context menu close-right retains selected clean tab} -body {
+    # Use isolated clean tabs; existing modified documents must not be closed.
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    ::ide::ui::tab_close_right $a
+    list [expr {$a in [.editor tabs]}] [expr {$b ni [.editor tabs]}]
+} -result {1 1}
+
+test gui-events-22 {Unavailable directory reconciliation preserves existing tree} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir [file join $tmp sub]
+    close [open [file join $tmp sub sample] w]
+} -body {
+    ::ide::files::set_root [file join $tmp sub]
+    set root [lindex [.files.tree children {}] 0]
+    set before [.files.tree children $root]
+    file rename [file join $tmp sub] [file join $tmp moved]
+    ::ide::files::reconcile $root
+    expr {[.files.tree children $root] eq $before}
+} -cleanup {
+    file delete -force -- $tmp
+} -result 1
+test gui-events-23 {Cut and paste preserve selected Unicode text} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w insert 1.0 "ačřb"
+    focus -force $w
+    update
+    $w tag remove sel 1.0 end
+    $w tag add sel 1.1 1.3
+    $w mark set insert 1.3
+    event generate $w <<Cut>>
+    set cut [$w get 1.0 end-1c]
+    $w mark set insert end-1c
+    event generate $w <<Paste>>
+    update
+    list $cut [$w get 1.0 end-1c]
+} -result {ab abčř}
+test gui-events-24 {Multiple undo and redo groups preserve edit order} -body {
+    ::ide::ui::new
+    set w [::ide::ui::widget]
+    $w edit reset
+    $w insert 1.0 abc
+    $w edit separator
+    $w delete 1.1 1.2
+    $w edit separator
+    $w insert end-1c d
+    $w edit separator
+    set states {}
+    foreach op {undo undo redo redo} {
+        $w edit $op
+        lappend states [$w get 1.0 end-1c]
+    }
+    set states
+} -result {ac abc ac acd}
+test gui-events-25 {Switching notebook tabs preserves independent editor contents} -body {
+    ::ide::ui::new
+    set a [.editor select]
+    $a.text insert 1.0 first
+    ::ide::ui::new
+    set b [.editor select]
+    $b.text insert 1.0 second
+    set states {}
+    foreach tab [list $a $b $a] {
+        .editor select $tab
+        update
+        lappend states [[::ide::ui::widget] get 1.0 end-1c]
+    }
+    set states
+} -result {first second first}
+test gui-events-26 {Tree replaces file with directory and back} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    close [open [file join $tmp entry] w]
+} -body {
+    ::ide::files::set_root $tmp
+    set root [lindex [.files.tree children {}] 0]
+    set old [lindex [.files.tree children $root] 0]
+    file delete [file join $tmp entry]
+    file mkdir [file join $tmp entry]
+    close [open [file join $tmp entry child] w]
+    ::ide::files::reconcile $root
+    set dir [lindex [.files.tree children $root] 0]
+    ::ide::files::activate $dir
+    set children [qa_tree_names $dir]
+    file delete -force [file join $tmp entry]
+    close [open [file join $tmp entry] w]
+    ::ide::files::reconcile $root
+    set new [lindex [.files.tree children $root] 0]
+    list [expr {$old ne $dir && $dir ne $new}] $children [.files.tree children $new]
+} -cleanup {
+    file delete -force -- $tmp
+} -result {1 child {}}
+test gui-events-27 {Notebook selection transfers focus to editor} -body {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    focus -force $b.text
+    update
+    .editor select $a
+    update
+    expr {[focus] eq "$a.text"}
+} -result 1
+test gui-events-28 {Actual context menu closes only its target tab} -setup {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    update
+} -body {
+    set menu [::ide::ui::build_tab_menu $b]
+    set labels {}
+    for {set i 0} {$i<= [.tabmenu index end]} {incr i} {
+        lappend labels [.tabmenu entrycget $i -label]
+    }
+    $menu invoke 0
+    list $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
+} -cleanup {
+    if {[winfo exists .tabmenu]} {
+        catch {grab release .tabmenu}
+        destroy .tabmenu
+    }
+    if {$a in [.editor tabs]} {::ide::ui::close $a}
+    if {$b in [.editor tabs]} {::ide::ui::close $b}
+} -result {{Close {Close Others} {Close Tabs to the Right}} 1}
+test gui-events-29 {Notebook hit testing outside tabs returns empty} -body {
+    update
+    set results {}
+    foreach point [list {-10 -10} [list [winfo width .editor] 0] [list 0 [winfo height .editor]] [list 10 [expr {[winfo height .editor]-1}]]] {
+        lappend results [expr {[::ide::ui::tab_at {*}$point] eq {}}]
+    }
+    set results
+} -result {1 1 1 1}
+test gui-events-30 {Recovery restores independent unsaved buffers} -body {
+    set docs [list [list {} "kůň" "\r\n" 1] [list {} "two" "\n" 0]]
+    set restored [::ide::recovery_ui::restore_tabs $docs]
+    set result {}
+    foreach tab $restored entry $docs {
+        lappend result [expr {[$tab.text get 1.0 end-1c] eq [lindex $entry 1] &&
+            [$tab.text edit modified] &&
+            [dict get $::ide::ui::documents $tab path] eq {}}]
+        $tab.text edit modified 0
+        ::ide::ui::close $tab
+    }
+    set result
+} -result {1 1}
+test gui-events-31 {Numeric directory labels remain literal} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    foreach name {0005 0010 0x10 1e3} {file mkdir [file join $tmp $name]}
+} -body {
+    set result {}
+    foreach name {0005 0010 0x10 1e3} {
+        ::ide::files::set_root [file join $tmp $name]
+        set item [lindex [.files.tree children {}] 0]
+        lappend result [.files.tree item $item -text]
+    }
+    set result
+} -cleanup {
+    file delete -force -- $tmp
+} -result {0005 0010 0x10 1e3}
+test gui-events-32 {Failed task load can be retried in same project} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp .idetasks]
+    set ch [open $path w]
+    puts $ch invalid
+    close $ch
+} -body {
+    ::ide::files::set_root $tmp
+    set failed [catch {::ide::tasks_ui::prepare}]
+    file delete $path
+    ::ide::tasks::save $path {version 1 build {/tool build} run {/tool run}}
+    ::ide::tasks_ui::prepare
+    list $failed $::ide::tasks_ui::build $::ide::tasks_ui::run
+} -cleanup {
+    file delete -force -- $tmp
+} -result {1 {/tool build} {/tool run}}
+test gui-events-33 {Project search keyboard and double click open explicit matches} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp a.txt] {one kůň} "\n" 0
+    ::ide::document::save [file join $tmp b.txt] {two kůň kůň} "\n" 0
+    ::ide::files::set_root $tmp
+    ::ide::search_ui::open
+    update
+} -body {
+    .search.q delete 0 end
+    .search.q insert 0 kůň
+    focus -force .search.q
+    update
+    event generate .search.q <KeyPress-Return>
+    update
+    set result [list [.search.results size] [.search.results curselection]]
+
+    .search.results selection set 0
+    .search.results activate 0
+    focus -force .search.results
+    update
+    event generate .search.results <KeyPress-Return>
+    update
+    lappend result [[::ide::ui::widget] get 1.0 end-1c]
+
+    # Blank space beneath the last row must not open another editor.
+    set before [llength [.editor tabs]]
+    set original [.editor select]
+    lassign [.search.results bbox 1] x y width height
+    set clickX [expr {$x+max(1,$width/2)}]
+    set blankY [expr {$y+$height+4}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate .search.results <ButtonPress-1> -x $clickX -y $blankY
+        event generate .search.results <ButtonRelease-1> -x $clickX -y $blankY
+    }
+    update
+    lappend result [expr {[llength [.editor tabs]] == $before && [.editor select] eq $original}]
+
+    # A click on the second row activates it without implicit replacement.
+    set clickY [expr {$y+$height/2}]
+    for {set i 0} {$i<2} {incr i} {
+        event generate .search.results <ButtonPress-1> -x $clickX -y $clickY
+        event generate .search.results <ButtonRelease-1> -x $clickX -y $clickY
+    }
+    update
+    lappend result [[::ide::ui::widget] get 1.0 end-1c]
+
+    focus -force .search.q
+    update
+    event generate .search.q <KeyPress-Escape>
+    update
+    lappend result [winfo exists .search]
+    set result
+} -cleanup {
+    catch {destroy .search}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    file delete -force -- $tmp
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+} -result {2 {} {one kůň} 1 {two kůň kůň} 0}
+test gui-events-34 {Build output scrolls horizontally and clears without changing task state} -setup {
+    set wasVisible [winfo ismapped .buildoutput]
+    set savedActive $::ide::tasks_ui::active
+    set ::ide::tasks_ui::active 42
+    ::ide::tasks_ui::show
+    .buildoutput.clear invoke
+    update
+} -body {
+    set w .buildoutput.text
+    set text "[string repeat x 3000] Z end"
+    ::ide::tasks_ui::emit output $text
+    update
+    $w xview moveto 1
+    update
+    lassign [$w xview] first last
+    lassign [.buildoutput.xscroll get] barFirst barLast
+    set scrolled [expr {$first > 0 && abs($barFirst-$first)<0.000001 && abs($barLast-$last)<0.000001}]
+    set contents [$w get 1.0 end-1c]
+    set before [$w cget -state]
+    .buildoutput.clear invoke
+    update
+    set empty [$w get 1.0 end-1c]
+    ::ide::tasks_ui::emit output ready
+    update
+    .buildoutput.hide invoke
+    update
+    set hidden [expr {![winfo ismapped .buildoutput]}]
+    ::ide::tasks_ui::show
+    update
+    list $scrolled [expr {$contents eq $text}] $before [expr {$empty eq {}}] \
+        [$w get 1.0 end-1c] [$w cget -state] $hidden \
+        [expr {$::ide::tasks_ui::active == 42}]
+} -cleanup {
+    set ::ide::tasks_ui::active $savedActive
+    .buildoutput.clear invoke
+    if {!$wasVisible} {.buildoutput.hide invoke}
+    update
+} -result {1 1 disabled 1 ready disabled 1 1}
+test gui-events-35 {Project search case switch and stale selection handling} -setup {
+    set oldRoot $::ide::files::root
+    set oldCase $::ide::search_ui::matchCase
+    set oldNeedle $::ide::search_ui::needle
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    ::ide::document::save [file join $tmp a.txt] {ŽÁBA Žába} "\n" 0
+    ::ide::files::set_root $tmp
+    set ::ide::search_ui::matchCase 1
+    set ::ide::search_ui::needle žába
+    ::ide::search_ui::open
+    update
+} -body {
+    .search.go invoke
+    set before [.search.results size]
+    .search.case invoke
+    .search.go invoke
+    set after [.search.results size]
+    set count [dict get [lindex $::ide::search_ui::results 0] count]
+    .search.results selection set 0
+    .search.case invoke
+    set oldTabs [.editor tabs]
+    .search.replace invoke
+    list $before $after $count [expr {$oldTabs eq [.editor tabs]}]
+} -cleanup {
+    catch {destroy .search}
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::needle $oldNeedle
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+} -result {0 1 2 1}
+test gui-events-36 {Native right-click requests the menu for the selected tab} -setup {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    update
+    # Keep real widget binding, menu construction and invocation. Intercept
+    # only the modal popup itself so the CI does not depend on dismissing it.
+    set ::qa_popup {}
+    rename ::tk_popup ::qa_real_popup
+    proc ::tk_popup {menu x y args} {set ::qa_popup [list $menu $x $y]}
+} -body {
+    lassign [qa_tab_point $b] x y
+    set X [expr {[winfo rootx .editor]+$x}]
+    set Y [expr {[winfo rooty .editor]+$y}]
+    set valid [expr {[::ide::ui::tab_at $x $y] eq $b}]
+    event generate .editor <ButtonPress-3> -x $x -y $y -rootx $X -rooty $Y
+    update
+    set posted [expr {$::qa_popup eq [list .tabmenu $X $Y]}]
+    set labels {}
+    for {set i 0} {$i <= [.tabmenu index end]} {incr i} {
+        lappend labels [.tabmenu entrycget $i -label]
+    }
+    .tabmenu invoke 0
+    list $valid $posted $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
+} -cleanup {
+    if {[llength [info commands ::qa_real_popup]]} {
+        rename ::tk_popup {}
+        rename ::qa_real_popup ::tk_popup
+        unset -nocomplain ::qa_popup
+    }
+    if {[winfo exists .tabmenu]} {destroy .tabmenu}
+    if {$a in [.editor tabs]} {::ide::ui::close $a}
+    if {$b in [.editor tabs]} {::ide::ui::close $b}
+} -result {1 1 {Close {Close Others} {Close Tabs to the Right}} 1}
+::qa_finish

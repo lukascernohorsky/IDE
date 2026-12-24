@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+source [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
@@ -37,11 +38,19 @@ proc ::ide::ui::modified {tab} {
     if {$tab eq [active]} {title}
 }
 
+proc ::ide::ui::update_status {} {
+    if {![winfo exists .status]} {return}
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {.status configure -text {}; return}
+    lassign [split [$tab.text index insert] .] line column
+    .status configure -text "Ln $line, Col [expr {$column+1}]"
+}
 proc ::ide::ui::selected {} {
     set tab [active]
     if {$tab ne {}} {
         focus $tab.text
         title
+        update_status
     }
 }
 
@@ -66,11 +75,15 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
-    .editor add $tab -text [label $tab]
+    .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
+    foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
+        bind $tab.text $event {+after idle ::ide::ui::update_status}
+    }
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
     }
+    ::ide::appearance::paint $tab
     ::ide::syntax_ui::schedule $tab
     .editor select $tab
     selected
@@ -173,7 +186,84 @@ proc ::ide::ui::quit {} {
     return 1
 }
 
+proc ::ide::ui::scale_tree {} {
+    set face [ttk::style lookup Treeview -font]
+    if {$face eq {}} {set face TkDefaultFont}
+    set padding [expr {max(4, round(4 * [tk scaling]))}]
+    set height [expr {[font metrics $face -linespace] + $padding}]
+    # Style changes can themselves emit ThemeChanged. Avoid a feedback loop.
+    if {[ttk::style lookup Treeview -rowheight] ne $height} {
+        ttk::style configure Treeview -rowheight $height
+    }
+}
+
+proc ::ide::ui::tab_at {x y} {
+    if {$x < 0 || $y < 0 || $x >= [winfo width .editor] || $y >= [winfo height .editor]} {return {}}
+    # Tk may return a successful empty index for off-tab coordinates.
+    # An empty lindex index selects the whole list, not an empty element.
+    if {[catch {.editor index @$x,$y} i] || ![string is integer -strict $i]} {return {}}
+    set tabs [.editor tabs]
+    if {$i < 0 || $i >= [llength $tabs]} {return {}}
+    return [lindex $tabs $i]
+}
+proc ::ide::ui::tab_press {x y} {
+    variable dragTab [tab_at $x $y]
+    if {$dragTab ne {} && [string match *image* [.editor identify $x $y]]} {
+        set tab $dragTab
+        set dragTab {}
+        close $tab
+        return -code break
+    }
+}
+proc ::ide::ui::tab_drag {x y} {
+    variable dragTab
+    if {![info exists dragTab] || $dragTab eq {} || $dragTab ni [.editor tabs]} {return}
+    set target [tab_at $x $y]
+    .editor configure -cursor [expr {$target ne {} && $target ne $dragTab ? "hand2" : ""}]
+}
+proc ::ide::ui::tab_release {x y} {
+    variable dragTab
+    .editor configure -cursor {}
+    if {![info exists dragTab]} {return}
+    set source $dragTab
+    set dragTab {}
+    set target [tab_at $x $y]
+    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target in [.editor tabs] && $target ne $source} {
+        .editor insert [.editor index $target] $source
+        .editor select $source
+    }
+}
+proc ::ide::ui::tab_middle {x y} {
+    set tab [tab_at $x $y]
+    if {$tab ne {}} {close $tab}
+}
+proc ::ide::ui::tab_close_others {tab} {
+    foreach other [.editor tabs] {
+        if {$other ne $tab && ![close $other]} {return}
+    }
+}
+proc ::ide::ui::tab_close_right {tab} {
+    if {$tab ni [.editor tabs]} {return}
+    foreach other [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end] {
+        if {![close $other]} {return}
+    }
+}
+proc ::ide::ui::build_tab_menu {tab} {
+    if {$tab ni [.editor tabs]} {return {}}
+    if {[winfo exists .tabmenu]} {destroy .tabmenu}
+    menu .tabmenu -tearoff 0
+    .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
+    .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
+    .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
+    return .tabmenu
+}
+proc ::ide::ui::tab_menu {x y X Y} {
+    set menu [build_tab_menu [tab_at $x $y]]
+    if {$menu ne {}} {tk_popup $menu $X $Y}
+}
 proc ::ide::ui::start {} {
+    scale_tree
+    bind . <<ThemeChanged>> {+::ide::ui::scale_tree}
     wm geometry . 900x600
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
     menu .menubar
@@ -197,18 +287,64 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
-    .menubar.project add command -label "Build and Run" -command ::ide::tasks_ui::open
+    .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
     .menubar.project add command -label "Terminal" -command ::ide::terminal::open
-    .menubar add command -label "AI Chat" -command ::ide::chat::open
+    if {$::ide::ai_enabled} {
+        .menubar add command -label "AI Chat" -command ::ide::chat::open
+    }
+    menu .menubar.appearance -tearoff 0
+    .menubar add cascade -label Appearance -menu .menubar.appearance
+    foreach name [dict keys $::ide::appearance::palettes] {
+        .menubar.appearance add radiobutton -label $name -variable ::ide::appearance::current -value $name -command [list ::ide::appearance::apply $name]
+    }
+    ttk::frame .toolbar -padding {6 4}
+    foreach {id label command} {
+        new New ::ide::ui::new
+        open Open ::ide::files::choose
+        save Save ::ide::ui::save
+        build Build {::ide::tasks_ui::launch build}
+        clean Clean {::ide::tasks_ui::launch clean}
+        run Run {::ide::tasks_ui::launch run}
+        stop Stop {::ide::process::stop $::ide::tasks_ui::active}
+        settings Settings ::ide::tasks_ui::open
+    } {
+        ttk::button .toolbar.$id -text $label -command $command
+        pack .toolbar.$id -side left -padx 2
+    }
+    pack .toolbar -side top -fill x
+    ::ide::tasks_ui::panel
+    ttk::panedwindow .workspace -orient horizontal
+    image create photo ::ide::ui::closeImage -width 12 -height 12
+    set ink [ttk::style lookup TNotebook.Tab -foreground]
+    if {$ink eq {} || [catch {winfo rgb . $ink} rgb]} {
+        set rgb {0 0 0}
+    }
+    set ink [format #%02x%02x%02x {*}[lmap c $rgb {expr {$c >> 8}}]]
+    for {set i 3} {$i < 9} {incr i} {
+        ::ide::ui::closeImage put $ink -to $i $i
+        ::ide::ui::closeImage put $ink -to $i [expr {11-$i}]
+    }
     ttk::notebook .editor
+    ttk::style configure Editor.TNotebook.Tab -padding {8 4}
+    .editor configure -style Editor.TNotebook
     ::ide::files::start
-    pack .files -side left -fill y
-    pack .editor -side left -fill both -expand 1
+    .workspace add .files -weight 0
+    .workspace add .editor -weight 1
+    ttk::label .status -anchor e -padding {6 3}
+    pack .status -side bottom -fill x
+    pack .workspace -fill both -expand 1
+    bind . <F7> {::ide::tasks_ui::launch build; break}
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
+    bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
+    bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
+    bind .editor <ButtonRelease-1> {::ide::ui::tab_release %x %y}
+    bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
+    bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
         bind . <$modifier-$key> "$command; break"
     }
     new
+    ::ide::appearance::apply $::ide::appearance::current
 }

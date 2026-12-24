@@ -1,0 +1,67 @@
+name: Native make
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        make: [make, bmake]
+        ai: ['off', 'on']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bmake pkg-config tcl-dev tk-dev xvfb libcurl4-openssl-dev tcl
+      - name: Checkout libai
+        if: matrix.ai == 'on'
+        uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 0aa4743d7e36b80f6ecc1c4a9f4b92475dea62bc47e2660e0529d98a298022bc
+          path: .ci-libai
+          persist-credentials: false
+      - name: Build libai
+        if: matrix.ai == 'on'
+        run: tclsh .ci-libai/ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/libai"
+      - name: Run portable CI
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -o pipefail
+          args=()
+          if [ "${{ matrix.ai }}" = on ]; then args+=(--with-libai="$RUNNER_TEMP/libai/usr/local"); fi
+          tclsh ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
+      - name: Preserve CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ci-${{ matrix.make }}-${{ matrix.ai }}
+          path: native-ci.log
+          if-no-files-found: warn
+  native-windows:
+    timeout-minutes: 30
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+      - name: Run portable CI
+        timeout-minutes: 10
+        shell: msys2 {0}
+        run: tclsh ci/run.tcl

@@ -14,7 +14,8 @@ proc ::ide::syntax::spans {text lang} {
     set strings {"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'}
     switch -- $lang {
         c {
-            set pattern {//[^\n]*|/\*(?:[^*]|\*+[^*/])*\*+/}
+            # Preserve comment coloring while a block is still being typed.
+            set pattern {//[^\n]*|/\*(?:[^*]|\*+[^*/])*(?:\*+/|\**$)}
             set keywords {if else for while do switch case break continue return struct typedef enum union static const void int char long short unsigned signed double float bool class function let var throw try catch new}
         }
         hash {

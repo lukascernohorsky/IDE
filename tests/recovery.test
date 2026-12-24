@@ -21,6 +21,63 @@ try {
     test recovery-4 {reject invalid schema} -body {
         catch {::ide::recovery::validate {version 1 documents {{x y z 2}}}}
     } -result 1
+    test recovery-5 {Document count boundary} -body {
+        set entry [list {} text "\n" 0]
+        set valid [list version 1 documents [lrepeat 64 $entry]]
+        set invalid [list version 1 documents [lrepeat 65 $entry]]
+        list [expr {[::ide::recovery::validate $valid] eq $valid}] [catch {::ide::recovery::validate $invalid}]
+    } -result {1 1}
+    test recovery-6 {Unicode and mixed document line endings round trip} -body {
+        set old [::ide::recovery::load $tmp]
+        set next [list version 1 documents [list [list {} "kůň\n" "\r\n" 1] [list /other "žluťoučký" "\r" 0]]]
+        set raw [encoding convertto utf-8 $old]
+        ::ide::recovery::update $tmp $next $raw
+        expr {[::ide::recovery::load $tmp] eq $next}
+    } -result 1
+    test recovery-7 {Invalid update preserves previous snapshot} -body {
+        set old [::ide::recovery::load $tmp]
+        set raw [encoding convertto utf-8 $old]
+        set invalid [list version 1 documents [list [list {} "a\x00b" "\n" 0]]]
+        list [catch {::ide::recovery::update $tmp $invalid $raw}] [expr {[::ide::recovery::load $tmp] eq $old}]
+    } -result {1 1}
+    test recovery-8 {Oversized snapshot rejected} -body {
+        catch {::ide::recovery::validate [list version 1 documents [list [list {} [string repeat x 2097153] "\n" 0]]]}
+    } -result 1
+    test recovery-9 {Restore plan preserves distinct unnamed documents} -body {
+        set docs [list [list {} one "\n" 0] [list {} two "\r\n" 1]]
+        expr {[::ide::recovery::restore_plan [list version 1 documents $docs]] eq $docs}
+    } -result 1
+    test recovery-10 {Restore plan rejects duplicate normalized paths} -body {
+        set path [file join [file dirname $tmp] example]
+        set alias [file join [file dirname $tmp] . example]
+        set docs [list [list $path one "\n" 0] [list $alias two "\n" 0]]
+        catch {::ide::recovery::restore_plan [list version 1 documents $docs]}
+    } -result 1
+    test recovery-11 {Empty restore and malformed schema} -body {
+        list [::ide::recovery::restore_plan {version 1 documents {}}] [catch {::ide::recovery::restore_plan {version 2 documents {}}}]
+    } -result {{} 1}
+    test recovery-12 {Restore rejects embedded NUL without evaluating contents} -body {
+        set docs [list [list "bad\x00path" text "\n" 0]]
+        catch {::ide::recovery::restore_plan [list version 1 documents $docs]}
+    } -result 1
+    test recovery-13 {Restore preserves document order and literal script text} -body {
+        set docs [list [list {} {[error unexpected]} "\n" 0] [list {} second "\r" 1]]
+        expr {[::ide::recovery::restore_plan [list version 1 documents $docs]] eq $docs}
+    } -result 1
+    test recovery-14 {Reject invalid BOM and line ending independently} -body {
+        set results {}
+        foreach entry [list [list {} text "\n" 2] [list {} text invalid 0]] {
+            lappend results [catch {::ide::recovery::restore_plan [list version 1 documents [list $entry]]}]
+        }
+        set results
+    } -result {1 1}
+    test recovery-15 {Reject oversized path and accept boundary} -body {
+        set results {}
+        foreach length {4096 4097} {
+            lappend results [catch {::ide::recovery::validate [list version 1 documents [list [list [string repeat x $length] text "\n" 0]]]}]
+        }
+        set results
+    } -result {0 1}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests

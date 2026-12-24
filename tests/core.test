@@ -8,6 +8,7 @@ if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] 
     error "Unexpected embedded Tcl major version"
 }
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
+test runtime-encoding-1 {Source scripts are UTF-8 independently of locale} -body {scan "čř" %c%c} -result {269 345}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]
@@ -32,6 +33,93 @@ test document-4 {non-ASCII UTF-8 bytes and CRLF preserved} -body {
     set doc [::ide::document::read $path]
     list [binary encode hex $bytes] [expr {[dict get $doc text] eq $text}]
 } -cleanup {file delete -force -- $path} -result {efbbbfc48dc3a90d0a 1}
+test document-5 {Empty document round trip} -body {
+    ::ide::document::save $path {} "\n" 0
+    dict get [::ide::document::read $path] text
+} -cleanup {file delete -force -- $path} -result {}
+test document-6 {Rejected save preserves external content} -body {
+    set old [::ide::document::save $path original "\n" 0]
+    ::ide::document::save $path external "\n" 0
+    set rejected [catch {::ide::document::save $path replacement "\n" 0 $old 1}]
+    list $rejected [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 external}
+test document-7 {One MiB document round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 65536]
+    ::ide::document::save $path $payload "\n" 0
+    expr {[dict get [::ide::document::read $path] text] eq $payload}
+} -cleanup {file delete -force -- $path} -result 1
+test document-8 {Ten MiB round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 655360]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {file delete -force -- $path} -result {10485760 1}
+test document-9 {Save preserves Unix permission bits} -constraints unix -body {
+    ::ide::document::save $path original "\n" 0
+    file attributes $path -permissions 0640
+    set before [file attributes $path -permissions]
+    ::ide::document::save $path replacement "\n" 0
+    list [expr {[file attributes $path -permissions] eq $before}] [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 replacement}
+test document-10 {Directory destination is rejected} -setup {
+    file mkdir $path
+} -body {
+    list [catch {::ide::document::save $path text "\n" 0}] [file isdirectory $path]
+} -cleanup {file delete -force -- $path} -result {1 1}
+test document-11 {CR line endings round trip} -body {
+    ::ide::document::save $path "a\nb\n" "\r" 0
+    set doc [::ide::document::read $path]
+    list [dict get $doc text] [dict get $doc eol]
+} -cleanup {file delete -force -- $path} -result [list "a\nb\n" "\r"]
+test document-12 {NUL input is rejected} -body {
+    catch {::ide::document::decode [binary format H* 610062]}
+} -result 1
+::tcltest::testConstraint largeDocument [expr {[info exists ::env(IDE_TEST_LARGE)] && $::env(IDE_TEST_LARGE) eq "1"}]
+test document-13 {100 MiB lossless document round trip} -constraints largeDocument -body {
+    set payload [string repeat "0123456789abcde\n" 6553600]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {
+    unset -nocomplain payload
+    file delete -force -- $path
+} -result {104857600 1}
+test document-14 {Invalid UTF-8 is rejected} -body {
+    lmap hex {ff c0af e282 80} {
+        catch {::ide::document::decode [binary format H* $hex]}
+    }
+} -result {1 1 1 1}
+test document-15 {Saving through a symbolic link is rejected} -constraints unix -setup {
+    set target "$path.target"
+    ::ide::document::save $target original "\n" 0
+    file link -symbolic $path $target
+} -body {
+    list [catch {::ide::document::save $path replacement "\n" 0}] [file type $path] [dict get [::ide::document::read $target] text]
+} -cleanup {
+    file delete -force -- $path $target
+} -result {1 link original}
+test document-16 {Missing document reports an error} -body {
+    file delete -force -- $path
+    catch {::ide::document::read $path}
+} -result 1
+test document-17 {Numeric-only documents preserve their exact text} -body {
+    set preserved {}
+    foreach text {0001 +01 -0 10.000 1e3 {  42  }} {
+        set bytes [encoding convertto utf-8 $text]
+        set doc [::ide::document::decode $bytes]
+        lappend preserved [expr {[dict get $doc text] eq $text && [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]] eq $bytes}]
+    }
+    set preserved
+} -result {1 1 1 1 1 1}
+test document-18 {BOM-prefixed numeric-only documents preserve their exact text} -body {
+    set bytes [binary format H* efbbbf30303031]
+    set doc [::ide::document::decode $bytes]
+    list [dict get $doc text] [dict get $doc bom] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {0001 1 efbbbf30303031}
+test document-19 {Non-numeric UTF-8 CRLF text still round-trips exactly} -body {
+    set bytes [binary format H* efbbbfc48d0d0a31300d0a]
+    set doc [::ide::document::decode $bytes]
+    list [expr {[dict get $doc text] eq "\u010d\n10\n"}] [expr {[dict get $doc eol] eq "\r\n"}] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {1 1 efbbbfc48d0d0a31300d0a}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

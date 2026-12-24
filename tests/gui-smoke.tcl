@@ -16,6 +16,10 @@ proc tk_messageBox {args} {
 rename tk_getSaveFile original_getSaveFile
 proc tk_getSaveFile {args} {return $::destination}
 try {
+    if {!$::ide::ai_enabled} {
+        check {[llength [info commands ::ide::chat::open]] == 0}
+        check {[llength [info commands ::ide::ai_config::path]] == 0}
+    }
     set a [::ide::ui::active]
     set w [::ide::ui::widget]
     check {[winfo exists $w]}
@@ -136,7 +140,7 @@ try {
     ::ide::recovery::create $recfile $data
     check {[::ide::recovery::load $recfile] eq $data}
     ::ide::tasks_ui::open
-    check {[winfo exists .tasks.output]}
+    check {[winfo exists .buildoutput.text]}
     ::ide::terminal::open
     check {[winfo exists .terminal.output]}
     ::ide::project_ui::close

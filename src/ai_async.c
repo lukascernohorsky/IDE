@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "ai_async.h"
-#include "ollama_tags.h"
-#include "llama_provider.h"
+#include <ollama_tags.h>
+#include <llama_provider.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdatomic.h>

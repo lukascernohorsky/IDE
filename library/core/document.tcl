@@ -11,7 +11,10 @@ proc ::ide::document::read {path} {
 
 proc ::ide::document::decode {bytes} {
     set bom [expr {[string range $bytes 0 2] eq [binary format H* efbbbf]}]
-    set payload [expr {$bom ? [string range $bytes 3 end] : $bytes}]
+    # A Tcl expr ternary coerces numeric-looking byte strings to numbers.
+    # Preserve the payload verbatim, including leading zeroes and spaces.
+    set payload $bytes
+    if {$bom} {set payload [string range $bytes 3 end]}
     set text [encoding convertfrom utf-8 $payload]
     if {[encoding convertto utf-8 $text] ne $payload || [string first "\x00" $text] >= 0} {
         error "Only valid UTF-8 text without NUL is supported"
@@ -28,6 +31,10 @@ proc ::ide::document::decode {bytes} {
 }
 
 proc ::ide::document::encode {text eol bom} {
+    if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
+        [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {
+        error "Invalid document text or encoding metadata"
+    }
     set payload [encoding convertto utf-8 [string map [list "\n" $eol] $text]]
     if {$bom} { set payload [binary format H* efbbbf]$payload }
     return $payload
