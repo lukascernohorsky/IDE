@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-source [file join [file dirname [info script]] appearance.tcl]
+source -encoding utf-8 [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
+    variable wordWrap 0
 }
 
 proc ::ide::ui::active {} {
@@ -59,6 +60,24 @@ proc ::ide::ui::update_status {} {
     set format [::ide::document::format_label [dict get $documents $tab]]
     .status configure -text "Ln $line, Col [expr {$column+1}] | $format"
 }
+proc ::ide::ui::sync_word_wrap {tab} {
+    variable wordWrap
+    set wordWrap [expr {[$tab.text cget -wrap] eq "word"}]
+}
+proc ::ide::ui::apply_word_wrap {} {
+    variable wordWrap
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {$wordWrap} {
+        $tab.text configure -wrap word
+        grid remove $tab.x
+    } else {
+        $tab.text configure -wrap none
+        grid $tab.x
+    }
+    $tab.text see insert
+}
+
 proc ::ide::ui::selected {} {
     set tab [active]
     if {$tab ne {}} {
@@ -66,6 +85,7 @@ proc ::ide::ui::selected {} {
         title
         update_status
         sync_file_menu
+        sync_word_wrap $tab
     }
 }
 
@@ -485,6 +505,9 @@ proc ::ide::ui::start {} {
     if {$::ide::ai_enabled} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open
     }
+    menu .menubar.view -tearoff 0
+    .menubar add cascade -label View -menu .menubar.view
+    .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
     menu .menubar.appearance -tearoff 0
     .menubar add cascade -label Appearance -menu .menubar.appearance
     foreach name [dict keys $::ide::appearance::palettes] {

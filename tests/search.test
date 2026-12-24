@@ -83,7 +83,7 @@ try {
 } finally {file delete -force -- $tmp}
 # The pure y/row geometry predicate can also run without an X server.
 set root [file dirname [file dirname [file normalize [info script]]]]
-source [file join $root library ui search.tcl]
+source -encoding utf-8 [file join $root library ui search.tcl]
 test search-8 {Only y coordinates inside an actual result row are activated} -body {
     set box {2 10 80 20}
     list [::ide::search_ui::row_contains {} 15] \
