@@ -636,4 +636,39 @@ test gui-events-35 {Project search case switch and stale selection handling} -se
         ::ide::files::refresh
     }
 } -result {0 1 2 1}
+test gui-events-36 {Native right-click requests the menu for the selected tab} -setup {
+    ::ide::ui::new
+    set a [.editor select]
+    ::ide::ui::new
+    set b [.editor select]
+    update
+    # Keep real widget binding, menu construction and invocation. Intercept
+    # only the modal popup itself so the CI does not depend on dismissing it.
+    set ::qa_popup {}
+    rename ::tk_popup ::qa_real_popup
+    proc ::tk_popup {menu x y args} {set ::qa_popup [list $menu $x $y]}
+} -body {
+    lassign [qa_tab_point $b] x y
+    set X [expr {[winfo rootx .editor]+$x}]
+    set Y [expr {[winfo rooty .editor]+$y}]
+    set valid [expr {[::ide::ui::tab_at $x $y] eq $b}]
+    event generate .editor <ButtonPress-3> -x $x -y $y -rootx $X -rooty $Y
+    update
+    set posted [expr {$::qa_popup eq [list .tabmenu $X $Y]}]
+    set labels {}
+    for {set i 0} {$i <= [.tabmenu index end]} {incr i} {
+        lappend labels [.tabmenu entrycget $i -label]
+    }
+    .tabmenu invoke 0
+    list $valid $posted $labels [expr {$a in [.editor tabs] && $b ni [.editor tabs]}]
+} -cleanup {
+    if {[llength [info commands ::qa_real_popup]]} {
+        rename ::tk_popup {}
+        rename ::qa_real_popup ::tk_popup
+        unset -nocomplain ::qa_popup
+    }
+    if {[winfo exists .tabmenu]} {destroy .tabmenu}
+    if {$a in [.editor tabs]} {::ide::ui::close $a}
+    if {$b in [.editor tabs]} {::ide::ui::close $b}
+} -result {1 1 {Close {Close Others} {Close Tabs to the Right}} 1}
 ::qa_finish

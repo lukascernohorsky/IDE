@@ -199,6 +199,8 @@ proc ::ide::ui::scale_tree {} {
 
 proc ::ide::ui::tab_at {x y} {
     if {$x < 0 || $y < 0 || $x >= [winfo width .editor] || $y >= [winfo height .editor]} {return {}}
+    # Tk may return a successful empty index for off-tab coordinates.
+    # An empty lindex index selects the whole list, not an empty element.
     if {[catch {.editor index @$x,$y} i] || ![string is integer -strict $i]} {return {}}
     set tabs [.editor tabs]
     if {$i < 0 || $i >= [llength $tabs]} {return {}}

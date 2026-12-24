@@ -1,23 +1,27 @@
 name: macOS build and test
 on:
+  # Topic branches are tested by pull_request, not also by push.
+  # Stable refs inherit the already tested tree; ad-hoc branch runs are manual.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ide-macos-${{ github.ref }}
-  cancel-in-progress: true
+  group: ide-macos-arm64
+  cancel-in-progress: false
 jobs:
   macos:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install Tcl/Tk
-        run: brew install tcl-tk curl
+      - name: Install shared CMake and native make dependencies
+        id: dependencies
+        run: brew install tcl-tk curl pkgconf
       - name: Configure and build
         run: |
           p="$(brew --prefix tcl-tk)"
@@ -46,3 +50,19 @@ jobs:
         run: |
           ./build/ide --script tests/gui-smoke.tcl
           "$(brew --prefix tcl-tk)/bin/tclsh" tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
+
+      - name: Run portable Native Make CI
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -o pipefail
+          export PATH="$(brew --prefix tcl-tk)/bin:$PATH"
+          export PKG_CONFIG_PATH="$(brew --prefix tcl-tk)/lib/pkgconfig"
+          tclsh ci/run.tcl --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ci-macos
+          path: native-ci.log
+          if-no-files-found: warn

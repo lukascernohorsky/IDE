@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: 1c98ffeec15f299c529dc969efb72215dd5546dc070b25bab16ec20529ab36fe
+          ref: 0aa4743d7e36b80f6ecc1c4a9f4b92475dea62bc47e2660e0529d98a298022bc
           path: .ci-libai
           persist-credentials: false
       - name: Build libai
@@ -47,29 +47,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-ci-${{ matrix.make }}-${{ matrix.ai }}
-          path: native-ci.log
-          if-no-files-found: warn
-  native-macos:
-    timeout-minutes: 30
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Dependencies
-        run: brew install tcl-tk pkgconf
-      - name: Run portable CI
-        timeout-minutes: 10
-        shell: bash
-        run: |
-          set -o pipefail
-          export PATH="$(brew --prefix tcl-tk)/bin:$PATH"
-          export PKG_CONFIG_PATH="$(brew --prefix tcl-tk)/lib/pkgconfig"
-          tclsh ci/run.tcl --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-ci-macos
           path: native-ci.log
           if-no-files-found: warn
   native-windows:

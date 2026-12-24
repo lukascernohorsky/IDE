@@ -102,6 +102,29 @@ test process-9 {Repeated stop requests share one escalation timer} -body {
     after cancel $timer
     list $same [expr {$ended ne "timeout"}] [expr {[lsearch -exact [after info] $escalation]<0}] [::ide::process::running]
 } -result {1 1 1 0}
+test process-10 {Complete UTF-8 output survives every split of multibyte characters} -body {
+    set bytes [binary format H* 41e282acf09f988042]
+    set expected [encoding convertfrom utf-8 $bytes]
+    set successes {}
+    for {set split 0} {$split <= [string length $bytes]} {incr split} {
+        lassign [::ide::process::decode [string range $bytes 0 [expr {$split-1}]] 0] first tail
+        lassign [::ide::process::decode $tail[string range $bytes $split end] 1] second remainder
+        lappend successes [expr {"$first$second" eq $expected && $remainder eq {}}]
+    }
+    set successes
+} -result {1 1 1 1 1 1 1 1 1 1}
+test process-11 {UTF-8 output delivered byte by byte drains the final tail} -body {
+    set bytes [binary format H* 41e282acf09f988042]
+    set tail {}
+    set output {}
+    for {set pos 0} {$pos < [string length $bytes]} {incr pos} {
+        lassign [::ide::process::decode $tail[string index $bytes $pos] 0] part tail
+        append output $part
+    }
+    lassign [::ide::process::decode $tail 1] part tail
+    append output $part
+    list [expr {$output eq [encoding convertfrom utf-8 $bytes]}] $tail
+} -result {1 {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
