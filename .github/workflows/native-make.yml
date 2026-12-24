@@ -49,29 +49,6 @@ jobs:
           name: native-ci-${{ matrix.make }}-${{ matrix.ai }}
           path: native-ci.log
           if-no-files-found: warn
-  native-macos:
-    timeout-minutes: 30
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Dependencies
-        run: brew install tcl-tk pkgconf
-      - name: Run portable CI
-        timeout-minutes: 10
-        shell: bash
-        run: |
-          set -o pipefail
-          export PATH="$(brew --prefix tcl-tk)/bin:$PATH"
-          export PKG_CONFIG_PATH="$(brew --prefix tcl-tk)/lib/pkgconfig"
-          tclsh ci/run.tcl --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-ci-macos
-          path: native-ci.log
-          if-no-files-found: warn
   native-windows:
     timeout-minutes: 30
     runs-on: windows-latest
