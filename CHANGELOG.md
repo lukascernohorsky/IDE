@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Delete Current Line removes a logical line, clamps the cursor column, and groups the edit for undo.
 - Editor (#4): Move Current Line Up/Down swaps adjacent logical lines, retains cursor column, and groups each edit for undo.
 - Editor (#4): Duplicate Current Line inserts a logical line copy while preserving cursor column and grouping undo.
 - Editor (#4): Close All Tabs, and preflight Close Others/Close Tabs to the Right before removing any tabs; cancel leaves them open.
