@@ -8,6 +8,19 @@ namespace eval ::ide::search_ui {
     variable lastMatchCase 1
     variable root {}
 }
+# Display paths relative to the selected root, without changing the absolute
+# paths used by activation. Compare whole path components, not string prefixes.
+proc ::ide::search_ui::result_label {root hit} {
+    set path [dict get $hit path]
+    set parts [file split $path]
+    set rootParts [file split $root]
+    set depth [llength $rootParts]
+    if {$depth > 0 && [llength $parts] > $depth &&
+        [lrange $parts 0 [expr {$depth-1}]] eq $rootParts} {
+        set path [join [lrange $parts $depth end] /]
+    }
+    return "[dict get $hit count] — $path:[dict get $hit first_line]"
+}
 proc ::ide::search_ui::open {} {
     if {[winfo exists .search]} {
         wm deiconify .search
@@ -21,13 +34,23 @@ proc ::ide::search_ui::open {} {
     ttk::entry .search.q -textvariable ::ide::search_ui::needle
     ttk::checkbutton .search.case -text "Match case" -variable ::ide::search_ui::matchCase
     ttk::button .search.go -text Search -command ::ide::search_ui::run
-    listbox .search.results -width 75 -height 15 -exportselection 0
+    listbox .search.results -width 75 -height 15 -exportselection 0 \
+        -xscrollcommand {.search.xscroll set} -yscrollcommand {.search.yscroll set}
+    ttk::scrollbar .search.xscroll -orient horizontal -command {.search.results xview}
+    ttk::scrollbar .search.yscroll -orient vertical -command {.search.results yview}
     ttk::label .search.status -text "Uses current folder; searches saved files."
     ttk::label .search.rl -text "Replace with"
     ttk::entry .search.r -textvariable ::ide::search_ui::replacement
     ttk::button .search.open -text "Open result" -command ::ide::search_ui::activate
     ttk::button .search.replace -text "Replace in selected editor (unsaved)" -command ::ide::search_ui::replace
-    foreach w {l q case go results status rl r open replace} {pack .search.$w -fill x -padx 8 -pady 3}
+    foreach {row w} {0 l 1 q 2 case 3 go 6 status 7 rl 8 r 9 open 10 replace} {
+        grid .search.$w -row $row -column 0 -columnspan 2 -sticky ew -padx 8 -pady 3
+    }
+    grid .search.results -row 4 -column 0 -sticky nsew -padx {8 0}
+    grid .search.yscroll -row 4 -column 1 -sticky ns -padx {0 8}
+    grid .search.xscroll -row 5 -column 0 -sticky ew -padx {8 0}
+    grid columnconfigure .search 0 -weight 1
+    grid rowconfigure .search 4 -weight 1
     bind .search.q <Return> {::ide::search_ui::run; break}
     bind .search.results <Return> {::ide::search_ui::activate; break}
     bind .search.results <Double-Button-1> {::ide::search_ui::activate_at %y; break}
@@ -52,7 +75,7 @@ proc ::ide::search_ui::run {} {
     set lastNeedle $needle
     set lastMatchCase $matchCase
     set results [dict get $result hits]
-    foreach hit $results {.search.results insert end "[dict get $hit count] — [dict get $hit path]:[dict get $hit first_line]"}
+    foreach hit $results {.search.results insert end [result_label $root $hit]}
     .search.status configure -text "[llength $results] files; skipped [dict get $result skipped]; limited [dict get $result truncated]"
 }
 # The nearest listbox row can be returned even for blank space below it.

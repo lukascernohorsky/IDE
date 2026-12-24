@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Project search (C05, #4): show paths relative to the project root and provide horizontal and vertical scrollbars in the resizable result list.
 - Project search (C05, #4): opening a result navigates to its first matching line in the current editor, without changing unsaved text.
 - Terminal screen (C09, #4): support ANSI insert, delete and erase characters with aligned palette rows and bounded cursor-relative cell counts.
 - C10: Add integrated workspace and GUI regression coverage (#4; desktop CI pending).
