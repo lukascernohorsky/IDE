@@ -560,4 +560,42 @@ test gui-events-33 {Project search keyboard and double click open explicit match
         ::ide::files::refresh
     }
 } -result {2 {} {one kůň} 1 {two kůň kůň} 0}
+test gui-events-34 {Build output scrolls horizontally and clears without changing task state} -setup {
+    set wasVisible [winfo ismapped .buildoutput]
+    set savedActive $::ide::tasks_ui::active
+    set ::ide::tasks_ui::active 42
+    ::ide::tasks_ui::show
+    .buildoutput.clear invoke
+    update
+} -body {
+    set w .buildoutput.text
+    set text "[string repeat x 3000] Z end"
+    ::ide::tasks_ui::emit output $text
+    update
+    $w xview moveto 1
+    update
+    lassign [$w xview] first last
+    lassign [.buildoutput.xscroll get] barFirst barLast
+    set scrolled [expr {$first > 0 && abs($barFirst-$first)<0.000001 && abs($barLast-$last)<0.000001}]
+    set contents [$w get 1.0 end-1c]
+    set before [$w cget -state]
+    .buildoutput.clear invoke
+    update
+    set empty [$w get 1.0 end-1c]
+    ::ide::tasks_ui::emit output ready
+    update
+    .buildoutput.hide invoke
+    update
+    set hidden [expr {![winfo ismapped .buildoutput]}]
+    ::ide::tasks_ui::show
+    update
+    list $scrolled [expr {$contents eq $text}] $before [expr {$empty eq {}}] \
+        [$w get 1.0 end-1c] [$w cget -state] $hidden \
+        [expr {$::ide::tasks_ui::active == 42}]
+} -cleanup {
+    set ::ide::tasks_ui::active $savedActive
+    .buildoutput.clear invoke
+    if {!$wasVisible} {.buildoutput.hide invoke}
+    update
+} -result {1 1 disabled 1 ready disabled 1 1}
 ::qa_finish

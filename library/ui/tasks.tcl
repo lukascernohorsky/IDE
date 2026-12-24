@@ -51,16 +51,31 @@ proc ::ide::tasks_ui::open {} {
 proc ::ide::tasks_ui::panel {} {
     ttk::frame .buildoutput
     ttk::label .buildoutput.title -text "Build Output"
+    ttk::button .buildoutput.clear -text "Clear" -command ::ide::tasks_ui::clear_output
     ttk::button .buildoutput.hide -text "Hide" -command {pack forget .buildoutput}
-    text .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont -yscrollcommand {.buildoutput.scroll set}
-    ttk::scrollbar .buildoutput.scroll -command {.buildoutput.text yview}
-    grid .buildoutput.title .buildoutput.hide -sticky ew
-    grid .buildoutput.text .buildoutput.scroll -sticky nsew
+    text .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont \
+        -yscrollcommand {.buildoutput.scroll set} -xscrollcommand {.buildoutput.xscroll set}
+    ttk::scrollbar .buildoutput.scroll -orient vertical -command {.buildoutput.text yview}
+    ttk::scrollbar .buildoutput.xscroll -orient horizontal -command {.buildoutput.text xview}
+    grid .buildoutput.title .buildoutput.clear .buildoutput.hide -sticky ew
+    grid .buildoutput.text -row 1 -column 0 -columnspan 2 -sticky nsew
+    grid .buildoutput.scroll -row 1 -column 2 -sticky ns
+    grid .buildoutput.xscroll -row 2 -column 0 -columnspan 2 -sticky ew
     grid columnconfigure .buildoutput 0 -weight 1
     grid rowconfigure .buildoutput 1 -weight 1
 }
 proc ::ide::tasks_ui::show {} {
     pack .buildoutput -side bottom -fill x -before .workspace
+}
+proc ::ide::tasks_ui::clear_output {} {
+    if {![winfo exists .buildoutput.text]} {return}
+    set w .buildoutput.text
+    $w configure -state normal
+    try {
+        $w delete 1.0 end
+    } finally {
+        $w configure -state disabled
+    }
 }
 proc ::ide::tasks_ui::path {} {
     variable root
