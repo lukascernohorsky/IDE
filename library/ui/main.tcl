@@ -127,6 +127,28 @@ proc ::ide::ui::indent_lines {mode} {
     return 1
 }
 
+# Duplicate the logical line, independent of wrapping or any selection.
+proc ::ide::ui::duplicate_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    lassign [split [$w index insert] .] line column
+    # Clamp the Tk-only trailing newline to the real document end.
+    if {[$w compare insert > end-1c]} {
+        lassign [split [$w index end-1c] .] line column
+    }
+    set text [$w get $line.0 $line.end]
+    $w edit separator
+    $w insert $line.end "\n$text"
+    $w edit separator
+    $w tag remove sel 1.0 end
+    $w mark set insert "[expr {$line+1}].$column"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -567,6 +589,7 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
