@@ -445,4 +445,17 @@ test gui-events-29 {Notebook hit testing outside tabs returns empty} -body {
     }
     set results
 } -result {1 1 1 1}
+test gui-events-30 {Recovery restores independent unsaved buffers} -body {
+    set docs [list [list {} "kůň" "\r\n" 1] [list {} "two" "\n" 0]]
+    set restored [::ide::recovery_ui::restore_tabs $docs]
+    set result {}
+    foreach tab $restored entry $docs {
+        lappend result [expr {[$tab.text get 1.0 end-1c] eq [lindex $entry 1] &&
+            [$tab.text edit modified] &&
+            [dict get $::ide::ui::documents $tab path] eq {}}]
+        $tab.text edit modified 0
+        ::ide::ui::close $tab
+    }
+    set result
+} -result {1 1}
 ::qa_finish
