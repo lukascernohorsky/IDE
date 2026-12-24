@@ -164,6 +164,27 @@ test document-indent-2 {Outdent removes at most one tab or four leading spaces} 
         [catch {::ide::document::indent_lines text other}]
 } -result [list "a\n\tb\n  c\nd\n" "    " {} 1]
 
+test document-format-1 {Line-ending selection preserves normalized text and BOM metadata} -body {
+    set doc [::ide::document::decode [binary format H* efbbbf610d0a620d0a]]
+    set result {}
+    foreach ending {LF CRLF CR} {
+        set choice [::ide::document::with_line_ending $doc $ending]
+        lappend result [::ide::document::format_label $choice] \
+            [binary encode hex [::ide::document::encode [dict get $choice text] [dict get $choice eol] [dict get $choice bom]]]
+    }
+    lappend result [::ide::document::format_label $doc] [catch {::ide::document::with_line_ending $doc other}]
+    set result
+} -result {{UTF-8 BOM | LF} efbbbf610a620a {UTF-8 BOM | CRLF} efbbbf610d0a620d0a {UTF-8 BOM | CR} efbbbf610d620d {UTF-8 BOM | CRLF} 1}
+test document-format-2 {Explicit format save retains original-byte protection} -body {
+    ::ide::document::save $path "a\nb\n" "\n" 0
+    set doc [::ide::document::read $path]
+    set choice [::ide::document::with_line_ending $doc CRLF]
+    set saved [::ide::document::save $path [dict get $choice text] [dict get $choice eol] [dict get $choice bom] [dict get $choice original] 1]
+    set stale [catch {::ide::document::save $path [dict get $doc text] [dict get $doc eol] [dict get $doc bom] [dict get $doc original] 1}]
+    set refreshed [::ide::document::read $path]
+    list [::ide::document::format_label $refreshed] [binary encode hex $saved] $stale [expr {[dict get $refreshed original] eq $saved}]
+} -cleanup {file delete -force -- $path} -result {{UTF-8 | CRLF} 610d0a620d0a 1 1}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

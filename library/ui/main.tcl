@@ -49,11 +49,15 @@ proc ::ide::ui::modified {tab} {
 }
 
 proc ::ide::ui::update_status {} {
+    variable documents
     if {![winfo exists .status]} {return}
     set tab [active]
-    if {$tab eq {} || ![winfo exists $tab.text]} {.status configure -text {}; return}
+    if {$tab eq {} || ![winfo exists $tab.text] || ![dict exists $documents $tab]} {
+        .status configure -text {}; return
+    }
     lassign [split [$tab.text index insert] .] line column
-    .status configure -text "Ln $line, Col [expr {$column+1}]"
+    set format [::ide::document::format_label [dict get $documents $tab]]
+    .status configure -text "Ln $line, Col [expr {$column+1}] | $format"
 }
 proc ::ide::ui::selected {} {
     set tab [active]
@@ -228,7 +232,7 @@ proc ::ide::ui::open_file {{chosen {}}} {
     return [create $chosen $doc]
 }
 
-proc ::ide::ui::save {{as 0} {tab {}}} {
+proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     variable documents
     if {$tab eq {}} {set tab [active]}
     if {![dict exists $documents $tab]} {return 0}
@@ -238,6 +242,7 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     if {$as || $chosen eq {}} {set chosen [tk_getSaveFile]}
     if {$chosen eq {}} {return 0}
     if {[catch {
+        if {$ending ne {}} {set doc [::ide::document::with_line_ending $doc $ending]}
         set chosen [file normalize $chosen]
         set existing [find_path $chosen]
         if {$existing ne {} && $existing ne $tab} {
@@ -252,8 +257,10 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     }
     dict set documents $tab path $chosen
     dict set documents $tab original $result
+    dict set documents $tab eol [dict get $doc eol]
     $tab.text edit modified 0
     modified $tab
+    if {$tab eq [active]} {update_status}
     ::ide::syntax_ui::schedule $tab
     return 1
 }
@@ -418,6 +425,11 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    menu .menubar.file.saveformat -tearoff 0
+    .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
+    foreach ending {LF CRLF CR} {
+        .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
+    }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start

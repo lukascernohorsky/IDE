@@ -967,4 +967,49 @@ test gui-events-43 {Reveal current file lazily expands its project ancestors} -s
     }
     file delete -force -- $tmp
 } -result {1 1 1 1 0 1 1 1}
+test gui-events-44 {Save with selected line ending updates disk and status only on success} -setup {
+    set oldTabs [.editor tabs]
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp sample.txt]
+    ::ide::document::save $path "a\nb\n" "\r\n" 1
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    rename ::tk_messageBox ::qa_format_messageBox
+    set ::qa_format_errors 0
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -icon] && [dict get $args -icon] eq "error"} {
+            incr ::qa_format_errors
+            return ok
+        }
+        return [::qa_format_messageBox {*}$args]
+    }
+} -body {
+    set before [string match {*UTF-8 BOM | CRLF} [.status cget -text]]
+    .menubar.file.saveformat invoke LF
+    set doc [dict get $::ide::ui::documents $tab]
+    set disk [::ide::document::read $path]
+    set result [list $before [string match {*UTF-8 BOM | LF} [.status cget -text]] \
+        [binary encode hex [dict get $disk original]] \
+        [expr {[dict get $doc original] eq [dict get $disk original]}] \
+        [expr {[$w get 1.0 end-1c] eq "a\nb\n"}] [$w edit modified]]
+    ::ide::document::save $path "external\n" "\r\n" 0
+    .menubar.file.saveformat invoke CR
+    lappend result $::qa_format_errors [string match {*UTF-8 BOM | LF} [.status cget -text]] \
+        [expr {[dict get $::ide::ui::documents $tab] eq $doc}] \
+        [dict get [::ide::document::read $path] text]
+    set result
+} -cleanup {
+    if {[llength [info commands ::qa_format_messageBox]]} {
+        rename ::tk_messageBox {}
+        rename ::qa_format_messageBox ::tk_messageBox
+        unset -nocomplain ::qa_format_errors
+    }
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    file delete -force -- $tmp
+} -result [list 1 1 efbbbf610a620a 1 1 0 1 1 1 "external\n"]
 ::qa_finish
