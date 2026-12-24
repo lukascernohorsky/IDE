@@ -913,4 +913,58 @@ test gui-events-42 {Indent and outdent selected editor lines with one undo group
         ::ide::ui::close $tab
     }
 } -result [list "a\n    b\n      c\nd" {2.0 3.7} 1 1 1 "a\nb\n  c\nd" "a\nb\nc\nd" 3.0]
+test gui-events-43 {Reveal current file lazily expands its project ancestors} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir [file join $tmp 0005 {sub folder}]
+    file mkdir [file join $tmp other untouched]
+    ::ide::files::set_root $tmp
+    set path [file join $tmp 0005 {sub folder} file.txt]
+    ::ide::document::save $path content "\n" 0
+    set tab [::ide::ui::open_file $path]
+} -body {
+    set tree .files.tree
+    set root [lindex [$tree children {}] 0]
+    set folder [lindex [$tree children $root] 0]
+    set sibling [lindex [$tree children $root] 1]
+    set tabs [.editor tabs]
+    .menubar.navigate invoke "Reveal in Project Tree"
+    update
+    set item [$tree focus]
+    set parent [$tree parent $item]
+    set result [list [expr {[dict get $::ide::files::paths $item] eq [file normalize $path]}] \
+        [expr {[$tree selection] eq [list $item]}] [$tree item $folder -open] \
+        [$tree item $parent -open] [$tree item $sibling -open] \
+        [expr {$tabs eq [.editor tabs] && $tab eq [.editor select]}]]
+    # Reveal also sees a file added after its parent had already been expanded.
+    set path2 [file join [file dirname $path] second.txt]
+    ::ide::document::save $path2 second "\n" 0
+    set second [::ide::ui::open_file $path2]
+    focus -force $second.text
+    update
+    set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $second.text <$mod-Shift-KeyPress-E>
+    update
+    set item [$tree focus]
+    lappend result [expr {[dict get $::ide::files::paths $item] eq [file normalize $path2]}]
+    set other [::ide::ui::new]
+    set before [$tree selection]
+    .menubar.navigate invoke "Reveal in Project Tree"
+    lappend result [expr {$before eq [$tree selection]}]
+    set result
+} -cleanup {
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+    file delete -force -- $tmp
+} -result {1 1 1 1 0 1 1 1}
 ::qa_finish

@@ -96,6 +96,44 @@ proc ::ide::files::populate {item} {
     }
 }
 
+proc ::ide::files::find_child {item path} {
+    variable paths
+    foreach child [.files.tree children $item] {
+        if {[dict exists $paths $child] && [dict get $paths $child] eq $path} {return $child}
+    }
+    return {}
+}
+# Expand only the path leading to an open file. If an already-loaded
+# parent is missing a new child, reconcile that parent before giving up.
+proc ::ide::files::reveal {path} {
+    variable root
+    variable paths
+    variable kinds
+    set parts [::ide::project::relative_components $root $path]
+    if {$parts eq {} || [catch {file type $path} kind] || $kind ne "file"} {return {}}
+    set tree .files.tree
+    set item [lindex [$tree children {}] 0]
+    if {$item eq {} || ![dict exists $paths $item] || [dict get $paths $item] ne $root} {return {}}
+    foreach part $parts {
+        if {[dict get $kinds $item] ne "directory"} {return {}}
+        set target [file join [dict get $paths $item] $part]
+        populate $item
+        $tree item $item -open 1
+        set child [find_child $item $target]
+        if {$child eq {}} {
+            reconcile $item
+            set child [find_child $item $target]
+        }
+        if {$child eq {}} {return {}}
+        set item $child
+    }
+    if {[dict get $kinds $item] ne "file"} {return {}}
+    $tree selection set $item
+    $tree focus $item
+    $tree see $item
+    focus $tree
+    return $item
+}
 proc ::ide::files::expand {} {
     set item [.files.tree focus]
     if {$item ne {}} {populate $item}
