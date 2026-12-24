@@ -31,6 +31,25 @@ try {
         set data [string repeat "abc kůň\n" 131072]
         expr {[::ide::search::replace_text $data kůň pes] eq [string repeat "abc pes\n" 131072]}
     } -result 1
+    test search-9 {First line is one-based and counts all ordinary matches} -body {
+        ::ide::search::match_summary "kůň\nstop\n kůň" kůň
+    } -result {count 2 first_line 1}
+    test search-10 {Literal metacharacters after blank lines} -body {
+        ::ide::search::match_summary "one\n\n\[x\] \[x\]\n\[x\]" {[x]}
+    } -result {count 3 first_line 3}
+    test search-11 {No match reports no line} -body {
+        ::ide::search::match_summary "one\ntwo\n" absent
+    } -result {count 0 first_line 0}
+    test search-12 {Multiline literal match records its first line} -body {
+        ::ide::search::match_summary "zero\nalpha\nbeta\nalpha\nbeta" "alpha\nbeta"
+    } -result {count 2 first_line 2}
+    test search-13 {Saved CRLF Unicode BOM file reports normalized first line} -body {
+        set folder [file join $tmp multiline]
+        file mkdir $folder
+        ::ide::document::save [file join $folder match.txt] "before\n\nžába\nžába" "\r\n" 1
+        set hit [lindex [dict get [::ide::search::scan $folder žába] hits] 0]
+        list [file tail [dict get $hit path]] [dict get $hit count] [dict get $hit first_line]
+    } -result {match.txt 2 3}
 } finally {file delete -force -- $tmp}
 # The pure y/row geometry predicate can also run without an X server.
 set root [file dirname [file dirname [file normalize [info script]]]]

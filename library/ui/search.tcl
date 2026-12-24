@@ -46,7 +46,7 @@ proc ::ide::search_ui::run {} {
     }
     set lastNeedle $needle
     set results [dict get $result hits]
-    foreach hit $results {.search.results insert end "[dict get $hit count] — [dict get $hit path]"}
+    foreach hit $results {.search.results insert end "[dict get $hit count] — [dict get $hit path]:[dict get $hit first_line]"}
     .search.status configure -text "[llength $results] files; skipped [dict get $result skipped]; limited [dict get $result truncated]"
 }
 # The nearest listbox row can be returned even for blank space below it.

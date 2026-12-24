@@ -7,15 +7,20 @@ proc ::ide::search::read_file {path} {
     if {[string length $bytes] > 1048576} {error "File too large"}
     return [::ide::document::decode $bytes]
 }
-proc ::ide::search::matches {text needle} {
+proc ::ide::search::match_summary {text needle} {
     if {$needle eq {}} {error "Search term is empty"}
     set n 0
     set from 0
+    set first_line 0
     while {[set at [string first $needle $text $from]] >= 0} {
+        if {$n == 0} {set first_line [expr {1 + [regexp -all -- {\n} [string range $text 0 [expr {$at-1}]]]}]}
         incr n
         set from [expr {$at+[string length $needle]}]
     }
-    return $n
+    return [dict create count $n first_line $first_line]
+}
+proc ::ide::search::matches {text needle} {
+    return [dict get [match_summary $text $needle] count]
 }
 proc ::ide::search::scan {root needle} {
     if {$needle eq {} || [string length $needle] > 1024} {error "Invalid search term"}
@@ -48,8 +53,8 @@ proc ::ide::search::scan {root needle} {
             if {$kind ne "file"} {incr skipped; continue}
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
-            set count [matches $text $needle]
-            if {$count} {lappend hits [dict create path $path count $count]}
+            set summary [match_summary $text $needle]
+            if {[dict get $summary count]} {lappend hits [dict merge [dict create path $path] $summary]}
         }
         if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
     }
