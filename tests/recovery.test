@@ -64,6 +64,20 @@ try {
         set docs [list [list {} {[error unexpected]} "\n" 0] [list {} second "\r" 1]]
         expr {[::ide::recovery::restore_plan [list version 1 documents $docs]] eq $docs}
     } -result 1
+    test recovery-14 {Reject invalid BOM and line ending independently} -body {
+        set results {}
+        foreach entry [list [list {} text "\n" 2] [list {} text invalid 0]] {
+            lappend results [catch {::ide::recovery::restore_plan [list version 1 documents [list $entry]]}]
+        }
+        set results
+    } -result {1 1}
+    test recovery-15 {Reject oversized path and accept boundary} -body {
+        set results {}
+        foreach length {4096 4097} {
+            lappend results [catch {::ide::recovery::validate [list version 1 documents [list [list [string repeat x $length] text "\n" 0]]]}]
+        }
+        set results
+    } -result {0 1}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
