@@ -149,6 +149,41 @@ proc ::ide::ui::duplicate_line {} {
     return 1
 }
 
+# Swap the current logical line with its neighbor without touching other lines.
+proc ::ide::ui::move_line {direction} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    switch -- $direction {
+        up {set neighbor [expr {$line-1}]}
+        down {set neighbor [expr {$line+1}]}
+        default {error "Unknown line movement"}
+    }
+    if {$neighbor < 1 || $neighbor > $lastLine} {return 0}
+    set first [expr {min($line,$neighbor)}]
+    set last [expr {max($line,$neighbor)}]
+    set start $first.0
+    set finish $last.end
+    set a [$w get $first.0 $first.end]
+    set b [$w get $last.0 $last.end]
+    # Identical adjacent lines need no edit or undo record.
+    if {$a ne $b} {
+        $w edit separator
+        $w replace $start $finish "$b\n$a"
+        $w edit separator
+    }
+    $w tag remove sel 1.0 end
+    $w mark set insert "$neighbor.$column"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -590,6 +625,8 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
+    .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
+    .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}

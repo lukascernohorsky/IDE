@@ -1315,4 +1315,55 @@ test gui-events-52 {Duplicate empty final line creates one logical newline} -set
         ::ide::ui::close $tab
     }
 } -result [list "\n" 2.0 1 {}]
+test gui-events-53 {Move logical line both ways with Unicode and independent undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "alpha\nčárka\nlast"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 2.2
+    $w tag add sel 1.0 2.1
+} -body {
+    .menubar.edit invoke "Move Current Line Up"
+    set result [list [$w get 1.0 end-1c] [$w index insert] [$w edit modified] [$w tag ranges sel]]
+    lappend result [::ide::ui::move_line up]
+    .menubar.edit invoke "Move Current Line Down"
+    lappend result [$w get 1.0 end-1c] [$w index insert]
+    .menubar.edit invoke "Move Current Line Down"
+    lappend result [$w get 1.0 end-1c] [$w index insert] [::ide::ui::move_line down]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "čárka\nalpha\nlast" 1.2 1 {} 0 "alpha\nčárka\nlast" 2.2 "alpha\nlast\nčárka" 3.2 0 "alpha\nčárka\nlast" "čárka\nalpha\nlast" 1]
+test gui-events-54 {Move identical lines and final empty line without redundant edits} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "same\nsame\n"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.1
+} -body {
+    set result [list [::ide::ui::move_line up] [$w edit modified]]
+    lappend result [::ide::ui::move_line down] [$w index insert] [$w edit modified]
+    $w mark set insert 3.0
+    lappend result [::ide::ui::move_line up] [$w get 1.0 end-1c] [$w index insert]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list 0 0 1 2.1 0 1 "same\n\nsame" 2.0 "same\nsame\n"]
 ::qa_finish
