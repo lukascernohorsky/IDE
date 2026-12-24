@@ -454,4 +454,39 @@ test gui-events-30 {Recovery restores independent unsaved buffers} -body {
     }
     set result
 } -result {1 1}
+test gui-events-31 {Numeric directory labels remain literal} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    foreach name {0005 0010 0x10 1e3} {file mkdir [file join $tmp $name]}
+} -body {
+    set result {}
+    foreach name {0005 0010 0x10 1e3} {
+        ::ide::files::set_root [file join $tmp $name]
+        set item [lindex [.files.tree children {}] 0]
+        lappend result [.files.tree item $item -text]
+    }
+    set result
+} -cleanup {
+    file delete -force -- $tmp
+} -result {0005 0010 0x10 1e3}
+test gui-events-32 {Failed task load can be retried in same project} -setup {
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    file mkdir $tmp
+    set path [file join $tmp .idetasks]
+    set ch [open $path w]
+    puts $ch invalid
+    close $ch
+} -body {
+    ::ide::files::set_root $tmp
+    set failed [catch {::ide::tasks_ui::prepare}]
+    file delete $path
+    ::ide::tasks::save $path {version 1 build {/tool build} run {/tool run}}
+    ::ide::tasks_ui::prepare
+    list $failed $::ide::tasks_ui::build $::ide::tasks_ui::run
+} -cleanup {
+    file delete -force -- $tmp
+} -result {1 {/tool build} {/tool run}}
 ::qa_finish
