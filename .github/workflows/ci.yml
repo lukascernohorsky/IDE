@@ -80,6 +80,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            ./build/ide --script tests/gui-events.test
             /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
@@ -207,6 +208,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            ./build/ide --script tests/gui-events.test
             /usr/pkg/bin/tclsh tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
@@ -253,6 +255,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
+            ./build/ide --script tests/gui-events.test
             /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"

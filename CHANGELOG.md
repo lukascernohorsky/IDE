@@ -56,6 +56,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Run the full native Tk GUI event regression suite in the existing FreeBSD, NetBSD and OpenBSD CI jobs, reusing their Xvfb instances without adding runners.
 - Preserve literal numeric-only file names in editor tab labels.
 - Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).
 - Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
