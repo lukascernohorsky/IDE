@@ -73,6 +73,28 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Work with normalized editor text: a line-ending choice changes only
+# how the next explicit save encodes line breaks, not the editor contents.
+proc ::ide::document::with_line_ending {doc ending} {
+    switch -- $ending {
+        LF {dict set doc eol "\n"}
+        CRLF {dict set doc eol "\r\n"}
+        CR {dict set doc eol "\r"}
+        default {error "Unknown line ending"}
+    }
+    return $doc
+}
+proc ::ide::document::format_label {doc} {
+    switch -- [dict get $doc eol] {
+        "\n" {set ending LF}
+        "\r\n" {set ending CRLF}
+        "\r" {set ending CR}
+        default {error "Invalid line ending"}
+    }
+    set encoding UTF-8
+    if {[dict get $doc bom]} {append encoding " BOM"}
+    return "$encoding | $ending"
+}
 proc ::ide::document::encode {text eol bom} {
     if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
         [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {
