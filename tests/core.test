@@ -129,6 +129,30 @@ test document-line-2 {Line navigation rejects nondecimal and outside document in
     }
 } -result {1 1 1 1 1 1 1 1 1 1}
 
+test document-reload-1 {Reload refreshes disk snapshot and encoding for the next save} -body {
+    ::ide::document::save $path "old\n" "\n" 0
+    set old [dict merge [::ide::document::read $path] [dict create path $path]]
+    set external [::ide::document::save $path "nový\n" "\r\n" 1]
+    set fresh [::ide::document::reload $old]
+    set matches [expr {[dict get $fresh original] eq $external && [dict get $fresh path] eq $path}]
+    set saved [::ide::document::save $path "saved\n" [dict get $fresh eol] [dict get $fresh bom] [dict get $fresh original] 1]
+    list [dict get $old text] [dict get $fresh text] $matches [dict get $fresh eol] [dict get $fresh bom] [binary encode hex $saved]
+} -cleanup {file delete -force -- $path} -result [list "old\n" "nový\n" 1 "\r\n" 1 efbbbf73617665640d0a]
+test document-reload-2 {Reload refuses detached, missing and undecodable disk sources} -body {
+    ::ide::document::save $path original "\n" 0
+    set doc [dict merge [::ide::document::read $path] [dict create path $path]]
+    set detached [catch {::ide::document::reload [dict replace $doc path {}]}]
+    set ch [open $path wb]
+    puts -nonewline $ch "a\r\nb\n"
+    close $ch
+    set invalid [catch {::ide::document::reload $doc}]
+    set ch [open $path rb]
+    try {set unchanged [read $ch]} finally {close $ch}
+    file delete $path
+    set missing [catch {::ide::document::reload $doc}]
+    list $detached $invalid $missing [dict get $doc text] [binary encode hex $unchanged]
+} -cleanup {file delete -force -- $path} -result {1 1 1 original 610d0a620a}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
