@@ -53,6 +53,15 @@ test syntax-13 {Additional C++ source and header extensions are case insensitive
 test syntax-14 {C++ extensions use the existing C family lexer} -body {
     tokens {int f() {return 12;}} [::ide::syntax::language example.CXX]
 } -result {{keyword int} {keyword return} {number 12}}
+test syntax-15 {GNU and BSD makefile names are recognized} -body {
+    lmap p {Makefile GNUmakefile makefile Makefile.inc Makefile.native platform.MK source.inc} {::ide::syntax::language $p}
+} -result {make make make make make make plain}
+test syntax-16 {GNU make directives and comments use lexical highlighting} -body {
+    tokens "include common.mk\nifdef FLAG\n# comment\nendif" [::ide::syntax::language Makefile]
+} -result {{keyword include} {keyword ifdef} {comment {# comment}} {keyword endif}}
+test syntax-17 {BSD make dotted directives and strings use lexical highlighting} -body {
+    tokens ".include \"bsd.mk\"\n.if FLAG\n# comment\n.else\n.endif\n.for item in LIST\n.endfor" [::ide::syntax::language Makefile.inc]
+} -result {{keyword .include} {string {"bsd.mk"}} {keyword .if} {comment {# comment}} {keyword .else} {keyword .endif} {keyword .for} {keyword .endfor}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
