@@ -2,7 +2,7 @@
 namespace eval ::ide::syntax {}
 proc ::ide::syntax::language {path} {
     switch -nocase -- [file extension $path] {
-        .c - .h - .cc - .cpp - .hpp - .js - .ts {return c}
+        .c - .h - .cc - .cpp - .cxx - .c++ - .hh - .hpp - .hxx - .h++ - .js - .ts {return c}
         .tcl - .tk - .py - .sh {return hash}
         .erl - .hrl {return erlang}
         default {return plain}

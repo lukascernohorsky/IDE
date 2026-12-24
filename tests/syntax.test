@@ -47,6 +47,12 @@ test syntax-12 {Unfinished comment respects lexical size boundary} -body {
     set text "/*[string repeat x 262142]"
     list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
 } -result {{{comment 0 262144}} {}}
+test syntax-13 {Additional C++ source and header extensions are case insensitive} -body {
+    lmap p {x.cxx x.CXX x.hh x.HH x.hxx x.HXX x.c++ x.H++ x.bin} {::ide::syntax::language $p}
+} -result {c c c c c c c c plain}
+test syntax-14 {C++ extensions use the existing C family lexer} -body {
+    tokens {int f() {return 12;}} [::ide::syntax::language example.CXX]
+} -result {{keyword int} {keyword return} {number 12}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
