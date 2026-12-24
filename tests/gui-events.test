@@ -720,4 +720,50 @@ test gui-events-37 {Project search navigates current editor without modifying it
     }
     file delete -force -- $tmp
 } -result [list 3.0 0 4.0 1 1.2 1 {Match no longer found in current editor.} "added\nbefore\n\n"]
+test gui-events-38 {Project search scrolls relative paths in both directions} -setup {
+    set oldRoot $::ide::files::root
+    set oldCase $::ide::search_ui::matchCase
+    set oldNeedle $::ide::search_ui::needle
+    catch {destroy .search}
+    set ch [file tempfile tmp]
+    close $ch
+    file delete $tmp
+    set folder [file join $tmp 0005]
+    file mkdir $folder
+    set name "[string repeat x 100].txt"
+    ::ide::document::save [file join $folder $name] "hello\nmatch" "\n" 0
+    for {set i 0} {$i < 25} {incr i} {
+        ::ide::document::save [file join $folder "z$i.txt"] match "\n" 0
+    }
+    ::ide::files::set_root $tmp
+    set ::ide::search_ui::matchCase 1
+    set ::ide::search_ui::needle match
+    ::ide::search_ui::open
+    wm geometry .search 560x500
+    update
+} -body {
+    .search.go invoke
+    update
+    set w .search.results
+    set relative [expr {[$w get 0] eq "1 — 0005/$name:2"}]
+    set path [dict get [lindex $::ide::search_ui::results 0] path]
+    set absolute [expr {$path eq [file normalize [file join $folder $name]]}]
+    {*}[.search.xscroll cget -command] moveto 1
+    {*}[.search.yscroll cget -command] moveto 1
+    update
+    list $relative $absolute [$w size] \
+        [expr {[lindex [$w xview] 0] > 0}] \
+        [expr {[lindex [$w yview] 0] > 0}]
+} -cleanup {
+    catch {destroy .search}
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::needle $oldNeedle
+    if {$oldRoot ne {} && [file isdirectory $oldRoot]} {
+        ::ide::files::set_root $oldRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+    file delete -force -- $tmp
+} -result {1 1 26 1 1}
 ::qa_finish

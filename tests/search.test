@@ -93,6 +93,18 @@ test search-8 {Only y coordinates inside an actual result row are activated} -bo
         [::ide::search_ui::row_contains $box 30] \
         [::ide::search_ui::row_contains $box 44]
 } -result {0 0 1 1 0 0}
+test search-20 {Project-relative display preserves names and path components} -body {
+    set folder [file join [pwd] project]
+    set hit [dict create path [file join $folder 0005 {a [literal].txt}] count 2 first_line 4]
+    list [::ide::search_ui::result_label $folder $hit] \
+        [dict get $hit path]
+} -result [list {2 — 0005/a [literal].txt:4} [file join [pwd] project 0005 {a [literal].txt}]]
+test search-21 {A similar sibling path is not a relative result} -body {
+    set folder [file join [pwd] project]
+    set sibling [file join [pwd] project-old a.txt]
+    set hit [dict create path $sibling count 1 first_line 3]
+    expr {[::ide::search_ui::result_label $folder $hit] eq "1 — $sibling:3"}
+} -result 1
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
