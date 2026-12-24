@@ -184,6 +184,42 @@ proc ::ide::ui::move_line {direction} {
     return 1
 }
 
+# Delete a whole logical line, including its separator when one exists.
+proc ::ide::ui::delete_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    if {$line < $lastLine} {
+        set start $line.0
+        set finish "[expr {$line+1}].0"
+        set target $line
+    } elseif {$line > 1} {
+        # The final logical line has no following document newline.
+        set target [expr {$line-1}]
+        set start $target.end
+        set finish end-1c
+    } else {
+        set target 1
+        set start 1.0
+        set finish end-1c
+    }
+    if {[$w compare $start == $finish]} {return 0}
+    $w edit separator
+    $w delete $start $finish
+    $w edit separator
+    $w tag remove sel 1.0 end
+    set maxColumn [lindex [split [$w index $target.end] .] 1]
+    $w mark set insert "$target.[expr {min($column,$maxColumn)}]"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -627,6 +663,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
+    .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
