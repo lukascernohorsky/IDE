@@ -42,6 +42,16 @@ test screen-4 {DEC cursor restore survives intervening CSI cursor movement} -bod
     ::ide::screen::feed "a\u001b7\x1b\[2;4H\u001b8b"
     list [string trimright [lindex $::ide::screen::lines 0]] [string trimright [lindex $::ide::screen::lines 1]]
 } -result {ab {}}
+test screen-5 {CSI next and previous line reset column, vertical absolute preserves column} -body {
+    ::ide::screen::init 8 4
+    ::ide::screen::feed "abc\x1b\[2EX\x1b\[FY\x1b\[4dZ"
+    lmap line $::ide::screen::lines {string trimright $line}
+} -result {abc Y X { Z}}
+test screen-6 {CSI line movement defaults and screen edge clamping} -body {
+    ::ide::screen::init 6 3
+    ::ide::screen::feed "A\x1b\[99EB\x1b\[0FC\x1b\[99dD\x1b\[dE"
+    lmap line $::ide::screen::lines {string trimright $line}
+} -result {{A E} C BD}
 proc pty_event {kind data} {
     terminal_event $kind $data
     if {!$::sent && [string first READY $::output]>=0} {
