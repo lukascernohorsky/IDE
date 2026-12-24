@@ -65,6 +65,44 @@ proc ::ide::ui::selected {} {
     }
 }
 
+proc ::ide::ui::indent_lines {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    lassign [split [$w index insert] .] line column
+    set selected [expr {[llength [$w tag ranges sel]] > 0}]
+    if {$selected} {
+        set first [lindex [split [$w index sel.first] .] 0]
+        lassign [split [$w index sel.last] .] last lastColumn
+        # A selection ending at column zero does not include that next line.
+        if {$last > $first && $lastColumn == 0} {incr last -1}
+    } else {
+        set first $line
+        set last $line
+    }
+    set start $first.0
+    set finish $last.end
+    set text [$w get $start $finish]
+    set replacement [::ide::document::indent_lines $text $mode]
+    if {$text eq $replacement} {return 0}
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    if {$selected} {
+        $w tag remove sel 1.0 end
+        $w tag add sel $start $finish
+        $w mark set insert $finish
+    } else {
+        # Only the leading ASCII indentation changes on a single line.
+        set delta [expr {[string length $replacement] - [string length $text]}]
+        $w mark set insert "$line.[expr {max(0,$column+$delta)}]"
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 proc ::ide::ui::goto_open {} {
     variable gotoTab
     variable gotoLine
@@ -373,6 +411,11 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
+    menu .menubar.edit -tearoff 0
+    .menubar add cascade -label Edit -menu .menubar.edit
+    set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
+    .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
+    .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
@@ -439,6 +482,8 @@ proc ::ide::ui::start {} {
     foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open} {
         bind . <$modifier-$key> "$command; break"
     }
+    bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
+    bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
     new
     ::ide::appearance::apply $::ide::appearance::current
 }
