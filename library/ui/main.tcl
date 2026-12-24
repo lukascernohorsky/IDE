@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-source [file join [file dirname [info script]] appearance.tcl]
+source -encoding utf-8 [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
