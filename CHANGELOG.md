@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Find dialog can explicitly replace or delete the selected literal match, rechecking case and current selection, one Undo per changed match and no automatic save.
 - Editor (#4): Find in Current Document (Ctrl+F/Command+F) searches the live unsaved buffer literally, with next/previous, wrapping and optional case matching.
 - Editor (#4): Compress Leading Indentation converts the leading ASCII prefix to four-column tabs and residual spaces, preserving its indentation width and content.
 - Editor (#4): Expand Leading Tabs normalizes ASCII tab indentation to four-column stops in selected logical lines or the cursor line, without changing internal tabs.

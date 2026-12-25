@@ -10,6 +10,21 @@ proc ::ide::search::document_query {needle} {
     return $needle
 }
 
+# An empty replacement removes the selected literal match. Otherwise the
+# entry has the same single-line bound as the query; never interpret text.
+proc ::ide::search::document_replacement {replacement} {
+    if {[string length $replacement] > 1024 ||
+        [regexp {[\x00\r\n]} $replacement]} {
+        error "Enter a single-line replacement (up to 1024 characters)."
+    }
+    return $replacement
+}
+
+proc ::ide::search::document_matches {text needle matchCase} {
+    if {$matchCase} {return [string equal $text $needle]}
+    return [string equal -nocase $text $needle]
+}
+
 proc ::ide::search::read_file {path} {
     if {[file type $path] ne "file"} {error "Not a regular file"}
     set c [open $path rb]
