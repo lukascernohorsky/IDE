@@ -311,6 +311,15 @@ test core-selected-line-plan {Move and duplicate bounded block selections} -body
         [::ide::document::line_block_plan 1 2 4 up] \
         [::ide::document::line_block_plan 3 4 4 down]
 } -result [list {first 1 last 3 selection 1} {first 2 last 4 selection 3} {first 2 last 3 selection 4} {} {}]
+test core-editor-font-size {Preserve font units, unusual baselines, bounds and exact reset} -body {
+    lmap args {{12 12 larger} {12 12 smaller} {8 12 smaller} {40 12 larger} {7 7 smaller} {45 45 larger} {-14 -14 larger} {-14 -14 smaller} {-10 -14 smaller} {-64 -14 larger} {-70 -70 larger} {-22 -14 reset} {25 12 reset}} {
+        ::ide::view::editor_font_size {*}$args
+    }
+} -result {14 10 8 40 7 45 -16 -12 -10 -64 -70 -14 12}
+test core-editor-font-action {Unknown zoom action is rejected} -body {
+    list [catch {::ide::view::editor_font_size 12 12 unknown}] \
+        [catch {::ide::view::editor_font_size 12 0 reset}]
+} -result {1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

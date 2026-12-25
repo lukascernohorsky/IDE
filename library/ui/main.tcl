@@ -4,6 +4,25 @@ namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
     variable wordWrap 0
+    variable editorBaseSize 0
+}
+
+proc ::ide::ui::init_editor_font {} {
+    variable editorBaseSize
+    if {"::ide::ui::EditorFont" in [font names]} {return}
+    font create ::ide::ui::EditorFont {*}[font configure TkFixedFont]
+    set editorBaseSize [font configure ::ide::ui::EditorFont -size]
+    if {$editorBaseSize == 0} {
+        set editorBaseSize [font actual TkFixedFont -size]
+        if {$editorBaseSize == 0} {set editorBaseSize 12}
+        font configure ::ide::ui::EditorFont -size $editorBaseSize
+    }
+}
+proc ::ide::ui::zoom_editor {action} {
+    variable editorBaseSize
+    init_editor_font
+    set current [font configure ::ide::ui::EditorFont -size]
+    font configure ::ide::ui::EditorFont -size [::ide::view::editor_font_size $current $editorBaseSize $action]
 }
 
 proc ::ide::ui::active {} {
@@ -907,7 +926,8 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
         set doc [dict create text {} original {} eol "\n" bom 0]
     }
     ttk::frame $tab
-    text $tab.text -undo 1 -wrap none -font TkFixedFont \
+    init_editor_font
+    text $tab.text -undo 1 -wrap none -font ::ide::ui::EditorFont \
         -yscrollcommand [list $tab.y set] -xscrollcommand [list $tab.x set]
     ttk::scrollbar $tab.y -orient vertical -command [list $tab.text yview]
     ttk::scrollbar $tab.x -orient horizontal -command [list $tab.text xview]
@@ -923,6 +943,9 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
     set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
+    foreach {key action} {equal larger plus larger minus smaller 0 reset} {
+        bind $tab.text <$findModifier-$key> "[list ::ide::ui::zoom_editor $action]; break"
+    }
     .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event {+after idle ::ide::ui::update_status}
@@ -1305,6 +1328,10 @@ proc ::ide::ui::start {} {
     menu .menubar.view -tearoff 0
     .menubar add cascade -label View -menu .menubar.view
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
+    .menubar.view add separator
+    .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
+    .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
+    .menubar.view add command -label "Reset Editor Text Size" -accelerator "$accelPrefix+0" -command {::ide::ui::zoom_editor reset}
     menu .menubar.appearance -tearoff 0
     .menubar add cascade -label Appearance -menu .menubar.appearance
     foreach name [dict keys $::ide::appearance::palettes] {
