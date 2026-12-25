@@ -171,6 +171,38 @@ proc ::ide::ui::duplicate_line {} {
     return 1
 }
 
+# Duplicate exactly one selected range immediately after the original.
+proc ::ide::ui::duplicate_selection {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set text [$w get $start $finish]
+    # The right-gravity mark identifies the end of the inserted copy;
+    # the original endpoint remains the start of the duplicate.
+    $w mark set ideDuplicateEnd $finish
+    $w mark gravity ideDuplicateEnd right
+    try {
+        $w edit separator
+        $w insert $finish $text
+        $w edit separator
+        set copyEnd [$w index ideDuplicateEnd]
+    } finally {
+        $w mark unset ideDuplicateEnd
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $finish $copyEnd
+    $w mark set insert $copyEnd
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Swap the current logical line with its neighbor without touching other lines.
 proc ::ide::ui::move_line {direction} {
     set tab [active]
@@ -767,6 +799,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
+    .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line

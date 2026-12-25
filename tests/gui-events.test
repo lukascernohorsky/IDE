@@ -1549,4 +1549,46 @@ test gui-events-62 {Trim current line clamps cursor only when needed and no-op s
         ::ide::ui::close $tab
     }
 } -result [list 1 1.0 "a\nlast  " 1 2.4 "a\nlast" 0 0]
+test gui-events-63 {Duplicate selection exactly without a separator, retains copied range and supports undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "pre čárka\nžába suffix"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 1.4 2.4
+} -body {
+    .menubar.edit invoke "Duplicate Selection"
+    set result [list [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert] [$w edit modified]]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    $w edit redo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "pre čárka\nžábačárka\nžába suffix" {2.4 3.4} 3.4 1 1 "pre čárka\nžábačárka\nžába suffix"]
+test gui-events-64 {Duplicate selection excludes Tk-only final newline; no selection is a no-op} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "0005"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.2
+} -body {
+    set result [list [::ide::ui::duplicate_selection] [$w index insert] [$w edit modified]]
+    $w tag add sel 1.0 end
+    lappend result [::ide::ui::duplicate_selection] [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result {0 1.2 0 1 00050005 {1.4 1.8} 1.8 0005}
 ::qa_finish

@@ -14,6 +14,8 @@ The editor status bar reports cursor position, UTF-8/BOM and the line-ending for
 
 Edit → Duplicate Current Line inserts a copy immediately below the cursor's logical line (not the wrapped display row), including an empty line or a final line without a newline. Selection is cleared and the cursor keeps its column on the copy. The operation changes only the active editor and is undoable as one edit.
 
+Edit → Duplicate Selection copies the selected characters exactly after the original, without inserting a separator or the editor's implicit final newline. The new copy stays selected, including multiline text, and Undo restores the original. No selection leaves the editor unchanged; there is no automatic save.
+
 Edit → Move Current Line Up / Down swaps the cursor's logical line with its adjacent line (including empty or final lines), retains the column, clears selection on a successful move and is undoable as one edit. At the first or last line, movement beyond the document is a no-op. Identical adjacent lines move the cursor without dirtying the editor.
 
 Edit → Delete Current Line removes the cursor's logical line (not the selected text or wrapped display row), including the following line break where possible, or the preceding break for the final line. It clears selection, retains the column as far as the remaining line permits, and is independently undoable. An empty document is unchanged.
