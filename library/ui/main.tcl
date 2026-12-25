@@ -106,6 +106,21 @@ proc ::ide::ui::compress_indentation_tabs {} {
     return [transform_lines compress-tabs]
 }
 
+# Distinguish no selection from a disjoint or Tk-only final newline
+# selection. Invalid selections must not fall through to the cursor line.
+proc ::ide::ui::logical_selection {w} {
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] == 0} {return [dict create state absent]}
+    if {[llength $ranges] != 2} {return [dict create state invalid]}
+    lassign $ranges start finish
+    set start [$w index $start]
+    set finish [$w index $finish]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    set span [::ide::document::selected_line_span [list $start $finish]]
+    if {$span eq {}} {return [dict create state invalid]}
+    return [dict merge [dict create state valid] $span]
+}
+
 # Shared logical-line edit path for indentation and explicit scoped formatting.
 proc ::ide::ui::transform_lines {mode} {
     set tab [active]
@@ -114,14 +129,12 @@ proc ::ide::ui::transform_lines {mode} {
     set cursor [$w index insert]
     if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
     lassign [split $cursor .] line column
-    set ranges [$w tag ranges sel]
-    if {$mode in {trim expand-tabs compress-tabs} && [llength $ranges] > 2} {return 0}
-    set selected [expr {[llength $ranges] > 0}]
+    set span [logical_selection $w]
+    if {[dict get $span state] eq "invalid"} {return 0}
+    set selected [expr {[dict get $span state] eq "valid"}]
     if {$selected} {
-        set first [lindex [split [$w index sel.first] .] 0]
-        lassign [split [$w index sel.last] .] last lastColumn
-        # A selection ending at column zero does not include that next line.
-        if {$last > $first && $lastColumn == 0} {incr last -1}
+        set first [dict get $span first]
+        set last [dict get $span last]
     } else {
         set first $line
         set last $line
@@ -309,20 +322,13 @@ proc ::ide::ui::join_lines {} {
     set cursor [$w index insert]
     if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
     set final [lindex [split [$w index end-1c] .] 0]
-    set ranges [$w tag ranges sel]
-    if {[llength $ranges] > 2} {return 0}
-    set selected 0
-    if {[llength $ranges] == 2} {
-        lassign $ranges start finish
-        if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
-        if {[$w compare $start < $finish]} {
-            set selected 1
-            set first [lindex [split $start .] 0]
-            lassign [split $finish .] last lastColumn
-            if {$last > $first && $lastColumn == 0} {incr last -1}
-        }
-    }
-    if {!$selected} {
+    set span [logical_selection $w]
+    if {[dict get $span state] eq "invalid"} {return 0}
+    set selected [expr {[dict get $span state] eq "valid"}]
+    if {$selected} {
+        set first [dict get $span first]
+        set last [dict get $span last]
+    } else {
         set first [lindex [split $cursor .] 0]
         set last $first
     }
@@ -364,15 +370,11 @@ proc ::ide::ui::transform_selected_lines {mode {direction {}}} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set w $tab.text
-    set ranges [$w tag ranges sel]
-    if {[llength $ranges] != 2} {return 0}
-    lassign $ranges start finish
-    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
-    if {[$w compare $start >= $finish]} {return 0}
-    set first [lindex [split $start .] 0]
-    lassign [split $finish .] last lastColumn
-    set selectedNewline [expr {$last > $first && $lastColumn == 0}]
-    if {$selectedNewline} {incr last -1}
+    set span [logical_selection $w]
+    if {[dict get $span state] ne "valid"} {return 0}
+    set first [dict get $span first]
+    set last [dict get $span last]
+    set selectedNewline [dict get $span newline]
     if {$first >= $last} {return 0}
     set start $first.0
     set finish $last.end
@@ -394,6 +396,49 @@ proc ::ide::ui::transform_selected_lines {mode {direction {}}} {
     }
     $w tag remove sel 1.0 end
     $w tag add sel $start $finish
+    $w mark set insert $finish
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Move or duplicate a contiguous selected logical block. Only the affected
+# span is replaced; keep the actual final-newline convention unchanged.
+proc ::ide::ui::edit_selected_block {direction} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set span [logical_selection $w]
+    if {[dict get $span state] ne "valid"} {return 0}
+    set first [dict get $span first]
+    set last [dict get $span last]
+    set hasNewline [dict get $span newline]
+    lassign [split [$w index end-1c] .] final finalColumn
+    if {$final > 1 && $finalColumn == 0} {incr final -1}
+    set plan [::ide::document::line_block_plan $first $last $final $direction]
+    if {$plan eq {}} {return 0}
+    set begin [dict get $plan first]
+    set end [dict get $plan last]
+    set selected [dict get $plan selection]
+    set block [$w get $first.0 $last.end]
+    set original [$w get $begin.0 $end.end]
+    switch -- $direction {
+        up {set replacement "$block\n[$w get $begin.0 $begin.end]"}
+        down {set replacement "[$w get $end.0 $end.end]\n$block"}
+        duplicate {set replacement "$block\n$block"}
+    }
+    if {$original eq $replacement} {return 0}
+    $w edit separator
+    $w replace $begin.0 $end.end $replacement
+    $w edit separator
+    set selectedLast [expr {$selected+$last-$first}]
+    set finish [$w index $selectedLast.end]
+    if {$hasNewline && [$w compare $finish < end-1c]} {
+        set finish [$w index "$finish + 1c"]
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $selected.0 $finish
     $w mark set insert $finish
     $w see insert
     update_status
@@ -491,11 +536,12 @@ proc ::ide::ui::toggle_line_comments {} {
     set cursor [$w index insert]
     if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
     lassign [split $cursor .] line column
-    set selected [expr {[llength [$w tag ranges sel]] > 0}]
+    set span [logical_selection $w]
+    if {[dict get $span state] eq "invalid"} {return 0}
+    set selected [expr {[dict get $span state] eq "valid"}]
     if {$selected} {
-        set first [lindex [split [$w index sel.first] .] 0]
-        lassign [split [$w index sel.last] .] last lastColumn
-        if {$last > $first && $lastColumn == 0} {incr last -1}
+        set first [dict get $span first]
+        set last [dict get $span last]
     } else {
         set first $line
         set last $line
@@ -1237,6 +1283,10 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Expand Leading Tabs (4 Spaces)" -command ::ide::ui::expand_indentation_tabs
     .menubar.edit add command -label "Compress Leading Indentation (4 Columns)" -command ::ide::ui::compress_indentation_tabs
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
+    .menubar.edit add separator
+    .menubar.edit add command -label "Move Selected Lines Up" -command {::ide::ui::edit_selected_block up}
+    .menubar.edit add command -label "Move Selected Lines Down" -command {::ide::ui::edit_selected_block down}
+    .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open

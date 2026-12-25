@@ -140,6 +140,38 @@ proc ::ide::document::compressed_indentation_column {text column} {
     return [expr {$tabs + $before - 4*$tabs}]
 }
 
+# Tk indices must already be canonical line.column strings, with any
+# selection endpoint clamped to the real document end by the caller.
+proc ::ide::document::selected_line_span {ranges} {
+    if {[llength $ranges] != 2} {return {}}
+    lassign $ranges start finish
+    lassign [split $start .] first firstColumn
+    lassign [split $finish .] last lastColumn
+    if {$first > $last || ($first == $last && $firstColumn >= $lastColumn)} {return {}}
+    set newline [expr {$last > $first && $lastColumn == 0}]
+    if {$newline} {incr last -1}
+    return [dict create first $first last $last newline $newline]
+}
+
+# Plan indices for a selected block without touching unselected lines.
+proc ::ide::document::line_block_plan {first last final direction} {
+    if {$first < 1 || $last < $first || $last > $final} {return {}}
+    switch -- $direction {
+        up {
+            if {$first == 1} {return {}}
+            return [dict create first [expr {$first-1}] last $last selection [expr {$first-1}]]
+        }
+        down {
+            if {$last == $final} {return {}}
+            return [dict create first $first last [expr {$last+1}] selection [expr {$first+1}]]
+        }
+        duplicate {
+            return [dict create first $first last $last selection [expr {$last+1}]]
+        }
+        default {error "Unknown selected-line operation"}
+    }
+}
+
 # Join complete logical lines using one ASCII space at each nonblank
 # boundary. Keep leading indentation of the first line and trailing
 # whitespace of the last, except whitespace-only lines at join boundaries.

@@ -298,6 +298,19 @@ test document-compress-tabs-2 {Cursor mapping uses preceding boundary inside a m
         [::ide::document::compress_indentation_tabs {}]
 } -result [list {0 0 0 1 2 4 5 6} {0 0 1 2 3} {}]
 
+test core-selected-line-span {Selection excludes column-zero end and rejects disjoint or empty ranges} -body {
+    list [::ide::document::selected_line_span {2.1 4.0}] \
+        [::ide::document::selected_line_span {2.1 2.3}] \
+        [::ide::document::selected_line_span {2.3 2.3}] \
+        [::ide::document::selected_line_span {1.0 1.1 3.0 3.1}]
+} -result [list {first 2 last 3 newline 1} {first 2 last 2 newline 0} {} {}]
+test core-selected-line-plan {Move and duplicate bounded block selections} -body {
+    list [::ide::document::line_block_plan 2 3 4 up] \
+        [::ide::document::line_block_plan 2 3 4 down] \
+        [::ide::document::line_block_plan 2 3 4 duplicate] \
+        [::ide::document::line_block_plan 1 2 4 up] \
+        [::ide::document::line_block_plan 3 4 4 down]
+} -result [list {first 1 last 3 selection 1} {first 2 last 4 selection 3} {first 2 last 3 selection 4} {} {}]
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
