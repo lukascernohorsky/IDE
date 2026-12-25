@@ -19,6 +19,26 @@ try {
     test tasks-3 {strict data validation} -body {
         catch {::ide::tasks::validate {version 1 build {} exec bad}}
     } -result 1
+    test tasks-4 {Argument count boundary} -body {
+        set good [list version 1 build [lrepeat 128 x] run {}]
+        set bad [list version 1 build [lrepeat 129 x] run {}]
+        list [catch {::ide::tasks::validate $good}] [catch {::ide::tasks::validate $bad}]
+    } -result {0 1}
+    test tasks-5 {Argument length and forbidden controls} -body {
+        set results {}
+        foreach arg [list [string repeat x 4096] [string repeat x 4097] "a\nb" "a\rb" "a\x00b"] {
+            lappend results [catch {::ide::tasks::validate [list version 1 build [list $arg] run {}]}]
+        }
+        set results
+    } -result {0 1 1 1 1}
+    test tasks-6 {Duplicate keys and unsupported version} -body {
+        list [catch {::ide::tasks::validate {version 1 build {} build {}}}] [catch {::ide::tasks::validate {version 2 build {} run {}}}]
+    } -result {1 1}
+    test tasks-7 {Rejected configuration preserves saved task} -body {
+        set old [::ide::tasks::load $tmp]
+        set bad [list version 1 build [list "a\nb"] run {}]
+        list [catch {::ide::tasks::save $tmp $bad [dict get $old original] 1}] [expr {[::ide::tasks::load $tmp] eq $old}]
+    } -result {1 1}
 } finally {file delete -force -- $tmp}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests

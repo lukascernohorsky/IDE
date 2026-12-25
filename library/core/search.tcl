@@ -7,17 +7,40 @@ proc ::ide::search::read_file {path} {
     if {[string length $bytes] > 1048576} {error "File too large"}
     return [::ide::document::decode $bytes]
 }
-proc ::ide::search::matches {text needle} {
+proc ::ide::search::line_at {text index} {
+    expr {1 + [regexp -all -- {\n} [string range $text 0 [expr {$index-1}]]]}
+}
+# Navigation only needs the first match, not a count of the whole editor.
+proc ::ide::search::first_match_line {text needle {matchCase 1}} {
     if {$needle eq {}} {error "Search term is empty"}
+    if {!$matchCase} {
+        set text [string tolower $text]
+        set needle [string tolower $needle]
+    }
+    set at [string first $needle $text]
+    if {$at < 0} {return 0}
+    return [line_at $text $at]
+}
+proc ::ide::search::match_summary {text needle {matchCase 1}} {
+    if {$needle eq {}} {error "Search term is empty"}
+    if {!$matchCase} {
+        set text [string tolower $text]
+        set needle [string tolower $needle]
+    }
     set n 0
     set from 0
+    set first_line 0
     while {[set at [string first $needle $text $from]] >= 0} {
+        if {$n == 0} {set first_line [line_at $text $at]}
         incr n
         set from [expr {$at+[string length $needle]}]
     }
-    return $n
+    return [dict create count $n first_line $first_line]
 }
-proc ::ide::search::scan {root needle} {
+proc ::ide::search::matches {text needle {matchCase 1}} {
+    return [dict get [match_summary $text $needle $matchCase] count]
+}
+proc ::ide::search::scan {root needle {matchCase 1}} {
     if {$needle eq {} || [string length $needle] > 1024} {error "Invalid search term"}
     set queue [list [list [file normalize $root] 0]]
     set hits {}
@@ -48,14 +71,15 @@ proc ::ide::search::scan {root needle} {
             if {$kind ne "file"} {incr skipped; continue}
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
-            set count [matches $text $needle]
-            if {$count} {lappend hits [dict create path $path count $count]}
+            set summary [match_summary $text $needle $matchCase]
+            if {[dict get $summary count]} {lappend hits [dict merge [dict create path $path] $summary]}
         }
         if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
     }
     return [dict create hits $hits examined $examined skipped $skipped truncated $truncated]
 }
-proc ::ide::search::replace_text {text needle replacement} {
+proc ::ide::search::replace_text {text needle replacement {matchCase 1}} {
     if {$needle eq {}} {error "Search term is empty"}
+    if {!$matchCase} {return [string map -nocase [list $needle $replacement] $text]}
     return [string map [list $needle $replacement] $text]
 }

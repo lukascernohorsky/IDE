@@ -3,6 +3,30 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Join Lines joins selected logical lines or the current line and its next neighbor, preserving nonboundary whitespace and grouping Undo.
+- Editor (#4): Select Current Paragraph selects consecutive nonblank logical lines without editing.
+- Editor (#4): Select All selects the complete real document without changing content, cursor or undo.
+- Editor (#4): Select Current Word selects a Unicode word or identifier without modifying the document.
+- Editor (#4): Select Current Line selects the logical line including its real newline without modifying text, cursor or undo history.
+- Editor (#4): Duplicate Selection copies exactly the selected characters, retains the copy selected and supports independent Undo.
+- Editor (#4): scoped Trim Trailing Whitespace in Selected Lines, or the cursor line, as one undoable edit.
+- Editor (#4): Uppercase Selection and Lowercase Selection change only selected Unicode text as one undoable edit.
+- Editor (#4): Toggle Line Comments for recognized C-family, hash-comment and Erlang files; textual, undoable and preserves blank lines.
+- Editor (#4): Delete Current Line removes a logical line, clamps the cursor column, and groups the edit for undo.
+- Editor (#4): Move Current Line Up/Down swaps adjacent logical lines, retains cursor column, and groups each edit for undo.
+- Editor (#4): Duplicate Current Line inserts a logical line copy while preserving cursor column and grouping undo.
+- Editor (#4): Close All Tabs, and preflight Close Others/Close Tabs to the Right before removing any tabs; cancel leaves them open.
+- Editor (#4): Save All saves modified tabs in notebook order, skips clean tabs and stops at the first cancellation or save error.
+- Editor (#4): per-tab Word Wrap view with automatic horizontal scrollbar visibility; document content and modified status unchanged.
+- Editor (#4): explicit Trim Trailing Whitespace and Ensure Final Newline operations, each independently undoable.
+- Editor (#4): show UTF-8 BOM and line-ending format in the status bar; explicitly save with LF, CRLF or CR without changing normalized editor text.
+- Workspace (#4): reveal the current saved editor in the project tree, expanding its ancestor folders on demand.
+- Editor (#4): indent and outdent selected lines or the current line, preserving content and grouping the change into one undo operation.
+- Editor (#4): Reload from Disk for saved documents, with explicit confirmation before discarding unsaved edits and refreshed save metadata.
+- Editor navigation (#4): Go to Line from Navigate or Ctrl+G/Command+G, with decimal line validation and unchanged editor content.
+- Project search (C05, #4): show paths relative to the project root and provide horizontal and vertical scrollbars in the resizable result list.
+- Project search (C05, #4): opening a result navigates to its first matching line in the current editor, without changing unsaved text.
+- Terminal screen (C09, #4): support ANSI insert, delete and erase characters with aligned palette rows and bounded cursor-relative cell counts.
 - C10: Add integrated workspace and GUI regression coverage (#4; desktop CI pending).
 - C09: Add PTY/ConPTY terminal, keyboard input, resize and basic ANSI screen (#4; desktop CI pending).
 - C08: Add explicit project build and run task dialog (#4; desktop CI pending).
@@ -47,6 +71,8 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- Run the full native Tk GUI event regression suite in the existing FreeBSD, NetBSD and OpenBSD CI jobs, reusing their Xvfb instances without adding runners.
+- Preserve literal numeric-only file names in editor tab labels.
 - Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).
 - Pass valid exit-code storage to Tcl_JoinThread for portable B12 worker cleanup; fix signedness warning and add repeated join regression cases (#5; Windows fix verified).
 - Correct both Ollama chat calls to use the cancellation-aware HTTP API (#5 B09; CI #26 and macOS #7 verified).

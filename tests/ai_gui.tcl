@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Real Tk controls + native worker + deterministic HTTP fixture.
+if {!$::ide::ai_enabled} {
+    puts "SKIP: AI GUI requires an AI-enabled build"
+    destroy .
+    return
+}
 proc check {condition} {
     if {![uplevel 1 [list expr $condition]]} {error "AI GUI assertion failed: $condition"}
 }

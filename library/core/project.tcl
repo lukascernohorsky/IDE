@@ -41,6 +41,19 @@ proc ::ide::project::select {path} {
     set current [dict merge $data [dict create file $path root [file dirname $path]]]
     return $current
 }
+# Both the folder selection and open editor paths are normalized absolute
+# paths; compare whole components so a sibling named project-old is not
+# mistaken for a descendant of project.
+proc ::ide::project::relative_components {root path} {
+    if {$root eq {} || $path eq {} ||
+        [file pathtype $root] ne "absolute" || [file pathtype $path] ne "absolute"} {return {}}
+    set rootParts [file split $root]
+    set parts [file split $path]
+    set depth [llength $rootParts]
+    if {[llength $parts] <= $depth ||
+        [lrange $parts 0 [expr {$depth-1}]] ne $rootParts} {return {}}
+    return [lrange $parts $depth end]
+}
 proc ::ide::project::clear {} {
     variable current
     set current {}

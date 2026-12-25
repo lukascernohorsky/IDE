@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Provider-independent native CI entry point.
+set root [file dirname [file dirname [file normalize [info script]]]]
+set make make
+set stage {}
+set libai {}
+foreach arg $argv {
+    if {[regexp {^--make=(make|bmake|gmake)$} $arg -> value]} {set make $value
+    } elseif {[regexp {^--stage=(.+)$} $arg -> value]} {set stage [file normalize $value]
+    } elseif {[regexp {^--with-libai=(.+)$} $arg -> value]} {set libai [file normalize $value]
+    } else {error "Unknown option: $arg"}
+}
+cd $root
+proc run {args} {
+    puts [list {*}$args]
+    if {[catch {exec {*}$args >@stdout 2>@stderr} message options]} {
+        puts stderr "CI command failed: [list {*}$args]"
+        return -options $options $message
+    }
+}
+if {$libai eq {}} {
+    run [info nameofexecutable] configure.tcl --disable-ai --disable-agent
+} else {
+    run [info nameofexecutable] configure.tcl --enable-ai --with-libai=$libai --disable-agent
+}
+set suffix [expr {$::tcl_platform(platform) eq "windows" ? ".exe" : ""}]
+set binary ./native-build/ide$suffix
+run $make
+if {$::tcl_platform(platform) eq "windows"} {
+    run $make native-build/pty_windows.exe
+    set ::env(IDE_PTY_FIXTURE) [file normalize native-build/pty_windows.exe]
+}
+run $make check
+if {$::tcl_platform(platform) eq "windows"} {
+    for {set i 0} {$i<5} {incr i} {
+        run $binary --headless --script tests/terminal.test
+    }
+}
+set guiRunner {}
+if {[auto_execok xvfb-run] ne {}} {
+    set guiRunner {xvfb-run -a}
+} elseif {$::tcl_platform(platform) eq "windows" || $::tcl_platform(os) eq "Darwin" || [info exists ::env(DISPLAY)]} {
+    set guiRunner [list]
+} else {
+    set guiRunner skip
+}
+if {$guiRunner ne "skip"} {
+    run {*}$guiRunner $binary --script tests/gui-smoke.tcl
+    run {*}$guiRunner $binary --script tests/gui-events.test
+    if {$libai ne {}} {
+        run {*}$guiRunner [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
+    }
+}
+if {$libai ne {}} {
+    foreach test {ai_config ai_context} {
+        run $binary --headless --script tests/$test.test
+    }
+    foreach test {ai_bridge ai_async} {
+        run [info nameofexecutable] tests/http_fixture.tcl $binary --headless --script tests/$test.test
+    }
+}
+if {$stage ne {}} {
+    run $make install DESTDIR=$stage PREFIX=/usr/local
+    set exe [file join $stage usr local bin ide$suffix]
+    if {![file isfile $exe]} {error "Missing installed artifact"}
+    run $exe --version
+    run $exe --headless --script tests/core.test
+}
+
+# Coordinated validation against the tested libai revision.

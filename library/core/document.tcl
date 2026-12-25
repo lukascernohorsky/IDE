@@ -9,9 +9,22 @@ proc ::ide::document::read {path} {
     return [decode $bytes]
 }
 
+# Refresh a saved editor's document snapshot, including encoding metadata
+# and the original bytes used by later saves. Detached/unsaved editors have
+# no disk source. This helper never modifies the file or the input dictionary.
+proc ::ide::document::reload {doc} {
+    set path [dict get $doc path]
+    if {$path eq {}} {error "Save this document before reloading"}
+    if {[file type $path] ne "file"} {error "Not a regular document file"}
+    return [dict merge [read $path] [dict create path $path]]
+}
+
 proc ::ide::document::decode {bytes} {
     set bom [expr {[string range $bytes 0 2] eq [binary format H* efbbbf]}]
-    set payload [expr {$bom ? [string range $bytes 3 end] : $bytes}]
+    # A Tcl expr ternary coerces numeric-looking byte strings to numbers.
+    # Preserve the payload verbatim, including leading zeroes and spaces.
+    set payload $bytes
+    if {$bom} {set payload [string range $bytes 3 end]}
     set text [encoding convertfrom utf-8 $payload]
     if {[encoding convertto utf-8 $text] ne $payload || [string first "\x00" $text] >= 0} {
         error "Only valid UTF-8 text without NUL is supported"
@@ -27,7 +40,143 @@ proc ::ide::document::decode {bytes} {
     return [dict create text [string map [list "\r" "\n"] $normalized] eol $eol bom $bom original $bytes]
 }
 
+# Parse a one-based decimal editor line. Leading zeroes are decimal,
+# not Tcl's octal integer notation. Reject oversized requests before arithmetic.
+proc ::ide::document::line_number {value limit} {
+    set value [string trim $value]
+    if {![regexp {^[0-9]+$} $value]} {error "Enter a line number from 1 to $limit"}
+    set value [string trimleft $value 0]
+    if {$value eq {} || [string length $value] > [string length $limit] || $value > $limit} {
+        error "Enter a line number from 1 to $limit"
+    }
+    return $value
+}
+
+# Indent full editor lines by four spaces, or remove one leading tab
+# or up to four leading spaces. Preserve all content after indentation.
+proc ::ide::document::indent_lines {text mode} {
+    if {$mode ni {indent outdent}} {error "Invalid indentation mode"}
+    set lines [split $text "\n"]
+    if {$text eq {}} {set lines [list {}]}
+    set result {}
+    foreach line $lines {
+        if {$mode eq "indent"} {
+            lappend result "    $line"
+        } elseif {[string index $line 0] eq "\t"} {
+            lappend result [string range $line 1 end]
+        } else {
+            set n 0
+            while {$n < 4 && [string index $line $n] eq " "} {incr n}
+            lappend result [string range $line $n end]
+        }
+    }
+    return [join $result "\n"]
+}
+
+# Join complete logical lines using one ASCII space at each nonblank
+# boundary. Keep leading indentation of the first line and trailing
+# whitespace of the last, except whitespace-only lines at join boundaries.
+proc ::ide::document::join_lines {text} {
+    set lines [split $text "\n"]
+    if {[llength $lines] < 2} {return $text}
+    set pieces {}
+    set last [expr {[llength $lines]-1}]
+    set i 0
+    foreach line $lines {
+        if {$i == 0} {
+            set piece [string trimright $line " \t"]
+        } elseif {$i == $last} {
+            set piece [string trimleft $line " \t"]
+        } else {
+            set piece [string trim $line " \t"]
+        }
+        if {$piece ne {}} {lappend pieces $piece}
+        incr i
+    }
+    return [join $pieces " "]
+}
+
+# Textual line comments: leave blank lines and indentation unchanged. If
+# every nonblank line starts with the marker, remove one marker and at most
+# one following ASCII space; otherwise prepend the marker to every nonblank line.
+proc ::ide::document::toggle_line_comments {text marker} {
+    if {$marker ni {// # %}} {error "Unsupported line comment marker"}
+    set lines [split $text "\n"]
+    set width [string length $marker]
+    set allCommented 1
+    foreach line $lines {
+        regexp -- {^[ \t]*} $line indent
+        set tail [string range $line [string length $indent] end]
+        if {$tail ne {} && [string range $tail 0 [expr {$width-1}]] ne $marker} {
+            set allCommented 0
+            break
+        }
+    }
+    set result {}
+    foreach line $lines {
+        regexp -- {^[ \t]*} $line indent
+        set tail [string range $line [string length $indent] end]
+        if {$tail eq {}} {
+            lappend result $line
+        } elseif {$allCommented} {
+            set tail [string range $tail $width end]
+            if {[string index $tail 0] eq " "} {set tail [string range $tail 1 end]}
+            lappend result "$indent$tail"
+        } else {
+            lappend result "$indent$marker $tail"
+        }
+    }
+    return [join $result "\n"]
+}
+
+# Explicit case conversion uses Tcl's Unicode string case mapping.
+proc ::ide::document::change_case {text mode} {
+    switch -- $mode {
+        upper {return [string toupper $text]}
+        lower {return [string tolower $text]}
+        default {error "Unknown case conversion"}
+    }
+}
+
+# Explicit editor formatting operations, never performed implicitly on save.
+# Work on normalized LF text and preserve non-ASCII whitespace, internal
+# spaces and the exact existing line-break count when trimming.
+proc ::ide::document::trim_trailing_whitespace {text} {
+    return [regsub -all -line -- {[ \t]+$} $text {}]
+}
+proc ::ide::document::ensure_final_newline {text} {
+    if {$text eq {} || [string index $text end] eq "\n"} {return $text}
+    append text "\n"
+    return $text
+}
+
+# Work with normalized editor text: a line-ending choice changes only
+# how the next explicit save encodes line breaks, not the editor contents.
+proc ::ide::document::with_line_ending {doc ending} {
+    switch -- $ending {
+        LF {dict set doc eol "\n"}
+        CRLF {dict set doc eol "\r\n"}
+        CR {dict set doc eol "\r"}
+        default {error "Unknown line ending"}
+    }
+    return $doc
+}
+proc ::ide::document::format_label {doc} {
+    switch -- [dict get $doc eol] {
+        "\n" {set ending LF}
+        "\r\n" {set ending CRLF}
+        "\r" {set ending CR}
+        default {error "Invalid line ending"}
+    }
+    set encoding UTF-8
+    if {[dict get $doc bom]} {append encoding " BOM"}
+    return "$encoding | $ending"
+}
 proc ::ide::document::encode {text eol bom} {
+    if {$eol ni {"\n" "\r\n" "\r"} || $bom ni {0 1} ||
+        [string first "\x00" $text] >= 0 || [string first "\r" $text] >= 0} {
+        error "Invalid document text or encoding metadata"
+    }
     set payload [encoding convertto utf-8 [string map [list "\n" $eol] $text]]
     if {$bom} { set payload [binary format H* efbbbf]$payload }
     return $payload

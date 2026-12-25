@@ -56,3 +56,18 @@ proc ::ide::recovery::update {path data expected} {
     }
     return $bytes
 }
+
+# Restore only validated data; duplicate named documents are ambiguous.
+proc ::ide::recovery::restore_plan {data} {
+    set seen {}
+    set docs [lindex [validate $data] 3]
+    foreach entry $docs {
+        set path [lindex $entry 0]
+        if {$path eq {}} continue
+        set key [file normalize $path]
+        if {$::tcl_platform(platform) eq "windows"} {set key [string tolower $key]}
+        if {[dict exists $seen $key]} {error "Duplicate recovery document"}
+        dict set seen $key 1
+    }
+    return $docs
+}

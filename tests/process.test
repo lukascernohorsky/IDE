@@ -51,6 +51,80 @@ test process-5 {UTF-8 across native chunks} -body {
     lassign [::ide::process::decode $tail[string range $bytes 2 end] 1] second tail
     list $first $second $tail
 } -result {a č {}}
+test process-6 {Repeated process launch and slot release} -body {
+    set results {}
+    for {set i 0} {$i<8} {incr i} {
+        set output {}
+        unset -nocomplain ended
+        set id [::ide::process::start $command $cwd event]
+        set timer [after 5000 {set ::ended timeout}]
+        vwait ::ended
+        after cancel $timer
+        lappend results [expr {$ended eq "exit 0" && [string match "fixture:*" $output] && ![::ide::process::running]}]
+        if {$ended eq "timeout"} {::ide::process::stop $id 1; break}
+    }
+    set results
+} -result {1 1 1 1 1 1 1 1}
+test process-7 {Invalid working directory does not allocate a job} -body {
+    set before [::ide::process::running]
+    list [catch {::ide::process::start $command $fixture event}] [expr {$before == [::ide::process::running]}]
+} -result {1 1}
+proc parallel_event {key kind data} {
+    if {$kind eq "output"} {append ::parallelOutput($key) $data}
+    if {$kind eq "ended"} {set ::parallelEnd($key) $data; incr ::parallelDone}
+}
+test process-8 {Independent concurrent process output and exit status} -body {
+    array unset parallelOutput
+    array unset parallelEnd
+    set parallelDone 0
+    set ids {}
+    set timer {}
+    try {
+        lappend ids [::ide::process::start $command $cwd [list parallel_event first]]
+        lappend ids [::ide::process::start [child_command process_exit.tcl] $cwd [list parallel_event second]]
+        set timer [after 5000 {set ::parallelDone -1}]
+        while {$parallelDone >= 0 && $parallelDone < 2} {vwait ::parallelDone}
+        list $parallelDone $parallelEnd(first) $parallelEnd(second) [string match "fixture:*" $parallelOutput(first)] [string match *before* $parallelOutput(second)] [::ide::process::running]
+    } finally {
+        if {$timer ne {}} {after cancel $timer}
+        foreach id $ids {::ide::process::stop $id 1}
+    }
+} -result {2 {exit 0} {exit 37} 1 1 0}
+test process-9 {Repeated stop requests share one escalation timer} -body {
+    unset -nocomplain ended
+    set id [::ide::process::start [child_command process_wait.tcl] $cwd event]
+    ::ide::process::stop $id
+    set escalation [dict get $::ide::process::jobs $id stopTimer]
+    ::ide::process::stop $id
+    set same [expr {$escalation eq [dict get $::ide::process::jobs $id stopTimer]}]
+    set timer [after 5000 {set ::ended timeout}]
+    vwait ::ended
+    after cancel $timer
+    list $same [expr {$ended ne "timeout"}] [expr {[lsearch -exact [after info] $escalation]<0}] [::ide::process::running]
+} -result {1 1 1 0}
+test process-10 {Complete UTF-8 output survives every split of multibyte characters} -body {
+    set bytes [binary format H* 41e282acf09f988042]
+    set expected [encoding convertfrom utf-8 $bytes]
+    set successes {}
+    for {set split 0} {$split <= [string length $bytes]} {incr split} {
+        lassign [::ide::process::decode [string range $bytes 0 [expr {$split-1}]] 0] first tail
+        lassign [::ide::process::decode $tail[string range $bytes $split end] 1] second remainder
+        lappend successes [expr {"$first$second" eq $expected && $remainder eq {}}]
+    }
+    set successes
+} -result {1 1 1 1 1 1 1 1 1 1}
+test process-11 {UTF-8 output delivered byte by byte drains the final tail} -body {
+    set bytes [binary format H* 41e282acf09f988042]
+    set tail {}
+    set output {}
+    for {set pos 0} {$pos < [string length $bytes]} {incr pos} {
+        lassign [::ide::process::decode $tail[string index $bytes $pos] 0] part tail
+        append output $part
+    }
+    lassign [::ide::process::decode $tail 1] part tail
+    append output $part
+    list [expr {$output eq [encoding convertfrom utf-8 $bytes]}] $tail
+} -result {1 {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
