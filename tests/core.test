@@ -258,6 +258,20 @@ test document-unique-2 {Single, empty and identical logical lines retain first o
         [::ide::document::unique_lines " a\na\n a\na "]
 } -result [list {} " x " {} x " a\na\na "]
 
+test document-column-1 {Optional decimal column accepts line start and the position after the last character} -body {
+    lmap value [list {} {  } 1 0002 10 {  09  } 11] {
+        ::ide::document::column_offset $value 10
+    }
+} -result {0 0 0 1 9 8 10}
+
+test document-column-2 {Reject malformed or out-of-range columns, including an empty line} -body {
+    set result [lmap value [list 0 000 -1 +2 2.0 0x10 1e1 12 [string repeat 9 1000]] {
+        catch {::ide::document::column_offset $value 10}
+    }]
+    lappend result [::ide::document::column_offset 1 0] [catch {::ide::document::column_offset 2 0}]
+    set result
+} -result {1 1 1 1 1 1 1 1 1 0 1}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -52,6 +52,17 @@ proc ::ide::document::line_number {value limit} {
     return $value
 }
 
+# An omitted column means the logical line start. An explicit one-based
+# decimal column may point immediately after the final character.
+proc ::ide::document::column_offset {value lastOffset} {
+    if {[string trim $value] eq {}} {return 0}
+    set limit [expr {$lastOffset+1}]
+    if {[catch {line_number $value $limit} column]} {
+        error "Enter a column number from 1 to $limit"
+    }
+    return [expr {$column-1}]
+}
+
 # Indent full editor lines by four spaces, or remove one leading tab
 # or up to four leading spaces. Preserve all content after indentation.
 proc ::ide::document::indent_lines {text mode} {
