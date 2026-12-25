@@ -107,6 +107,19 @@ proc ::ide::document::sort_lines {text direction} {
     return [join [lsort -ascii $order [split $text "\n"]] "\n"]
 }
 
+# Keep the first occurrence of every exact logical line, without sorting.
+# Dict keys are literal strings; whitespace, case and numeric spelling matter.
+proc ::ide::document::unique_lines {text} {
+    set seen {}
+    set result {}
+    foreach line [split $text "\n"] {
+        if {[dict exists $seen $line]} {continue}
+        dict set seen $line 1
+        lappend result $line
+    }
+    return [join $result "\n"]
+}
+
 # Textual line comments: leave blank lines and indentation unchanged. If
 # every nonblank line starts with the marker, remove one marker and at most
 # one following ASCII space; otherwise prepend the marker to every nonblank line.

@@ -244,6 +244,20 @@ test document-sort-2 {Single logical line and blank content remain exact, direct
         [catch {::ide::document::sort_lines x invalid}]
 } -result [list "  a  " {} "\n\n" 1]
 
+test document-unique-1 {Unique keeps first exact Unicode, numeric, whitespace and case variants} -body {
+    set input "čárka\n0005\n5\nčárka\n Čárka\nčárka \n0005\n\n\n5"
+    set unique [::ide::document::unique_lines $input]
+    list $unique [expr {[::ide::document::unique_lines $unique] eq $unique}]
+} -result [list "čárka\n0005\n5\n Čárka\nčárka \n" 1]
+
+test document-unique-2 {Single, empty and identical logical lines retain first occurrence} -body {
+    list [::ide::document::unique_lines {}] \
+        [::ide::document::unique_lines " x "] \
+        [::ide::document::unique_lines "\n\n"] \
+        [::ide::document::unique_lines "x\nx\nx"] \
+        [::ide::document::unique_lines " a\na\n a\na "]
+} -result [list {} " x " {} x " a\na\na "]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
