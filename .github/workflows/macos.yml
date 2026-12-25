@@ -49,7 +49,6 @@ jobs:
         timeout-minutes: 2
         run: |
           ./build/ide --script tests/gui-smoke.tcl
-          "$(brew --prefix tcl-tk)/bin/tclsh" tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
 
       - name: Run portable Native Make CI
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
@@ -59,7 +58,8 @@ jobs:
           set -o pipefail
           export PATH="$(brew --prefix tcl-tk)/bin:$PATH"
           export PKG_CONFIG_PATH="$(brew --prefix tcl-tk)/lib/pkgconfig"
-          tclsh ci/run.tcl --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
+          export IDE_TEST_TCL_MAJOR=9
+          tclsh ci/run.tcl --require-gui --stage="$RUNNER_TEMP/stage" 2>&1 | tee native-ci.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

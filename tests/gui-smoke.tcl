@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+proc ::bgerror {message} { puts stderr "GUI background error: $message"; exit 1 }
+after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
+if {[lrange [split [info patchlevel] .] 0 1] ne [lrange [split [package provide Tk] .] 0 1]} {error "Tcl/Tk runtime major/minor mismatch"}
 proc check {condition} {
     if {![uplevel 1 [list expr $condition]]} {error "Editor assertion failed: $condition"}
 }

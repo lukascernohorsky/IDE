@@ -31,7 +31,6 @@ jobs:
       - name: Test graphical startup
         run: |
           xvfb-run -a ./build/ide --script tests/gui-smoke.tcl
-          xvfb-run -a tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           cmake --install build --prefix /tmp/ide-install
@@ -82,7 +81,6 @@ jobs:
             done
             ./build/ide --script tests/gui-smoke.tcl
             ./build/ide --script tests/gui-events.test
-            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
@@ -121,7 +119,6 @@ jobs:
         timeout-minutes: 2
         run: |
           ./build/ide.exe --script tests/gui-smoke.tcl
-          tclsh tests/http_fixture.tcl ./build/ide.exe --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           set -eu
@@ -210,7 +207,6 @@ jobs:
             done
             ./build/ide --script tests/gui-smoke.tcl
             ./build/ide --script tests/gui-events.test
-            /usr/pkg/bin/tclsh tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
@@ -257,7 +253,6 @@ jobs:
             done
             ./build/ide --script tests/gui-smoke.tcl
             ./build/ide --script tests/gui-events.test
-            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test

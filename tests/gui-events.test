@@ -14,12 +14,8 @@ proc ::bgerror {message} {
 }
 after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
 
-proc ::qa_finish {} {
-    set failed $::tcltest::numTests(Failed)
-    ::tcltest::cleanupTests
-    destroy .
-    exit [expr {$failed != 0}]
-}
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+proc ::qa_finish {} {finishGuiTests}
 test gui-events-1 {Real toolbar creates an editor tab} -body {
     set n [llength [.editor tabs]]
     .toolbar.new invoke

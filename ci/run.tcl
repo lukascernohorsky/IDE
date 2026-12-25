@@ -4,10 +4,12 @@ set root [file dirname [file dirname [file normalize [info script]]]]
 set make make
 set stage {}
 set libai {}
+set requireGui 0
 foreach arg $argv {
     if {[regexp {^--make=(make|bmake|gmake)$} $arg -> value]} {set make $value
     } elseif {[regexp {^--stage=(.+)$} $arg -> value]} {set stage [file normalize $value]
     } elseif {[regexp {^--with-libai=(.+)$} $arg -> value]} {set libai [file normalize $value]
+    } elseif {$arg eq "--require-gui"} {set requireGui 1
     } else {error "Unknown option: $arg"}
 }
 cd $root
@@ -35,6 +37,7 @@ if {$::tcl_platform(platform) eq "windows"} {
     set ::env(IDE_PTY_FIXTURE) [file normalize native-build/pty_windows.exe]
 }
 run $make check
+run [info nameofexecutable] tests/gui-exit.test
 if {$::tcl_platform(platform) eq "windows"} {
     for {set i 0} {$i<5} {incr i} {
         run $binary --headless --script tests/terminal.test
@@ -48,6 +51,7 @@ if {[auto_execok xvfb-run] ne {}} {
 } else {
     set guiRunner skip
 }
+if {$guiRunner eq "skip" && $requireGui} {error "GUI test qualification requires a graphical environment"}
 if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
     run {*}$guiRunner $binary --script tests/gui-events.test
@@ -69,6 +73,14 @@ if {$stage ne {}} {
     if {![file isfile $exe]} {error "Missing installed artifact"}
     run $exe --version
     run $exe --headless --script tests/core.test
+    if {$libai ne {}} {
+        foreach test {ai_config ai_context} {
+            run $exe --headless --script tests/$test.test
+        }
+        foreach test {ai_bridge ai_async} {
+            run [info nameofexecutable] tests/http_fixture.tcl $exe --headless --script tests/$test.test
+        }
+    }
 }
 
 # Coordinated validation against the tested libai revision.
