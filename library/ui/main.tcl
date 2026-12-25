@@ -90,11 +90,25 @@ proc ::ide::ui::selected {} {
 }
 
 proc ::ide::ui::indent_lines {mode} {
+    if {$mode ni {indent outdent}} {error "Invalid indentation mode"}
+    return [transform_lines $mode]
+}
+
+proc ::ide::ui::trim_selected_lines {} {
+    return [transform_lines trim]
+}
+
+# Shared logical-line edit path for indentation and explicit scoped trimming.
+proc ::ide::ui::transform_lines {mode} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set w $tab.text
-    lassign [split [$w index insert] .] line column
-    set selected [expr {[llength [$w tag ranges sel]] > 0}]
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set ranges [$w tag ranges sel]
+    if {$mode eq "trim" && [llength $ranges] > 2} {return 0}
+    set selected [expr {[llength $ranges] > 0}]
     if {$selected} {
         set first [lindex [split [$w index sel.first] .] 0]
         lassign [split [$w index sel.last] .] last lastColumn
@@ -107,7 +121,11 @@ proc ::ide::ui::indent_lines {mode} {
     set start $first.0
     set finish $last.end
     set text [$w get $start $finish]
-    set replacement [::ide::document::indent_lines $text $mode]
+    if {$mode eq "trim"} {
+        set replacement [::ide::document::trim_trailing_whitespace $text]
+    } else {
+        set replacement [::ide::document::indent_lines $text $mode]
+    }
     if {$text eq $replacement} {return 0}
     $w edit separator
     $w replace $start $finish $replacement
@@ -116,6 +134,10 @@ proc ::ide::ui::indent_lines {mode} {
         $w tag remove sel 1.0 end
         $w tag add sel $start $finish
         $w mark set insert $finish
+    } elseif {$mode eq "trim"} {
+        # Trailing whitespace edits must not shift a cursor in the content.
+        set maxColumn [lindex [split [$w index $line.end] .] 1]
+        $w mark set insert "$line.[expr {min($column,$maxColumn)}]"
     } else {
         # Only the leading ASCII indentation changes on a single line.
         set delta [expr {[string length $replacement] - [string length $text]}]
@@ -753,6 +775,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Lowercase Selection" -command {::ide::ui::change_selection_case lower}
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
+    .menubar.edit add command -label "Trim Trailing Whitespace in Selected Lines" -command ::ide::ui::trim_selected_lines
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
