@@ -23,13 +23,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bmake pkg-config tcl-dev tk-dev xvfb libcurl4-openssl-dev tcl
+        run: sudo apt-get update && sudo apt-get install -y build-essential bmake cmake pkg-config tcl-dev tk-dev xvfb xauth libcurl4-openssl-dev tcl
       - name: Checkout libai
         if: matrix.ai == 'on'
         uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: d86c1b259e36e31f98ed37272cd974bf68ba18122e021255225897abe29d135e
+          ref: 73487ffb6dc93abd00bfe20a73870ddc0992583bff83cc2182eb51a949f68ff8
           path: .ci-libai
           persist-credentials: false
       - name: Build libai
@@ -41,8 +41,21 @@ jobs:
         run: |
           set -o pipefail
           args=()
+          if [ "${{ matrix.make }}" = make ]; then export IDE_TEST_LARGE=1; fi
           if [ "${{ matrix.ai }}" = on ]; then args+=(--with-libai="$RUNNER_TEMP/libai/usr/local"); fi
-          tclsh ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
+          tclsh ci/run.tcl --require-gui --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
+      - name: Qualify CMake with external libai
+        if: matrix.make == 'make' && matrix.ai == 'on'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-cmake-ai -DIDE_ENABLE_AI=ON -DIDE_LIBAI_ROOT="$RUNNER_TEMP/libai/usr/local" -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-cmake-ai --parallel 2
+          ctest --test-dir build-cmake-ai --output-on-failure
+          xvfb-run -a tclsh tests/http_fixture.tcl ./build-cmake-ai/ide --script tests/ai_gui.tcl
+          cmake --install build-cmake-ai --prefix "$RUNNER_TEMP/ide-cmake-ai"
+          "$RUNNER_TEMP/ide-cmake-ai/bin/ide" --headless --script tests/core.test
+          xvfb-run -a tclsh tests/http_fixture.tcl "$RUNNER_TEMP/ide-cmake-ai/bin/ide" --script tests/ai_gui.tcl
       - name: Preserve CI diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -64,4 +77,4 @@ jobs:
       - name: Run portable CI
         timeout-minutes: 10
         shell: msys2 {0}
-        run: tclsh ci/run.tcl
+        run: tclsh ci/run.tcl --require-gui

@@ -367,3 +367,31 @@ On draft base tree `e12b7ed5145e170cba0562608db1a3f9fafcb8fe` (PR #85), audit al
 ## 2026-12-25 — coordinated libai #58 candidate qualification
 
 On draft base tree `85c63e953aed87736cf17b052cb3333afd3da289` (PR #86), update only the existing Native Make AI-on dependency pin to standalone libai [PR #58](https://github.com/lukascernohorsky/libai/pull/58), exact commit `d86c1b259e36e31f98ed37272cd974bf68ba18122e021255225897abe29d135e`. No new runners or matrix jobs; the FreeBSD 15.2 minimum and existing desktop workflows are retained. On Debian 13, GCC 14.2 strict C17 builds (`-Wall -Wextra -Wpedantic -Werror`) with Tcl/Tk 8.6.16 compiled both native configurations using the actual installed libai #58 archive and headers for AI-on. Each passed 139/139 headless tests (including 100 MiB) and installation into a separate temporary DESTDIR, version check, and 46/46 installed-runtime core tests. All four AI config/context/bridge/async fixture scripts passed twice, once against the build-tree executable and once against the installed AI-enabled executable, using only deterministic local HTTP fixtures. All 17 FreeBSD release-gate fixtures passed; all 45 tracked Tcl scripts were complete; YAML comparison confirmed a pin-only workflow change. CMake, native GUI (new editor Tk events 76–91), non-Linux desktops, and the actual FreeBSD 15.2 guest are not locally qualified. Proceed with coordinated hosted validation only after the agreed dependency stage; this is not a main/stable or release claim.
+
+### Test-result integrity and required UI coverage
+
+The Tcltest GUI entry point preserves the failing-test count across
+cleanup rather than allowing Tk cleanup to terminate successfully.
+A modeled headless regression verifies both actual exit statuses.
+Hosted Native Make requires a graphical runner; local headless runs
+still skip GUI explicitly and do not qualify it. GUI smoke and AI
+integration fail on background errors or timeout. AI-only GUI fixtures
+now require AI support; former AI-off invocations are not counted as AI
+tests. The existing GNU Linux AI-on/off Native Make lanes also enable
+the 100 MiB document test. The GNU AI-on lane additionally builds CMake
+with the same installed libai, runs CTest, and checks the AI GUI before
+and after installation without adding a runner.
+
+Local Debian 13 CMake AI-enabled configuration using the pinned
+installed libai passed 27/27 CTest groups and 46/46 installed core
+tests (large document explicitly enabled). Native Make AI-on headless
+tests and installed AI fixtures passed; absence of a graphical runner
+was rejected by the new mandatory setting. Native GUI and hosted
+FreeBSD/macOS/Windows qualification remain pending.
+
+The subsequent test-integrity candidate pins libai #59 (verified byte-identical
+installed archive and public headers relative to #58). It checks that an intentionally
+failing Tcltest process exits nonzero, requires a display for designated GUI lanes,
+and runs the CMake AI-enabled configuration in the existing Linux AI lane. Local
+CMake passed 27/27 and installed core checks passed 46/46; the native Tk desktop
+and hosted runner checks still require CI.
