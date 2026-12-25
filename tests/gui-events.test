@@ -2418,4 +2418,74 @@ test gui-events-95 {Selected-block boundaries and identical moves do not dirty t
     if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
 } -result [list 0 0 0 "same\nsame\n" 0 1]
 
+test gui-events-96 {Editor text zoom changes all tabs but not global fixed font or document state} -setup {
+    ::ide::ui::zoom_editor reset
+    set theme $::ide::appearance::current
+    set globalFont [font configure TkFixedFont]
+    set first [::ide::ui::new]
+    set second {}
+    set w $first.text
+    $w insert 1.0 "ordinary text\n"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.3
+    $w tag add sel 1.0 1.3
+    set before [$w get 1.0 end-1c]
+    set baseline $::ide::ui::editorBaseSize
+} -body {
+    .menubar.view invoke "Larger Editor Text"
+    set second [::ide::ui::new]
+    set expected [::ide::view::editor_font_size $baseline $baseline larger]
+    ::ide::appearance::apply {Modern Light}
+    update idletasks
+    set shared [expr {[$w cget -font] eq [$second.text cget -font] &&
+        [font configure [$w cget -font] -size] == $expected}]
+    .menubar.view invoke "Reset Editor Text Size"
+    list $shared [expr {[font configure TkFixedFont] eq $globalFont}] \
+        [expr {[font configure [$w cget -font] -size] == $baseline}] \
+        [expr {[$w get 1.0 end-1c] eq $before}] [$w index insert] \
+        [$w tag ranges sel] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    ::ide::ui::zoom_editor reset
+    ::ide::appearance::apply $theme
+    foreach tab [list $first $second] {
+        if {$tab in [.editor tabs]} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+} -result {1 1 1 1 1.3 {1.0 1.3} 0 1}
+
+test gui-events-97 {Editor zoom shortcuts preserve input and reset its named font} -setup {
+    ::ide::ui::zoom_editor reset
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 abc
+    $w edit reset
+    $w edit modified 0
+    # X11 cannot deliver a key event to a newly created, unmapped text
+    # widget. Settle the notebook selection and mapping before forcing focus.
+    update idletasks
+    update
+    if {![winfo viewable $w]} {error "Editor is not mapped"}
+    focus -force $w
+    update
+    if {[focus] ne $w} {error "Editor focus was not established"}
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    set baseline $::ide::ui::editorBaseSize
+} -body {
+    event generate $w <$modifier-KeyPress-equal>
+    update idletasks
+    set larger [font configure [$w cget -font] -size]
+    event generate $w <$modifier-KeyPress-minus>
+    update idletasks
+    set smaller [font configure [$w cget -font] -size]
+    event generate $w <$modifier-KeyPress-0>
+    update idletasks
+    list [expr {$larger == [::ide::view::editor_font_size $baseline $baseline larger]}] \
+        [expr {$smaller == [::ide::view::editor_font_size $larger $baseline smaller]}] \
+        [expr {[font configure [$w cget -font] -size] == $baseline}] \
+        [$w get 1.0 end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    ::ide::ui::zoom_editor reset
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result {1 1 1 abc 0 1}
+
 ::qa_finish

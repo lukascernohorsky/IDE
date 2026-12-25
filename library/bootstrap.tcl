@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 source -encoding utf-8 [file join $::ide::library core document.tcl]
+source -encoding utf-8 [file join $::ide::library core view.tcl]
 if {$::ide::ai_enabled} {
     source -encoding utf-8 [file join $::ide::library core ai_config.tcl]
     source -encoding utf-8 [file join $::ide::library core ai_context.tcl]
