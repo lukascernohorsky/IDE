@@ -2460,8 +2460,14 @@ test gui-events-97 {Editor zoom shortcuts preserve input and reset its named fon
     $w insert 1.0 abc
     $w edit reset
     $w edit modified 0
+    # X11 cannot deliver a key event to a newly created, unmapped text
+    # widget. Settle the notebook selection and mapping before forcing focus.
+    update idletasks
+    update
+    if {![winfo viewable $w]} {error "Editor is not mapped"}
     focus -force $w
     update
+    if {[focus] ne $w} {error "Editor focus was not established"}
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     set baseline $::ide::ui::editorBaseSize
 } -body {
