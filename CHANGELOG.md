@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Sort Selected Lines Ascending/Descending sorts complete selected logical lines by Tcl string order, preserving duplicates and exact whitespace with independent Undo.
 - Editor (#4): Join Lines joins selected logical lines or the current line and its next neighbor, preserving nonboundary whitespace and grouping Undo.
 - Editor (#4): Select Current Paragraph selects consecutive nonblank logical lines without editing.
 - Editor (#4): Select All selects the complete real document without changing content, cursor or undo.

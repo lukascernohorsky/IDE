@@ -327,6 +327,42 @@ proc ::ide::ui::join_lines {} {
     return 1
 }
 
+# Sort a contiguous selection of two or more complete logical lines.
+proc ::ide::ui::sort_selected_lines {direction} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set first [lindex [split $start .] 0]
+    lassign [split $finish .] last lastColumn
+    set selectedNewline [expr {$last > $first && $lastColumn == 0}]
+    if {$selectedNewline} {incr last -1}
+    if {$first >= $last} {return 0}
+    set start $first.0
+    set finish $last.end
+    set original [$w get $start $finish]
+    set sorted [::ide::document::sort_lines $original $direction]
+    if {$original eq $sorted} {return 0}
+    $w edit separator
+    $w replace $start $finish $sorted
+    $w edit separator
+    set finish [$w index $last.end]
+    if {$selectedNewline && [$w compare $finish < end-1c]} {
+        set finish [$w index "$finish + 1c"]
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $start $finish
+    $w mark set insert $finish
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Swap the current logical line with its neighbor without touching other lines.
 proc ::ide::ui::move_line {direction} {
     set tab [active]
@@ -931,6 +967,8 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
     .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
+    .menubar.edit add command -label "Sort Selected Lines Ascending" -command {::ide::ui::sort_selected_lines ascending}
+    .menubar.edit add command -label "Sort Selected Lines Descending" -command {::ide::ui::sort_selected_lines descending}
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
     .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}

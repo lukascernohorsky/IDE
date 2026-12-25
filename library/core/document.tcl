@@ -96,6 +96,17 @@ proc ::ide::document::join_lines {text} {
     return [join $pieces " "]
 }
 
+# Sort complete logical lines using Tcl's locale-independent string order.
+# Do not convert numbers, trim whitespace, or remove duplicate lines.
+proc ::ide::document::sort_lines {text direction} {
+    switch -- $direction {
+        ascending {set order -increasing}
+        descending {set order -decreasing}
+        default {error "Unknown line sort direction"}
+    }
+    return [join [lsort -ascii $order [split $text "\n"]] "\n"]
+}
+
 # Textual line comments: leave blank lines and indentation unchanged. If
 # every nonblank line starts with the marker, remove one marker and at most
 # one following ASCII space; otherwise prepend the marker to every nonblank line.
