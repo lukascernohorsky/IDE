@@ -197,6 +197,20 @@ test document-format-4 {Final newline is explicit and idempotent, including empt
     }
 } -result [list [list {} 1] [list "a\n" 1] [list "kůň\n" 1] [list "a\n\n" 1] [list "0005\n" 1]]
 
+test document-comment-1 {Textual comments retain indentation, blank lines, Unicode and mixed original comments} -body {
+    lmap marker {// # %} {
+        set original "  čárka\n\t$marker existing\n \t\nlast"
+        set commented [::ide::document::toggle_line_comments $original $marker]
+        list $commented [expr {[::ide::document::toggle_line_comments $commented $marker] eq $original}]
+    }
+} -result [list [list "  // čárka\n\t// // existing\n \t\n// last" 1] [list "  # čárka\n\t# # existing\n \t\n# last" 1] [list "  % čárka\n\t% % existing\n \t\n% last" 1]]
+test document-comment-2 {Remove only one marker and optional ASCII space; blank and empty no-op} -body {
+    list [::ide::document::toggle_line_comments "##x\n  #  x\n\t#y\n\t" #] \
+        [::ide::document::toggle_line_comments " \t\n" #] \
+        [::ide::document::toggle_line_comments {} #] \
+        [catch {::ide::document::toggle_line_comments "text" "/*"}]
+} -result [list "#x\n   x\n\ty\n\t" " \t\n" {} 1]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
