@@ -1,8 +1,23 @@
 # Development progress
 
-Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
+Last reviewed: 2026-12-25. Current development version: 0.1.0 (unreleased).
 
-## Verification snapshot
+## Current candidate verification (2026-12-25)
+
+The coordinated test branch [PR #51](https://github.com/lukascernohorsky/IDE/pull/51) was tested at exact commit `2a219b3430b0faa8e5e1f415244f6f3bdcc4140b`, corresponding to the draft stack through [PR #73](https://github.com/lukascernohorsky/IDE/pull/73) (`ad020f5c53d7abe686c4f3f622b25d5f11195146`, tree `754168b09b1cbdab85413ea7909f583eb9c0f8e5`). Its Native Make AI-on workflow pins standalone libai [PR #49](https://github.com/lukascernohorsky/libai/pull/49), commit `3c42e14156d503f1a1e7122716da592d91768fb7b764cfecb84ef6dfe3294c27`.
+
+| Workflow | Result | Scope |
+| --- | --- | --- |
+| [Build and test #251](https://github.com/lukascernohorsky/IDE/actions/runs/51755767474) | 5/5 passed | Debian, FreeBSD, NetBSD, OpenBSD, Windows; AI disabled |
+| [Native Make #183](https://github.com/lukascernohorsky/IDE/actions/runs/51755767480) | 5/5 passed | Linux GNU/BSD make, AI on/off; Windows AI off |
+| [macOS #232](https://github.com/lukascernohorsky/IDE/actions/runs/51755767520) | 1/1 passed | CMake and Native Make sequentially on one runner, AI off; native Tk GUI events 75/75 |
+| [CI smoke #75](https://github.com/lukascernohorsky/IDE/actions/runs/51755767524) | 1/1 passed | Smoke workflow |
+
+The new draft [PR #74](https://github.com/lukascernohorsky/IDE/pull/74), commit `2adf8db59666f83d61cd11b3e50ac97500a7a432`, tree `7d4eb8be827a1ea36c2366f27ddce049b270aef1`, adds ascending/descending sorting of selected logical lines. Strict Debian GCC 14.2 C17 native builds with Tcl/Tk 8.6.16 passed 127/127 headless tests in both AI configurations, including the 100 MiB document; all four separate local AI fixture scripts with libai #49 also passed. New native Tk events 76–78 are **not yet hosted-verified**.
+
+C01–C10 workspace and editor integration, including native process management and basic PTY/ConPTY, are implemented; consult [workspace](workspace.md) for limitations. AI chat with explicit local provider configuration is optional and its installed-libai fixture integration is qualified on Linux, not on all desktop platforms. Actual providers, Android/ChromeOS and a complete packaged release remain unqualified. BitKeeper/Git adapter, agent permission gateway, remote workspace, LSP/DAP and visual designer remain planned. See [roadmap](roadmap.md) for release gates. This is candidate evidence only; main/stable is not moved by a successful candidate run.
+
+## Historical verification snapshot (2026-12-13)
 
 Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2d094804ef592ccd0a861bcd0626267b3e133f).
 [Build and test run 49119118099](https://github.com/lukascernohorsky/IDE/actions/runs/49119118099): overall **success** (all five desktop jobs). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
@@ -18,7 +33,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | Android native APK | Not implemented |
 | ChromeOS Crostini / Android | Not tested |
 
-## Functional status
+## Historical functional status (2026-12-13)
 
 | Component | State | Notes |
 | --- | --- | --- |
@@ -34,7 +49,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | Visual GUI, TUI and web designer | Planned | #10–#13; specification in [visual-designer.md](visual-designer.md) |
 | Mobile UX, packaging, WebPreview | Planned | #9 |
 
-## Immediate next action
+## Historical next action (2026-12-13)
 
 1. Verify OpenBSD 8.0 native VM CI (issue #2); NetBSD verification passed.
 2. Test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
@@ -69,7 +84,7 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 
 - 2026-12-13: run 49119118099 passed all five jobs, including NetBSD Tcl 8.6.18 (5/5 core tests, GUI and installed runtime). Added OpenBSD 8.0 native VM CI using pinned vmactions/openbsd-vm v1.4.9, with real build/core/GUI/install checks; package discovery and X11 availability pending verification.
 
-## Current implementation: #5 / B01
+## Historical implementation: #5 / B01
 
 Last verified SHA: `7d3b042711a15e68578dc778c2bc01a87171915a`; [CI #13](https://github.com/lukascernohorsky/IDE/actions/runs/49125899106) succeeded. Android native APK/runtime remains unverified; defer device-dependent work without blocking desktop development.
 
