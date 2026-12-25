@@ -52,15 +52,23 @@ proc ::ide::recovery_ui::stop {} {
 proc ::ide::recovery_ui::restore {} {
     set chosen [tk_getOpenFile -filetypes {{{IDE recovery} {.iderecovery}} {{All files} *}}]
     if {$chosen eq {}} {return}
-    if {[catch {::ide::recovery::load $chosen} data]} {
-        tk_messageBox -icon error -message $data
+    if {[catch {::ide::recovery::restore_plan [::ide::recovery::load $chosen]} docs]} {
+        tk_messageBox -icon error -message $docs
         return
     }
     if {[tk_messageBox -type yesno -icon question -message "Recover contents as new unsaved tabs? Original paths are not reused."] ne "yes"} {return}
-    foreach entry [dict get $data documents] {
+    restore_tabs $docs
+}
+# Originals remain untouched; restored buffers are deliberately unsaved.
+proc ::ide::recovery_ui::restore_tabs {docs} {
+    set docs [::ide::recovery::restore_plan [list version 1 documents $docs]]
+    set restored {}
+    foreach entry $docs {
         lassign $entry original text eol bom
         set tab [::ide::ui::create {} [dict create text $text original {} eol $eol bom $bom]]
         $tab.text edit modified 1
         ::ide::ui::modified $tab
+        lappend restored $tab
     }
+    return $restored
 }

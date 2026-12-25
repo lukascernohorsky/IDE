@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+source -encoding utf-8 [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
     variable serial 0
+    variable wordWrap 0
 }
 
 proc ::ide::ui::active {} {
@@ -16,7 +18,7 @@ proc ::ide::ui::widget {{tab {}}} {
 proc ::ide::ui::label {tab} {
     variable documents
     set path [dict get $documents $tab path]
-    set name [expr {$path eq {} ? "Untitled" : [file tail $path]}]
+    if {$path eq {}} {set name Untitled} else {set name [file tail $path]}
     set mark [expr {[$tab.text edit modified] ? "*" : ""}]
     return "$mark$name"
 }
@@ -30,11 +32,50 @@ proc ::ide::ui::title {} {
     }
 }
 
+proc ::ide::ui::sync_file_menu {} {
+    variable documents
+    set tab [active]
+    set state disabled
+    if {[dict exists $documents $tab] && [dict get $documents $tab path] ne {}} {
+        set state normal
+    }
+    .menubar.file entryconfigure "Reload from Disk" -state $state
+}
+
 proc ::ide::ui::modified {tab} {
     variable documents
     if {![dict exists $documents $tab]} {return}
     .editor tab $tab -text [label $tab]
-    if {$tab eq [active]} {title}
+    if {$tab eq [active]} {title; sync_file_menu}
+}
+
+proc ::ide::ui::update_status {} {
+    variable documents
+    if {![winfo exists .status]} {return}
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text] || ![dict exists $documents $tab]} {
+        .status configure -text {}; return
+    }
+    lassign [split [$tab.text index insert] .] line column
+    set format [::ide::document::format_label [dict get $documents $tab]]
+    .status configure -text "Ln $line, Col [expr {$column+1}] | $format"
+}
+proc ::ide::ui::sync_word_wrap {tab} {
+    variable wordWrap
+    set wordWrap [expr {[$tab.text cget -wrap] eq "word"}]
+}
+proc ::ide::ui::apply_word_wrap {} {
+    variable wordWrap
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {$wordWrap} {
+        $tab.text configure -wrap word
+        grid remove $tab.x
+    } else {
+        $tab.text configure -wrap none
+        grid $tab.x
+    }
+    $tab.text see insert
 }
 
 proc ::ide::ui::selected {} {
@@ -42,7 +83,725 @@ proc ::ide::ui::selected {} {
     if {$tab ne {}} {
         focus $tab.text
         title
+        update_status
+        sync_file_menu
+        sync_word_wrap $tab
     }
+}
+
+proc ::ide::ui::indent_lines {mode} {
+    if {$mode ni {indent outdent}} {error "Invalid indentation mode"}
+    return [transform_lines $mode]
+}
+
+proc ::ide::ui::trim_selected_lines {} {
+    return [transform_lines trim]
+}
+
+proc ::ide::ui::expand_indentation_tabs {} {
+    return [transform_lines expand-tabs]
+}
+
+proc ::ide::ui::compress_indentation_tabs {} {
+    return [transform_lines compress-tabs]
+}
+
+# Shared logical-line edit path for indentation and explicit scoped formatting.
+proc ::ide::ui::transform_lines {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set ranges [$w tag ranges sel]
+    if {$mode in {trim expand-tabs compress-tabs} && [llength $ranges] > 2} {return 0}
+    set selected [expr {[llength $ranges] > 0}]
+    if {$selected} {
+        set first [lindex [split [$w index sel.first] .] 0]
+        lassign [split [$w index sel.last] .] last lastColumn
+        # A selection ending at column zero does not include that next line.
+        if {$last > $first && $lastColumn == 0} {incr last -1}
+    } else {
+        set first $line
+        set last $line
+    }
+    set start $first.0
+    set finish $last.end
+    set text [$w get $start $finish]
+    if {$mode eq "trim"} {
+        set replacement [::ide::document::trim_trailing_whitespace $text]
+    } elseif {$mode eq "expand-tabs"} {
+        set replacement [::ide::document::expand_indentation_tabs $text]
+        if {!$selected} {
+            # Count only the added ASCII characters before the actual cursor;
+            # tab expansion after it must not shift the same logical character.
+            set prefix [$w get $line.0 $cursor]
+            set expandedPrefix [::ide::document::expand_indentation_tabs $prefix]
+            set newColumn [expr {$column + [string length $expandedPrefix] - [string length $prefix]}]
+        }
+    } elseif {$mode eq "compress-tabs"} {
+        set replacement [::ide::document::compress_indentation_tabs $text]
+        if {!$selected} {
+            set newColumn [::ide::document::compressed_indentation_column $text $column]
+        }
+    } else {
+        set replacement [::ide::document::indent_lines $text $mode]
+    }
+    if {$text eq $replacement} {return 0}
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    if {$selected} {
+        $w tag remove sel 1.0 end
+        $w tag add sel $start $finish
+        $w mark set insert $finish
+    } elseif {$mode in {expand-tabs compress-tabs}} {
+        $w mark set insert "$line.$newColumn"
+    } elseif {$mode eq "trim"} {
+        # Trailing whitespace edits must not shift a cursor in the content.
+        set maxColumn [lindex [split [$w index $line.end] .] 1]
+        $w mark set insert "$line.[expr {min($column,$maxColumn)}]"
+    } else {
+        # Only the leading ASCII indentation changes on a single line.
+        set delta [expr {[string length $replacement] - [string length $text]}]
+        $w mark set insert "$line.[expr {max(0,$column+$delta)}]"
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Select only the actual document, not Tk's implicit final newline.
+proc ::ide::ui::select_all {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    $w tag remove sel 1.0 end
+    if {[$w compare 1.0 == end-1c]} {return 0}
+    $w tag add sel 1.0 end-1c
+    return 1
+}
+
+# Select the complete logical line, including a real terminating newline.
+proc ::ide::ui::select_current_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set start [$w index "$cursor linestart"]
+    set finish [$w index "$cursor lineend + 1c"]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    $w tag remove sel 1.0 end
+    if {[$w compare $start >= $finish]} {return 0}
+    $w tag add sel $start $finish
+    $w see $cursor
+    return 1
+}
+
+# Select consecutive nonblank logical lines, including a real last newline.
+proc ::ide::ui::select_current_paragraph {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set line [lindex [split $cursor .] 0]
+    set final [lindex [split [$w index end-1c] .] 0]
+    $w tag remove sel 1.0 end
+    if {[string trim [$w get $line.0 $line.end] " \t"] eq {}} {return 0}
+    set first $line
+    set last $line
+    while {$first > 1} {
+        set previous [expr {$first-1}]
+        if {[string trim [$w get $previous.0 $previous.end] " \t"] eq {}} {break}
+        set first $previous
+    }
+    while {$last < $final} {
+        set next [expr {$last+1}]
+        if {[string trim [$w get $next.0 $next.end] " \t"] eq {}} {break}
+        set last $next
+    }
+    set finish [$w index "$last.end + 1c"]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    $w tag add sel $first.0 $finish
+    $w see $cursor
+    return 1
+}
+
+# Select the word at the insertion cursor using Tk's Unicode word rules.
+proc ::ide::ui::select_current_word {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor >= end-1c]} {return 0}
+    if {![string is wordchar -strict [$w get $cursor "$cursor + 1c"]]} {return 0}
+    set start [$w index "$cursor wordstart"]
+    set finish [$w index "$cursor wordend"]
+    $w tag add sel $start $finish
+    $w see $cursor
+    return 1
+}
+
+# Duplicate the logical line, independent of wrapping or any selection.
+proc ::ide::ui::duplicate_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    lassign [split [$w index insert] .] line column
+    # Clamp the Tk-only trailing newline to the real document end.
+    if {[$w compare insert > end-1c]} {
+        lassign [split [$w index end-1c] .] line column
+    }
+    set text [$w get $line.0 $line.end]
+    $w edit separator
+    $w insert $line.end "\n$text"
+    $w edit separator
+    $w tag remove sel 1.0 end
+    $w mark set insert "[expr {$line+1}].$column"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Duplicate exactly one selected range immediately after the original.
+proc ::ide::ui::duplicate_selection {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set text [$w get $start $finish]
+    # The right-gravity mark identifies the end of the inserted copy;
+    # the original endpoint remains the start of the duplicate.
+    $w mark set ideDuplicateEnd $finish
+    $w mark gravity ideDuplicateEnd right
+    try {
+        $w edit separator
+        $w insert $finish $text
+        $w edit separator
+        set copyEnd [$w index ideDuplicateEnd]
+    } finally {
+        $w mark unset ideDuplicateEnd
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $finish $copyEnd
+    $w mark set insert $copyEnd
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Join selected logical lines, or the cursor line and its next neighbor.
+proc ::ide::ui::join_lines {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set final [lindex [split [$w index end-1c] .] 0]
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] > 2} {return 0}
+    set selected 0
+    if {[llength $ranges] == 2} {
+        lassign $ranges start finish
+        if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+        if {[$w compare $start < $finish]} {
+            set selected 1
+            set first [lindex [split $start .] 0]
+            lassign [split $finish .] last lastColumn
+            if {$last > $first && $lastColumn == 0} {incr last -1}
+        }
+    }
+    if {!$selected} {
+        set first [lindex [split $cursor .] 0]
+        set last $first
+    }
+    if {$first == $last} {incr last}
+    if {$last > $final} {return 0}
+    set start $first.0
+    set finish $last.end
+    set original [$w get $start $finish]
+    set joined [::ide::document::join_lines $original]
+    set firstText [$w get $start $first.end]
+    set trailing [expr {[string length $firstText] - [string length [string trimright $firstText " \t"]]}]
+    set boundary [$w index "$first.end - $trailing chars"]
+    $w edit separator
+    $w replace $start $finish $joined
+    $w edit separator
+    $w tag remove sel 1.0 end
+    if {$selected} {
+        $w tag add sel $start $first.end
+        $w mark set insert $first.end
+    } else {
+        $w mark set insert $boundary
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+proc ::ide::ui::sort_selected_lines {direction} {
+    return [transform_selected_lines sort $direction]
+}
+
+proc ::ide::ui::unique_selected_lines {} {
+    return [transform_selected_lines unique]
+}
+
+# Transform two or more contiguous complete logical lines as one undo group.
+proc ::ide::ui::transform_selected_lines {mode {direction {}}} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set first [lindex [split $start .] 0]
+    lassign [split $finish .] last lastColumn
+    set selectedNewline [expr {$last > $first && $lastColumn == 0}]
+    if {$selectedNewline} {incr last -1}
+    if {$first >= $last} {return 0}
+    set start $first.0
+    set finish $last.end
+    set original [$w get $start $finish]
+    switch -- $mode {
+        sort {set replacement [::ide::document::sort_lines $original $direction]}
+        unique {set replacement [::ide::document::unique_lines $original]}
+        default {error "Unknown selected-line transform"}
+    }
+    if {$original eq $replacement} {return 0}
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    # De-duplication may shrink the region; use its new logical endpoint.
+    set newLast [expr {$first + [regexp -all -- {\n} $replacement]}]
+    set finish [$w index $newLast.end]
+    if {$selectedNewline && [$w compare $finish < end-1c]} {
+        set finish [$w index "$finish + 1c"]
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $start $finish
+    $w mark set insert $finish
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Swap the current logical line with its neighbor without touching other lines.
+proc ::ide::ui::move_line {direction} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    switch -- $direction {
+        up {set neighbor [expr {$line-1}]}
+        down {set neighbor [expr {$line+1}]}
+        default {error "Unknown line movement"}
+    }
+    if {$neighbor < 1 || $neighbor > $lastLine} {return 0}
+    set first [expr {min($line,$neighbor)}]
+    set last [expr {max($line,$neighbor)}]
+    set start $first.0
+    set finish $last.end
+    set a [$w get $first.0 $first.end]
+    set b [$w get $last.0 $last.end]
+    # Identical adjacent lines need no edit or undo record.
+    if {$a ne $b} {
+        $w edit separator
+        $w replace $start $finish "$b\n$a"
+        $w edit separator
+    }
+    $w tag remove sel 1.0 end
+    $w mark set insert "$neighbor.$column"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Delete a whole logical line, including its separator when one exists.
+proc ::ide::ui::delete_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    if {$line < $lastLine} {
+        set start $line.0
+        set finish "[expr {$line+1}].0"
+        set target $line
+    } elseif {$line > 1} {
+        # The final logical line has no following document newline.
+        set target [expr {$line-1}]
+        set start $target.end
+        set finish end-1c
+    } else {
+        set target 1
+        set start 1.0
+        set finish end-1c
+    }
+    if {[$w compare $start == $finish]} {return 0}
+    $w edit separator
+    $w delete $start $finish
+    $w edit separator
+    $w tag remove sel 1.0 end
+    set maxColumn [lindex [split [$w index $target.end] .] 1]
+    $w mark set insert "$target.[expr {min($column,$maxColumn)}]"
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Toggle a supported textual comment marker for the selected logical lines.
+proc ::ide::ui::toggle_line_comments {} {
+    variable documents
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set path [dict get $documents $tab path]
+    switch -- [::ide::syntax::language $path] {
+        c {set marker //}
+        hash {set marker #}
+        erlang {set marker %}
+        default {
+            .status configure -text "Line comment marker unavailable for this document."
+            return 0
+        }
+    }
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set selected [expr {[llength [$w tag ranges sel]] > 0}]
+    if {$selected} {
+        set first [lindex [split [$w index sel.first] .] 0]
+        lassign [split [$w index sel.last] .] last lastColumn
+        if {$last > $first && $lastColumn == 0} {incr last -1}
+    } else {
+        set first $line
+        set last $line
+    }
+    set start $first.0
+    set finish $last.end
+    set text [$w get $start $finish]
+    set replacement [::ide::document::toggle_line_comments $text $marker]
+    if {$text eq $replacement} {return 0}
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    if {$selected} {
+        $w tag remove sel 1.0 end
+        $w tag add sel $start $finish
+        $w mark set insert $finish
+    } else {
+        set maxColumn [lindex [split [$w index $line.end] .] 1]
+        $w mark set insert "$line.[expr {min($column,$maxColumn)}]"
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Change only the selected characters; do not infer a word or whole line.
+proc ::ide::ui::change_selection_case {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set text [$w get $start $finish]
+    set replacement [::ide::document::change_case $text $mode]
+    if {$text eq $replacement} {return 0}
+    # A right-gravity mark tracks the new endpoint after replacement,
+    # regardless of character count or selection spanning multiple lines.
+    $w mark set ideCaseEnd $finish
+    $w mark gravity ideCaseEnd right
+    try {
+        $w edit separator
+        $w replace $start $finish $replacement
+        $w edit separator
+        set finish [$w index ideCaseEnd]
+    } finally {
+        $w mark unset ideCaseEnd
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $start $finish
+    $w mark set insert $finish
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Apply explicit whole-document formatting as a separate undoable edit.
+proc ::ide::ui::format_document {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set text [$w get 1.0 end-1c]
+    switch -- $mode {
+        trim {set replacement [::ide::document::trim_trailing_whitespace $text]}
+        final_newline {set replacement [::ide::document::ensure_final_newline $text]}
+        default {error "Unknown formatting operation"}
+    }
+    if {$text eq $replacement} {return 0}
+    set cursor [$w index insert]
+    $w edit separator
+    $w replace 1.0 end-1c $replacement
+    $w edit separator
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor > end-1c]} {set cursor end-1c}
+    $w mark set insert $cursor
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+proc ::ide::ui::reveal_active {} {
+    variable documents
+    set tab [active]
+    if {![dict exists $documents $tab]} {return {}}
+    set path [dict get $documents $tab path]
+    set item [::ide::files::reveal $path]
+    if {$item eq {}} {
+        .status configure -text "Active file is not available in the open folder."
+    } else {
+        update_status
+    }
+    return $item
+}
+
+proc ::ide::ui::goto_open {} {
+    variable gotoTab
+    variable gotoLine
+    variable gotoColumn
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {[winfo exists .goto]} {destroy .goto}
+    set gotoTab $tab
+    set gotoLine [lindex [split [$tab.text index insert] .] 0]
+    set gotoColumn {}
+    toplevel .goto
+    wm title .goto "Go to Line — [label $tab]"
+    wm transient .goto .
+    ttk::label .goto.prompt -text "Line number"
+    ttk::entry .goto.line -textvariable ::ide::ui::gotoLine
+    ttk::label .goto.columnPrompt -text "Column (optional, 1-based)"
+    ttk::entry .goto.column -textvariable ::ide::ui::gotoColumn
+    ttk::label .goto.status -text ""
+    ttk::button .goto.go -text Go -command ::ide::ui::goto_apply
+    ttk::button .goto.cancel -text Cancel -command {destroy .goto}
+    foreach w {prompt line columnPrompt column status go cancel} {pack .goto.$w -fill x -padx 8 -pady 3}
+    bind .goto.line <Return> {::ide::ui::goto_apply; break}
+    bind .goto.column <Return> {::ide::ui::goto_apply; break}
+    bind .goto <Escape> {destroy .goto; break}
+    .goto.line selection range 0 end
+    focus .goto.line
+}
+proc ::ide::ui::goto_apply {} {
+    variable gotoTab
+    variable gotoLine
+    variable gotoColumn
+    if {[active] ne $gotoTab || ![winfo exists $gotoTab.text]} {
+        .goto.status configure -text "Active document changed; reopen Go to Line."
+        return 0
+    }
+    set w $gotoTab.text
+    set lastLine [lindex [split [$w index end-1c] .] 0]
+    if {[catch {::ide::document::line_number $gotoLine $lastLine} line]} {
+        .goto.status configure -text $line
+        return 0
+    }
+    set lastOffset [lindex [split [$w index $line.end] .] 1]
+    if {[catch {::ide::document::column_offset $gotoColumn $lastOffset} offset]} {
+        .goto.status configure -text $offset
+        return 0
+    }
+    $w mark set insert $line.$offset
+    $w see insert
+    destroy .goto
+    focus $w
+    update_status
+    return 1
+}
+
+# Modeless, tab-bound literal find. Explicit actions read the editor's
+# current text (including unsaved edits), not the file on disk.
+proc ::ide::ui::find_open {} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    variable findReplacement
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {[winfo exists .find]} {destroy .find}
+    set findTab $tab
+    if {![info exists findNeedle]} {set findNeedle {}}
+    if {![info exists findMatchCase]} {set findMatchCase 1}
+    if {![info exists findReplacement]} {set findReplacement {}}
+    toplevel .find
+    wm title .find "Find in Current Document — [label $tab]"
+    wm transient .find .
+    ttk::label .find.prompt -text "Find literal text"
+    ttk::entry .find.query -textvariable ::ide::ui::findNeedle -exportselection 0
+    ttk::checkbutton .find.case -text "Match case" -variable ::ide::ui::findMatchCase
+    ttk::button .find.next -text Next -command {::ide::ui::find_step next}
+    ttk::button .find.previous -text Previous -command {::ide::ui::find_step previous}
+    ttk::label .find.replacePrompt -text "Replace with literal text"
+    ttk::entry .find.replacement -textvariable ::ide::ui::findReplacement -exportselection 0
+    ttk::button .find.replace -text "Replace selected match" -command ::ide::ui::find_replace
+    ttk::label .find.status -text ""
+    ttk::button .find.close -text Close -command {destroy .find}
+    foreach child {prompt query case next previous replacePrompt replacement replace status close} {
+        pack .find.$child -fill x -padx 8 -pady 3
+    }
+    bind .find.query <Return> {::ide::ui::find_step next; break}
+    bind .find.query <Shift-Return> {::ide::ui::find_step previous; break}
+    bind .find.replacement <Return> {::ide::ui::find_replace; break}
+    bind .find <Escape> {destroy .find; break}
+    .find.query selection range 0 end
+    focus .find.query
+}
+
+proc ::ide::ui::find_step {direction} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    if {![winfo exists .find]} {return 0}
+    if {[active] ne $findTab || ![winfo exists $findTab.text]} {
+        .find.status configure -text "Active document changed; reopen Find."
+        return 0
+    }
+    if {[catch {::ide::search::document_query $findNeedle} needle]} {
+        .find.status configure -text $needle
+        return 0
+    }
+    set w $findTab.text
+    set ranges [$w tag ranges sel]
+    set start [$w index insert]
+    set opts [list -exact -count matched]
+    if {!$findMatchCase} {lappend opts -nocase}
+    switch -- $direction {
+        next {
+            lappend opts -forwards
+            if {[llength $ranges] == 2} {set start [lindex $ranges 1]}
+        }
+        previous {
+            lappend opts -backwards
+            if {[llength $ranges] == 2} {set start [lindex $ranges 0]}
+        }
+        default {error "Unknown find direction"}
+    }
+    if {[$w compare $start > end-1c]} {set start [$w index end-1c]}
+    # With no stop index Tk searches once around the buffer. A nonempty
+    # single-line term cannot match Tk's artificial trailing newline.
+    set found [$w search {*}$opts -- $needle $start]
+    if {$found eq {} || $matched <= 0} {
+        .find.status configure -text "No match."
+        return 0
+    }
+    set finish [$w index "$found + $matched chars"]
+    if {[$w compare $finish > end-1c]} {
+        .find.status configure -text "No match."
+        return 0
+    }
+    set wrapped [expr {$direction eq "next" ? [$w compare $found < $start] : [$w compare $found >= $start]}]
+    $w tag remove sel 1.0 end
+    $w tag add sel $found $finish
+    if {$direction eq "next"} {$w mark set insert $finish} else {$w mark set insert $found}
+    $w see $found
+    update_status
+    if {$wrapped} {
+        .find.status configure -text "Match (wrapped)."
+    } else {
+        .find.status configure -text "Match."
+    }
+    return 1
+}
+
+# Replace only the explicitly selected, still-matching literal text.
+# Recheck the live selection before editing and never write the file.
+proc ::ide::ui::find_replace {} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    variable findReplacement
+    if {![winfo exists .find]} {return 0}
+    if {[active] ne $findTab || ![winfo exists $findTab.text]} {
+        .find.status configure -text "Active document changed; reopen Find."
+        return 0
+    }
+    if {[catch {::ide::search::document_query $findNeedle} needle]} {
+        .find.status configure -text $needle
+        return 0
+    }
+    if {[catch {::ide::search::document_replacement $findReplacement} replacement]} {
+        .find.status configure -text $replacement
+        return 0
+    }
+    set w $findTab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {
+        .find.status configure -text "Select a match first."
+        return 0
+    }
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c] || [$w compare $start >= $finish] ||
+        [$w count -chars $start $finish] > 1024} {
+        .find.status configure -text "Selection does not match the search term."
+        return 0
+    }
+    set before [$w get $start $finish]
+    if {![::ide::search::document_matches $before $needle $findMatchCase]} {
+        .find.status configure -text "Selection does not match the search term."
+        return 0
+    }
+    if {$before eq $replacement} {
+        .find.status configure -text "Match already has replacement text."
+        return 0
+    }
+    $w mark set ideFindReplaceEnd $finish
+    $w mark gravity ideFindReplaceEnd right
+    try {
+        $w edit separator
+        $w replace $start $finish $replacement
+        $w edit separator
+        set endIndex [$w index ideFindReplaceEnd]
+    } finally {
+        $w mark unset ideFindReplaceEnd
+    }
+    $w tag remove sel 1.0 end
+    if {[$w compare $start < $endIndex]} {$w tag add sel $start $endIndex}
+    $w mark set insert $endIndex
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $findTab
+    .find.status configure -text "Replaced selected match (unsaved)."
+    return 1
 }
 
 proc ::ide::ui::create {{path {}} {doc {}}} {
@@ -66,11 +825,18 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
-    .editor add $tab -text [label $tab]
+    # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
+    set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
+    .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
+    foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
+        bind $tab.text $event {+after idle ::ide::ui::update_status}
+    }
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
     }
+    ::ide::appearance::paint $tab
     ::ide::syntax_ui::schedule $tab
     .editor select $tab
     selected
@@ -109,7 +875,7 @@ proc ::ide::ui::open_file {{chosen {}}} {
     return [create $chosen $doc]
 }
 
-proc ::ide::ui::save {{as 0} {tab {}}} {
+proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     variable documents
     if {$tab eq {}} {set tab [active]}
     if {![dict exists $documents $tab]} {return 0}
@@ -119,6 +885,7 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     if {$as || $chosen eq {}} {set chosen [tk_getSaveFile]}
     if {$chosen eq {}} {return 0}
     if {[catch {
+        if {$ending ne {}} {set doc [::ide::document::with_line_ending $doc $ending]}
         set chosen [file normalize $chosen]
         set existing [find_path $chosen]
         if {$existing ne {} && $existing ne $tab} {
@@ -133,8 +900,63 @@ proc ::ide::ui::save {{as 0} {tab {}}} {
     }
     dict set documents $tab path $chosen
     dict set documents $tab original $result
+    dict set documents $tab eol [dict get $doc eol]
     $tab.text edit modified 0
     modified $tab
+    if {$tab eq [active]} {update_status}
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Save the modified tabs that are open when requested, using the normal
+# per-document save path. Stop at the first cancelled or unsuccessful save.
+proc ::ide::ui::save_all {} {
+    variable documents
+    foreach tab [.editor tabs] {
+        if {![dict exists $documents $tab] || ![winfo exists $tab.text]} {continue}
+        if {![$tab.text edit modified]} {continue}
+        if {![save 0 $tab]} {
+            if {$tab in [.editor tabs]} {
+                .editor select $tab
+                selected
+            }
+            return 0
+        }
+    }
+    return 1
+}
+
+proc ::ide::ui::reload {} {
+    variable documents
+    set tab [active]
+    if {![dict exists $documents $tab]} {return 0}
+    set doc [dict get $documents $tab]
+    if {[dict get $doc path] eq {}} {return 0}
+    set w $tab.text
+    if {[$w edit modified]} {
+        set before [$w get 1.0 end-1c]
+        if {[tk_messageBox -parent . -type yesno -icon warning \
+                -message "Discard unsaved changes to [label $tab] and reload from disk?"] ne "yes"} {return 0}
+        if {[active] ne $tab || ![dict exists $documents $tab] ||
+            [dict get $documents $tab] ne $doc || [$w get 1.0 end-1c] ne $before} {return 0}
+    }
+    # Decode the entire replacement successfully before discarding anything.
+    if {[catch {::ide::document::reload $doc} fresh]} {
+        tk_messageBox -parent . -icon error -message $fresh
+        return 0
+    }
+    set cursor [$w index insert]
+    $w delete 1.0 end
+    $w insert 1.0 [dict get $fresh text]
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor > end-1c]} {set cursor end-1c}
+    $w mark set insert $cursor
+    $w see insert
+    $w edit reset
+    $w edit modified 0
+    dict set documents $tab [dict remove $fresh text]
+    modified $tab
+    update_status
     ::ide::syntax_ui::schedule $tab
     return 1
 }
@@ -147,16 +969,71 @@ proc ::ide::ui::may_discard {tab} {
     return [expr {$choice eq "no"}]
 }
 
-proc ::ide::ui::close {{tab {}}} {
+# Remove only an already-approved editor. The caller handles selection
+# and creation of a replacement blank tab after the entire operation.
+proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
-    if {$tab eq {}} {set tab [active]}
-    if {![dict exists $documents $tab] || ![may_discard $tab]} {return 0}
     dict unset documents $tab
     .editor forget $tab
     destroy $tab
-    if {[llength [.editor tabs]] == 0} {new}
+}
+
+proc ::ide::ui::close_cancelled {tab {changed 0}} {
+    if {$tab in [.editor tabs]} {
+        .editor select $tab
+        selected
+        if {$changed} {.status configure -text "Document changed while closing; review changes."}
+    }
+    return 0
+}
+# Preflight every target before destroying any editor. A cancelled save or
+# discard prompt leaves the entire set of tabs open. Successful saves that
+# happened during preflight remain on disk.
+proc ::ide::ui::close_batch {tabs {fallback {}}} {
+    variable documents
+    set original [active]
+    set approvals {}
+    foreach tab $tabs {
+        if {![dict exists $documents $tab]} {return [close_cancelled $tab]}
+        set w $tab.text
+        set dirty [$w edit modified]
+        set before {}
+        if {$dirty} {set before [$w get 1.0 end-1c]}
+        if {![may_discard $tab]} {return [close_cancelled $tab]}
+        if {![dict exists $documents $tab] || ![winfo exists $w]} {return 0}
+        set approvedDirty [$w edit modified]
+        if {$approvedDirty && (!$dirty || [$w get 1.0 end-1c] ne $before)} {
+            return [close_cancelled $tab 1]
+        }
+        if {!$approvedDirty} {set before {}}
+        dict set approvals $tab [list $approvedDirty $before]
+    }
+    # A nested dialog may process events. Do not discard edits that were
+    # not covered by the successful save or explicit discard decision.
+    foreach tab $tabs {
+        if {![dict exists $documents $tab] || $tab ni [.editor tabs]} {return 0}
+        lassign [dict get $approvals $tab] dirty text
+        set w $tab.text
+        if {[$w edit modified] != $dirty || ($dirty && [$w get 1.0 end-1c] ne $text)} {
+            return [close_cancelled $tab 1]
+        }
+    }
+    foreach tab $tabs {forget_approved_tab $tab}
+    set remaining [.editor tabs]
+    if {![llength $remaining]} {
+        new
+    } elseif {$original in $remaining} {
+        .editor select $original
+    } elseif {$fallback in $remaining} {
+        .editor select $fallback
+    }
     selected
     return 1
+}
+
+proc ::ide::ui::close {{tab {}}} {
+    if {$tab eq {}} {set tab [active]}
+    return [close_batch [list $tab]]
 }
 
 proc ::ide::ui::quit {} {
@@ -173,11 +1050,95 @@ proc ::ide::ui::quit {} {
     return 1
 }
 
+proc ::ide::ui::scale_tree {} {
+    set face [ttk::style lookup Treeview -font]
+    if {$face eq {}} {set face TkDefaultFont}
+    set padding [expr {max(4, round(4 * [tk scaling]))}]
+    set height [expr {[font metrics $face -linespace] + $padding}]
+    # Style changes can themselves emit ThemeChanged. Avoid a feedback loop.
+    if {[ttk::style lookup Treeview -rowheight] ne $height} {
+        ttk::style configure Treeview -rowheight $height
+    }
+}
+
+proc ::ide::ui::tab_at {x y} {
+    if {$x < 0 || $y < 0 || $x >= [winfo width .editor] || $y >= [winfo height .editor]} {return {}}
+    # Tk may return a successful empty index for off-tab coordinates.
+    # An empty lindex index selects the whole list, not an empty element.
+    if {[catch {.editor index @$x,$y} i] || ![string is integer -strict $i]} {return {}}
+    set tabs [.editor tabs]
+    if {$i < 0 || $i >= [llength $tabs]} {return {}}
+    return [lindex $tabs $i]
+}
+proc ::ide::ui::tab_press {x y} {
+    variable dragTab [tab_at $x $y]
+    if {$dragTab ne {} && [string match *image* [.editor identify $x $y]]} {
+        set tab $dragTab
+        set dragTab {}
+        close $tab
+        return -code break
+    }
+}
+proc ::ide::ui::tab_drag {x y} {
+    variable dragTab
+    if {![info exists dragTab] || $dragTab eq {} || $dragTab ni [.editor tabs]} {return}
+    set target [tab_at $x $y]
+    .editor configure -cursor [expr {$target ne {} && $target ne $dragTab ? "hand2" : ""}]
+}
+proc ::ide::ui::tab_release {x y} {
+    variable dragTab
+    .editor configure -cursor {}
+    if {![info exists dragTab]} {return}
+    set source $dragTab
+    set dragTab {}
+    set target [tab_at $x $y]
+    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target in [.editor tabs] && $target ne $source} {
+        .editor insert [.editor index $target] $source
+        .editor select $source
+    }
+}
+proc ::ide::ui::tab_middle {x y} {
+    set tab [tab_at $x $y]
+    if {$tab ne {}} {close $tab}
+}
+proc ::ide::ui::tab_close_others {tab} {
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets {}
+    foreach other [.editor tabs] {
+        if {$other ne $tab} {lappend targets $other}
+    }
+    return [close_batch $targets $tab]
+}
+proc ::ide::ui::tab_close_right {tab} {
+    if {$tab ni [.editor tabs]} {return 0}
+    set targets [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end]
+    return [close_batch $targets $tab]
+}
+proc ::ide::ui::close_all {} {
+    return [close_batch [.editor tabs]]
+}
+proc ::ide::ui::build_tab_menu {tab} {
+    if {$tab ni [.editor tabs]} {return {}}
+    if {[winfo exists .tabmenu]} {destroy .tabmenu}
+    menu .tabmenu -tearoff 0
+    .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
+    .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
+    .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
+    return .tabmenu
+}
+proc ::ide::ui::tab_menu {x y X Y} {
+    set menu [build_tab_menu [tab_at $x $y]]
+    if {$menu ne {}} {tk_popup $menu $X $Y}
+}
 proc ::ide::ui::start {} {
+    scale_tree
+    bind . <<ThemeChanged>> {+::ide::ui::scale_tree}
     wm geometry . 900x600
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
     menu .menubar
     . configure -menu .menubar
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    set accel [expr {$modifier eq "Command" ? "Cmd+G" : "Ctrl+G"}]
     menu .menubar.file -tearoff 0
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
@@ -185,30 +1146,121 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
+    .menubar.file add command -label "Save All" -command ::ide::ui::save_all
+    menu .menubar.file.saveformat -tearoff 0
+    .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
+    foreach ending {LF CRLF CR} {
+        .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
+    }
+    .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
+    .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
+    menu .menubar.edit -tearoff 0
+    .menubar add cascade -label Edit -menu .menubar.edit
+    set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
+    .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
+    .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Find in Current Document" -accelerator "$accelPrefix+F" -command ::ide::ui::find_open
+    .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
+    .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
+    .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
+    .menubar.edit add command -label "Select Current Paragraph" -command ::ide::ui::select_current_paragraph
+    .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
+    .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
+    .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
+    .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
+    .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
+    .menubar.edit add command -label "Sort Selected Lines Ascending" -command {::ide::ui::sort_selected_lines ascending}
+    .menubar.edit add command -label "Sort Selected Lines Descending" -command {::ide::ui::sort_selected_lines descending}
+    .menubar.edit add command -label "Remove Duplicate Selected Lines" -command ::ide::ui::unique_selected_lines
+    .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
+    .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
+    .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}
+    .menubar.edit add command -label "Lowercase Selection" -command {::ide::ui::change_selection_case lower}
+    .menubar.edit add separator
+    .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
+    .menubar.edit add command -label "Trim Trailing Whitespace in Selected Lines" -command ::ide::ui::trim_selected_lines
+    .menubar.edit add command -label "Expand Leading Tabs (4 Spaces)" -command ::ide::ui::expand_indentation_tabs
+    .menubar.edit add command -label "Compress Leading Indentation (4 Columns)" -command ::ide::ui::compress_indentation_tabs
+    .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
+    menu .menubar.navigate -tearoff 0
+    .menubar add cascade -label Navigate -menu .menubar.navigate
+    .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
+    .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new
     .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
-    .menubar.project add command -label "Build and Run" -command ::ide::tasks_ui::open
+    .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
     .menubar.project add command -label "Terminal" -command ::ide::terminal::open
-    .menubar add command -label "AI Chat" -command ::ide::chat::open
+    if {$::ide::ai_enabled} {
+        .menubar add command -label "AI Chat" -command ::ide::chat::open
+    }
+    menu .menubar.view -tearoff 0
+    .menubar add cascade -label View -menu .menubar.view
+    .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
+    menu .menubar.appearance -tearoff 0
+    .menubar add cascade -label Appearance -menu .menubar.appearance
+    foreach name [dict keys $::ide::appearance::palettes] {
+        .menubar.appearance add radiobutton -label $name -variable ::ide::appearance::current -value $name -command [list ::ide::appearance::apply $name]
+    }
+    ttk::frame .toolbar -padding {6 4}
+    foreach {id label command} {
+        new New ::ide::ui::new
+        open Open ::ide::files::choose
+        save Save ::ide::ui::save
+        build Build {::ide::tasks_ui::launch build}
+        clean Clean {::ide::tasks_ui::launch clean}
+        run Run {::ide::tasks_ui::launch run}
+        stop Stop {::ide::process::stop $::ide::tasks_ui::active}
+        settings Settings ::ide::tasks_ui::open
+    } {
+        ttk::button .toolbar.$id -text $label -command $command
+        pack .toolbar.$id -side left -padx 2
+    }
+    pack .toolbar -side top -fill x
+    ::ide::tasks_ui::panel
+    ttk::panedwindow .workspace -orient horizontal
+    image create photo ::ide::ui::closeImage -width 12 -height 12
+    set ink [ttk::style lookup TNotebook.Tab -foreground]
+    if {$ink eq {} || [catch {winfo rgb . $ink} rgb]} {
+        set rgb {0 0 0}
+    }
+    set ink [format #%02x%02x%02x {*}[lmap c $rgb {expr {$c >> 8}}]]
+    for {set i 3} {$i < 9} {incr i} {
+        ::ide::ui::closeImage put $ink -to $i $i
+        ::ide::ui::closeImage put $ink -to $i [expr {11-$i}]
+    }
     ttk::notebook .editor
+    ttk::style configure Editor.TNotebook.Tab -padding {8 4}
+    .editor configure -style Editor.TNotebook
     ::ide::files::start
-    pack .files -side left -fill y
-    pack .editor -side left -fill both -expand 1
+    .workspace add .files -weight 0
+    .workspace add .editor -weight 1
+    ttk::label .status -anchor e -padding {6 3}
+    pack .status -side bottom -fill x
+    pack .workspace -fill both -expand 1
+    bind . <F7> {::ide::tasks_ui::launch build; break}
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
+    bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
+    bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
+    bind .editor <ButtonRelease-1> {::ide::ui::tab_release %x %y}
+    bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
+    bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
-    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open} {
         bind . <$modifier-$key> "$command; break"
     }
+    bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
+    bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
+    bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
     new
+    ::ide::appearance::apply $::ide::appearance::current
 }

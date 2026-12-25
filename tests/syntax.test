@@ -18,6 +18,50 @@ test syntax-2 {hash comments and UTF-8 positions} -body {
 test syntax-3 {unknown and large input} -body {
     list [::ide::syntax::language image.png] [::ide::syntax::spans [string repeat x 262145] c]
 } -result {plain {}}
+test syntax-4 {Erlang comments and keywords} -body {
+    tokens "receive 42 % end\nend" erlang
+} -result {{keyword receive} {number 42} {comment {% end}} {keyword end}}
+test syntax-5 {C block comments shield keywords across lines} -body {
+    tokens "int /* return\nwhile */ char" c
+} -result [list {keyword int} [list comment "/* return\nwhile */"] {keyword char}]
+test syntax-6 {Language detection is case insensitive} -body {
+    lmap p {a.C a.HPP a.TCL a.PY a.ERL a.HRL a.bin} {::ide::syntax::language $p}
+} -result {c c hash hash erlang erlang plain}
+test syntax-7 {Highlighting size boundary} -body {
+    set text "int [string repeat x 262140]"
+    list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
+} -result {{{keyword 0 3}} {}}
+test syntax-8 {Unfinished C block comment remains comment while typing} -body {
+    tokens "int /* return\nwhile *" c
+} -result [list {keyword int} [list comment "/* return\nwhile *"]]
+test syntax-9 {Closed comments do not swallow the next token or unfinished comment} -body {
+    tokens {/* done */ return /* next **} c
+} -result {{comment {/* done */}} {keyword return} {comment {/* next **}}}
+test syntax-10 {Ordinary division is not interpreted as comment} -body {
+    tokens {int a = 12 / 3;} c
+} -result {{keyword int} {number 12} {number 3}}
+test syntax-11 {Open and empty block comment boundaries} -body {
+    list [tokens {/*} c] [tokens {/**/ int} c] [tokens {int /* a/b **/ char} c]
+} -result {{{comment /*}} {{comment /**/} {keyword int}} {{keyword int} {comment {/* a/b **/}} {keyword char}}}
+test syntax-12 {Unfinished comment respects lexical size boundary} -body {
+    set text "/*[string repeat x 262142]"
+    list [::ide::syntax::spans $text c] [::ide::syntax::spans "$text " c]
+} -result {{{comment 0 262144}} {}}
+test syntax-13 {Additional C++ source and header extensions are case insensitive} -body {
+    lmap p {x.cxx x.CXX x.hh x.HH x.hxx x.HXX x.c++ x.H++ x.bin} {::ide::syntax::language $p}
+} -result {c c c c c c c c plain}
+test syntax-14 {C++ extensions use the existing C family lexer} -body {
+    tokens {int f() {return 12;}} [::ide::syntax::language example.CXX]
+} -result {{keyword int} {keyword return} {number 12}}
+test syntax-15 {GNU and BSD makefile names are recognized} -body {
+    lmap p {Makefile GNUmakefile makefile Makefile.inc Makefile.native platform.MK source.inc} {::ide::syntax::language $p}
+} -result {make make make make make make plain}
+test syntax-16 {GNU make directives and comments use lexical highlighting} -body {
+    tokens "include common.mk\nifdef FLAG\n# comment\nendif" [::ide::syntax::language Makefile]
+} -result {{keyword include} {keyword ifdef} {comment {# comment}} {keyword endif}}
+test syntax-17 {BSD make dotted directives and strings use lexical highlighting} -body {
+    tokens ".include \"bsd.mk\"\n.if FLAG\n# comment\n.else\n.endif\n.for item in LIST\n.endfor" [::ide::syntax::language Makefile.inc]
+} -result {{keyword .include} {string {"bsd.mk"}} {keyword .if} {comment {# comment}} {keyword .else} {keyword .endif} {keyword .for} {keyword .endfor}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -1,0 +1,80 @@
+name: Native make
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        make: [make, bmake]
+        ai: ['off', 'on']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bmake cmake pkg-config tcl-dev tk-dev xvfb xauth libcurl4-openssl-dev tcl
+      - name: Checkout libai
+        if: matrix.ai == 'on'
+        uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 73487ffb6dc93abd00bfe20a73870ddc0992583bff83cc2182eb51a949f68ff8
+          path: .ci-libai
+          persist-credentials: false
+      - name: Build libai
+        if: matrix.ai == 'on'
+        run: tclsh .ci-libai/ci/run.tcl --make=${{ matrix.make }} --stage="$RUNNER_TEMP/libai"
+      - name: Run portable CI
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -o pipefail
+          args=()
+          if [ "${{ matrix.make }}" = make ]; then export IDE_TEST_LARGE=1; fi
+          if [ "${{ matrix.ai }}" = on ]; then args+=(--with-libai="$RUNNER_TEMP/libai/usr/local"); fi
+          tclsh ci/run.tcl --require-gui --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
+      - name: Qualify CMake with external libai
+        if: matrix.make == 'make' && matrix.ai == 'on'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-cmake-ai -DIDE_ENABLE_AI=ON -DIDE_LIBAI_ROOT="$RUNNER_TEMP/libai/usr/local" -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-cmake-ai --parallel 2
+          ctest --test-dir build-cmake-ai --output-on-failure
+          xvfb-run -a tclsh tests/http_fixture.tcl ./build-cmake-ai/ide --script tests/ai_gui.tcl
+          cmake --install build-cmake-ai --prefix "$RUNNER_TEMP/ide-cmake-ai"
+          "$RUNNER_TEMP/ide-cmake-ai/bin/ide" --headless --script tests/core.test
+          xvfb-run -a tclsh tests/http_fixture.tcl "$RUNNER_TEMP/ide-cmake-ai/bin/ide" --script tests/ai_gui.tcl
+      - name: Preserve CI diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ci-${{ matrix.make }}-${{ matrix.ai }}
+          path: native-ci.log
+          if-no-files-found: warn
+  native-windows:
+    timeout-minutes: 30
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+      - name: Run portable CI
+        timeout-minutes: 10
+        shell: msys2 {0}
+        run: tclsh ci/run.tcl --require-gui

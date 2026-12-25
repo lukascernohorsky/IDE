@@ -1,8 +1,23 @@
 # Development progress
 
-Last reviewed: 2026-12-13. Current development version: 0.1.0 (unreleased).
+Last reviewed: 2026-12-25. Current development version: 0.1.0 (unreleased).
 
-## Verification snapshot
+## Current candidate verification (2026-12-25)
+
+The coordinated test branch [PR #51](https://github.com/lukascernohorsky/IDE/pull/51) was tested at exact commit `2a219b3430b0faa8e5e1f415244f6f3bdcc4140b`, corresponding to the draft stack through [PR #73](https://github.com/lukascernohorsky/IDE/pull/73) (`ad020f5c53d7abe686c4f3f622b25d5f11195146`, tree `754168b09b1cbdab85413ea7909f583eb9c0f8e5`). Its Native Make AI-on workflow pins standalone libai [PR #49](https://github.com/lukascernohorsky/libai/pull/49), commit `3c42e14156d503f1a1e7122716da592d91768fb7b764cfecb84ef6dfe3294c27`.
+
+| Workflow | Result | Scope |
+| --- | --- | --- |
+| [Build and test #251](https://github.com/lukascernohorsky/IDE/actions/runs/51755767474) | 5/5 passed | Debian, FreeBSD, NetBSD, OpenBSD, Windows; AI disabled |
+| [Native Make #183](https://github.com/lukascernohorsky/IDE/actions/runs/51755767480) | 5/5 passed | Linux GNU/BSD make, AI on/off; Windows AI off |
+| [macOS #232](https://github.com/lukascernohorsky/IDE/actions/runs/51755767520) | 1/1 passed | CMake and Native Make sequentially on one runner, AI off; native Tk GUI events 75/75 |
+| [CI smoke #75](https://github.com/lukascernohorsky/IDE/actions/runs/51755767524) | 1/1 passed | Smoke workflow |
+
+The new draft [PR #74](https://github.com/lukascernohorsky/IDE/pull/74), commit `2adf8db59666f83d61cd11b3e50ac97500a7a432`, tree `7d4eb8be827a1ea36c2366f27ddce049b270aef1`, adds ascending/descending sorting of selected logical lines. Strict Debian GCC 14.2 C17 native builds with Tcl/Tk 8.6.16 passed 127/127 headless tests in both AI configurations, including the 100 MiB document; all four separate local AI fixture scripts with libai #49 also passed. New native Tk events 76–78 are **not yet hosted-verified**.
+
+C01–C10 workspace and editor integration, including native process management and basic PTY/ConPTY, are implemented; consult [workspace](workspace.md) for limitations. AI chat with explicit local provider configuration is optional and its installed-libai fixture integration is qualified on Linux, not on all desktop platforms. Actual providers, Android/ChromeOS and a complete packaged release remain unqualified. BitKeeper/Git adapter, agent permission gateway, remote workspace, LSP/DAP and visual designer remain planned. See [roadmap](roadmap.md) for release gates. This is candidate evidence only; main/stable is not moved by a successful candidate run.
+
+## Historical verification snapshot (2026-12-13)
 
 Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2d094804ef592ccd0a861bcd0626267b3e133f).
 [Build and test run 49119118099](https://github.com/lukascernohorsky/IDE/actions/runs/49119118099): overall **success** (all five desktop jobs). This is a historical snapshot, not a claim about later commits; see [live CI](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml).
@@ -18,7 +33,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | Android native APK | Not implemented |
 | ChromeOS Crostini / Android | Not tested |
 
-## Functional status
+## Historical functional status (2026-12-13)
 
 | Component | State | Notes |
 | --- | --- | --- |
@@ -34,7 +49,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | Visual GUI, TUI and web designer | Planned | #10–#13; specification in [visual-designer.md](visual-designer.md) |
 | Mobile UX, packaging, WebPreview | Planned | #9 |
 
-## Immediate next action
+## Historical next action (2026-12-13)
 
 1. Verify OpenBSD 8.0 native VM CI (issue #2); NetBSD verification passed.
 2. Test Android and ChromeOS early ([#3](https://github.com/lukascernohorsky/IDE/issues/3)).
@@ -69,7 +84,7 @@ Current platform verification task: [IDE-02](https://github.com/lukascernohorsky
 
 - 2026-12-13: run 49119118099 passed all five jobs, including NetBSD Tcl 8.6.18 (5/5 core tests, GUI and installed runtime). Added OpenBSD 8.0 native VM CI using pinned vmactions/openbsd-vm v1.4.9, with real build/core/GUI/install checks; package discovery and X11 availability pending verification.
 
-## Current implementation: #5 / B01
+## Historical implementation: #5 / B01
 
 Last verified SHA: `7d3b042711a15e68578dc778c2bc01a87171915a`; [CI #13](https://github.com/lukascernohorsky/IDE/actions/runs/49125899106) succeeded. Android native APK/runtime remains unverified; defer device-dependent work without blocking desktop development.
 
@@ -214,3 +229,169 @@ Added bounded C17 NDJSON record framing with CRLF, fragmented UTF-8 bytes, callb
 Integrate PRs #14–#21 from 12abbee2cb0994990b1aff79c7d2e120e4582f7a, preserving the stack. Previous verified main d3fd879 passed [CI #41](https://github.com/lukascernohorsky/IDE/actions/runs/49740382390) and [macOS #22](https://github.com/lukascernohorsky/IDE/actions/runs/49740382410). C07 now uses native process groups or Windows Job Objects and direct child exit status. C09 includes PTY/ConPTY, keyboard input, resize, basic VT screen and a real terminal fixture. See workspace.md for remaining compatibility limits.
 
 Linux local check with cc C17, warnings as errors, and Tcl 8.6.16 passed 28/28 tests across project, syntax, search, recovery, process, tasks, terminal and workspace. The local process bridge was loaded as a shared library using temporary declarations against the system Tcl runtime because development headers, CMake and the graphical test environment were unavailable. Native IDE build, GUI, Windows, macOS and BSD verification await CI on the integration SHA. Keep #4 open until acceptance evidence is available.
+
+## 2026-12-24 — terminal character editing, issue #4
+
+On draft base `5bf88781ce499981419182ce37be87fb95391563`, implement ANSI ICH (CSI @), DCH (CSI P) and ECH (CSI X) in the existing fixed-grid screen. Character and palette rows shift together; the cursor stays at the edit column, counts default to one and are limited to the remaining row. Erasure uses the existing default-cell convention. Debian local native build (C17, warnings as errors, Tcl 8.6.16, AI disabled) and all 104 headless tests, including the 100 MiB document test and 10 terminal tests, passed. Previous cross-platform qualification is recorded in [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257); this draft has not run desktop CI or graphical tests. No full terminal-emulation or release claim.
+
+## 2026-12-24 — navigate project search results, issue #4
+
+On draft base `07cdc260ed9057878f436fec09a228c07aae2bc2`, opening a search result moves the editor cursor to the first matching line and scrolls it into view. Recompute the position from the current buffer using the last search's literal query and case setting, so unsaved edits cannot make a reported disk line misleading. If the editor no longer contains a match, preserve its cursor and text and display a clear status message. The replace action retains its previous cursor/confirmation behavior. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 106 headless tests (including 100 MiB document and 19 search tests) passed. Added a native Tk widget regression for the changed-buffer case, but graphical verification and new desktop CI remain pending; previous [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — scrollable project search result list, issue #4
+
+On draft base `a2f017e798470cd998d1aaaea9b9e0b60f48d780`, search rows display project-relative path names using whole path components while retaining absolute activation paths. The original result count and first matching line remain displayed. Horizontal and vertical Tk scrollbars make long names and many results accessible, and resizing the dialog expands its result list rather than the controls. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 108 headless tests (including 100 MiB document and 21 search tests) passed. Added GUI regression for 26 rows, long relative names and actual scrollbar commands; graphical execution and new cross-platform CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — editor line navigation, issue #4
+
+On draft base `bb53f5d69513b080bd3fd249bc1f1fe9bff07dd7`, add Navigate → Go to Line (Ctrl+G/Command+G), a nonmodal line-number dialog that validates decimal input against the current document, preserves content and dirty state, and refuses navigation when the active document has changed. Fix the related editor tab-label issue where Tcl numeric coercion changed filenames such as 0005 and 0x10. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 110 headless tests (including 100 MiB document and two new line validation tests) passed. Added GUI regressions for menu action, keyboard, range/cursor/dirty state, tab switch and numeric filenames; GUI execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — reload saved editor from disk, issue #4
+
+On draft base `d15f48983add44a456ffedcf6f3afcccfe145827`, add File → Reload from Disk, available for saved tabs only. Modified buffers require explicit discard approval; a failed disk read/decode leaves the editor untouched. Successful reload retains the editor tab and clamps the prior cursor to the new document, clears undo and dirty state, refreshes the original bytes and encoding metadata for later saves, and schedules syntax highlighting. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 112 headless tests (including 100 MiB document and two new disk-reload tests) passed. Added GUI regression for menu, cursor, reload cancellation, accepted reload and untitled menu state; graphical execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — editor indent/outdent, issue #4
+
+On draft base `8135b95a694eb24a95ab859a40f739fd25b089cc`, add Edit → Indent Lines and Outdent Lines, with Ctrl/Command+] and Ctrl/Command+[ shortcuts. These operate on the selected complete lines or the current line, with a selection ending at column zero excluding the next line. Indentation adds four spaces; outdent removes one initial tab or up to four initial spaces, preserving the remaining content and line breaks. The operation retains a full-line selection or adjusts the single-line cursor and is grouped for undo. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 114 headless tests (including 100 MiB document and two new indentation tests) passed. Added GUI regression for menu, keyboard, selected-line boundaries and undo/redo; graphical execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — reveal active editor in the project tree, issue #4
+
+On draft base `4981c1292bc28e163fcd8eb001bf26308d1bc9d7`, add Navigate → Reveal in Project Tree (Ctrl/Command+Shift+E). Compare normalized path components, expand and select only the active file's ancestor chain, reconcile an already-loaded parent when its new child is missing, and focus the file tree. Untitled files, unavailable paths and files outside the open folder preserve selection and report a status message. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 116 headless tests (including 100 MiB document and two new project path tests) passed. Added GUI regression for menu, keyboard, lazy ancestor expansion, unchanged sibling state, newly added file and untitled handling; graphical execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — explicit editor line-ending format and status, issue #4
+
+On draft base `8a357ced01ea113757d8667168dee2dc29f3c9f6`, report UTF-8/BOM and LF/CRLF/CR in the editor status bar and add File → Save with Line Endings. The explicit save encodes the same normalized editor text using the chosen convention, preserves the existing BOM preference and external-change safeguard, and updates the editor's saved format and original bytes only after a successful write. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 118 headless tests (including 100 MiB document and two new format/snapshot tests) passed. Added GUI regression for menu, disk bytes, status and failed conversion with external changes; graphical execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — explicit editor whitespace formatting, issue #4
+
+On draft base `30a1e7759acc12198c276af8d41ea3cceba905d6`, add Edit → Trim Trailing Whitespace and Ensure Final Newline. Trim removes trailing ASCII spaces/tabs without changing internal or non-ASCII whitespace or existing line breaks. Ensure Final Newline adds one newline only to nonempty text without a final newline. Both act on the current editor only, preserve/clamp its cursor, are grouped separately for undo, do not add redundant edits on repetition, and do not write files. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 120 headless tests (including 100 MiB document and two new whitespace-format tests) passed. Added GUI regression for menu, cursor and independent undo; graphical execution and current desktop CI pending. Prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — coordinated IDE test readiness, issue #4
+
+On draft base `2afdd40c0ce30bfcd46e31bbe7b662ab75cc544d`, execute the same full native Tk GUI event suite in the existing FreeBSD, NetBSD and OpenBSD jobs after their Xvfb readiness checks. Native Make already executes this suite on Linux, Windows and macOS; no additional runner/job or duplicate macOS workflow is introduced. Existing AI-disabled desktop builds and all other tests remain unchanged. Parsed CI YAML and checked the three BSD GUI calls plus unchanged job counts; all 45 Tcl source scripts were complete. Actual Debian AI-disabled strict C17 native build and 120/120 headless tests (including 100 MiB) passed. Separately built and installed libai from staged source tree `6502aad0ae236c3188a55023f6889aebe32444d94f8019974721d7d2c03bf4ee`, then compiled IDE base tree `690222ce81856d40d79aeb3c4ac5eaa649f63bf8` with that exact archive and headers: strict C17 AI-enabled build, 120/120 headless tests, and all four AI configuration/context/bridge/async test scripts passed (local deterministic HTTP fixture only). Graphical execution and cross-platform CI remain pending; prior [CI #243](https://github.com/lukascernohorsky/IDE/actions/runs/51626130257) covered a different source tree.
+
+## 2026-12-24 — coordinated CI results and per-tab editor wrap, issue #4
+
+On integration candidate `3dca418eb16ac707655f1ca915a39aa0f9515ba1` ([PR #51](https://github.com/lukascernohorsky/IDE/pull/51)), [Build and test #244](https://github.com/lukascernohorsky/IDE/actions/runs/51662374337) passed FreeBSD, NetBSD and OpenBSD (all three GUI suites 45/45), but Debian and Windows failed search-20/21 from a non-UTF-8 nested Tcl source. [Native Make #176](https://github.com/lukascernohorsky/IDE/actions/runs/51662374335) passed all four Linux make/bmake AI-on/off jobs (each GUI 45/45, both AI-enabled local tests completed); the Windows job failed only the same search tests. [macOS #225](https://github.com/lukascernohorsky/IDE/actions/runs/51662374398) ended with its job cancelled and no recorded steps or available log; the cause is unconfirmed and macOS is not verified. [PR #52](https://github.com/lukascernohorsky/IDE/pull/52) corrected the nested source encoding and passed locally; new CI remains pending.
+
+On draft base `8738c70ab4cd2c7e48ec50e5b49bd12530c8b4ff`, add View → Word Wrap as a per-tab display setting. It wraps words, automatically removes/restores the horizontal scrollbar, retains the cursor and does not change document bytes, dirty state or format. Switching tabs updates the menu check state to match the selected widget. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C`. Added GUI regression for per-tab toggle, scrollbar, cursor and unchanged document; the new GUI regression and cross-platform CI have not yet been executed.
+
+## 2026-12-24 — save all modified editors, issue #4
+
+On draft base `1c06ebb9f3cb327029b0508580130ba320fa81d5`, add File → Save All. Snapshot the notebook tab order, skip clean tabs, use ordinary per-tab save semantics for each modified tab, and stop/select the first tab whose save is cancelled or unsuccessful. Untitled tabs still require the regular save-file chooser, file-format metadata and outside-change checks are retained, and earlier successful saves are not rolled back. Successful Save All does not switch the active tab. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C`. Added two real Tk GUI regressions for multi-tab saves, BOM preservation, clean untitled handling, external conflict, partial save and cancelled untitled chooser; new GUI regressions not executed locally. The previous coordinated run #245/#177/#226/#69 qualified the prior word-wrap tree, not this new draft.
+
+## 2026-12-24 — preserve tabs on cancelled batch close, issue #4
+
+On draft base `cc9546a2870caa87bf18d90616f19be0892bf5a4`, make Close Others and Close Tabs to the Right preflight every modified target before removing any editor; add File → Close All Tabs using the same operation. Cancellation or an unsuccessful save selects the affected tab and leaves the target set open, without undoing earlier successful saves. Check dirty state and the explicitly approved text after nested dialogs so later edits are not discarded without approval. Successful batch close retains a surviving active tab where possible, otherwise selects the designated fallback or creates a blank editor. Debian native C17 AI-disabled build with warnings as errors, Tcl 8.6.16 and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C`. Added two real Tk regressions for save-then-cancel, successful close, invalid target and an intervening edit after approval. New graphical tests have not run locally; previous coordinated CI qualified a different tree.
+
+## 2026-12-24 — duplicate current editor line, issue #4
+
+On draft base `4e8f0b0f27d1b6e638271db755cde13f777025f2`, add Edit → Duplicate Current Line. It copies the current logical line below itself, retains the cursor column, clears selection and uses one undo group, without changing other documents or saving automatically. Debian native AI-disabled C17 forced rebuild with warnings as errors, Tcl 8.6.16 and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C`. Tcl sources are complete. Added native Tk regressions for Unicode and selection, final line without a newline, empty document and independent undo; the new GUI tests have not run locally because a graphical display is unavailable.
+
+## 2026-12-25 — move current editor line, issue #4
+
+On draft base tree `94f54039b945c2e93d7f4109c61b784dc30a52a2` (PR #57), add Edit → Move Current Line Up / Down. It swaps adjacent logical lines without automatic save, preserves the cursor column, clears selection on successful moves and makes each text swap independently undoable. Movement beyond the document is a no-op; identical adjacent lines navigate without changing dirty state. Forced native C17 AI-enabled and AI-disabled builds with warnings as errors, and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C` on both configurations. Added native Tk regressions for Unicode, boundary, final empty line, identical lines and independent undo; source completeness checked. GUI regressions not executed locally because a graphical display is unavailable.
+
+## 2026-12-25 — delete current editor line, issue #4
+
+On draft base tree `95b3a9173c8cd690c136c4e9afd5cd03c22e7395` (PR #58), add Edit → Delete Current Line. It deletes the cursor's logical line and the appropriate line separator, clears selection on successful edits, clamps the cursor column to the remaining text and groups each operation into one undo. The empty document is unchanged; files are not saved automatically. Forced AI-disabled native C17 with warnings as errors, and all 120 headless tests (including 100 MiB) passed with `LC_ALL=C`. Added two real Tk regressions for Unicode and selection, final and single lines, final empty line, no-op and independent undo; source completeness checked. GUI tests have not run locally because a graphical display is unavailable.
+
+## 2026-12-25 — toggle editor line comments, issue #4
+
+On draft base tree `b3e15ec08fd10a5ef275da41573f57e3abf38519` (PR #59), add Edit → Toggle Line Comments with textual //, # and % markers according to recognized saved filename syntax. Comments or uncomments the selected logical lines, or the cursor line, preserving blanks and indentation, without automatic save. Untitled, Makefile and unrecognized documents are unaffected; this is not a grammar-aware parser. Forced AI-disabled and AI-enabled native C17 with warnings as errors, and all 122 headless tests (including 100 MiB) passed with `LC_ALL=C` in both configurations. Added two pure Tcl regressions for marker types, Unicode, indentation, mixed comments, blanks and invalid marker, and two native Tk regressions for selection/undo/no automatic save and untitled no-op. Source completeness checked. GUI tests have not run locally because a graphical display is unavailable.
+
+## 2026-12-25 — editor selection case conversion, issue #4
+
+On draft base tree `b6ece542c82d9b6ad4cc465a8bc0084c61986040` (PR #61), add Edit → Uppercase Selection and Lowercase Selection with Tcl Unicode case mapping, retaining the selected range and one undo record per changed selection. No selection, multiple disjoint ranges, or identical output are no-ops; never save automatically. One pure Tcl test covers Unicode, whitespace and numeric text, and two native Tk regressions cover partial multiline selection, undo, and unchanged text. Forced native C17 AI-disabled and AI-enabled builds with warnings as errors passed; both ran all 123 headless tests (including the 100 MiB document) under `LC_ALL=C`. The AI-enabled build also passed all four local AI fixtures against the installed libai #41 candidate. Tcl source completeness checked; graphical runtime verification awaits desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — scoped trailing whitespace cleanup, issue #4
+
+On draft base tree `7c93337ad8736276dcdfd5e4fa929d7197e7fbaa` (PR #62), add Edit → Trim Trailing Whitespace in Selected Lines. It reuses the established logical-line transform path and the existing ASCII trailing whitespace cleanup, without modifying other lines or implicitly saving. The current line is used without a selection; column-zero selection boundaries exclude the following line. The selected logical range is retained, and an unselected cursor is clamped only if past the shortened end. Two native Tk regressions cover scope, Unicode whitespace, undo/redo, cursor and unchanged text. Forced native C17 AI-disabled and AI-enabled builds with warnings as errors, both 123/123 headless tests (including 100 MiB), and all four local AI fixtures against the installed libai #42 candidate passed. Tcl completeness and staged whitespace check passed; GUI tests await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — duplicate selected text, issue #4
+
+On draft base tree `44d033016c3203e9c7749b337d70ef8aa0585ce9` (PR #64), add Edit → Duplicate Selection. It inserts exactly the selected characters directly after the original, selects the copy, and uses a separate undo record. The Tk-only final newline is excluded, and absent, empty, or disjoint selections are unchanged. Two native Tk tcltest regressions cover multiline Unicode, numeric-only content, selection endpoints and undo/redo. Forced strict native AI-off and AI-on C17 builds each passed 123/123 large headless tests; all four local AI fixtures against the installed libai #43 passed. Tcl completeness and staged whitespace checks passed; the native GUI fixtures await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — select current logical line, issue #4
+
+On draft base tree `bcbc686447ae180f5e44c461f7fd056657522dd8` (PR #65), add Edit → Select Current Line. It selects the complete logical line including a real newline, rather than a wrapped display row, without modifying content, cursor, save state or undo stack. A final empty logical line clears the selection; the implicit Tk newline is excluded. Two native Tk tcltest regressions cover multiline Unicode, empty and numeric lines, replacement of an existing selection, cursor preservation and unchanged undo history. Strict native AI-off and AI-on C17 builds each passed 123/123 large headless tests, and all four local AI fixtures against installed libai #44 passed. Tcl completeness and staged whitespace checks passed; GUI fixtures await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — select current word, issue #4
+
+On draft base tree `e4e01a03292cba62ea7074f96c40b519a77ab8ad` (PR #67), add Edit → Select Current Word. It replaces the existing selection with the Unicode word or identifier at the cursor, clearing the selection at punctuation, whitespace or the document end. Content, cursor, modified status and undo history stay unchanged. Two native Tk tcltest regressions cover Unicode identifiers, numeric-only words, punctuation, spaces and final document bounds. Strict native AI-off and AI-on C17 builds each passed 123/123 large headless tests, and all four local AI fixtures against installed libai #45 passed. Tcl completeness and staged whitespace checks passed; GUI fixtures await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — select complete document, issue #4
+
+On draft base tree `0912156cd46ea41b7c1896013c392cc6e03a40ee` (PR #68), add Edit → Select All for the active editor. It selects only real document text, including an actual trailing newline, and clears any selection in an empty document. Selection does not change content, insertion cursor, modified state or undo stack. Two native Tk tcltest regressions cover Unicode multiline text, retained undo/redo history, empty and clean tabs and unaffected content in another tab. Linux strict native C17 AI-disabled and AI-enabled builds each passed 123/123 large headless tests, and all four local AI fixtures against the installed libai #46 candidate passed. Tcl completeness and staged whitespace checks passed; GUI fixtures await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — select current paragraph, issue #4
+
+On draft base tree `ffb17fa5808217e63dfd42575a92e6e8ef4cf892` (PR #70), add Edit → Select Current Paragraph for consecutive nonblank logical lines, independent of wrapping. ASCII space/tab-only and empty lines separate paragraphs; the physical terminating newline is included but the implicit Tk newline is excluded. Empty or separator lines clear the selection. Two native Tk tcltest regressions cover Unicode multiline text, separator lines, final bounds, cursor and unchanged undo/modified state. Strict native C17 AI-off and AI-on builds each passed 123/123 large headless tests, and all four local AI fixtures against installed libai #47 passed. Tcl completeness and staged whitespace checks passed; GUI fixtures await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — join logical editor lines, issue #4
+
+On draft base tree `476152df47e3ad4d3674ac73ea78e9cdc4d37acb` (PR #71), add Edit → Join Lines for selected complete logical lines or the current line and its next neighbor. The explicit text operation removes ASCII whitespace at join boundaries and separates consecutive nonblank parts with one space, while preserving internal characters, first-line indentation and last-line trailing whitespace. A selection ending at column zero excludes the following line; a single selected line joins with its next neighbor. No following line or disjoint selection is a no-op. The edit is independently undoable, updates the cursor or selected range, and never saves automatically. Added two pure Tcl regressions and three native Tk regressions covering Unicode, blank lines, logical selection bounds, cursor and undo/redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 125/125 headless tests (including 100 MiB) under LC_ALL=C; all four local AI fixtures against the installed libai #48 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally); the prior qualified tree was tested in [Build #250](https://github.com/lukascernohorsky/IDE/actions/runs/51739829818), not this change.
+
+## 2026-12-25 — sort selected logical lines, issue #4
+
+On draft base tree `754168b09b1cbdab85413ea7909f583eb9c0f8e5` (PR #73), add Edit → Sort Selected Lines Ascending/Descending, restricted to a contiguous selection covering at least two logical lines. Tcl's case-sensitive, locale-independent string order preserves duplicates, numeric spelling, Unicode and exact original line contents. A selection ending at column zero excludes the following line; a real selected terminating newline is retained without selecting Tk's implicit newline. Unchanged sort, absent, single-line and disjoint selections are no-ops; each changed sort is independently undoable and never saves automatically. Added two Tcl regressions and three native Tk regressions for ascending/descending order, scope, cursor, original bytes and independent undo/redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 127/127 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — remove duplicate selected logical lines, issue #4
+
+On draft base tree `f1e6d9fcfb8c4616088568b7e643bc49de49f5b5` (PR #79), add Edit → Remove Duplicate Selected Lines. It retains the first occurrence of each exact logical line, including blank lines, without sorting, changing whitespace, case, Unicode or numeric spelling. Reuse the selected-line transform for both this operation and Sort Selected Lines; when duplicate removal shrinks the range, reselect the new logical endpoint and retain a real selected terminating newline, excluding Tk's implicit newline. No change or absent, single-line and disjoint selections are no-ops; each changed edit is grouped independently for undo and never saves automatically. Two new pure Tcl regressions and three native Tk regressions cover duplicate, blank and Unicode lines, exact spelling, shortened selection bounds, real/absent final newline and undo/redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 129/129 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — optional editor column navigation, issue #4
+
+On draft base tree `23a0a8b882d937d0f21052ef55e9c623f1a121c6` (PR #80), extend Navigate → Go to Line with an optional one-based logical column, retaining Ctrl+G/Command+G and the original line-start behavior if blank. Validate decimal input and the actual Tk line length before moving; leading zeroes remain decimal, and the position after the last character is allowed. Columns match the status bar's logical Tk index rather than visual cells (including tabs and wrapped text). Invalid input leaves the dialog and cursor unchanged; switching documents retains the existing guard. Navigation does not edit content, modify the saved state or create an undo record. Two Tcl tests and two native Tk regressions cover decimal bounds, omitted columns, Unicode, tabs, empty lines, cursor and unchanged document state. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 131/131 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — expand leading indentation tabs, issue #4
+
+On draft base tree `9a264f441ea3a24adff923493a52ccc0841dcf5c` (PR #81), add Edit → Expand Leading Tabs (4 Spaces), converting only leading ASCII tabs to the next four-column indentation stop. The explicit line-scoped action preserves existing spaces' indentation width, internal and trailing tabs, Unicode and line endings, uses selected logical lines or the cursor line, excludes a following column-zero line, and declines disjoint selections. An unselected cursor shifts only by added ASCII characters before it, while a selected range remains selected; no conversion when already converted, independent Undo, no automatic save. It is not language-aware (required Makefile recipe tabs should not be converted). Two new pure Tcl regressions and two native Tk regressions cover mixed indentation, exact preserved content, selected and unselected cursor, idempotence and undo/redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 133/133 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — compress leading indentation, issue #4
+
+On draft base tree `e1e73eb1415b3ec4cddd56a55aa21f31f7fb4ddd` (PR #82), add Edit → Compress Leading Indentation (4 Columns), canonicalizing leading ASCII spaces/tabs into complete four-column tabs and residual spaces. Share the indentation-width calculation with Expand Leading Tabs, preserving the four-column width, all nonindentation characters and line endings. Use selected logical lines or the cursor line, excluding a following column-zero line and declining disjoint selections. A cursor within a newly merged tab moves to the preceding representable boundary, while a content cursor retains its original content offset. Changed text is undoable as one edit; no conversion if already canonical, no automatic save, and no language-specific guarantees. Two pure Tcl and two native Tk regressions cover mixed indentation, exact content, round-trip expanded width, cursor mapping, selected scope, idempotence and undo/redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 135/135 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — find in current editor, issue #4
+
+On draft base tree `640fef1a2a6281982a254b115064de668436a458` (PR #83), add Edit → Find in Current Document (Ctrl+F/Command+F) for literal single-line terms up to 1024 characters. Search the live Tk text buffer, including unsaved edits, with Next/Previous, optional case matching, wrapping and selected results. Bind the modeless dialog to its original tab; tab changes, invalid input and missing matches leave the text and cursor unchanged. Searches do not alter content, modified state, or undo history. Use native Tk's literal search, without loading the complete document into another string or accessing project files. Preserve existing indexed Edit menu commands and override the platform text-widget Ctrl+F key binding. Two pure Tcl query regressions and two native Tk regressions cover literal punctuation, Unicode/case, both search directions and wrap, unsaved edits, failed searches, keyboard shortcut, tab guard and undo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 137/137 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — replace selected literal editor match, issue #4
+
+On draft base tree `632c460548b8fb6acd452611081a352e571e43b7` (PR #84), add Replace selected match to the current-document Find dialog, with a literal single-line replacement entry (up to 1024 characters, empty means deletion). Revalidate the live contiguous selection against the query and case setting, reject stale/nonmatching selections, excessive or invalid input and tab changes, and leave identical output unchanged. An explicit successful replacement creates one grouped undo record, selects the inserted text and moves the cursor to its end, never saving files automatically. No replacement is implicit in Find and no project file access is added. Two pure Tcl and two native Tk regressions cover literal punctuation and Unicode, case-aware validation, no-op/guard paths, exact deletion and independent Undo/Redo. Strict Debian native C17 AI-disabled and AI-enabled builds each passed 139/139 headless tests (including 100 MiB) with LC_ALL=C; all four local AI fixtures against the installed libai #49 candidate passed. Tcl completeness and staged whitespace checks passed. Native graphical regressions await desktop CI (no DISPLAY locally).
+
+## 2026-12-25 — FreeBSD 15.2-RELEASE minimum test qualification
+
+On draft base tree `e12b7ed5145e170cba0562608db1a3f9fafcb8fe` (PR #85), audit all tracked CI/test scripts: the existing amd64 FreeBSD VM job in `.github/workflows/ci.yml` is the only hosted FreeBSD lane. Set its requested guest to 15.2 and gate before build/tests on the actual running kernel (`freebsd-version -r`) and installed userland (`freebsd-version -u`), requiring 15.2-RELEASE or newer RELEASE with an optional patch level. Do not accept older releases, STABLE/CURRENT, prereleases, malformed or missing versions; no fallback image. The same guard runs for FreeBSD via the portable Native Make CI entry point. Pin the VM action to [v1.6.1](https://github.com/vmactions/freebsd-vm/releases/tag/v1.6.1) (`ce0e1b31d546d0c27ad43c9ec18f10bca2487915`), whose release notes indicate 15.2 support; all existing build, CTest, graphical and installed runtime steps are otherwise unchanged, with no new job. On Debian, all 17 exact gate-command fixtures passed, both POSIX shell scripts passed syntax checks, Tcl CI source was complete and YAML comparison verified that four non-FreeBSD jobs and existing FreeBSD test steps are unchanged. The local Debian portable CI entry point also passed 139/139 headless tests and 46/46 installed-runtime core tests (GUI unavailable locally). These are local fixture/runtime checks, not a boot or actual FreeBSD 15.2 qualification. First hosted 15.2 VM run remains pending; historical 15.1 CI records stay intact.
+
+## 2026-12-25 — coordinated libai #58 candidate qualification
+
+On draft base tree `85c63e953aed87736cf17b052cb3333afd3da289` (PR #86), update only the existing Native Make AI-on dependency pin to standalone libai [PR #58](https://github.com/lukascernohorsky/libai/pull/58), exact commit `d86c1b259e36e31f98ed37272cd974bf68ba18122e021255225897abe29d135e`. No new runners or matrix jobs; the FreeBSD 15.2 minimum and existing desktop workflows are retained. On Debian 13, GCC 14.2 strict C17 builds (`-Wall -Wextra -Wpedantic -Werror`) with Tcl/Tk 8.6.16 compiled both native configurations using the actual installed libai #58 archive and headers for AI-on. Each passed 139/139 headless tests (including 100 MiB) and installation into a separate temporary DESTDIR, version check, and 46/46 installed-runtime core tests. All four AI config/context/bridge/async fixture scripts passed twice, once against the build-tree executable and once against the installed AI-enabled executable, using only deterministic local HTTP fixtures. All 17 FreeBSD release-gate fixtures passed; all 45 tracked Tcl scripts were complete; YAML comparison confirmed a pin-only workflow change. CMake, native GUI (new editor Tk events 76–91), non-Linux desktops, and the actual FreeBSD 15.2 guest are not locally qualified. Proceed with coordinated hosted validation only after the agreed dependency stage; this is not a main/stable or release claim.
+
+### Test-result integrity and required UI coverage
+
+The Tcltest GUI entry point preserves the failing-test count across
+cleanup rather than allowing Tk cleanup to terminate successfully.
+A modeled headless regression verifies both actual exit statuses.
+Hosted Native Make requires a graphical runner; local headless runs
+still skip GUI explicitly and do not qualify it. GUI smoke and AI
+integration fail on background errors or timeout. AI-only GUI fixtures
+now require AI support; former AI-off invocations are not counted as AI
+tests. The existing GNU Linux AI-on/off Native Make lanes also enable
+the 100 MiB document test. The GNU AI-on lane additionally builds CMake
+with the same installed libai, runs CTest, and checks the AI GUI before
+and after installation without adding a runner.
+
+Local Debian 13 CMake AI-enabled configuration using the pinned
+installed libai passed 27/27 CTest groups and 46/46 installed core
+tests (large document explicitly enabled). Native Make AI-on headless
+tests and installed AI fixtures passed; absence of a graphical runner
+was rejected by the new mandatory setting. Native GUI and hosted
+FreeBSD/macOS/Windows qualification remain pending.
+
+The subsequent test-integrity candidate pins libai #59 (verified byte-identical
+installed archive and public headers relative to #58). It checks that an intentionally
+failing Tcltest process exits nonzero, requires a display for designated GUI lanes,
+and runs the CMake AI-enabled configuration in the existing Linux AI lane. Local
+CMake passed 27/27 and installed core checks passed 46/46; the native Tk desktop
+and hosted runner checks still require CI.

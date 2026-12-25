@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 namespace eval ::ide::syntax {}
 proc ::ide::syntax::language {path} {
+    if {[string tolower [file tail $path]] in {makefile gnumakefile makefile.inc makefile.native}} {return make}
     switch -nocase -- [file extension $path] {
-        .c - .h - .cc - .cpp - .hpp - .js - .ts {return c}
+        .c - .h - .cc - .cpp - .cxx - .c++ - .hh - .hpp - .hxx - .h++ - .js - .ts {return c}
         .tcl - .tk - .py - .sh {return hash}
         .erl - .hrl {return erlang}
+        .mk {return make}
         default {return plain}
     }
 }
@@ -14,7 +16,8 @@ proc ::ide::syntax::spans {text lang} {
     set strings {"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'}
     switch -- $lang {
         c {
-            set pattern {//[^\n]*|/\*(?:[^*]|\*+[^*/])*\*+/}
+            # Preserve comment coloring while a block is still being typed.
+            set pattern {//[^\n]*|/\*(?:[^*]|\*+[^*/])*(?:\*+/|\**$)}
             set keywords {if else for while do switch case break continue return struct typedef enum union static const void int char long short unsigned signed double float bool class function let var throw try catch new}
         }
         hash {
@@ -24,6 +27,10 @@ proc ::ide::syntax::spans {text lang} {
         erlang {
             set pattern {%[^\n]*}
             set keywords {case of end receive after try catch fun when begin if andalso orelse}
+        }
+        make {
+            set pattern {#[^\n]*|\.(?:include|sinclude|if|ifdef|ifndef|elif|else|endif|for|endfor|undef|export|unexport|error|warning|info)\M}
+            set keywords {include sinclude ifdef ifndef ifeq ifneq else endif define endef override export unexport private vpath .include .sinclude .if .ifdef .ifndef .elif .else .endif .for .endfor .undef .export .unexport .error .warning .info}
         }
         default {return {}}
     }

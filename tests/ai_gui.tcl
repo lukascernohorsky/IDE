@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+proc ::bgerror {message} { puts stderr "GUI background error: $message"; exit 1 }
+after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
 # Real Tk controls + native worker + deterministic HTTP fixture.
+if {!$::ide::ai_enabled} {error "AI GUI qualification requires an AI-enabled build"}
 proc check {condition} {
     if {![uplevel 1 [list expr $condition]]} {error "AI GUI assertion failed: $condition"}
 }

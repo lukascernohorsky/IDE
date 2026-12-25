@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+proc ::bgerror {message} { puts stderr "GUI background error: $message"; exit 1 }
+after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
+if {[lrange [split [info patchlevel] .] 0 1] ne [lrange [split [package provide Tk] .] 0 1]} {error "Tcl/Tk runtime major/minor mismatch"}
 proc check {condition} {
     if {![uplevel 1 [list expr $condition]]} {error "Editor assertion failed: $condition"}
 }
@@ -16,6 +19,10 @@ proc tk_messageBox {args} {
 rename tk_getSaveFile original_getSaveFile
 proc tk_getSaveFile {args} {return $::destination}
 try {
+    if {!$::ide::ai_enabled} {
+        check {[llength [info commands ::ide::chat::open]] == 0}
+        check {[llength [info commands ::ide::ai_config::path]] == 0}
+    }
     set a [::ide::ui::active]
     set w [::ide::ui::widget]
     check {[winfo exists $w]}
@@ -136,7 +143,7 @@ try {
     ::ide::recovery::create $recfile $data
     check {[::ide::recovery::load $recfile] eq $data}
     ::ide::tasks_ui::open
-    check {[winfo exists .tasks.output]}
+    check {[winfo exists .buildoutput.text]}
     ::ide::terminal::open
     check {[winfo exists .terminal.output]}
     ::ide::project_ui::close

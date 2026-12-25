@@ -1,6 +1,7 @@
 name: Build and test
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   debian:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 15
     steps:
@@ -30,23 +31,22 @@ jobs:
       - name: Test graphical startup
         run: |
           xvfb-run -a ./build/ide --script tests/gui-smoke.tcl
-          xvfb-run -a tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           cmake --install build --prefix /tmp/ide-install
           /tmp/ide-install/bin/ide --headless --script tests/core.test
           xvfb-run -a /tmp/ide-install/bin/ide --script tests/gui-smoke.tcl
   freebsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build and test in FreeBSD 15.1
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+      - name: Build and test in FreeBSD 15.2
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
-          release: "15.1"
+          release: "15.2"
           arch: x86_64
           cpu: 2
           mem: 4096
@@ -55,7 +55,8 @@ jobs:
             pkg install -y cmake curl tcl86 tk86 xorg-vfbserver xdpyinfo dejavu
           run: |
             set -eu
-            freebsd-version
+            sh ci/check-freebsd-release.sh
+            sh ci/test-freebsd-release.sh
             cc --version
             cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
               -DTCL_TCLSH=/usr/local/bin/tclsh8.6 \
@@ -79,7 +80,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
-            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
+            ./build/ide --script tests/gui-events.test
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
@@ -118,7 +119,6 @@ jobs:
         timeout-minutes: 2
         run: |
           ./build/ide.exe --script tests/gui-smoke.tcl
-          tclsh tests/http_fixture.tcl ./build/ide.exe --script tests/ai_gui.tcl
       - name: Verify installed runtime
         run: |
           set -eu
@@ -127,7 +127,7 @@ jobs:
           "$prefix/bin/ide.exe" --headless --script tests/core.test
           "$prefix/bin/ide.exe" --script tests/gui-smoke.tcl
   netbsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -206,13 +206,13 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
-            /usr/pkg/bin/tclsh tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
+            ./build/ide --script tests/gui-events.test
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
             "$prefix/bin/ide" --script tests/gui-smoke.tcl
   openbsd:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -252,7 +252,7 @@ jobs:
               sleep 1
             done
             ./build/ide --script tests/gui-smoke.tcl
-            /usr/local/bin/tclsh8.6 tests/http_fixture.tcl ./build/ide --script tests/ai_gui.tcl
+            ./build/ide --script tests/gui-events.test
             prefix="$(mktemp -d /tmp/ide-install.XXXXXX)"
             cmake --install build --prefix "$prefix"
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test

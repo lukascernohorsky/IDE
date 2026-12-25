@@ -18,7 +18,118 @@ try {
     test search-3 {empty needle is rejected} -body {
         catch {::ide::search::scan $tmp {}}
     } -result 1
+    test search-4 {No match leaves text unchanged} -body {
+        ::ide::search::replace_text abc xyz replacement
+    } -result abc
+    test search-5 {Replacement is not recursively applied} -body {
+        ::ide::search::replace_text aaa a aa
+    } -result aaaaaa
+    test search-6 {Unicode search and replacement} -body {
+        ::ide::search::replace_text {kůň a kůň} kůň žába
+    } -result {žába a žába}
+    test search-7 {Large literal replacement preserves all occurrences} -body {
+        set data [string repeat "abc kůň\n" 131072]
+        expr {[::ide::search::replace_text $data kůň pes] eq [string repeat "abc pes\n" 131072]}
+    } -result 1
+    test search-9 {First line is one-based and counts all ordinary matches} -body {
+        ::ide::search::match_summary "kůň\nstop\n kůň" kůň
+    } -result {count 2 first_line 1}
+    test search-10 {Literal metacharacters after blank lines} -body {
+        ::ide::search::match_summary "one\n\n\[x\] \[x\]\n\[x\]" {[x]}
+    } -result {count 3 first_line 3}
+    test search-11 {No match reports no line} -body {
+        ::ide::search::match_summary "one\ntwo\n" absent
+    } -result {count 0 first_line 0}
+    test search-12 {Multiline literal match records its first line} -body {
+        ::ide::search::match_summary "zero\nalpha\nbeta\nalpha\nbeta" "alpha\nbeta"
+    } -result {count 2 first_line 2}
+    test search-13 {Saved CRLF Unicode BOM file reports normalized first line} -body {
+        set folder [file join $tmp multiline]
+        file mkdir $folder
+        ::ide::document::save [file join $folder match.txt] "before\n\nžába\nžába" "\r\n" 1
+        set hit [lindex [dict get [::ide::search::scan $folder žába] hits] 0]
+        list [file tail [dict get $hit path]] [dict get $hit count] [dict get $hit first_line]
+    } -result {match.txt 2 3}
+    test search-14 {Default remains case-sensitive, optional case-insensitive Czech matching} -body {
+        set data "před\nŽÁBA žába\nŽába"
+        list [::ide::search::match_summary $data žába] [::ide::search::match_summary $data žába 0]
+    } -result {{count 1 first_line 2} {count 3 first_line 2}}
+    test search-15 {Case-insensitive replacement preserves nonmatching original case} -body {
+        ::ide::search::replace_text {PES [KŮŇ] kůň KůŇ} {kůň} {Žába} 0
+    } -result {PES [Žába] Žába Žába}
+    test search-16 {Case-insensitive project scan preserves case and line numbers} -body {
+        set folder [file join $tmp nocase]
+        file mkdir $folder
+        ::ide::document::save [file join $folder Mixed.txt] "First\nALPHA\nAlpha" "\n" 0
+        set hits [dict get [::ide::search::scan $folder alpha 0] hits]
+        list [llength [dict get [::ide::search::scan $folder alpha] hits]] [file tail [dict get [lindex $hits 0] path]] [dict get [lindex $hits 0] count] [dict get [lindex $hits 0] first_line]
+    } -result {0 Mixed.txt 2 2}
+    test search-17 {Case-insensitive matches remain literal and nonoverlapping} -body {
+        list [::ide::search::matches {aAaA [X] [x]} aa 0] [::ide::search::replace_text {aAaA [X] [x]} {[x]} {$foo} 0]
+    } -result {2 {aAaA $foo $foo}}
+    test search-18 {First match navigation follows current text and last run's match case} -body {
+        set original "before\n\nŽÁBA\nžába"
+        set edited "added\n$original"
+        list [::ide::search::first_match_line $original žába 0] \
+            [::ide::search::first_match_line $edited žába 0] \
+            [::ide::search::first_match_line $edited žába] \
+            [::ide::search::first_match_line $edited absent]
+    } -result {3 4 5 0}
+    test search-19 {First match navigation is literal and handles initial line and multiline terms} -body {
+        list [::ide::search::first_match_line {[x]} {[x]}] \
+            [::ide::search::first_match_line "a\n\nbeta\ngamma" "beta\ngamma"] \
+            [catch {::ide::search::first_match_line text {}}]
+    } -result {1 3 1}
 } finally {file delete -force -- $tmp}
+# The pure y/row geometry predicate can also run without an X server.
+set root [file dirname [file dirname [file normalize [info script]]]]
+source -encoding utf-8 [file join $root library ui search.tcl]
+test search-8 {Only y coordinates inside an actual result row are activated} -body {
+    set box {2 10 80 20}
+    list [::ide::search_ui::row_contains {} 15] \
+        [::ide::search_ui::row_contains $box 9] \
+        [::ide::search_ui::row_contains $box 10] \
+        [::ide::search_ui::row_contains $box 29] \
+        [::ide::search_ui::row_contains $box 30] \
+        [::ide::search_ui::row_contains $box 44]
+} -result {0 0 1 1 0 0}
+test search-20 {Project-relative display preserves names and path components} -body {
+    set folder [file join [pwd] project]
+    set hit [dict create path [file join $folder 0005 {a [literal].txt}] count 2 first_line 4]
+    list [::ide::search_ui::result_label $folder $hit] \
+        [dict get $hit path]
+} -result [list {2 — 0005/a [literal].txt:4} [file join [pwd] project 0005 {a [literal].txt}]]
+test search-21 {A similar sibling path is not a relative result} -body {
+    set folder [file join [pwd] project]
+    set sibling [file join [pwd] project-old a.txt]
+    set hit [dict create path $sibling count 1 first_line 3]
+    expr {[::ide::search_ui::result_label $folder $hit] eq "1 — $sibling:3"}
+} -result 1
+test search-22 {Document find accepts literal punctuation, Unicode and spaces unchanged} -body {
+    lmap term [list {[a]} " čárka " {--} " " "\t" [string repeat x 1024]] {
+        expr {[::ide::search::document_query $term] eq $term}
+    }
+} -result {1 1 1 1 1 1}
+test search-23 {Document find rejects empty, multiline, NUL or excessive terms} -body {
+    lmap term [list {} "a\nb" "a\rb" "a\x00b" [string repeat x 1025]] {
+        catch {::ide::search::document_query $term}
+    }
+} -result {1 1 1 1 1}
+test search-24 {Literal replacement accepts empty deletion, Unicode and punctuation unchanged} -body {
+    lmap term [list {} {[$value]} " čárka " "\t" [string repeat x 1024]] {
+        expr {[::ide::search::document_replacement $term] eq $term}
+    }
+} -result {1 1 1 1 1}
+test search-25 {Replacement validation and exact case-aware selection matching} -body {
+    set result [lmap term [list "a\nb" "a\rb" "a\x00b" [string repeat x 1025]] {
+        catch {::ide::search::document_replacement $term}
+    }]
+    lappend result [::ide::search::document_matches ČÁRKA čárka 0] \
+        [::ide::search::document_matches ČÁRKA čárka 1] \
+        [::ide::search::document_matches {[x]} {[x]} 1] \
+        [::ide::search::document_matches x {[x]} 0]
+    set result
+} -result {1 1 1 1 1 0 1 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

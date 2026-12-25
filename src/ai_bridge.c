@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "ai_bridge.h"
-#include "ollama_tags.h"
-#include "llama_provider.h"
-#include "http.h"
+#include <ollama_tags.h>
+#include <llama_provider.h>
+#include <http.h>
 #include <string.h>
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;

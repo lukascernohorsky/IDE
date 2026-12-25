@@ -8,6 +8,7 @@ if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] 
     error "Unexpected embedded Tcl major version"
 }
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
+test runtime-encoding-1 {Source scripts are UTF-8 independently of locale} -body {scan "čř" %c%c} -result {269 345}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]
@@ -32,6 +33,271 @@ test document-4 {non-ASCII UTF-8 bytes and CRLF preserved} -body {
     set doc [::ide::document::read $path]
     list [binary encode hex $bytes] [expr {[dict get $doc text] eq $text}]
 } -cleanup {file delete -force -- $path} -result {efbbbfc48dc3a90d0a 1}
+test document-5 {Empty document round trip} -body {
+    ::ide::document::save $path {} "\n" 0
+    dict get [::ide::document::read $path] text
+} -cleanup {file delete -force -- $path} -result {}
+test document-6 {Rejected save preserves external content} -body {
+    set old [::ide::document::save $path original "\n" 0]
+    ::ide::document::save $path external "\n" 0
+    set rejected [catch {::ide::document::save $path replacement "\n" 0 $old 1}]
+    list $rejected [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 external}
+test document-7 {One MiB document round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 65536]
+    ::ide::document::save $path $payload "\n" 0
+    expr {[dict get [::ide::document::read $path] text] eq $payload}
+} -cleanup {file delete -force -- $path} -result 1
+test document-8 {Ten MiB round trip} -body {
+    set payload [string repeat "0123456789abcde\n" 655360]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {file delete -force -- $path} -result {10485760 1}
+test document-9 {Save preserves Unix permission bits} -constraints unix -body {
+    ::ide::document::save $path original "\n" 0
+    file attributes $path -permissions 0640
+    set before [file attributes $path -permissions]
+    ::ide::document::save $path replacement "\n" 0
+    list [expr {[file attributes $path -permissions] eq $before}] [dict get [::ide::document::read $path] text]
+} -cleanup {file delete -force -- $path} -result {1 replacement}
+test document-10 {Directory destination is rejected} -setup {
+    file mkdir $path
+} -body {
+    list [catch {::ide::document::save $path text "\n" 0}] [file isdirectory $path]
+} -cleanup {file delete -force -- $path} -result {1 1}
+test document-11 {CR line endings round trip} -body {
+    ::ide::document::save $path "a\nb\n" "\r" 0
+    set doc [::ide::document::read $path]
+    list [dict get $doc text] [dict get $doc eol]
+} -cleanup {file delete -force -- $path} -result [list "a\nb\n" "\r"]
+test document-12 {NUL input is rejected} -body {
+    catch {::ide::document::decode [binary format H* 610062]}
+} -result 1
+::tcltest::testConstraint largeDocument [expr {[info exists ::env(IDE_TEST_LARGE)] && $::env(IDE_TEST_LARGE) eq "1"}]
+test document-13 {100 MiB lossless document round trip} -constraints largeDocument -body {
+    set payload [string repeat "0123456789abcde\n" 6553600]
+    ::ide::document::save $path $payload "\n" 0
+    list [file size $path] [expr {[dict get [::ide::document::read $path] text] eq $payload}]
+} -cleanup {
+    unset -nocomplain payload
+    file delete -force -- $path
+} -result {104857600 1}
+test document-14 {Invalid UTF-8 is rejected} -body {
+    lmap hex {ff c0af e282 80} {
+        catch {::ide::document::decode [binary format H* $hex]}
+    }
+} -result {1 1 1 1}
+test document-15 {Saving through a symbolic link is rejected} -constraints unix -setup {
+    set target "$path.target"
+    ::ide::document::save $target original "\n" 0
+    file link -symbolic $path $target
+} -body {
+    list [catch {::ide::document::save $path replacement "\n" 0}] [file type $path] [dict get [::ide::document::read $target] text]
+} -cleanup {
+    file delete -force -- $path $target
+} -result {1 link original}
+test document-16 {Missing document reports an error} -body {
+    file delete -force -- $path
+    catch {::ide::document::read $path}
+} -result 1
+test document-17 {Numeric-only documents preserve their exact text} -body {
+    set preserved {}
+    foreach text {0001 +01 -0 10.000 1e3 {  42  }} {
+        set bytes [encoding convertto utf-8 $text]
+        set doc [::ide::document::decode $bytes]
+        lappend preserved [expr {[dict get $doc text] eq $text && [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]] eq $bytes}]
+    }
+    set preserved
+} -result {1 1 1 1 1 1}
+test document-18 {BOM-prefixed numeric-only documents preserve their exact text} -body {
+    set bytes [binary format H* efbbbf30303031]
+    set doc [::ide::document::decode $bytes]
+    list [dict get $doc text] [dict get $doc bom] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {0001 1 efbbbf30303031}
+test document-19 {Non-numeric UTF-8 CRLF text still round-trips exactly} -body {
+    set bytes [binary format H* efbbbfc48d0d0a31300d0a]
+    set doc [::ide::document::decode $bytes]
+    list [expr {[dict get $doc text] eq "\u010d\n10\n"}] [expr {[dict get $doc eol] eq "\r\n"}] [binary encode hex [::ide::document::encode [dict get $doc text] [dict get $doc eol] [dict get $doc bom]]]
+} -result {1 1 efbbbfc48d0d0a31300d0a}
+
+test document-line-1 {Line navigation interprets valid input as decimal} -body {
+    lmap value {1 0010 0008 {  09  } 99} {::ide::document::line_number $value 99}
+} -result {1 10 8 9 99}
+test document-line-2 {Line navigation rejects nondecimal and outside document input} -body {
+    lmap value [list {} 0 000 -1 +2 2.0 0x10 1e1 100 [string repeat 9 1000]] {
+        catch {::ide::document::line_number $value 99}
+    }
+} -result {1 1 1 1 1 1 1 1 1 1}
+
+test document-reload-1 {Reload refreshes disk snapshot and encoding for the next save} -body {
+    ::ide::document::save $path "old\n" "\n" 0
+    set old [dict merge [::ide::document::read $path] [dict create path $path]]
+    set external [::ide::document::save $path "nový\n" "\r\n" 1]
+    set fresh [::ide::document::reload $old]
+    set matches [expr {[dict get $fresh original] eq $external && [dict get $fresh path] eq $path}]
+    set saved [::ide::document::save $path "saved\n" [dict get $fresh eol] [dict get $fresh bom] [dict get $fresh original] 1]
+    list [dict get $old text] [dict get $fresh text] $matches [dict get $fresh eol] [dict get $fresh bom] [binary encode hex $saved]
+} -cleanup {file delete -force -- $path} -result [list "old\n" "nový\n" 1 "\r\n" 1 efbbbf73617665640d0a]
+test document-reload-2 {Reload refuses detached, missing and undecodable disk sources} -body {
+    ::ide::document::save $path original "\n" 0
+    set doc [dict merge [::ide::document::read $path] [dict create path $path]]
+    set detached [catch {::ide::document::reload [dict replace $doc path {}]}]
+    set ch [open $path wb]
+    puts -nonewline $ch "a\r\nb\n"
+    close $ch
+    set invalid [catch {::ide::document::reload $doc}]
+    set ch [open $path rb]
+    try {set unchanged [read $ch]} finally {close $ch}
+    file delete $path
+    set missing [catch {::ide::document::reload $doc}]
+    list $detached $invalid $missing [dict get $doc text] [binary encode hex $unchanged]
+} -cleanup {file delete -force -- $path} -result {1 1 1 original 610d0a620a}
+
+test document-indent-1 {Indent and outdent preserve literal lines and Unicode} -body {
+    set text "kůň \$value\n\tžába\n\n  end"
+    set indented [::ide::document::indent_lines $text indent]
+    list $indented [expr {[::ide::document::indent_lines $indented outdent] eq $text}]
+} -result [list "    kůň \$value\n    \tžába\n    \n      end" 1]
+test document-indent-2 {Outdent removes at most one tab or four leading spaces} -body {
+    list [::ide::document::indent_lines "  a\n\t\tb\n      c\nd\n " outdent] \
+        [::ide::document::indent_lines {} indent] [::ide::document::indent_lines {} outdent] \
+        [catch {::ide::document::indent_lines text other}]
+} -result [list "a\n\tb\n  c\nd\n" "    " {} 1]
+
+test document-format-1 {Line-ending selection preserves normalized text and BOM metadata} -body {
+    set doc [::ide::document::decode [binary format H* efbbbf610d0a620d0a]]
+    set result {}
+    foreach ending {LF CRLF CR} {
+        set choice [::ide::document::with_line_ending $doc $ending]
+        lappend result [::ide::document::format_label $choice] \
+            [binary encode hex [::ide::document::encode [dict get $choice text] [dict get $choice eol] [dict get $choice bom]]]
+    }
+    lappend result [::ide::document::format_label $doc] [catch {::ide::document::with_line_ending $doc other}]
+    set result
+} -result {{UTF-8 BOM | LF} efbbbf610a620a {UTF-8 BOM | CRLF} efbbbf610d0a620d0a {UTF-8 BOM | CR} efbbbf610d620d {UTF-8 BOM | CRLF} 1}
+test document-format-2 {Explicit format save retains original-byte protection} -body {
+    ::ide::document::save $path "a\nb\n" "\n" 0
+    set doc [::ide::document::read $path]
+    set choice [::ide::document::with_line_ending $doc CRLF]
+    set saved [::ide::document::save $path [dict get $choice text] [dict get $choice eol] [dict get $choice bom] [dict get $choice original] 1]
+    set stale [catch {::ide::document::save $path [dict get $doc text] [dict get $doc eol] [dict get $doc bom] [dict get $doc original] 1}]
+    set refreshed [::ide::document::read $path]
+    list [::ide::document::format_label $refreshed] [binary encode hex $saved] $stale [expr {[dict get $refreshed original] eq $saved}]
+} -cleanup {file delete -force -- $path} -result {{UTF-8 | CRLF} 610d0a620d0a 1 1}
+
+test document-format-3 {Trim trailing ASCII spaces and tabs while preserving text and line breaks} -body {
+    set text "kůň  \n  žába\t\n\t  \n\nword word\u00a0\t\nlast  "
+    set trimmed [::ide::document::trim_trailing_whitespace $text]
+    list $trimmed [expr {[::ide::document::trim_trailing_whitespace $trimmed] eq $trimmed}]
+} -result [list "kůň\n  žába\n\n\nword word\u00a0\nlast" 1]
+test document-format-4 {Final newline is explicit and idempotent, including empty and Unicode text} -body {
+    lmap text [list {} "a" "kůň\n" "a\n\n" "0005"] {
+        set result [::ide::document::ensure_final_newline $text]
+        list $result [expr {[::ide::document::ensure_final_newline $result] eq $result}]
+    }
+} -result [list [list {} 1] [list "a\n" 1] [list "kůň\n" 1] [list "a\n\n" 1] [list "0005\n" 1]]
+
+test document-comment-1 {Textual comments retain indentation, blank lines, Unicode and mixed original comments} -body {
+    lmap marker {// # %} {
+        set original "  čárka\n\t$marker existing\n \t\nlast"
+        set commented [::ide::document::toggle_line_comments $original $marker]
+        list $commented [expr {[::ide::document::toggle_line_comments $commented $marker] eq $original}]
+    }
+} -result [list [list "  // čárka\n\t// // existing\n \t\n// last" 1] [list "  # čárka\n\t# # existing\n \t\n# last" 1] [list "  % čárka\n\t% % existing\n \t\n% last" 1]]
+test document-comment-2 {Remove only one marker and optional ASCII space; blank and empty no-op} -body {
+    list [::ide::document::toggle_line_comments "##x\n  #  x\n\t#y\n\t" #] \
+        [::ide::document::toggle_line_comments " \t\n" #] \
+        [::ide::document::toggle_line_comments {} #] \
+        [catch {::ide::document::toggle_line_comments "text" "/*"}]
+} -result [list "#x\n   x\n\ty\n\t" " \t\n" {} 1]
+
+test document-case-1 {Selection case conversion retains numbers, whitespace and Unicode accents} -body {
+    list [::ide::document::change_case "čárka\n ŽÁBA 0005" upper] \
+        [::ide::document::change_case "ČÁRKA\n ŽÁBA 0005" lower] \
+        [::ide::document::change_case {} upper] \
+        [catch {::ide::document::change_case text invalid}]
+} -result [list "ČÁRKA\n ŽÁBA 0005" "čárka\n žába 0005" {} 1]
+
+
+test document-join-1 {Join logical lines preserves outer and non-ASCII whitespace} -body {
+    list [::ide::document::join_lines "  čárka \t\n\tžába  \n  0005\t"] \
+        [::ide::document::join_lines "x\u00a0\n\u00a0y"] \
+        [::ide::document::join_lines "  x  "]
+} -result [list "  čárka žába 0005\t" "x\u00a0 \u00a0y" "  x  "]
+
+test document-join-2 {Join blank boundaries without adding unnecessary spaces} -body {
+    lmap text [list "a\n\t \n b" "a \n" " \t\n b" "\t\n " {}] {
+        ::ide::document::join_lines $text
+    }
+} -result [list "a b" a b {} {}]
+
+test document-sort-1 {String sorting preserves Unicode, exact numbers, whitespace and duplicates} -body {
+    set lines "žába\n0005\n5\nčárka\n0005\n a\nA\n"
+    list [::ide::document::sort_lines $lines ascending] \
+        [::ide::document::sort_lines $lines descending]
+} -result [list "\n a\n0005\n0005\n5\nA\nčárka\nžába" "žába\nčárka\nA\n5\n0005\n0005\n a\n"]
+
+test document-sort-2 {Single logical line and blank content remain exact, direction is validated} -body {
+    list [::ide::document::sort_lines "  a  " ascending] \
+        [::ide::document::sort_lines {} descending] \
+        [::ide::document::sort_lines "\n\n" ascending] \
+        [catch {::ide::document::sort_lines x invalid}]
+} -result [list "  a  " {} "\n\n" 1]
+
+test document-unique-1 {Unique keeps first exact Unicode, numeric, whitespace and case variants} -body {
+    set input "čárka\n0005\n5\nčárka\n Čárka\nčárka \n0005\n\n\n5"
+    set unique [::ide::document::unique_lines $input]
+    list $unique [expr {[::ide::document::unique_lines $unique] eq $unique}]
+} -result [list "čárka\n0005\n5\n Čárka\nčárka \n" 1]
+
+test document-unique-2 {Single, empty and identical logical lines retain first occurrence} -body {
+    list [::ide::document::unique_lines {}] \
+        [::ide::document::unique_lines " x "] \
+        [::ide::document::unique_lines "\n\n"] \
+        [::ide::document::unique_lines "x\nx\nx"] \
+        [::ide::document::unique_lines " a\na\n a\na "]
+} -result [list {} " x " {} x " a\na\na "]
+
+test document-column-1 {Optional decimal column accepts line start and the position after the last character} -body {
+    lmap value [list {} {  } 1 0002 10 {  09  } 11] {
+        ::ide::document::column_offset $value 10
+    }
+} -result {0 0 0 1 9 8 10}
+
+test document-column-2 {Reject malformed or out-of-range columns, including an empty line} -body {
+    set result [lmap value [list 0 000 -1 +2 2.0 0x10 1e1 12 [string repeat 9 1000]] {
+        catch {::ide::document::column_offset $value 10}
+    }]
+    lappend result [::ide::document::column_offset 1 0] [catch {::ide::document::column_offset 2 0}]
+    set result
+} -result {1 1 1 1 1 1 1 1 1 0 1}
+
+test document-expand-tabs-1 {Expand mixed leading tabs to four-column stops without changing content} -body {
+    set text "\tčárka\tfoo\n  \tžába  \t\n\t \t0005\n\u00a0\tlast"
+    set expanded [::ide::document::expand_indentation_tabs $text]
+    list $expanded [expr {[::ide::document::expand_indentation_tabs $expanded] eq $expanded}]
+} -result [list "    čárka\tfoo\n    žába  \t\n        0005\n\u00a0\tlast" 1]
+
+test document-expand-tabs-2 {Preserve empty lines and real line endings, expand indentation-only tabs} -body {
+    lmap text [list {} "  x" "x\t  " "\t\n" "    \t\t"] {
+        ::ide::document::expand_indentation_tabs $text
+    }
+} -result [list {} "  x" "x\t  " "    \n" "            "]
+
+test document-compress-tabs-1 {Canonical leading indentation retains four-column width and exact content} -body {
+    set input "    čárka\tfoo\n  \t  žába  \t\n\t \t0005\n \u00a0\tlast\n      "
+    set compressed [::ide::document::compress_indentation_tabs $input]
+    list $compressed \
+        [expr {[::ide::document::expand_indentation_tabs $compressed] eq [::ide::document::expand_indentation_tabs $input]}] \
+        [expr {[::ide::document::compress_indentation_tabs $compressed] eq $compressed}]
+} -result [list "\tčárka\tfoo\n\t  žába  \t\n\t\t0005\n \u00a0\tlast\n\t  " 1 1]
+
+test document-compress-tabs-2 {Cursor mapping uses preceding boundary inside a merged tab and preserves content offset} -body {
+    list [lmap n {0 1 3 4 5 7 8 9} {::ide::document::compressed_indentation_column "       čárka" $n}] \
+        [lmap n {0 1 2 3 4} {::ide::document::compressed_indentation_column " \t ž" $n}] \
+        [::ide::document::compress_indentation_tabs {}]
+} -result [list {0 0 0 1 2 4 5 6} {0 0 1 2 3} {}]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
