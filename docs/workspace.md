@@ -14,6 +14,12 @@ The editor status bar reports cursor position, UTF-8/BOM and the line-ending for
 
 Edit → Duplicate Current Line inserts a copy immediately below the cursor's logical line (not the wrapped display row), including an empty line or a final line without a newline. Selection is cleared and the cursor keeps its column on the copy. The operation changes only the active editor and is undoable as one edit.
 
+Edit → Move Current Line Up / Down swaps the cursor's logical line with its adjacent line (including empty or final lines), retains the column, clears selection on a successful move and is undoable as one edit. At the first or last line, movement beyond the document is a no-op. Identical adjacent lines move the cursor without dirtying the editor.
+
+Edit → Delete Current Line removes the cursor's logical line (not the selected text or wrapped display row), including the following line break where possible, or the preceding break for the final line. It clears selection, retains the column as far as the remaining line permits, and is independently undoable. An empty document is unchanged.
+
+Edit → Toggle Line Comments uses the saved filename's recognized C-family (`//`), hash-comment (`#`) or Erlang (`%`) syntax. It comments every nonblank selected line (or the cursor line if unselected), preserving indentation, or removes a single marker and optional following space when every nonblank line is already commented. It excludes a selection ending at the start of the next line, keeps blank lines, and is one undoable edit without automatic save. Untitled, Makefile and unrecognized documents are unchanged. This is a textual operation, not a language parser; review the resulting source.
+
 Edit → Trim Trailing Whitespace removes only ASCII spaces and tabs at the end of each line; it leaves internal whitespace, Unicode spaces and existing line breaks unchanged. Use it deliberately where trailing spaces are meaningful (for example Markdown hard line breaks). Edit → Ensure Final Newline adds one LF to normalized nonempty text only if no final newline exists. Both act on the whole active editor, are independently undoable, and are never applied automatically on save.
 
 View → Word Wrap wraps long lines at word boundaries without editing the text; the horizontal scrollbar is hidden while wrapping and restored when wrapping is disabled. This is a per-tab, session-only view setting, not a document format.

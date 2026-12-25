@@ -73,6 +73,39 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Textual line comments: leave blank lines and indentation unchanged. If
+# every nonblank line starts with the marker, remove one marker and at most
+# one following ASCII space; otherwise prepend the marker to every nonblank line.
+proc ::ide::document::toggle_line_comments {text marker} {
+    if {$marker ni {// # %}} {error "Unsupported line comment marker"}
+    set lines [split $text "\n"]
+    set width [string length $marker]
+    set allCommented 1
+    foreach line $lines {
+        regexp -- {^[ \t]*} $line indent
+        set tail [string range $line [string length $indent] end]
+        if {$tail ne {} && [string range $tail 0 [expr {$width-1}]] ne $marker} {
+            set allCommented 0
+            break
+        }
+    }
+    set result {}
+    foreach line $lines {
+        regexp -- {^[ \t]*} $line indent
+        set tail [string range $line [string length $indent] end]
+        if {$tail eq {}} {
+            lappend result $line
+        } elseif {$allCommented} {
+            set tail [string range $tail $width end]
+            if {[string index $tail 0] eq " "} {set tail [string range $tail 1 end]}
+            lappend result "$indent$tail"
+        } else {
+            lappend result "$indent$marker $tail"
+        }
+    }
+    return [join $result "\n"]
+}
+
 # Explicit editor formatting operations, never performed implicitly on save.
 # Work on normalized LF text and preserve non-ASCII whitespace, internal
 # spaces and the exact existing line-break count when trimming.
