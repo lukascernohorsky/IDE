@@ -57,7 +57,15 @@ make check
 ./native-build/ide
 ```
 
-CMake supports the alternative configuration `-DIDE_ENABLE_AI=ON -DIDE_LIBAI_ROOT=/path/to/installed/libai` (libcurl 7.62 or newer). The current AI-on hosted Native Make qualification is on Linux; do not infer cross-platform AI support from no-AI CMake builds. For native make tests including AI-specific local HTTP fixtures, use `tclsh ci/run.tcl --with-libai=/path/to/installed/libai`. It also runs graphical tests where a display or Xvfb is available.
+CMake supports the alternative configuration `-DIDE_ENABLE_AI=ON -DIDE_LIBAI_ROOT=/path/to/installed/libai` (libcurl 7.62 or newer). Alternatively, use an installed libai 0.1.0 CMake package explicitly: add
+`-DIDE_LIBAI_MODE=CONFIG` to the same command and point `IDE_LIBAI_ROOT` to
+the selected installed (or relocated) prefix. CONFIG requires its exported
+`libai::libai` target and fails instead of silently choosing a different
+installation. PREFIX is the unchanged default; native make still accepts the
+explicit `--with-libai` prefix. AI-disabled builds do not discover libai or CURL.
+The next AI-on Native Make qualification pins libai PR #62's successfully tested Linux revision `a956547acd6026cedf1ff35e2d8524bdb4da7b15d19b7bcc103ce0bbc39917d1`. Local GNU and BSD make headless checks and CMake CONFIG (27/27 CTest) passed against a freshly built, relocated standard CMake installation; the updated IDE candidate's graphical and cross-platform tests remain pending. The selective Native Make qualification uses the opt-in `tests/ide-native-qualification-*` branch pattern; normal main/PR triggers are unchanged and this opt-in does not start the separate macOS workflow. Linux AI-on jobs verify the actual pinned dependency checkout before building.
+
+The current AI-on hosted Native Make qualification is on Linux; do not infer cross-platform AI support from no-AI CMake builds. For native make tests including AI-specific local HTTP fixtures, use `tclsh ci/run.tcl --with-libai=/path/to/installed/libai`. It also runs graphical tests where a display or Xvfb is available.
 
 The editor supports multiple UTF-8 documents, a read-only folder tree, workspace search, explicit recovery, basic native process/terminal integration, and editing, navigation and save safeguards. Mixed line endings and unsupported encodings are rejected. See [workspace](docs/workspace.md) for functionality and limits. Model configuration and requests are explicit; token estimates are not provider measurements or hard server generation limits. No implicit source access or agent execution is enabled.
 
