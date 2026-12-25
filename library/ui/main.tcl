@@ -177,6 +177,36 @@ proc ::ide::ui::select_current_line {} {
     return 1
 }
 
+# Select consecutive nonblank logical lines, including a real last newline.
+proc ::ide::ui::select_current_paragraph {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set line [lindex [split $cursor .] 0]
+    set final [lindex [split [$w index end-1c] .] 0]
+    $w tag remove sel 1.0 end
+    if {[string trim [$w get $line.0 $line.end] " \t"] eq {}} {return 0}
+    set first $line
+    set last $line
+    while {$first > 1} {
+        set previous [expr {$first-1}]
+        if {[string trim [$w get $previous.0 $previous.end] " \t"] eq {}} {break}
+        set first $previous
+    }
+    while {$last < $final} {
+        set next [expr {$last+1}]
+        if {[string trim [$w get $next.0 $next.end] " \t"] eq {}} {break}
+        set last $next
+    }
+    set finish [$w index "$last.end + 1c"]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    $w tag add sel $first.0 $finish
+    $w see $cursor
+    return 1
+}
+
 # Select the word at the insertion cursor using Tk's Unicode word rules.
 proc ::ide::ui::select_current_word {} {
     set tab [active]
@@ -845,6 +875,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
     .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
     .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
+    .menubar.edit add command -label "Select Current Paragraph" -command ::ide::ui::select_current_paragraph
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
