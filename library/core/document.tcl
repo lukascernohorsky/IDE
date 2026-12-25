@@ -106,6 +106,15 @@ proc ::ide::document::toggle_line_comments {text marker} {
     return [join $result "\n"]
 }
 
+# Explicit case conversion uses Tcl's Unicode string case mapping.
+proc ::ide::document::change_case {text mode} {
+    switch -- $mode {
+        upper {return [string toupper $text]}
+        lower {return [string tolower $text]}
+        default {error "Unknown case conversion"}
+    }
+}
+
 # Explicit editor formatting operations, never performed implicitly on save.
 # Work on normalized LF text and preserve non-ASCII whitespace, internal
 # spaces and the exact existing line-break count when trimming.

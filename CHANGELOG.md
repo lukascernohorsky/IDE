@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Uppercase Selection and Lowercase Selection change only selected Unicode text as one undoable edit.
 - Editor (#4): Toggle Line Comments for recognized C-family, hash-comment and Erlang files; textual, undoable and preserves blank lines.
 - Editor (#4): Delete Current Line removes a logical line, clamps the cursor column, and groups the edit for undo.
 - Editor (#4): Move Current Line Up/Down swaps adjacent logical lines, retains cursor column, and groups each edit for undo.

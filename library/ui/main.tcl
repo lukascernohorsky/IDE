@@ -270,6 +270,40 @@ proc ::ide::ui::toggle_line_comments {} {
     return 1
 }
 
+# Change only the selected characters; do not infer a word or whole line.
+proc ::ide::ui::change_selection_case {mode} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {return 0}
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    if {[$w compare $start >= $finish]} {return 0}
+    set text [$w get $start $finish]
+    set replacement [::ide::document::change_case $text $mode]
+    if {$text eq $replacement} {return 0}
+    # A right-gravity mark tracks the new endpoint after replacement,
+    # regardless of character count or selection spanning multiple lines.
+    $w mark set ideCaseEnd $finish
+    $w mark gravity ideCaseEnd right
+    try {
+        $w edit separator
+        $w replace $start $finish $replacement
+        $w edit separator
+        set finish [$w index ideCaseEnd]
+    } finally {
+        $w mark unset ideCaseEnd
+    }
+    $w tag remove sel 1.0 end
+    $w tag add sel $start $finish
+    $w mark set insert $finish
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -715,6 +749,8 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
+    .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}
+    .menubar.edit add command -label "Lowercase Selection" -command {::ide::ui::change_selection_case lower}
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
