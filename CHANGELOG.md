@@ -3,6 +3,8 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Join Lines joins selected logical lines or the current line and its next neighbor, preserving nonboundary whitespace and grouping Undo.
+- Editor (#4): Select Current Paragraph selects consecutive nonblank logical lines without editing.
 - Editor (#4): Select All selects the complete real document without changing content, cursor or undo.
 - Editor (#4): Select Current Word selects a Unicode word or identifier without modifying the document.
 - Editor (#4): Select Current Line selects the logical line including its real newline without modifying text, cursor or undo history.

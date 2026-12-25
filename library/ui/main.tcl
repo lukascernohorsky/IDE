@@ -177,6 +177,36 @@ proc ::ide::ui::select_current_line {} {
     return 1
 }
 
+# Select consecutive nonblank logical lines, including a real last newline.
+proc ::ide::ui::select_current_paragraph {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set line [lindex [split $cursor .] 0]
+    set final [lindex [split [$w index end-1c] .] 0]
+    $w tag remove sel 1.0 end
+    if {[string trim [$w get $line.0 $line.end] " \t"] eq {}} {return 0}
+    set first $line
+    set last $line
+    while {$first > 1} {
+        set previous [expr {$first-1}]
+        if {[string trim [$w get $previous.0 $previous.end] " \t"] eq {}} {break}
+        set first $previous
+    }
+    while {$last < $final} {
+        set next [expr {$last+1}]
+        if {[string trim [$w get $next.0 $next.end] " \t"] eq {}} {break}
+        set last $next
+    }
+    set finish [$w index "$last.end + 1c"]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    $w tag add sel $first.0 $finish
+    $w see $cursor
+    return 1
+}
+
 # Select the word at the insertion cursor using Tk's Unicode word rules.
 proc ::ide::ui::select_current_word {} {
     set tab [active]
@@ -241,6 +271,56 @@ proc ::ide::ui::duplicate_selection {} {
     $w tag remove sel 1.0 end
     $w tag add sel $finish $copyEnd
     $w mark set insert $copyEnd
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
+# Join selected logical lines, or the cursor line and its next neighbor.
+proc ::ide::ui::join_lines {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set final [lindex [split [$w index end-1c] .] 0]
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] > 2} {return 0}
+    set selected 0
+    if {[llength $ranges] == 2} {
+        lassign $ranges start finish
+        if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+        if {[$w compare $start < $finish]} {
+            set selected 1
+            set first [lindex [split $start .] 0]
+            lassign [split $finish .] last lastColumn
+            if {$last > $first && $lastColumn == 0} {incr last -1}
+        }
+    }
+    if {!$selected} {
+        set first [lindex [split $cursor .] 0]
+        set last $first
+    }
+    if {$first == $last} {incr last}
+    if {$last > $final} {return 0}
+    set start $first.0
+    set finish $last.end
+    set original [$w get $start $finish]
+    set joined [::ide::document::join_lines $original]
+    set firstText [$w get $start $first.end]
+    set trailing [expr {[string length $firstText] - [string length [string trimright $firstText " \t"]]}]
+    set boundary [$w index "$first.end - $trailing chars"]
+    $w edit separator
+    $w replace $start $finish $joined
+    $w edit separator
+    $w tag remove sel 1.0 end
+    if {$selected} {
+        $w tag add sel $start $first.end
+        $w mark set insert $first.end
+    } else {
+        $w mark set insert $boundary
+    }
     $w see insert
     update_status
     ::ide::syntax_ui::schedule $tab
@@ -845,10 +925,12 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
     .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
     .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
+    .menubar.edit add command -label "Select Current Paragraph" -command ::ide::ui::select_current_paragraph
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
+    .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
     .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}

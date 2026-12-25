@@ -73,6 +73,29 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Join complete logical lines using one ASCII space at each nonblank
+# boundary. Keep leading indentation of the first line and trailing
+# whitespace of the last, except whitespace-only lines at join boundaries.
+proc ::ide::document::join_lines {text} {
+    set lines [split $text "\n"]
+    if {[llength $lines] < 2} {return $text}
+    set pieces {}
+    set last [expr {[llength $lines]-1}]
+    set i 0
+    foreach line $lines {
+        if {$i == 0} {
+            set piece [string trimright $line " \t"]
+        } elseif {$i == $last} {
+            set piece [string trimleft $line " \t"]
+        } else {
+            set piece [string trim $line " \t"]
+        }
+        if {$piece ne {}} {lappend pieces $piece}
+        incr i
+    }
+    return [join $pieces " "]
+}
+
 # Textual line comments: leave blank lines and indentation unchanged. If
 # every nonblank line starts with the marker, remove one marker and at most
 # one following ASCII space; otherwise prepend the marker to every nonblank line.
