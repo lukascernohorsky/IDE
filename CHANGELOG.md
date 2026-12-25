@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor navigation (#4): Go to Line also accepts an optional one-based logical column, with decimal validation and no document edits.
 - Editor (#4): Remove Duplicate Selected Lines retains the first exact occurrence of each selected logical line, with no sorting and one independent Undo.
 - Editor (#4): Sort Selected Lines Ascending/Descending sorts complete selected logical lines by Tcl string order, preserving duplicates and exact whitespace with independent Undo.
 - Editor (#4): Join Lines joins selected logical lines or the current line and its next neighbor, preserving nonboundary whitespace and grouping Undo.

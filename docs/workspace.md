@@ -2,7 +2,7 @@
 
 The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree is read-only. Project files and task data are created exclusively, not silently overwritten.
 
-Navigate → Go to Line (Ctrl+G, or Command+G on macOS) moves the cursor to the start of a line in the current editor. Line numbers are one-based decimal; a leading zero is harmless. Invalid or out-of-range values are reported in the dialog without changing the document, and switching tabs prevents the pending navigation from acting on a different document.
+Navigate → Go to Line (Ctrl+G, or Command+G on macOS) moves the cursor to a specified logical line and optional column in the current editor. A blank column moves to the start of the line, as before. Both values are one-based decimal; leading zeroes are harmless. The column uses Tk's logical text position (matching the status bar), not wrapped display rows, tab expansion or visual cells. The position immediately after the final character is valid. Invalid or out-of-range values are reported in the dialog without changing the document, and switching tabs prevents pending navigation from acting on a different document. The optional column's new graphical regressions await desktop CI.
 
 Navigate → Reveal in Project Tree (Ctrl+Shift+E, or Command+Shift+E on macOS) expands the ancestor folders of the active saved file in the open project folder, selects it and focuses the tree. Other collapsed folders remain collapsed. A new file in an already-expanded folder is reconciled when necessary. Untitled files or files outside the current folder leave the tree selection unchanged.
 

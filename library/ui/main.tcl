@@ -574,21 +574,26 @@ proc ::ide::ui::reveal_active {} {
 proc ::ide::ui::goto_open {} {
     variable gotoTab
     variable gotoLine
+    variable gotoColumn
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return}
     if {[winfo exists .goto]} {destroy .goto}
     set gotoTab $tab
     set gotoLine [lindex [split [$tab.text index insert] .] 0]
+    set gotoColumn {}
     toplevel .goto
     wm title .goto "Go to Line — [label $tab]"
     wm transient .goto .
     ttk::label .goto.prompt -text "Line number"
     ttk::entry .goto.line -textvariable ::ide::ui::gotoLine
+    ttk::label .goto.columnPrompt -text "Column (optional, 1-based)"
+    ttk::entry .goto.column -textvariable ::ide::ui::gotoColumn
     ttk::label .goto.status -text ""
     ttk::button .goto.go -text Go -command ::ide::ui::goto_apply
     ttk::button .goto.cancel -text Cancel -command {destroy .goto}
-    foreach w {prompt line status go cancel} {pack .goto.$w -fill x -padx 8 -pady 3}
+    foreach w {prompt line columnPrompt column status go cancel} {pack .goto.$w -fill x -padx 8 -pady 3}
     bind .goto.line <Return> {::ide::ui::goto_apply; break}
+    bind .goto.column <Return> {::ide::ui::goto_apply; break}
     bind .goto <Escape> {destroy .goto; break}
     .goto.line selection range 0 end
     focus .goto.line
@@ -596,6 +601,7 @@ proc ::ide::ui::goto_open {} {
 proc ::ide::ui::goto_apply {} {
     variable gotoTab
     variable gotoLine
+    variable gotoColumn
     if {[active] ne $gotoTab || ![winfo exists $gotoTab.text]} {
         .goto.status configure -text "Active document changed; reopen Go to Line."
         return 0
@@ -606,7 +612,12 @@ proc ::ide::ui::goto_apply {} {
         .goto.status configure -text $line
         return 0
     }
-    $w mark set insert $line.0
+    set lastOffset [lindex [split [$w index $line.end] .] 1]
+    if {[catch {::ide::document::column_offset $gotoColumn $lastOffset} offset]} {
+        .goto.status configure -text $offset
+        return 0
+    }
+    $w mark set insert $line.$offset
     $w see insert
     destroy .goto
     focus $w
