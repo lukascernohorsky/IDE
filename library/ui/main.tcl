@@ -149,6 +149,17 @@ proc ::ide::ui::transform_lines {mode} {
     return 1
 }
 
+# Select only the actual document, not Tk's implicit final newline.
+proc ::ide::ui::select_all {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    $w tag remove sel 1.0 end
+    if {[$w compare 1.0 == end-1c]} {return 0}
+    $w tag add sel 1.0 end-1c
+    return 1
+}
+
 # Select the complete logical line, including a real terminating newline.
 proc ::ide::ui::select_current_line {} {
     set tab [active]
@@ -161,6 +172,22 @@ proc ::ide::ui::select_current_line {} {
     if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
     $w tag remove sel 1.0 end
     if {[$w compare $start >= $finish]} {return 0}
+    $w tag add sel $start $finish
+    $w see $cursor
+    return 1
+}
+
+# Select the word at the insertion cursor using Tk's Unicode word rules.
+proc ::ide::ui::select_current_word {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    $w tag remove sel 1.0 end
+    if {[$w compare $cursor >= end-1c]} {return 0}
+    if {![string is wordchar -strict [$w get $cursor "$cursor + 1c"]]} {return 0}
+    set start [$w index "$cursor wordstart"]
+    set finish [$w index "$cursor wordend"]
     $w tag add sel $start $finish
     $w see $cursor
     return 1
@@ -815,6 +842,8 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
+    .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
     .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
