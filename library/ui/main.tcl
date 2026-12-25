@@ -327,8 +327,16 @@ proc ::ide::ui::join_lines {} {
     return 1
 }
 
-# Sort a contiguous selection of two or more complete logical lines.
 proc ::ide::ui::sort_selected_lines {direction} {
+    return [transform_selected_lines sort $direction]
+}
+
+proc ::ide::ui::unique_selected_lines {} {
+    return [transform_selected_lines unique]
+}
+
+# Transform two or more contiguous complete logical lines as one undo group.
+proc ::ide::ui::transform_selected_lines {mode {direction {}}} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set w $tab.text
@@ -345,12 +353,18 @@ proc ::ide::ui::sort_selected_lines {direction} {
     set start $first.0
     set finish $last.end
     set original [$w get $start $finish]
-    set sorted [::ide::document::sort_lines $original $direction]
-    if {$original eq $sorted} {return 0}
+    switch -- $mode {
+        sort {set replacement [::ide::document::sort_lines $original $direction]}
+        unique {set replacement [::ide::document::unique_lines $original]}
+        default {error "Unknown selected-line transform"}
+    }
+    if {$original eq $replacement} {return 0}
     $w edit separator
-    $w replace $start $finish $sorted
+    $w replace $start $finish $replacement
     $w edit separator
-    set finish [$w index $last.end]
+    # De-duplication may shrink the region; use its new logical endpoint.
+    set newLast [expr {$first + [regexp -all -- {\n} $replacement]}]
+    set finish [$w index $newLast.end]
     if {$selectedNewline && [$w compare $finish < end-1c]} {
         set finish [$w index "$finish + 1c"]
     }
@@ -969,6 +983,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
     .menubar.edit add command -label "Sort Selected Lines Ascending" -command {::ide::ui::sort_selected_lines ascending}
     .menubar.edit add command -label "Sort Selected Lines Descending" -command {::ide::ui::sort_selected_lines descending}
+    .menubar.edit add command -label "Remove Duplicate Selected Lines" -command ::ide::ui::unique_selected_lines
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
     .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}
