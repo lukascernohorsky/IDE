@@ -2488,4 +2488,127 @@ test gui-events-97 {Editor zoom shortcuts preserve input and reset its named fon
     if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
 } -result {1 1 1 abc 0 1}
 
+proc ::qa_gutter_numbers {canvas} {
+    lmap id [$canvas find withtag line-number] {$canvas itemcget $id -text}
+}
+proc ::qa_gutter_geometry {tab} {
+    set w $tab.text
+    set c $tab.gutter
+    set font [$w cget -font]
+    foreach id [$c find withtag line-number] {
+        set line [$c itemcget $id -text]
+        set geometry [$w dlineinfo $line.0]
+        if {$geometry eq {}} {return 0}
+        lassign $geometry x y width lineHeight baseline
+        lassign [$c coords $id] cx cy
+        if {abs($cy - ($y + $baseline - [font metrics $font -ascent])) > 1} {return 0}
+        if {abs($cx - ([$c cget -width] - 5)) > 1} {return 0}
+    }
+    return [expr {[llength [$c find withtag line-number]] > 0}]
+}
+test gui-events-98 {Line numbers follow scrolling and include real final blank line} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 0
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 [string repeat "ordinary text\n" 123]
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.0
+    $w yview moveto 0.0
+    update
+} -body {
+    set hidden [expr {![winfo ismapped $tab.gutter]}]
+    .menubar.view invoke "Line Numbers"
+    update
+    set top [::qa_gutter_numbers $tab.gutter]
+    set topGeometry [::qa_gutter_geometry $tab]
+    if {[package vcompare [package provide Tk] 8.6.5] >= 0} {$w sync}
+    $w yview moveto 1.0
+    update
+    set bottom [::qa_gutter_numbers $tab.gutter]
+    set bottomGeometry [::qa_gutter_geometry $tab]
+    set wide [expr {[$tab.gutter cget -width] >= [font measure [$w cget -font] 124] + 12}]
+    list $hidden [expr {[lindex $top 0] == 1}] $topGeometry \
+        [expr {[lindex $bottom end] == 124}] $bottomGeometry $wide \
+        [$w index insert] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result {1 1 1 1 1 1 1.0 0 1}
+test gui-events-99 {Wrapped continuation rows do not receive duplicate logical numbers} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "[string repeat {ordinary words } 500]\nnext"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.0
+    set ::ide::ui::wordWrap 1
+    ::ide::ui::apply_word_wrap
+    $w yview moveto 0.0
+    update
+} -body {
+    set top [::qa_gutter_numbers $tab.gutter]
+    set first [expr {[lsearch -all -exact $top 1] eq "0"}]
+    if {[package vcompare [package provide Tk] 8.6.5] >= 0} {$w sync}
+    $w yview scroll 3 units
+    update
+    set scrolled [::qa_gutter_numbers $tab.gutter]
+    list $first [expr {[lindex [split [$w index @0,0] .] 0] == 1}] \
+        [expr {[$w dlineinfo 1.0] eq {}}] [expr {1 ni $scrolled}] \
+        [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result {1 1 1 1 0 1}
+test gui-events-100 {Line number display follows new tabs, zoom and theme without editing text} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set theme $::ide::appearance::current
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    ::ide::ui::zoom_editor reset
+    set tab [::ide::ui::new]
+    set second {}
+    set w $tab.text
+    $w insert 1.0 "žába\nlast\n"
+    $w mark set insert 1.2
+    $w tag add sel 1.0 1.2
+    $w edit reset
+    $w edit modified 0
+    set before [$w get 1.0 end-1c]
+    update
+} -body {
+    set numbers [::qa_gutter_numbers $tab.gutter]
+    set second [::ide::ui::new]
+    update
+    set inherited [expr {[winfo ismapped $second.gutter] && [::qa_gutter_numbers $second.gutter] eq "1"}]
+    .editor select $tab
+    update
+    ::ide::ui::zoom_editor larger
+    ::ide::appearance::apply {Modern Light}
+    update
+    set zoomed [::qa_gutter_geometry $tab]
+    set ids [$tab.gutter find withtag line-number]
+    set colored [expr {[$tab.gutter itemcget [lindex $ids 0] -fill] eq "#273241"}]
+    .menubar.view invoke "Line Numbers"
+    update
+    list $numbers $inherited $zoomed $colored \
+        [expr {![winfo ismapped $tab.gutter] && [grid info $second.gutter] eq {}}] \
+        [expr {[$w get 1.0 end-1c] eq $before}] [$w index insert] [$w tag ranges sel] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    ::ide::ui::zoom_editor reset
+    ::ide::appearance::apply $theme
+    foreach t [list $tab $second] {
+        if {$t in [.editor tabs]} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {{1 2 3} 1 1 1 1 1 1.2 {1.0 1.2} 0 1}
+
 ::qa_finish

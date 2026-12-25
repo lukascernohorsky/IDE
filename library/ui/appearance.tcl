@@ -16,6 +16,12 @@ proc ::ide::appearance::paint {w} {
     lassign [dict get $palettes $current] bg panel bar fg accent
     switch -- [winfo class $w] {
         Text {$w configure -background $bg -foreground $fg -insertbackground $fg -selectbackground $accent -selectforeground #000000}
+        Canvas {
+            if {[string match .editor.d*.gutter $w]} {
+                $w configure -background $panel
+                $w itemconfigure line-number -fill $fg
+            }
+        }
         Menu {$w configure -background $panel -foreground $fg -activebackground $accent -activeforeground #000000}
         Toplevel - Tk {$w configure -background $panel}
     }

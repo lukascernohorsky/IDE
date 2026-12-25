@@ -320,6 +320,29 @@ test core-editor-font-action {Unknown zoom action is rejected} -body {
     list [catch {::ide::view::editor_font_size 12 12 unknown}] \
         [catch {::ide::view::editor_font_size 12 0 reset}]
 } -result {1 1}
+proc ::qa_line_info {geometry line} {
+    incr ::qa_line_calls
+    if {[dict exists $geometry $line]} {return [dict get $geometry $line]}
+    return {}
+}
+test core-line-number-rows {Geometry scans only visible logical lines and clips partially visible rows} -body {
+    set ::qa_line_calls 0
+    set normal [::ide::view::line_number_rows 10 1000000 40 [list ::qa_line_info {
+        10 {0 -3 10 15 11} 11 {0 12 10 15 11} 12 {0 27 10 15 11}
+        13 {0 42 10 15 11}
+    }]]
+    list $normal $::qa_line_calls
+} -result {{{10 8} {11 23} {12 38}} 4}
+test core-line-number-continuation {First invisible wrapped continuation is omitted, unlike later invisible rows} -body {
+    set ::qa_line_calls 0
+    set wrapped [::ide::view::line_number_rows 5 1000000 50 [list ::qa_line_info {
+        6 {0 10 12 15 11} 7 {0 25 12 15 11} 9 {0 40 12 15 11}
+    }]]
+    list $wrapped $::qa_line_calls \
+        [::ide::view::line_number_rows 1 1 50 [list ::qa_line_info {}]] \
+        [::ide::view::line_number_rows 123 123 50 [list ::qa_line_info {123 {0 4 5 15 11}}]]
+} -result {{{6 21} {7 36}} 4 {} {{123 15}}}
+rename ::qa_line_info {}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
