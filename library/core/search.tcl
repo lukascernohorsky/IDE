@@ -1,5 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 namespace eval ::ide::search {}
+# The current-document Find dialog takes one literal, single-line term.
+# Preserve spaces and punctuation; do not normalize or interpret the term.
+proc ::ide::search::document_query {needle} {
+    if {$needle eq {} || [string length $needle] > 1024 ||
+        [regexp {[\x00\r\n]} $needle]} {
+        error "Enter a nonempty single-line search term (up to 1024 characters)."
+    }
+    return $needle
+}
+
 proc ::ide::search::read_file {path} {
     if {[file type $path] ne "file"} {error "Not a regular file"}
     set c [open $path rb]
