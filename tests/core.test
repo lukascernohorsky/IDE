@@ -284,6 +284,20 @@ test document-expand-tabs-2 {Preserve empty lines and real line endings, expand 
     }
 } -result [list {} "  x" "x\t  " "    \n" "            "]
 
+test document-compress-tabs-1 {Canonical leading indentation retains four-column width and exact content} -body {
+    set input "    čárka\tfoo\n  \t  žába  \t\n\t \t0005\n \u00a0\tlast\n      "
+    set compressed [::ide::document::compress_indentation_tabs $input]
+    list $compressed \
+        [expr {[::ide::document::expand_indentation_tabs $compressed] eq [::ide::document::expand_indentation_tabs $input]}] \
+        [expr {[::ide::document::compress_indentation_tabs $compressed] eq $compressed}]
+} -result [list "\tčárka\tfoo\n\t  žába  \t\n\t\t0005\n \u00a0\tlast\n\t  " 1 1]
+
+test document-compress-tabs-2 {Cursor mapping uses preceding boundary inside a merged tab and preserves content offset} -body {
+    list [lmap n {0 1 3 4 5 7 8 9} {::ide::document::compressed_indentation_column "       čárka" $n}] \
+        [lmap n {0 1 2 3 4} {::ide::document::compressed_indentation_column " \t ž" $n}] \
+        [::ide::document::compress_indentation_tabs {}]
+} -result [list {0 0 0 1 2 4 5 6} {0 0 1 2 3} {}]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

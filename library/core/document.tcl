@@ -84,6 +84,18 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Measure an ASCII space/tab prefix with four-column tab stops.
+proc ::ide::document::indentation_width {indent} {
+    set parts [split $indent "\t"]
+    set width 0
+    foreach spaces [lrange $parts 0 end-1] {
+        incr width [string length $spaces]
+        incr width [expr {4 - $width % 4}]
+    }
+    incr width [string length [lindex $parts end]]
+    return $width
+}
+
 # Expand only leading ASCII tabs to the next four-column indentation
 # stop. Internal tabs, trailing whitespace, Unicode and line breaks stay exact.
 proc ::ide::document::expand_indentation_tabs {text} {
@@ -94,16 +106,38 @@ proc ::ide::document::expand_indentation_tabs {text} {
             lappend result $line
             continue
         }
-        set parts [split $indent "\t"]
-        set width 0
-        foreach spaces [lrange $parts 0 end-1] {
-            incr width [string length $spaces]
-            incr width [expr {4 - $width % 4}]
-        }
-        incr width [string length [lindex $parts end]]
+        set width [indentation_width $indent]
         lappend result "[string repeat { } $width][string range $line [string length $indent] end]"
     }
     return [join $result "\n"]
+}
+
+# Canonicalize leading indentation to full four-column tabs and residual
+# spaces, keeping all characters after the indentation prefix unchanged.
+proc ::ide::document::compress_indentation_tabs {text} {
+    set result {}
+    foreach line [split $text "\n"] {
+        regexp -- {^[ \t]*} $line indent
+        set width [indentation_width $indent]
+        set canonical "[string repeat "\t" [expr {$width/4}]][string repeat { } [expr {$width%4}]]"
+        lappend result "$canonical[string range $line [string length $indent] end]"
+    }
+    return [join $result "\n"]
+}
+
+# Map the logical cursor through indentation compression. Inside a run merged
+# into one tab, choose the preceding representable indentation boundary.
+proc ::ide::document::compressed_indentation_column {text column} {
+    regexp -- {^[ \t]*} $text indent
+    set oldLength [string length $indent]
+    set width [indentation_width $indent]
+    set tabs [expr {$width/4}]
+    if {$column >= $oldLength} {
+        return [expr {$column - $oldLength + $tabs + $width%4}]
+    }
+    set before [indentation_width [string range $indent 0 [expr {$column-1}]]]
+    if {$before < 4*$tabs} {return [expr {$before/4}]}
+    return [expr {$tabs + $before - 4*$tabs}]
 }
 
 # Join complete logical lines using one ASCII space at each nonblank

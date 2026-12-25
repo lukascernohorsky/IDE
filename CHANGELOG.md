@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor (#4): Compress Leading Indentation converts the leading ASCII prefix to four-column tabs and residual spaces, preserving its indentation width and content.
 - Editor (#4): Expand Leading Tabs normalizes ASCII tab indentation to four-column stops in selected logical lines or the cursor line, without changing internal tabs.
 - Editor navigation (#4): Go to Line also accepts an optional one-based logical column, with decimal validation and no document edits.
 - Editor (#4): Remove Duplicate Selected Lines retains the first exact occurrence of each selected logical line, with no sorting and one independent Undo.
