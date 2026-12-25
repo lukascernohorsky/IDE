@@ -108,3 +108,17 @@ proc ::ide::search::replace_text {text needle replacement {matchCase 1}} {
     if {!$matchCase} {return [string map -nocase [list $needle $replacement] $text]}
     return [string map [list $needle $replacement] $text]
 }
+
+# Bound bulk replacement so a short repeated term cannot create an enormous
+# editor allocation. Individual Find and Replace remain available.
+proc ::ide::search::document_replace_all {text needle replacement matchCase} {
+    document_query $needle
+    document_replacement $replacement
+    set limit 1048576
+    if {[string length $text] > $limit} {error "Replace All supports up to 1048576 characters."}
+    set count [matches $text $needle $matchCase]
+    if {[string length $text]+$count*([string length $replacement]-[string length $needle]) > $limit} {
+        error "Replace All result would exceed 1048576 characters."
+    }
+    return [dict create count $count text [replace_text $text $needle $replacement $matchCase]]
+}

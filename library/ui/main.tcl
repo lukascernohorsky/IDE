@@ -674,9 +674,10 @@ proc ::ide::ui::find_open {} {
     ttk::label .find.replacePrompt -text "Replace with literal text"
     ttk::entry .find.replacement -textvariable ::ide::ui::findReplacement -exportselection 0
     ttk::button .find.replace -text "Replace selected match" -command ::ide::ui::find_replace
+    ttk::button .find.replaceAll -text "Replace all in current document" -command ::ide::ui::find_replace_all
     ttk::label .find.status -text ""
     ttk::button .find.close -text Close -command {destroy .find}
-    foreach child {prompt query case next previous replacePrompt replacement replace status close} {
+    foreach child {prompt query case next previous replacePrompt replacement replace replaceAll status close} {
         pack .find.$child -fill x -padx 8 -pady 3
     }
     bind .find.query <Return> {::ide::ui::find_step next; break}
@@ -801,6 +802,54 @@ proc ::ide::ui::find_replace {} {
     update_status
     ::ide::syntax_ui::schedule $findTab
     .find.status configure -text "Replaced selected match (unsaved)."
+    return 1
+}
+
+# Bulk replacement is deliberate, current-buffer-only and one Undo operation.
+proc ::ide::ui::find_replace_all {} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    variable findReplacement
+    if {![winfo exists .find]} {return 0}
+    set tab $findTab
+    if {[active] ne $tab || ![winfo exists $tab.text]} {
+        .find.status configure -text "Active document changed; reopen Find."
+        return 0
+    }
+    set w $tab.text
+    set size [$w count -chars 1.0 end-1c]
+    if {$size ne {} && $size > 1048576} {
+        .find.status configure -text "Replace All supports up to 1048576 characters."
+        return 0
+    }
+    set needle $findNeedle
+    set replacement $findReplacement
+    set matchCase $findMatchCase
+    set before [$w get 1.0 end-1c]
+    if {[catch {::ide::search::document_replace_all $before $needle $replacement $matchCase} result]} {
+        .find.status configure -text $result
+        return 0
+    }
+    set after [dict get $result text]
+    set count [dict get $result count]
+    if {!$count || $before eq $after} {
+        .find.status configure -text "No replacement needed."
+        return 0
+    }
+    if {[tk_messageBox -parent .find -type yesno -icon question \
+        -message "Replace $count literal matches in [label $tab]? Changes remain unsaved."] ne "yes"} {return 0}
+    if {![winfo exists .find] || [active] ne $tab || $findTab ne $tab ||
+        ![winfo exists $w] || $findNeedle ne $needle ||
+        $findReplacement ne $replacement || $findMatchCase ne $matchCase ||
+        [$w get 1.0 end-1c] ne $before} {return 0}
+    $w edit separator
+    $w replace 1.0 end-1c $after
+    $w edit separator
+    $w tag remove sel 1.0 end
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    .find.status configure -text "Replaced $count matches (unsaved)."
     return 1
 }
 

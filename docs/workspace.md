@@ -69,3 +69,9 @@ Project → Terminal opens a PTY on Unix or ConPTY on supported Windows systems.
 ## Tests
 
 Build with CMake and run CTest, or use Native Make via configure.tcl and make check for the headless suite. Existing desktop and Native Make workflows run graphical smoke and native Tk event tests (CMake-only Debian/Windows and standalone smoke are not the full event suite). On Linux use an X server or Xvfb for graphical execution; see the [README](../README.md) for configuration commands. Tests exercise data schema validation, file replacement, external changes, lexical offsets, recovery, subprocess output and interactive input, workspace integration and GUI selection. Do not equate headless Tcl fixture results with native or cross-platform verification. The terminal test includes a real pseudoconsole round trip and resize.
+
+Replace all in current document acts only on the current editor (including
+unsaved edits) after explicit confirmation and a second check of the selected
+tab, query and text. It creates a single Undo operation and does not save.
+The input and result are limited to 1,048,576 characters; individual Find and
+Replace remain available for larger documents.
