@@ -277,6 +277,56 @@ proc ::ide::ui::duplicate_selection {} {
     return 1
 }
 
+# Join selected logical lines, or the cursor line and its next neighbor.
+proc ::ide::ui::join_lines {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set final [lindex [split [$w index end-1c] .] 0]
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] > 2} {return 0}
+    set selected 0
+    if {[llength $ranges] == 2} {
+        lassign $ranges start finish
+        if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+        if {[$w compare $start < $finish]} {
+            set selected 1
+            set first [lindex [split $start .] 0]
+            lassign [split $finish .] last lastColumn
+            if {$last > $first && $lastColumn == 0} {incr last -1}
+        }
+    }
+    if {!$selected} {
+        set first [lindex [split $cursor .] 0]
+        set last $first
+    }
+    if {$first == $last} {incr last}
+    if {$last > $final} {return 0}
+    set start $first.0
+    set finish $last.end
+    set original [$w get $start $finish]
+    set joined [::ide::document::join_lines $original]
+    set firstText [$w get $start $first.end]
+    set trailing [expr {[string length $firstText] - [string length [string trimright $firstText " \t"]]}]
+    set boundary [$w index "$first.end - $trailing chars"]
+    $w edit separator
+    $w replace $start $finish $joined
+    $w edit separator
+    $w tag remove sel 1.0 end
+    if {$selected} {
+        $w tag add sel $start $first.end
+        $w mark set insert $first.end
+    } else {
+        $w mark set insert $boundary
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Swap the current logical line with its neighbor without touching other lines.
 proc ::ide::ui::move_line {direction} {
     set tab [active]
@@ -880,6 +930,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
+    .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
     .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
     .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}

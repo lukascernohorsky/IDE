@@ -219,6 +219,18 @@ test document-case-1 {Selection case conversion retains numbers, whitespace and 
 } -result [list "ČÁRKA\n ŽÁBA 0005" "čárka\n žába 0005" {} 1]
 
 
+test document-join-1 {Join logical lines preserves outer and non-ASCII whitespace} -body {
+    list [::ide::document::join_lines "  čárka \t\n\tžába  \n  0005\t"] \
+        [::ide::document::join_lines "x\u00a0\n\u00a0y"] \
+        [::ide::document::join_lines "  x  "]
+} -result [list "  čárka žába 0005\t" "x\u00a0 \u00a0y" "  x  "]
+
+test document-join-2 {Join blank boundaries without adding unnecessary spaces} -body {
+    lmap text [list "a\n\t \n b" "a \n" " \t\n b" "\t\n " {}] {
+        ::ide::document::join_lines $text
+    }
+} -result [list "a b" a b {} {}]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
