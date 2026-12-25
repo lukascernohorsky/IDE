@@ -2,11 +2,11 @@
 
 [![Build and test](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml)
 
-Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the primary version-control backend; Git is an alternative. Local AI providers (Ollama and llama.cpp) are first-class targets.
+Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the planned primary version-control backend, with Git as a peer alternative; that integration is not implemented yet. Optional local AI chat targets Ollama and llama.cpp through the separate libai library.
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 foundation, not a released or production-ready IDE. Debian Trixie with Tcl/Tk 8.6 has passed the build, core tests, GUI smoke test and installed-runtime checks. macOS Tcl/Tk 9.1 builds and passes all five core tests; macOS GUI also passed; FreeBSD 15.1 VM passed build, core, GUI and installed-runtime checks. Windows UCRT64 with Tcl/Tk 8.6.18 passed build, core, GUI and installed-runtime checks. NetBSD 11.1 VM with Tcl/Tk 8.6.18 passed build, core, GUI and installed-runtime checks. OpenBSD 8.0 build/core/GUI/install passed. Ollama desktop integration passed all six desktop jobs at B14; llama-server HTTP adapter B17 passed five main desktop jobs, macOS unverified. Explicit GUI provider selection B18 passed all six desktop jobs. B19 estimated context budgeting passed five main desktop jobs; macOS retry pending. B20 security hardening and C01/C02 passed all six desktop CI jobs. C03–C10 include native process and terminal support pending desktop CI; see [workspace limitations](docs/workspace.md). Token estimates are not provider measurements or hard server generation limits. Real provider verification remains outstanding. Remaining platforms are not verified. See the [dated verification record](docs/progress.md) for the exact tested commit and run.
+**Development status:** 0.1.0 development, not a released or production-ready IDE. The [25 December coordinated candidate](https://github.com/lukascernohorsky/IDE/commit/2a219b3430b0faa8e5e1f415244f6f3bdcc4140b) (through PR #73) passed all 12 hosted jobs: [Build #251](https://github.com/lukascernohorsky/IDE/actions/runs/51755767474), [Native Make #183](https://github.com/lukascernohorsky/IDE/actions/runs/51755767480), [macOS #232](https://github.com/lukascernohorsky/IDE/actions/runs/51755767520) and [smoke #75](https://github.com/lukascernohorsky/IDE/actions/runs/51755767524). The no-AI desktop builds cover Debian, FreeBSD, NetBSD, OpenBSD, Windows and macOS; Native Make also runs AI-enabled Linux make/bmake tests against separately installed libai. The subsequent [PR #74](https://github.com/lukascernohorsky/IDE/pull/74) passed 127/127 local headless tests in both configurations but its new graphical tests are pending desktop CI. This evidence is for candidate revisions, not a release or a claim that main contains all drafts. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md).
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
@@ -16,16 +16,48 @@ A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/
 
 ## Build
 
-Install a C17 compiler, CMake 3.20+, and matching Tcl/Tk 8.6 or 9.x development packages.
+Build from the checkout of the intended revision. A C17 compiler and matching Tcl/Tk 8.6 or 9.x development headers/libraries are required. The core editor does not require libai, an agent or libcurl. CMake (3.20+) and Native Make are alternative build methods.
+
+### Native Make (AI disabled by default)
+
+Use Tcl's `tclsh`, pkg-config and GNU make or BSD make. On Debian Trixie the usual build packages are `build-essential pkg-config tcl-dev tk-dev`; add `xvfb xauth` for headless graphical tests. On FreeBSD use the matching `tcl86 tk86` packages and X11 development headers if required by Tk. macOS uses the Homebrew Tcl/Tk installation, not the system Tcl 8.5 framework. Set `TCLTK_CFLAGS` and `TCLTK_LIBS` if pkg-config does not discover the desired matching installation. See the [native workflow](.github/workflows/native-make.yml) for Linux and Windows preparation and the [macOS workflow](.github/workflows/macos.yml) for its Tcl 9 package setup.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+tclsh configure.tcl --disable-ai --prefix="$HOME/.local"
+make
+make check
+./native-build/ide
+make install
+```
+
+With a graphical environment, run `./native-build/ide --script tests/gui-events.test` (or use `xvfb-run -a` on Linux). `make check` is the headless suite; it is not evidence that native GUI tests passed. Windows uses `native-build/ide.exe`; its tested build environment uses MSYS2 UCRT64 GCC and matching Tcl/Tk packages, not a standalone installer.
+
+### CMake
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DIDE_ENABLE_AI=OFF
 cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/ide
+cmake --install build --prefix "$HOME/.local"
 ```
 
-The editor prototype supports multiple UTF-8 documents, a read-only folder tree, New/Open/Save/Save As, undo/redo via Tk, and protection against detected external modifications. Mixed line endings and unsupported encodings are rejected. This is not yet a full IDE.
+For reproducible platform-specific Tcl/Tk package and CMake discovery settings, consult the [desktop workflow](.github/workflows/ci.yml) (Debian, FreeBSD, NetBSD, OpenBSD, Windows) and [macOS workflow](.github/workflows/macos.yml). In particular, FreeBSD CI sets explicit Tcl/Tk 8.6 library/header paths and CMake finds X11 for BSD Tk; Windows passes the UCRT64 prefix; Homebrew's Tcl 9 Tk library filename is obtained from its own package config scripts. Windows binaries have the `.exe` suffix.
+
+### Optional AI integration
+
+Build and install an appropriate revision of standalone [libai](https://github.com/lukascernohorsky/libai) first (the current candidate's exact revision is pinned in the [native workflow](.github/workflows/native-make.yml)). The installed native layout requires `include/libai/provider.h` and `lib/libai.a` under the prefix; also install libcurl development files. The explicit local build below uses a prefix without spaces. After changing configuration, rebuild the executable.
+
+```sh
+tclsh configure.tcl --enable-ai --with-libai=/path/to/installed/libai
+make
+make check
+./native-build/ide
+```
+
+CMake supports the alternative configuration `-DIDE_ENABLE_AI=ON -DIDE_LIBAI_ROOT=/path/to/installed/libai` (libcurl 7.62 or newer). The current AI-on hosted Native Make qualification is on Linux; do not infer cross-platform AI support from no-AI CMake builds. For native make tests including AI-specific local HTTP fixtures, use `tclsh ci/run.tcl --with-libai=/path/to/installed/libai`. It also runs graphical tests where a display or Xvfb is available.
+
+The editor supports multiple UTF-8 documents, a read-only folder tree, workspace search, explicit recovery, basic native process/terminal integration, and editing, navigation and save safeguards. Mixed line endings and unsupported encodings are rejected. See [workspace](docs/workspace.md) for functionality and limits. Model configuration and requests are explicit; token estimates are not provider measurements or hard server generation limits. No implicit source access or agent execution is enabled.
 
 ## Development tracking
 
