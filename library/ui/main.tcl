@@ -149,6 +149,23 @@ proc ::ide::ui::transform_lines {mode} {
     return 1
 }
 
+# Select the complete logical line, including a real terminating newline.
+proc ::ide::ui::select_current_line {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set start [$w index "$cursor linestart"]
+    set finish [$w index "$cursor lineend + 1c"]
+    if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+    $w tag remove sel 1.0 end
+    if {[$w compare $start >= $finish]} {return 0}
+    $w tag add sel $start $finish
+    $w see $cursor
+    return 1
+}
+
 # Duplicate the logical line, independent of wrapping or any selection.
 proc ::ide::ui::duplicate_line {} {
     set tab [active]
@@ -798,6 +815,7 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
     .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
     .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
