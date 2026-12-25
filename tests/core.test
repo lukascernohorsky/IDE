@@ -272,6 +272,18 @@ test document-column-2 {Reject malformed or out-of-range columns, including an e
     set result
 } -result {1 1 1 1 1 1 1 1 1 0 1}
 
+test document-expand-tabs-1 {Expand mixed leading tabs to four-column stops without changing content} -body {
+    set text "\tčárka\tfoo\n  \tžába  \t\n\t \t0005\n\u00a0\tlast"
+    set expanded [::ide::document::expand_indentation_tabs $text]
+    list $expanded [expr {[::ide::document::expand_indentation_tabs $expanded] eq $expanded}]
+} -result [list "    čárka\tfoo\n    žába  \t\n        0005\n\u00a0\tlast" 1]
+
+test document-expand-tabs-2 {Preserve empty lines and real line endings, expand indentation-only tabs} -body {
+    lmap text [list {} "  x" "x\t  " "\t\n" "    \t\t"] {
+        ::ide::document::expand_indentation_tabs $text
+    }
+} -result [list {} "  x" "x\t  " "    \n" "            "]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
