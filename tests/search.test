@@ -105,6 +105,16 @@ test search-21 {A similar sibling path is not a relative result} -body {
     set hit [dict create path $sibling count 1 first_line 3]
     expr {[::ide::search_ui::result_label $folder $hit] eq "1 — $sibling:3"}
 } -result 1
+test search-22 {Document find accepts literal punctuation, Unicode and spaces unchanged} -body {
+    lmap term [list {[a]} " čárka " {--} " " "\t" [string repeat x 1024]] {
+        expr {[::ide::search::document_query $term] eq $term}
+    }
+} -result {1 1 1 1 1 1}
+test search-23 {Document find rejects empty, multiline, NUL or excessive terms} -body {
+    lmap term [list {} "a\nb" "a\rb" "a\x00b" [string repeat x 1025]] {
+        catch {::ide::search::document_query $term}
+    }
+} -result {1 1 1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

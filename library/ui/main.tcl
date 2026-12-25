@@ -649,6 +649,94 @@ proc ::ide::ui::goto_apply {} {
     return 1
 }
 
+# Modeless, tab-bound literal find. Explicit actions read the editor's
+# current text (including unsaved edits), not the file on disk.
+proc ::ide::ui::find_open {} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return}
+    if {[winfo exists .find]} {destroy .find}
+    set findTab $tab
+    if {![info exists findNeedle]} {set findNeedle {}}
+    if {![info exists findMatchCase]} {set findMatchCase 1}
+    toplevel .find
+    wm title .find "Find in Current Document — [label $tab]"
+    wm transient .find .
+    ttk::label .find.prompt -text "Find literal text"
+    ttk::entry .find.query -textvariable ::ide::ui::findNeedle -exportselection 0
+    ttk::checkbutton .find.case -text "Match case" -variable ::ide::ui::findMatchCase
+    ttk::button .find.next -text Next -command {::ide::ui::find_step next}
+    ttk::button .find.previous -text Previous -command {::ide::ui::find_step previous}
+    ttk::label .find.status -text ""
+    ttk::button .find.close -text Close -command {destroy .find}
+    foreach child {prompt query case next previous status close} {
+        pack .find.$child -fill x -padx 8 -pady 3
+    }
+    bind .find.query <Return> {::ide::ui::find_step next; break}
+    bind .find.query <Shift-Return> {::ide::ui::find_step previous; break}
+    bind .find <Escape> {destroy .find; break}
+    .find.query selection range 0 end
+    focus .find.query
+}
+
+proc ::ide::ui::find_step {direction} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    if {![winfo exists .find]} {return 0}
+    if {[active] ne $findTab || ![winfo exists $findTab.text]} {
+        .find.status configure -text "Active document changed; reopen Find."
+        return 0
+    }
+    if {[catch {::ide::search::document_query $findNeedle} needle]} {
+        .find.status configure -text $needle
+        return 0
+    }
+    set w $findTab.text
+    set ranges [$w tag ranges sel]
+    set start [$w index insert]
+    set opts [list -exact -count matched]
+    if {!$findMatchCase} {lappend opts -nocase}
+    switch -- $direction {
+        next {
+            lappend opts -forwards
+            if {[llength $ranges] == 2} {set start [lindex $ranges 1]}
+        }
+        previous {
+            lappend opts -backwards
+            if {[llength $ranges] == 2} {set start [lindex $ranges 0]}
+        }
+        default {error "Unknown find direction"}
+    }
+    if {[$w compare $start > end-1c]} {set start [$w index end-1c]}
+    # With no stop index Tk searches once around the buffer. A nonempty
+    # single-line term cannot match Tk's artificial trailing newline.
+    set found [$w search {*}$opts -- $needle $start]
+    if {$found eq {} || $matched <= 0} {
+        .find.status configure -text "No match."
+        return 0
+    }
+    set finish [$w index "$found + $matched chars"]
+    if {[$w compare $finish > end-1c]} {
+        .find.status configure -text "No match."
+        return 0
+    }
+    set wrapped [expr {$direction eq "next" ? [$w compare $found < $start] : [$w compare $found >= $start]}]
+    $w tag remove sel 1.0 end
+    $w tag add sel $found $finish
+    if {$direction eq "next"} {$w mark set insert $finish} else {$w mark set insert $found}
+    $w see $found
+    update_status
+    if {$wrapped} {
+        .find.status configure -text "Match (wrapped)."
+    } else {
+        .find.status configure -text "Match."
+    }
+    return 1
+}
+
 proc ::ide::ui::create {{path {}} {doc {}}} {
     variable documents
     variable serial
@@ -670,6 +758,9 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
+    # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
+    set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
     .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event {+after idle ::ide::ui::update_status}
@@ -1007,6 +1098,7 @@ proc ::ide::ui::start {} {
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
     .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    .menubar.edit add command -label "Find in Current Document" -accelerator "$accelPrefix+F" -command ::ide::ui::find_open
     .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
     .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
     .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
@@ -1096,7 +1188,7 @@ proc ::ide::ui::start {} {
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open} {
         bind . <$modifier-$key> "$command; break"
     }
     bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
