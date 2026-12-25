@@ -115,6 +115,21 @@ test search-23 {Document find rejects empty, multiline, NUL or excessive terms} 
         catch {::ide::search::document_query $term}
     }
 } -result {1 1 1 1 1}
+test search-24 {Literal replacement accepts empty deletion, Unicode and punctuation unchanged} -body {
+    lmap term [list {} {[$value]} " čárka " "\t" [string repeat x 1024]] {
+        expr {[::ide::search::document_replacement $term] eq $term}
+    }
+} -result {1 1 1 1 1}
+test search-25 {Replacement validation and exact case-aware selection matching} -body {
+    set result [lmap term [list "a\nb" "a\rb" "a\x00b" [string repeat x 1025]] {
+        catch {::ide::search::document_replacement $term}
+    }]
+    lappend result [::ide::search::document_matches ČÁRKA čárka 0] \
+        [::ide::search::document_matches ČÁRKA čárka 1] \
+        [::ide::search::document_matches {[x]} {[x]} 1] \
+        [::ide::search::document_matches x {[x]} 0]
+    set result
+} -result {1 1 1 1 1 0 1 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

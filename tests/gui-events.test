@@ -2236,4 +2236,87 @@ test gui-events-89 {Find case toggle and tab guard leave other document and fail
     }
 } -result [list {2.0 2.5} {1.0 1.5} ČÁRKA "No match." {1.0 1.5} 1.5 "Active document changed; reopen Find." 1.0 {} 0 1]
 
+test gui-events-90 {Replace selected current-document match literally, allow deletion, independent undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original {[x] [x]}
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.0
+} -body {
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 {[x]}
+    set ::ide::ui::findMatchCase 1
+    .find.replacement delete 0 end
+    .find.replacement insert 0 {$z}
+    .find.next invoke
+    .find.replace invoke
+    set result [list [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert] [$w edit modified]]
+    .find.next invoke
+    .find.replacement delete 0 end
+    .find.replace invoke
+    lappend result [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit redo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    catch {destroy .find}
+    set ::ide::ui::findReplacement {}
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list {$z [x]} {1.0 1.2} 1.2 1 {$z } {} 1.3 {$z [x]} {[x] [x]} {$z [x]}]
+
+test gui-events-91 {Replace rechecks selection and case, unchanged replacement or tab switch does not edit} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "ČÁRKA čárka"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.0
+} -body {
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 čárka
+    .find.replacement delete 0 end
+    .find.replacement insert 0 ČÁRKA
+    set ::ide::ui::findMatchCase 1
+    set result [list [::ide::ui::find_replace] [$w get 1.0 end-1c]]
+    $w tag add sel 1.0 1.5
+    lappend result [::ide::ui::find_replace] [$w get 1.0 end-1c]
+    set ::ide::ui::findMatchCase 0
+    lappend result [::ide::ui::find_replace] [$w edit modified] [catch {$w edit undo}]
+    .find.replacement delete 0 end
+    .find.replacement insert 0 žába
+    lappend result [::ide::ui::find_replace] [$w get 1.0 end-1c] [$w tag ranges sel]
+    set other [::ide::ui::new]
+    $other.text insert 1.0 čárka
+    $other.text edit modified 0
+    $other.text tag add sel 1.0 end-1c
+    lappend result [::ide::ui::find_replace] [$other.text get 1.0 end-1c] [$other.text edit modified]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    catch {destroy .find}
+    set ::ide::ui::findMatchCase 1
+    set ::ide::ui::findReplacement {}
+    if {[info exists other] && $other in [.editor tabs]} {
+        $other.text edit modified 0
+        ::ide::ui::close $other
+    }
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list 0 "ČÁRKA čárka" 0 "ČÁRKA čárka" 0 0 1 1 "žába čárka" {1.0 1.4} 0 čárka 0 "ČÁRKA čárka"]
+
 ::qa_finish

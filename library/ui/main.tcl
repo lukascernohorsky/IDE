@@ -655,12 +655,14 @@ proc ::ide::ui::find_open {} {
     variable findTab
     variable findNeedle
     variable findMatchCase
+    variable findReplacement
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return}
     if {[winfo exists .find]} {destroy .find}
     set findTab $tab
     if {![info exists findNeedle]} {set findNeedle {}}
     if {![info exists findMatchCase]} {set findMatchCase 1}
+    if {![info exists findReplacement]} {set findReplacement {}}
     toplevel .find
     wm title .find "Find in Current Document — [label $tab]"
     wm transient .find .
@@ -669,13 +671,17 @@ proc ::ide::ui::find_open {} {
     ttk::checkbutton .find.case -text "Match case" -variable ::ide::ui::findMatchCase
     ttk::button .find.next -text Next -command {::ide::ui::find_step next}
     ttk::button .find.previous -text Previous -command {::ide::ui::find_step previous}
+    ttk::label .find.replacePrompt -text "Replace with literal text"
+    ttk::entry .find.replacement -textvariable ::ide::ui::findReplacement -exportselection 0
+    ttk::button .find.replace -text "Replace selected match" -command ::ide::ui::find_replace
     ttk::label .find.status -text ""
     ttk::button .find.close -text Close -command {destroy .find}
-    foreach child {prompt query case next previous status close} {
+    foreach child {prompt query case next previous replacePrompt replacement replace status close} {
         pack .find.$child -fill x -padx 8 -pady 3
     }
     bind .find.query <Return> {::ide::ui::find_step next; break}
     bind .find.query <Shift-Return> {::ide::ui::find_step previous; break}
+    bind .find.replacement <Return> {::ide::ui::find_replace; break}
     bind .find <Escape> {destroy .find; break}
     .find.query selection range 0 end
     focus .find.query
@@ -734,6 +740,67 @@ proc ::ide::ui::find_step {direction} {
     } else {
         .find.status configure -text "Match."
     }
+    return 1
+}
+
+# Replace only the explicitly selected, still-matching literal text.
+# Recheck the live selection before editing and never write the file.
+proc ::ide::ui::find_replace {} {
+    variable findTab
+    variable findNeedle
+    variable findMatchCase
+    variable findReplacement
+    if {![winfo exists .find]} {return 0}
+    if {[active] ne $findTab || ![winfo exists $findTab.text]} {
+        .find.status configure -text "Active document changed; reopen Find."
+        return 0
+    }
+    if {[catch {::ide::search::document_query $findNeedle} needle]} {
+        .find.status configure -text $needle
+        return 0
+    }
+    if {[catch {::ide::search::document_replacement $findReplacement} replacement]} {
+        .find.status configure -text $replacement
+        return 0
+    }
+    set w $findTab.text
+    set ranges [$w tag ranges sel]
+    if {[llength $ranges] != 2} {
+        .find.status configure -text "Select a match first."
+        return 0
+    }
+    lassign $ranges start finish
+    if {[$w compare $finish > end-1c] || [$w compare $start >= $finish] ||
+        [$w count -chars $start $finish] > 1024} {
+        .find.status configure -text "Selection does not match the search term."
+        return 0
+    }
+    set before [$w get $start $finish]
+    if {![::ide::search::document_matches $before $needle $findMatchCase]} {
+        .find.status configure -text "Selection does not match the search term."
+        return 0
+    }
+    if {$before eq $replacement} {
+        .find.status configure -text "Match already has replacement text."
+        return 0
+    }
+    $w mark set ideFindReplaceEnd $finish
+    $w mark gravity ideFindReplaceEnd right
+    try {
+        $w edit separator
+        $w replace $start $finish $replacement
+        $w edit separator
+        set endIndex [$w index ideFindReplaceEnd]
+    } finally {
+        $w mark unset ideFindReplaceEnd
+    }
+    $w tag remove sel 1.0 end
+    if {[$w compare $start < $endIndex]} {$w tag add sel $start $endIndex}
+    $w mark set insert $endIndex
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $findTab
+    .find.status configure -text "Replaced selected match (unsaved)."
     return 1
 }
 
