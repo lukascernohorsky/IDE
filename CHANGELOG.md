@@ -78,6 +78,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
+- FreeBSD CI minimum is 15.2-RELEASE; the existing guest is configured for 15.2 and the actual running kernel/userland are checked before tests. First hosted 15.2 run pending; older 15.1 evidence is retained historically.
 - Run the full native Tk GUI event regression suite in the existing FreeBSD, NetBSD and OpenBSD CI jobs, reusing their Xvfb instances without adding runners.
 - Preserve literal numeric-only file names in editor tab labels.
 - Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).

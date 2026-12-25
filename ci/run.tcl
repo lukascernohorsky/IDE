@@ -18,6 +18,10 @@ proc run {args} {
         return -options $options $message
     }
 }
+if {$::tcl_platform(os) eq "FreeBSD"} {
+    run sh ci/check-freebsd-release.sh
+    run sh ci/test-freebsd-release.sh
+}
 if {$libai eq {}} {
     run [info nameofexecutable] configure.tcl --disable-ai --disable-agent
 } else {

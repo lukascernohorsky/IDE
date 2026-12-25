@@ -10,6 +10,8 @@ This is a new implementation, not a fork of OpenKomodoIDE.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
+FreeBSD test qualification now requires **15.2-RELEASE or a newer RELEASE**, including patch levels, for both the running kernel and installed userland. The existing CI guest is configured for 15.2; its first real run is pending. Earlier 15.1 results above are historical evidence only, not qualification at the new minimum.
+
 ## Planned visual interface designer
 
 A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). This is planned, not implemented.
