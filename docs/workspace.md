@@ -18,6 +18,8 @@ Edit → Select Current Word replaces the old selection with the word at the ins
 
 Edit → Select Current Line replaces the selection with the cursor’s logical line, including its terminating newline if present. It excludes the implicit editor-only final newline; a final empty line leaves no selection. Content, cursor position, modified status and undo history stay unchanged.
 
+Edit → Select Current Paragraph selects the consecutive nonblank logical lines surrounding the insertion cursor, irrespective of display wrapping. Empty lines or lines containing only ASCII spaces and tabs separate paragraphs; on such a line the selection is cleared. A real ending newline is included, but the implicit Tk newline is excluded. Content, cursor, save state and undo history stay unchanged.
+
 Edit → Duplicate Current Line inserts a copy immediately below the cursor's logical line (not the wrapped display row), including an empty line or a final line without a newline. Selection is cleared and the cursor keeps its column on the copy. The operation changes only the active editor and is undoable as one edit.
 
 Edit → Duplicate Selection copies the selected characters exactly after the original, without inserting a separator or the editor's implicit final newline. The new copy stays selected, including multiline text, and Undo restores the original. No selection leaves the editor unchanged; there is no automatic save.
