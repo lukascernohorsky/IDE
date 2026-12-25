@@ -220,6 +220,56 @@ proc ::ide::ui::delete_line {} {
     return 1
 }
 
+# Toggle a supported textual comment marker for the selected logical lines.
+proc ::ide::ui::toggle_line_comments {} {
+    variable documents
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set path [dict get $documents $tab path]
+    switch -- [::ide::syntax::language $path] {
+        c {set marker //}
+        hash {set marker #}
+        erlang {set marker %}
+        default {
+            .status configure -text "Line comment marker unavailable for this document."
+            return 0
+        }
+    }
+    set w $tab.text
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    lassign [split $cursor .] line column
+    set selected [expr {[llength [$w tag ranges sel]] > 0}]
+    if {$selected} {
+        set first [lindex [split [$w index sel.first] .] 0]
+        lassign [split [$w index sel.last] .] last lastColumn
+        if {$last > $first && $lastColumn == 0} {incr last -1}
+    } else {
+        set first $line
+        set last $line
+    }
+    set start $first.0
+    set finish $last.end
+    set text [$w get $start $finish]
+    set replacement [::ide::document::toggle_line_comments $text $marker]
+    if {$text eq $replacement} {return 0}
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    if {$selected} {
+        $w tag remove sel 1.0 end
+        $w tag add sel $start $finish
+        $w mark set insert $finish
+    } else {
+        set maxColumn [lindex [split [$w index $line.end] .] 1]
+        $w mark set insert "$line.[expr {min($column,$maxColumn)}]"
+    }
+    $w see insert
+    update_status
+    ::ide::syntax_ui::schedule $tab
+    return 1
+}
+
 # Apply explicit whole-document formatting as a separate undoable edit.
 proc ::ide::ui::format_document {mode} {
     set tab [active]
@@ -664,6 +714,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
     .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
     .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
+    .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
