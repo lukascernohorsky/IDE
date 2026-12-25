@@ -231,6 +231,19 @@ test document-join-2 {Join blank boundaries without adding unnecessary spaces} -
     }
 } -result [list "a b" a b {} {}]
 
+test document-sort-1 {String sorting preserves Unicode, exact numbers, whitespace and duplicates} -body {
+    set lines "žába\n0005\n5\nčárka\n0005\n a\nA\n"
+    list [::ide::document::sort_lines $lines ascending] \
+        [::ide::document::sort_lines $lines descending]
+} -result [list "\n a\n0005\n0005\n5\nA\nčárka\nžába" "žába\nčárka\nA\n5\n0005\n0005\n a\n"]
+
+test document-sort-2 {Single logical line and blank content remain exact, direction is validated} -body {
+    list [::ide::document::sort_lines "  a  " ascending] \
+        [::ide::document::sort_lines {} descending] \
+        [::ide::document::sort_lines "\n\n" ascending] \
+        [catch {::ide::document::sort_lines x invalid}]
+} -result [list "  a  " {} "\n\n" 1]
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
