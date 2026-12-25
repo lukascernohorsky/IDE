@@ -75,3 +75,11 @@ unsaved edits) after explicit confirmation and a second check of the selected
 tab, query and text. It creates a single Undo operation and does not save.
 The input and result are limited to 1,048,576 characters; individual Find and
 Replace remain available for larger documents.
+
+Move Selected Lines Up/Down and Duplicate Selected Lines operate on a
+contiguous selected logical-line block (including interior blank lines).
+They preserve the real final-newline convention, select the moved/copied
+block, group each edit into one Undo operation and never save automatically.
+A selection ending at column zero excludes the next line. Disjoint selections
+and selections consisting only of Tk's artificial final newline are invalid
+for the line-formatting/comment/join actions and leave the editor unchanged.
