@@ -1677,4 +1677,55 @@ test gui-events-68 {Select current word clears selection on punctuation, spaces 
         ::ide::ui::close $tab
     }
 } -result [list 0 {} 0 {} 0 {} 0 "word, x"]
+test gui-events-69 {Select All selects real Unicode multiline document and retains existing undo history} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "čárka\n0005\n"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w insert end-1c "žába\n"
+    $w edit separator
+    $w mark set insert 1.2
+    $w tag add sel 1.0 1.1
+} -body {
+    .menubar.edit invoke "Select All"
+    set result [list [$w get sel.first sel.last] [$w tag ranges sel] [$w index insert] [$w edit modified]]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit redo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "čárka\n0005\nžába\n" {1.0 4.0} 1.2 1 "čárka\n0005\n" "čárka\n0005\nžába\n"]
+test gui-events-70 {Select All on empty or clean active tab excludes Tk newline and affects no other tab content} -setup {
+    set other [::ide::ui::new]
+    $other.text insert 1.0 other
+    $other.text edit modified 0
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 1.0 end
+} -body {
+    set result [list [::ide::ui::select_all] [$w tag ranges sel] [$w edit modified]]
+    $w insert 1.0 "0005"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.2
+    lappend result [::ide::ui::select_all] [$w get sel.first sel.last] [$w tag ranges sel] [$w index insert] [$w edit modified] [catch {$w edit undo}]
+    lappend result [$other.text get 1.0 end-1c] [$other.text edit modified]
+    set result
+} -cleanup {
+    foreach t [list $tab $other] {
+        if {$t in [.editor tabs]} {
+            $t.text edit modified 0
+            ::ide::ui::close $t
+        }
+    }
+} -result [list 0 {} 0 1 0005 {1.0 1.4} 1.2 0 1 other 0]
 ::qa_finish

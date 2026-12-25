@@ -12,6 +12,8 @@ Edit → Indent Lines (Ctrl+], or Command+] on macOS) adds four spaces to every 
 
 The editor status bar reports cursor position, UTF-8/BOM and the line-ending format. File → Save with Line Endings explicitly writes the current document using LF, CRLF or CR while preserving its existing UTF-8 BOM preference; plain Save retains the last successfully saved format. The editor text remains normalized and external disk-change checks still apply.
 
+Edit → Select All selects the complete active document, including a real final newline but excluding the implicit Tk newline. An empty document has no selection. Content, cursor, save state and undo history stay unchanged.
+
 Edit → Select Current Word replaces the old selection with the word at the insertion cursor, using Tk Unicode word boundaries (letters, digits and underscore). Punctuation, whitespace or the document end clears the selection. Content, cursor, save state and undo history are unchanged.
 
 Edit → Select Current Line replaces the selection with the cursor’s logical line, including its terminating newline if present. It excludes the implicit editor-only final newline; a final empty line leaves no selection. Content, cursor position, modified status and undo history stay unchanged.
