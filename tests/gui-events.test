@@ -2062,4 +2062,50 @@ test gui-events-83 {Invalid column keeps dialog and cursor, blank column retains
     }
 } -result [list 1 1.0 "Enter a column number from 1 to 4" 1 1.0 "Enter a column number from 1 to 4" 1 1.0 "Enter a column number from 1 to 4" 0 2.0 0]
 
+test gui-events-84 {Expand leading tabs only within selected logical lines and group undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "\tbefore\n  \tčárka\tfoo\n\t \t0005\n\tafter"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 2.1 4.0
+} -body {
+    .menubar.edit invoke "Expand Leading Tabs (4 Spaces)"
+    set result [list [$w get 1.0 end-1c] [$w tag ranges sel] [$w edit modified]]
+    lappend result [::ide::ui::expand_indentation_tabs]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit redo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "\tbefore\n    čárka\tfoo\n        0005\n\tafter" {2.0 3.12} 1 0 "\tbefore\n  \tčárka\tfoo\n\t \t0005\n\tafter" "\tbefore\n    čárka\tfoo\n        0005\n\tafter"]
+
+test gui-events-85 {Unselected cursor follows only indentation expansion before it} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "\t \tžába\n\tlast"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+} -body {
+    $w mark set insert 1.1
+    set result [list [::ide::ui::expand_indentation_tabs] [$w index insert] [$w get 1.0 end-1c]]
+    $w edit undo
+    $w mark set insert 1.4
+    lappend result [::ide::ui::expand_indentation_tabs] [$w index insert] [$w get insert "insert + 1c"]
+    lappend result [::ide::ui::expand_indentation_tabs] [$w index insert]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list 1 1.4 "        žába\n\tlast" 1 1.9 á 0 1.9]
+
 ::qa_finish

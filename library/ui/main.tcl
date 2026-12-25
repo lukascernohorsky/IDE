@@ -98,7 +98,11 @@ proc ::ide::ui::trim_selected_lines {} {
     return [transform_lines trim]
 }
 
-# Shared logical-line edit path for indentation and explicit scoped trimming.
+proc ::ide::ui::expand_indentation_tabs {} {
+    return [transform_lines expand-tabs]
+}
+
+# Shared logical-line edit path for indentation and explicit scoped formatting.
 proc ::ide::ui::transform_lines {mode} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
@@ -107,7 +111,7 @@ proc ::ide::ui::transform_lines {mode} {
     if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
     lassign [split $cursor .] line column
     set ranges [$w tag ranges sel]
-    if {$mode eq "trim" && [llength $ranges] > 2} {return 0}
+    if {$mode in {trim expand-tabs} && [llength $ranges] > 2} {return 0}
     set selected [expr {[llength $ranges] > 0}]
     if {$selected} {
         set first [lindex [split [$w index sel.first] .] 0]
@@ -123,6 +127,15 @@ proc ::ide::ui::transform_lines {mode} {
     set text [$w get $start $finish]
     if {$mode eq "trim"} {
         set replacement [::ide::document::trim_trailing_whitespace $text]
+    } elseif {$mode eq "expand-tabs"} {
+        set replacement [::ide::document::expand_indentation_tabs $text]
+        if {!$selected} {
+            # Count only the added ASCII characters before the actual cursor;
+            # tab expansion after it must not shift the same logical character.
+            set prefix [$w get $line.0 $cursor]
+            set expandedPrefix [::ide::document::expand_indentation_tabs $prefix]
+            set newColumn [expr {$column + [string length $expandedPrefix] - [string length $prefix]}]
+        }
     } else {
         set replacement [::ide::document::indent_lines $text $mode]
     }
@@ -134,6 +147,8 @@ proc ::ide::ui::transform_lines {mode} {
         $w tag remove sel 1.0 end
         $w tag add sel $start $finish
         $w mark set insert $finish
+    } elseif {$mode eq "expand-tabs"} {
+        $w mark set insert "$line.$newColumn"
     } elseif {$mode eq "trim"} {
         # Trailing whitespace edits must not shift a cursor in the content.
         set maxColumn [lindex [split [$w index $line.end] .] 1]
@@ -1002,6 +1017,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add separator
     .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
     .menubar.edit add command -label "Trim Trailing Whitespace in Selected Lines" -command ::ide::ui::trim_selected_lines
+    .menubar.edit add command -label "Expand Leading Tabs (4 Spaces)" -command ::ide::ui::expand_indentation_tabs
     .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate

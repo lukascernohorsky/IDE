@@ -84,6 +84,28 @@ proc ::ide::document::indent_lines {text mode} {
     return [join $result "\n"]
 }
 
+# Expand only leading ASCII tabs to the next four-column indentation
+# stop. Internal tabs, trailing whitespace, Unicode and line breaks stay exact.
+proc ::ide::document::expand_indentation_tabs {text} {
+    set result {}
+    foreach line [split $text "\n"] {
+        regexp -- {^[ \t]*} $line indent
+        if {[string first "\t" $indent] < 0} {
+            lappend result $line
+            continue
+        }
+        set parts [split $indent "\t"]
+        set width 0
+        foreach spaces [lrange $parts 0 end-1] {
+            incr width [string length $spaces]
+            incr width [expr {4 - $width % 4}]
+        }
+        incr width [string length [lindex $parts end]]
+        lappend result "[string repeat { } $width][string range $line [string length $indent] end]"
+    }
+    return [join $result "\n"]
+}
+
 # Join complete logical lines using one ASCII space at each nonblank
 # boundary. Keep leading indentation of the first line and trailing
 # whitespace of the last, except whitespace-only lines at join boundaries.
