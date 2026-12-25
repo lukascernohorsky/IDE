@@ -1465,4 +1465,88 @@ test gui-events-58 {Untitled document has no inferred comment marker} -setup {
         ::ide::ui::close $tab
     }
 } -result {0 0005 0 1.2}
+test gui-events-59 {Case conversion changes only selected Unicode characters and supports undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "pre čárka\nŽÁBA suffix"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 1.4 2.4
+} -body {
+    .menubar.edit invoke "Uppercase Selection"
+    set result [list [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert]]
+    .menubar.edit invoke "Lowercase Selection"
+    lappend result [$w get 1.0 end-1c] [$w tag ranges sel] [$w edit modified]
+    $w edit undo
+    lappend result [$w get 1.0 end-1c]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "pre ČÁRKA\nŽÁBA suffix" {1.4 2.4} 2.4 "pre čárka\nžába suffix" {1.4 2.4} 1 "pre ČÁRKA\nŽÁBA suffix" 1]
+test gui-events-60 {Case conversion with no selection or unchanged text does not dirty the editor} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "0005 ABC"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.2
+} -body {
+    set result [list [::ide::ui::change_selection_case upper] [$w index insert]]
+    $w tag add sel 1.0 end
+    lappend result [::ide::ui::change_selection_case upper] [$w edit modified] [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result {0 1.2 0 0 {0005 ABC}}
+test gui-events-61 {Trim selected logical lines only, preserving Unicode spaces and next line} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "before  \n  čárka  \nžába\u00a0\t\nnext  "
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w tag add sel 2.2 4.0
+} -body {
+    .menubar.edit invoke "Trim Trailing Whitespace in Selected Lines"
+    set result [list [$w get 1.0 end-1c] [$w tag ranges sel] [$w index insert] [$w edit modified]]
+    $w edit undo
+    lappend result [expr {[$w get 1.0 end-1c] eq $original}]
+    $w edit redo
+    lappend result [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list "before  \n  čárka\nžába\u00a0\nnext  " {2.0 3.5} 3.5 1 1 "before  \n  čárka\nžába\u00a0\nnext  "]
+test gui-events-62 {Trim current line clamps cursor only when needed and no-op stays clean} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "a \t\nlast  "
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.0
+} -body {
+    set result [list [::ide::ui::trim_selected_lines] [$w index insert] [$w get 1.0 end-1c]]
+    $w mark set insert 2.end
+    lappend result [::ide::ui::trim_selected_lines] [$w index insert] [$w get 1.0 end-1c]
+    $w edit modified 0
+    lappend result [::ide::ui::trim_selected_lines] [$w edit modified]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list 1 1.0 "a\nlast  " 1 2.4 "a\nlast" 0 0]
 ::qa_finish

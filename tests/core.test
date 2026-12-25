@@ -211,6 +211,14 @@ test document-comment-2 {Remove only one marker and optional ASCII space; blank 
         [catch {::ide::document::toggle_line_comments "text" "/*"}]
 } -result [list "#x\n   x\n\ty\n\t" " \t\n" {} 1]
 
+test document-case-1 {Selection case conversion retains numbers, whitespace and Unicode accents} -body {
+    list [::ide::document::change_case "čárka\n ŽÁBA 0005" upper] \
+        [::ide::document::change_case "ČÁRKA\n ŽÁBA 0005" lower] \
+        [::ide::document::change_case {} upper] \
+        [catch {::ide::document::change_case text invalid}]
+} -result [list "ČÁRKA\n ŽÁBA 0005" "čárka\n žába 0005" {} 1]
+
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
