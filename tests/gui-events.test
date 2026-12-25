@@ -1632,4 +1632,49 @@ test gui-events-66 {Select current final empty logical line excludes Tk-only new
         ::ide::ui::close $tab
     }
 } -result [list 0 {} 2.0 0 "abc\n"]
+test gui-events-67 {Select current Unicode word or numeric identifier, retaining cursor and undo} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    set original "čárka_42, 0005\nžába"
+    $w insert 1.0 $original
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.3
+    $w tag add sel 2.0 2.2
+} -body {
+    .menubar.edit invoke "Select Current Word"
+    set result [list [$w get sel.first sel.last] [$w tag ranges sel] [$w index insert]]
+    $w mark set insert 1.11
+    lappend result [::ide::ui::select_current_word] [$w get sel.first sel.last] [$w tag ranges sel]
+    $w mark set insert 2.0
+    lappend result [::ide::ui::select_current_word] [$w get sel.first sel.last] [$w tag ranges sel]
+    lappend result [$w edit modified] [expr {[$w get 1.0 end-1c] eq $original}] [catch {$w edit undo}]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list čárka_42 {1.0 1.8} 1.3 1 0005 {1.10 1.14} 1 žába {2.0 2.4} 0 1 1]
+test gui-events-68 {Select current word clears selection on punctuation, spaces or actual document end} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "word, x"
+    $w edit reset
+    $w edit modified 0
+} -body {
+    set result {}
+    foreach cursor {1.4 1.5 end-1c} {
+        $w mark set insert $cursor
+        $w tag add sel 1.0 1.3
+        lappend result [::ide::ui::select_current_word] [$w tag ranges sel]
+    }
+    lappend result [$w edit modified] [$w get 1.0 end-1c]
+    set result
+} -cleanup {
+    if {$tab in [.editor tabs]} {
+        $w edit modified 0
+        ::ide::ui::close $tab
+    }
+} -result [list 0 {} 0 {} 0 {} 0 "word, x"]
 ::qa_finish
