@@ -395,3 +395,14 @@ failing Tcltest process exits nonzero, requires a display for designated GUI lan
 and runs the CMake AI-enabled configuration in the existing Linux AI lane. Local
 CMake passed 27/27 and installed core checks passed 46/46; the native Tk desktop
 and hosted runner checks still require CI.
+
+## 2026-12-25 — downstream installed CMake package qualification
+
+The optional CMake CONFIG mode requires an explicit libai prefix and the exact
+0.1.0 package exported by libai #61. PREFIX remains the old explicit library
+and header lookup; AI-off has no libai discovery. The existing GNU AI-on
+workflow tests native PREFIX and a CMake-built physically relocated CONFIG
+package sequentially on its existing runner, including an invalid-root
+negative test and installed GUI fixture. Actual local CMake CONFIG/PREFIX
+27/27 each, no-AI 9/9, and stale external libai_DIR rejected. GUI validation
+remains pending hosted CI.
