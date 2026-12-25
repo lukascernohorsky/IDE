@@ -1,0 +1,23 @@
+name: Linux editor shortcut diagnostic
+on:
+  push:
+    branches: ['tests/ide-editor-keydiagnostic-*']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config tcl-dev tk-dev xvfb xauth tcl
+      - name: Record actual checkout and execute native GUI tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          tclsh configure.tcl --disable-ai --disable-agent
+          make
+          xvfb-run -a ./native-build/ide --script tests/gui-events.test

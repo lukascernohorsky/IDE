@@ -2464,13 +2464,19 @@ test gui-events-97 {Editor zoom shortcuts preserve input and reset its named fon
     update
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     set baseline $::ide::ui::editorBaseSize
+    bindtags $w [linsert [bindtags $w] 0 IDEZoomProbe]
+    bind IDEZoomProbe <KeyPress> {puts [list ZOOM_KEY %K %s %k %W [focus]]}
+    puts [list ZOOM_SETUP [info patchlevel] [tk windowingsystem] [focus] $w $baseline [font configure [$w cget -font]]]
+    foreach key {equal plus minus 0} {puts [list ZOOM_BIND $key [bind $w <$modifier-$key>]]}
 } -body {
     event generate $w <$modifier-KeyPress-equal>
     update idletasks
     set larger [font configure [$w cget -font] -size]
+    puts [list ZOOM_LARGER $larger [focus]]
     event generate $w <$modifier-KeyPress-minus>
     update idletasks
     set smaller [font configure [$w cget -font] -size]
+    puts [list ZOOM_SMALLER $smaller [focus]]
     event generate $w <$modifier-KeyPress-0>
     update idletasks
     list [expr {$larger == [::ide::view::editor_font_size $baseline $baseline larger]}] \
