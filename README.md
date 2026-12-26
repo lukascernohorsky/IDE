@@ -196,3 +196,9 @@ libai Native #87/C17 #193 and Agent #119/C17 #225 passed all six
 prerequisite jobs. Local CMake CONFIG passed 20 non-network tests; the
 full hosted native lane qualifies all CMake tests and the eight new
 real Tk cases, which are not claimed as locally run.
+
+Native #203 exercised all eight new Tk cases successfully on Linux and
+Windows. The older Go to Line test selected the Navigate menu's item 0,
+which now means Navigation Back, so no Go to Line dialog opened. The fixture
+now invokes the existing Go to Line label, as its later coverage already
+does; every cursor, range, keyboard and stale-tab assertion is retained.

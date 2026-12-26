@@ -771,7 +771,7 @@ test gui-events-39 {Go to Line handles decimal input, range and tab changes} -se
     $w edit modified 0
     update
 } -body {
-    .menubar.navigate invoke 0
+    .menubar.navigate invoke "Go to Line"
     .goto.line delete 0 end
     .goto.line insert 0 5
     .goto.go invoke
