@@ -718,3 +718,18 @@ package sequentially on its existing runner, including an invalid-root
 negative test and installed GUI fixture. Actual local CMake CONFIG/PREFIX
 27/27 each, no-AI 9/9, and stale external libai_DIR rejected. GUI validation
 remains pending hosted CI.
+
+## Find Matches in Project dependency qualification (2026-12-26)
+
+Native Make uses exact libai PR #74 test revision
+`2d939956082c1f0141b3d8a3ebcec370861a8be3a5fe7200830fe36124c76baf`
+and tree `a7deef873eb20fe07a93a472fd6371ea08c03bf747c832bbc9346253ba9a0e07`.
+Libai Native Make #84 and C17 #190 completed all three jobs, including
+the real library paths containing whitespace and the exact portable
+pkg-config argument decoder. IDE was rebuilt against the same source
+tree's fresh, physically relocated standard CMake package. GNU/BSD
+AI-enabled headless suites each passed all 164 cases (including 34
+search cases and the 100 MiB document). CMake CONFIG passed all 20
+local non-network tests; seven hosted fixture tests and six new native
+GUI cases remain pending. The GUI workflow is not started until Agent
+qualification succeeds.
