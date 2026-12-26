@@ -2,6 +2,88 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Quick Open Tk double-click portability correction (2026-12-26)
+
+Native Make [CI #193](https://github.com/lukascernohorsky/IDE/actions/runs/51922778072)
+tested exact IDE checkout `b87c08ef7d845cdecf6f550305307d9d43185c60`,
+tree `fc46c9da0a91687601ba49bdfc8027ce81737704`, identical to PR #99
+head `f6eaf6c6ad5dce325230f58a5aa515e10528cc9c`. Both AI lanes verified
+the exact qualified libai #69 checkout and tree. The five jobs failed
+at the same real GUI regression 110: on Linux Tk 8.6.14, "expected
+integer but got row"; Windows reported "bad screen distance row".
+The new keyboard and refresh/stale selection GUI cases 108 and 109 passed
+on all five jobs before this failure.
+
+The production mouse handler now uses the established supported
+`treeview identify item x y` API (as already used in the project file
+tree), instead of the incompatible `identify row y` invocation, and
+receives both real event coordinates. All existing test assertions and
+the real double-click scenario 110 are unchanged. Tcl completeness and
+fresh GNU make AI-off 153/153 headless tests (including 100 MiB) passed
+locally. A single fresh Native Make qualification is required for the
+corrected GUI handler; this is not yet a graphical success claim.
+
+## Quick Open dependency qualification (2026-12-26)
+
+The Quick Open draft [PR #99](https://github.com/lukascernohorsky/IDE/pull/99)
+at `b4aafd1aab5093fc7d92f9f6f686de696ac2fc13` (tree
+`e85c76d5952e2478c000aa590fa6e69c7671dd2d`) is requalified with libai
+[PR #69](https://github.com/lukascernohorsky/libai/pull/69), draft head
+`7138f973268b28129f9e2ff41da79404ce1078b662284eae165c13831e908650`.
+The actual libai qualification checkout
+`8e7c3ae76cc3e3838026d8d0b71f83946a8d3a9b2decb079da00654443fa45c8`
+has identical source tree
+`0d2322cdbcc374194a50b485d3af133b5d8b240d0b36dc5cc18921c88b8cdf35`;
+[Native Make #79](https://github.com/lukascernohorsky/libai/actions/runs/51921613851)
+and [C17 #185](https://github.com/lukascernohorsky/libai/actions/runs/51921613862)
+passed all three jobs. Native Make now checks the exact tested libai commit
+and tree before building.
+
+An isolated copy of the exact source tree was built as the standalone libai
+CMake 3.31.6 Release package and installed to a prefix subsequently moved
+to a new path; the original prefix was absent when IDE was built. On Debian
+GCC 14.2 / Tcl/Tk 8.6.16 (LC_ALL=C), GNU and BSD make AI-on each passed
+153/153 headless tests (100 MiB included); core passed 58/58 using each
+build-tree and independently installed IDE executable. Both AI config and
+context scripts passed from both entry points. The actual relocated
+CMake CONFIG path built successfully and passed 20/20 selected CTest cases
+out of 27 registered, including the external libai probe. Its installed IDE
+also passed core 58/58 and both AI config/context scripts. Seven socket-based
+fixtures were not run locally; native GUI cases 108–110, the remaining
+network-fixture cases and hosted platform qualification await the coordinated
+CI. No extra macOS runner or main/stable change was made.
+
+## Quick Open workspace candidate (2026-12-26)
+
+The bookmark base [PR #98](https://github.com/lukascernohorsky/IDE/pull/98)
+(`351f7d5b0a14bfe38cc88e11210d62d693dcbc94`, tree
+`db5d4f3eb8a1d76cab9d6f37ad9c0ae652c96285`) passed Native Make
+[CI #192](https://github.com/lukascernohorsky/IDE/actions/runs/51917989828)
+5/5 at the exact tested checkout `7512a40091b47c2f136853eb2e4b8cfafca9ff45`.
+Linux passed 107/107 GUI cases; Windows passed 106/107 with the existing
+Unix-only exclusion. This does not qualify the new Quick Open feature.
+
+The next candidate adds Navigate → Quick Open for #4: a bounded metadata-only
+snapshot of an explicitly selected folder, literal case-insensitive filtering
+with basename matches first, keyboard and mouse selection, explicit refresh,
+and guarded activation through the existing editor opener. It does not read
+file contents until selected, follow symlinks, change unsaved editors, save,
+or execute workspace data. The scan is synchronous and is not race-free
+filesystem confinement. It reports truncation and skipped entries; see the
+[workspace guide](workspace.md).
+
+Local Debian GCC 14.2/C17 and Tcl/Tk 8.6.16 passed 153/153 headless tests
+(including the 100 MiB regression) with GNU and BSD make AI disabled and
+GNU make AI enabled against the relocated qualified libai #68 package.
+The installed AI-off entry point passed core 58/58. Five new headless cases
+cover scanning, literal Unicode matching, result/entry/depth bounds, stale
+paths and Unix symlink replacement. The three new native Tk GUI cases
+108–110 cover keyboard navigation and reuse of dirty tabs, stale folder
+guards/refresh, and real mouse opening of a literal filename. The Tk
+scripts are complete, but these graphical cases have not yet been executed
+in a graphical session or hosted CI. No main/stable changes, new runner or
+release qualification are claimed.
+
 ## Editor bookmark candidate (2026-12-26)
 
 Base draft [PR #97](https://github.com/lukascernohorsky/IDE/pull/97) at

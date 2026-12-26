@@ -105,3 +105,22 @@ press below the document does not begin a drag. The new native Tk case
 awaits qualification.
 
 The next candidate pins libai PR #67 exact qualified checkout `51383eb2156d4f161275271a47ee91b162a7ed8589254e03b696b68af2070a58` (Native Make #77 and C17 #183, 3/3 jobs). Four relocated packages and an independent CMake build-tree consumer passed. Downstream graphical qualification remains pending.
+
+The Quick Open draft adds a bounded project filename picker (Ctrl+P / Cmd+P);
+the preceding bookmark candidate passed Native Make #192 (5/5). Quick Open
+has separate local headless coverage and awaits native graphical qualification.
+See the [workspace guide](docs/workspace.md#quick-open) and
+[development progress](docs/progress.md#quick-open-workspace-candidate-2026-12-26).
+
+The Quick Open dependency qualification now pins the exact successful libai
+PR #69 test checkout (Native Make #79 and C17 #185, all three jobs).
+GNU/BSD make AI-on passed 153/153 headless tests each; the standalone
+relocated CMake CONFIG package passed 20/20 selected local CTest cases
+(seven socket fixtures deferred), with installed runtime checks also passing.
+See [dependency qualification](docs/progress.md#quick-open-dependency-qualification-2026-12-26).
+
+Native Make #193 exposed a Quick Open mouse double-click incompatibility on
+all five lanes; the keyboard and stale-path GUI cases passed on all five.
+The production Tk item hit-test call is corrected without changing the GUI
+assertions. A fresh qualification is required; see
+[the portability correction](docs/progress.md#quick-open-tk-double-click-portability-correction-2026-12-26).
