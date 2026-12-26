@@ -8,6 +8,7 @@ namespace eval ::ide::ui {
     variable lineNumbers 0
     variable gutterJobs {}
     variable gutterDrag {}
+    variable bookmarkSerial 0
 }
 
 proc ::ide::ui::init_editor_font {} {
@@ -57,15 +58,22 @@ proc ::ide::ui::draw_gutter {tab} {
     set font [$w cget -font]
     # The number of digits, not the document length, determines width.
     set digits [string length $last]
-    set width [expr {[font measure $font [string repeat 0 $digits]] + 12}]
+    set width [expr {[font measure $font [string repeat 0 $digits]] + 22}]
     if {[$gutter cget -width] != $width} {$gutter configure -width $width}
     $gutter delete line-number
+    $gutter delete bookmark
+    set marked [bookmark_lines $w]
     lassign [dict get $::ide::appearance::palettes $::ide::appearance::current] bg panel bar fg accent
     set ascent [font metrics $font -ascent]
     foreach row [::ide::view::line_number_rows $first $last [winfo height $w] [list ::ide::ui::gutter_line_info $w]] {
         lassign $row line baseline
         $gutter create text [expr {$width - 5}] [expr {$baseline - $ascent}] \
             -anchor ne -font $font -fill $fg -text $line -tags line-number
+        if {$line in $marked} {
+            set center [expr {$baseline - $ascent/2}]
+            $gutter create oval 3 [expr {$center-3}] 9 [expr {$center+3}] \
+                -fill $accent -outline {} -tags [list bookmark bookmark-line-$line]
+        }
     }
 }
 # Clicking a visible gutter row selects its logical line, including the
@@ -143,6 +151,85 @@ proc ::ide::ui::apply_line_numbers {} {
             grid remove $tab.gutter
         }
     }
+}
+
+# Marks are private to each Tk text widget. Right gravity makes ordinary
+# insertion before the anchored text carry the bookmark along with that text.
+# If a marked range is deleted, Tk clamps its anchors to the surviving edge.
+proc ::ide::ui::bookmark_marks {w} {
+    return [lsearch -all -inline -glob [$w mark names] ideBookmark*]
+}
+proc ::ide::ui::bookmark_line {w mark} {
+    # Clamp to the last real position rather than the implicit final newline.
+    if {[$w compare $mark > end-1c]} {set mark end-1c}
+    return [lindex [split [$w index $mark] .] 0]
+}
+proc ::ide::ui::bookmark_lines {w} {
+    return [lsort -integer -unique [lmap mark [bookmark_marks $w] {bookmark_line $w $mark}]]
+}
+proc ::ide::ui::bookmark_toggle {} {
+    return [bookmark_toggle_at [active] insert]
+}
+proc ::ide::ui::gutter_toggle_bookmark {tab y} {
+    gutter_end $tab
+    set hit [gutter_hit_line $tab $y]
+    if {$hit eq {}} {return 0}
+    return [bookmark_toggle_at $tab $hit]
+}
+proc ::ide::ui::bookmark_toggle_at {tab index} {
+    variable bookmarkSerial
+    if {$tab eq {} || $tab ne [active] || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set line [bookmark_line $w $index]
+    set marks [bookmark_marks $w]
+    set removed 0
+    foreach mark $marks {
+        if {[bookmark_line $w $mark] == $line} {
+            $w mark unset $mark
+            set removed 1
+        }
+    }
+    if {!$removed} {
+        # Bounded collection, including any anchors collapsed by deletions.
+        if {[llength $marks] >= 256} {
+            .status configure -text "Bookmark limit reached (256 per tab)."
+            return 0
+        }
+        set mark ideBookmark[incr bookmarkSerial]
+        $w mark set $mark $line.0
+        $w mark gravity $mark right
+    }
+    schedule_gutter $tab
+    update_status
+    return 1
+}
+proc ::ide::ui::bookmark_jump {direction} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set w $tab.text
+    set target [::ide::view::bookmark_target [bookmark_lines $w] [bookmark_line $w insert] $direction]
+    if {$target eq {}} {
+        .status configure -text "No bookmarks in this tab."
+        return 0
+    }
+    $w mark set insert $target.0
+    $w see insert
+    focus $w
+    update_status
+    return 1
+}
+proc ::ide::ui::bookmark_clear_widget {w} {
+    set marks [bookmark_marks $w]
+    if {[llength $marks]} {$w mark unset {*}$marks}
+    return [llength $marks]
+}
+proc ::ide::ui::bookmark_clear {} {
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    set removed [bookmark_clear_widget $tab.text]
+    schedule_gutter $tab
+    update_status
+    return $removed
 }
 
 proc ::ide::ui::active {} {
@@ -1065,6 +1152,8 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     bind $tab.gutter <Destroy> "[list ::ide::ui::cancel_gutter $tab]; [list ::ide::ui::gutter_end $tab]"
     bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_begin $tab] %y; break"
     bind $tab.gutter <Shift-Button-1> "[list ::ide::ui::gutter_begin $tab] %y 1; break"
+    set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    bind $tab.gutter <$findModifier-Button-1> "[list ::ide::ui::gutter_toggle_bookmark $tab] %y; break"
     bind $tab.gutter <B1-Motion> "[list ::ide::ui::gutter_drag $tab] %y; break"
     bind $tab.gutter <ButtonRelease-1> "[list ::ide::ui::gutter_end $tab]; break"
     foreach event {<Configure> <Map>} {
@@ -1076,8 +1165,10 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
-    set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
+    bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
+    bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
+    bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
     foreach {key action} {equal larger plus larger minus smaller 0 reset} {
         bind $tab.text <$findModifier-$key> "[list ::ide::ui::zoom_editor $action]; break"
     }
@@ -1199,6 +1290,8 @@ proc ::ide::ui::reload {} {
         return 0
     }
     set cursor [$w index insert]
+    # A successful disk reload replaces the document identity of all anchors.
+    bookmark_clear_widget $w
     $w delete 1.0 end
     $w insert 1.0 [dict get $fresh text]
     $w tag remove sel 1.0 end
@@ -1450,6 +1543,13 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
     .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
+    .menubar.navigate add separator
+    menu .menubar.navigate.bookmarks -tearoff 0
+    .menubar.navigate add cascade -label Bookmarks -menu .menubar.navigate.bookmarks
+    .menubar.navigate.bookmarks add command -label "Toggle Bookmark" -accelerator "$accelPrefix+F2" -command ::ide::ui::bookmark_toggle
+    .menubar.navigate.bookmarks add command -label "Next Bookmark" -accelerator F2 -command {::ide::ui::bookmark_jump next}
+    .menubar.navigate.bookmarks add command -label "Previous Bookmark" -accelerator Shift+F2 -command {::ide::ui::bookmark_jump previous}
+    .menubar.navigate.bookmarks add command -label "Clear Bookmarks in Tab" -command ::ide::ui::bookmark_clear
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new

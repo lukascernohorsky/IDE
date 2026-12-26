@@ -343,6 +343,15 @@ test core-line-number-continuation {First invisible wrapped continuation is omit
         [::ide::view::line_number_rows 123 123 50 [list ::qa_line_info {123 {0 4 5 15 11}}]]
 } -result {{{6 21} {7 36}} 4 {} {{123 15}}}
 rename ::qa_line_info {}
+test core-bookmark-target-1 {Bookmark navigation is strict, sorted, deduplicated and wraps} -body {
+    list [::ide::view::bookmark_target {9 2 4 2} 2 next] \
+        [::ide::view::bookmark_target {9 2 4 2} 9 next] \
+        [::ide::view::bookmark_target {9 2 4 2} 4 previous] \
+        [::ide::view::bookmark_target {9 2 4 2} 2 previous] \
+        [::ide::view::bookmark_target {7} 7 next] \
+        [::ide::view::bookmark_target {} 1 next] \
+        [catch {::ide::view::bookmark_target {7} 1 invalid}]
+} -result {4 2 2 9 7 {} 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

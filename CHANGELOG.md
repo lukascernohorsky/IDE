@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor navigation (#4): per-tab temporary logical bookmarks with toggle, next/previous wrapping, clear, keyboard shortcuts and appearance-aware gutter markers; positional anchors follow ordinary edits and are cleared on successful reload.
 - Editor (#4): Find dialog can explicitly replace or delete the selected literal match, rechecking case and current selection, one Undo per changed match and no automatic save.
 - Editor (#4): Find in Current Document (Ctrl+F/Command+F) searches the live unsaved buffer literally, with next/previous, wrapping and optional case matching.
 - Editor (#4): Compress Leading Indentation converts the leading ASCII prefix to four-column tabs and residual spaces, preserving its indentation width and content.

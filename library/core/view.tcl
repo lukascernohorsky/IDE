@@ -37,3 +37,17 @@ proc ::ide::view::line_number_rows {first last height lineInfo} {
     }
     return $rows
 }
+
+# Logical bookmark navigation: strict movement relative to the cursor line,
+# wrapping at either end. Collapsed anchors on the same line count once.
+proc ::ide::view::bookmark_target {lines current direction} {
+    if {$direction ni {next previous}} {error "Unknown bookmark direction"}
+    set lines [lsort -integer -unique $lines]
+    if {![llength $lines]} {return {}}
+    if {$direction eq "previous"} {set lines [lreverse $lines]}
+    foreach line $lines {
+        if {($direction eq "next" && $line > $current) ||
+            ($direction eq "previous" && $line < $current)} {return $line}
+    }
+    return [lindex $lines 0]
+}

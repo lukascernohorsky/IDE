@@ -20,6 +20,7 @@ proc ::ide::appearance::paint {w} {
             if {[string match .editor.d*.gutter $w]} {
                 $w configure -background $panel
                 $w itemconfigure line-number -fill $fg
+                $w itemconfigure bookmark -fill $accent
             }
         }
         Menu {$w configure -background $panel -foreground $fg -activebackground $accent -activeforeground #000000}
