@@ -2,6 +2,27 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Quick Open Tk double-click portability correction (2026-12-26)
+
+Native Make [CI #193](https://github.com/lukascernohorsky/IDE/actions/runs/51922778072)
+tested exact IDE checkout `b87c08ef7d845cdecf6f550305307d9d43185c60`,
+tree `fc46c9da0a91687601ba49bdfc8027ce81737704`, identical to PR #99
+head `f6eaf6c6ad5dce325230f58a5aa515e10528cc9c`. Both AI lanes verified
+the exact qualified libai #69 checkout and tree. The five jobs failed
+at the same real GUI regression 110: on Linux Tk 8.6.14, "expected
+integer but got row"; Windows reported "bad screen distance row".
+The new keyboard and refresh/stale selection GUI cases 108 and 109 passed
+on all five jobs before this failure.
+
+The production mouse handler now uses the established supported
+`treeview identify item x y` API (as already used in the project file
+tree), instead of the incompatible `identify row y` invocation, and
+receives both real event coordinates. All existing test assertions and
+the real double-click scenario 110 are unchanged. Tcl completeness and
+fresh GNU make AI-off 153/153 headless tests (including 100 MiB) passed
+locally. A single fresh Native Make qualification is required for the
+corrected GUI handler; this is not yet a graphical success claim.
+
 ## Quick Open dependency qualification (2026-12-26)
 
 The Quick Open draft [PR #99](https://github.com/lukascernohorsky/IDE/pull/99)

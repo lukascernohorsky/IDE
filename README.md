@@ -118,3 +118,9 @@ GNU/BSD make AI-on passed 153/153 headless tests each; the standalone
 relocated CMake CONFIG package passed 20/20 selected local CTest cases
 (seven socket fixtures deferred), with installed runtime checks also passing.
 See [dependency qualification](docs/progress.md#quick-open-dependency-qualification-2026-12-26).
+
+Native Make #193 exposed a Quick Open mouse double-click incompatibility on
+all five lanes; the keyboard and stale-path GUI cases passed on all five.
+The production Tk item hit-test call is corrected without changing the GUI
+assertions. A fresh qualification is required; see
+[the portability correction](docs/progress.md#quick-open-tk-double-click-portability-correction-2026-12-26).

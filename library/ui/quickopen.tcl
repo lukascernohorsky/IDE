@@ -46,7 +46,7 @@ proc ::ide::quickopen_ui::open {} {
     bind .quickopen.query <Up> {::ide::quickopen_ui::move -1; break}
     bind .quickopen.query <Return> {::ide::quickopen_ui::activate; break}
     bind .quickopen.results <Return> {::ide::quickopen_ui::activate; break}
-    bind .quickopen.results <Double-1> {::ide::quickopen_ui::click %y; break}
+    bind .quickopen.results <Double-1> {::ide::quickopen_ui::click %x %y; break}
     bind .quickopen <Escape> {::ide::quickopen_ui::dismiss; break}
     refresh
     focus .quickopen.query
@@ -125,9 +125,9 @@ proc ::ide::quickopen_ui::move {delta} {
     $tree focus $item
     $tree see $item
 }
-proc ::ide::quickopen_ui::click {y} {
+proc ::ide::quickopen_ui::click {x y} {
     set tree .quickopen.results
-    set item [$tree identify row $y]
+    set item [$tree identify item $x $y]
     if {$item eq {}} {return}
     $tree selection set $item
     activate
