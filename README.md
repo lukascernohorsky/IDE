@@ -260,3 +260,11 @@ bulk Close Others/Close Right/Close Unpinned. Explicit Close Tab, Close
 All Tabs and Quit retain the ordinary unsaved-change decisions. Pinning
 does not save or persist a document, and reopening a closed editor starts
 unpinned.
+
+
+Per-editor **Indentation Settings** offers explicit widths of 2/4/8,
+optional literal indentation on Enter and optional spaces on Tab.
+Makefile recipe tabs remain literal; settings are session-local and
+the default key behavior is unchanged.
+[English guide](docs/workspace.md#indentation-settings) ·
+[Český návod](docs/cs/indentation.md).

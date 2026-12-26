@@ -65,32 +65,34 @@ proc ::ide::document::column_offset {value lastOffset} {
 
 # Indent full editor lines by four spaces, or remove one leading tab
 # or up to four leading spaces. Preserve all content after indentation.
-proc ::ide::document::indent_lines {text mode} {
+proc ::ide::document::indent_lines {text mode {width 4}} {
+    if {$width ni {2 4 8}} {error "Invalid indentation width"}
     if {$mode ni {indent outdent}} {error "Invalid indentation mode"}
     set lines [split $text "\n"]
     if {$text eq {}} {set lines [list {}]}
     set result {}
     foreach line $lines {
         if {$mode eq "indent"} {
-            lappend result "    $line"
+            lappend result "[string repeat { } $width]$line"
         } elseif {[string index $line 0] eq "\t"} {
             lappend result [string range $line 1 end]
         } else {
             set n 0
-            while {$n < 4 && [string index $line $n] eq " "} {incr n}
+            while {$n < $width && [string index $line $n] eq " "} {incr n}
             lappend result [string range $line $n end]
         }
     }
     return [join $result "\n"]
 }
 
-# Measure an ASCII space/tab prefix with four-column tab stops.
-proc ::ide::document::indentation_width {indent} {
+# Measure an ASCII space/tab prefix; legacy conversion callers use four.
+proc ::ide::document::indentation_width {indent {stop 4}} {
+    if {$stop ni {2 4 8}} {error "Invalid indentation width"}
     set parts [split $indent "\t"]
     set width 0
     foreach spaces [lrange $parts 0 end-1] {
         incr width [string length $spaces]
-        incr width [expr {4 - $width % 4}]
+        incr width [expr {$stop - $width % $stop}]
     }
     incr width [string length [lindex $parts end]]
     return $width
@@ -334,4 +336,21 @@ proc ::ide::document::save {path text eol bom {expected {}} {check 0}} {
         if {[file exists $tmp]} { file delete -- $tmp }
     }
     return $bytes
+}
+
+# Empty return means the native Tk binding should handle the key instead.
+proc ::ide::document::copy_indent_newline {prefix} {
+    if {[string length $prefix] > 4096} {return {}}
+    regexp {^[ \t]*} $prefix indent
+    return "\n$indent"
+}
+proc ::ide::document::spaces_for_indent_tab {prefix width} {
+    if {$width ni {2 4 8}} {error "Invalid indentation width"}
+    if {[string length $prefix] > 4096 || ![regexp {^[ \t]*$} $prefix]} {return {}}
+    set column [indentation_width $prefix $width]
+    return [string repeat { } [expr {$width-$column%$width}]]
+}
+proc ::ide::document::indent_settings {auto spaces width} {
+    if {$auto ni {0 1} || $spaces ni {0 1} || $width ni {2 4 8}} {error "Invalid indentation preferences"}
+    return [dict create auto $auto spaces $spaces width $width]
 }

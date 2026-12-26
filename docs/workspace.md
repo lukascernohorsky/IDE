@@ -12,7 +12,27 @@ Navigate → Reveal in Project Tree (Ctrl+Shift+E, or Command+Shift+E on macOS) 
 
 File → Reload from Disk refreshes a saved editor from the current file, including its line endings and UTF-8 BOM. Unsaved documents cannot be reloaded; modified editors require explicit discard confirmation. A missing or unreadable file leaves the editor unchanged. Reload resets the undo history and establishes the new disk snapshot for later saves.
 
-Edit → Indent Lines (Ctrl+], or Command+] on macOS) adds four spaces to every selected line; Outdent Lines (Ctrl+[, or Command+[) removes one leading tab or up to four leading spaces. Without a selection the current line is edited. A selection ending at the start of the next line does not include that next line. Undo restores the whole operation at once.
+## Indentation settings
+
+Edit → Indent Lines (Ctrl+], or Command+] on macOS) adds the selected
+indentation width (2, 4 or 8 spaces, default 4) to every selected line;
+Outdent Lines (Ctrl+[, or Command+[) removes one leading tab or up to
+that many leading spaces. Without a selection the current line is
+edited. A selection ending at the start of the next line does not
+include that next line. Undo restores the whole operation at once.
+
+Edit → Indentation Settings applies to the current live editor tab.
+**Copy Indentation on Enter** optionally copies the exact leading ASCII
+spaces and tabs before insertion or selected replacement; no syntax
+heuristics are used. **Spaces on Tab** optionally moves to the next
+logical indentation stop in leading whitespace, or indents/outdents
+selected logical lines with Tab/Shift-Tab as one undoable edit.
+An interior Tab retains native behavior. Makefile names and .mk files
+disable automatic spaces and preserve literal recipe tabs; Save As
+reevaluates the filename, while the stored per-tab preference remains.
+The opt-in visual tab width follows font zoom. Defaults leave native
+Return and Tab behavior unchanged. Settings apply to live tabs only,
+not files, a global default or automatic saves.
 
 Edit → Expand Leading Tabs (4 Spaces) converts tabs only in leading ASCII indentation to spaces up to the next four-column indentation stop, including mixed spaces and tabs. It acts on the selected logical lines (or the current line if unselected); the next line is excluded when the selection ends at its start. The original line breaks, internal/trailing whitespace and content are preserved. An unselected cursor follows only the converted indentation before it; a selected range remains selected. No conversion is automatic on save, and Undo restores the whole operation. This is a fixed indentation convention, not a change to Tk's rendered tab width or a language-aware transformation: do not expand required recipe tabs in Makefiles.
 

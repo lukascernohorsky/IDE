@@ -17,6 +17,7 @@ source -encoding utf-8 [file join $::ide::library core screen.tcl]
 source -encoding utf-8 [file join $::ide::library core tasks.tcl]
 if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui main.tcl]
+    source -encoding utf-8 [file join $::ide::library ui indentation.tcl]
     source -encoding utf-8 [file join $::ide::library ui files.tcl]
     if {$::ide::ai_enabled} {source -encoding utf-8 [file join $::ide::library ui chat.tcl]}
     source -encoding utf-8 [file join $::ide::library ui project.tcl]

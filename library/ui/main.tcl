@@ -28,7 +28,7 @@ proc ::ide::ui::zoom_editor {action} {
     init_editor_font
     set current [font configure ::ide::ui::EditorFont -size]
     font configure ::ide::ui::EditorFont -size [::ide::view::editor_font_size $current $editorBaseSize $action]
-    foreach tab [.editor tabs] {schedule_gutter $tab}
+    foreach tab [.editor tabs] {::ide::indentation_ui::apply_tabs $tab}
 }
 # A canvas renders only visible line labels; the actual text widget remains
 # the sole document and owns selection, cursor, modification and undo state.
@@ -341,6 +341,7 @@ proc ::ide::ui::apply_word_wrap {} {
 proc ::ide::ui::selected {} {
     set tab [active]
     ::ide::editors_ui::note $tab
+    ::ide::indentation_ui::sync
     if {$tab ne {}} {
         if {![::ide::open_search::retains_focus $tab] && ![::ide::project_matches::retains_focus $tab]} {focus $tab.text}
         title
@@ -388,6 +389,7 @@ proc ::ide::ui::transform_lines {mode} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set w $tab.text
+    if {[$w cget -state] ne "normal"} {return 0}
     set cursor [$w index insert]
     if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
     lassign [split $cursor .] line column
@@ -421,7 +423,7 @@ proc ::ide::ui::transform_lines {mode} {
             set newColumn [::ide::document::compressed_indentation_column $text $column]
         }
     } else {
-        set replacement [::ide::document::indent_lines $text $mode]
+        set replacement [::ide::document::indent_lines $text $mode [::ide::indentation_ui::width $tab]]
     }
     if {$text eq $replacement} {return 0}
     $w edit separator
@@ -1203,6 +1205,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
+    ::ide::indentation_ui::bind_editor $tab
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
     bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
@@ -1294,6 +1297,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     ::ide::recent_ui::forget $chosen
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
+    ::ide::indentation_ui::source_changed $tab
     ::ide::compare_ui::source_changed $tab
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
@@ -1355,6 +1359,7 @@ proc ::ide::ui::reload {} {
     $w edit reset
     $w edit modified 0
     dict set documents $tab [dict remove $fresh text]
+    ::ide::indentation_ui::source_changed $tab
     ::ide::compare_ui::source_changed $tab
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
@@ -1385,6 +1390,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     cancel_gutter $tab
+    ::ide::indentation_ui::forget $tab
     dict unset documents $tab
     .editor forget $tab
     set pinned [::ide::view::tab_pins [.editor tabs] $pinned]
@@ -1637,6 +1643,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Move Selected Lines Down" -command {::ide::ui::edit_selected_block down}
     .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
     .menubar.edit add command -label "Select Enclosing Delimiters" -command ::ide::delimiters_ui::select
+    ::ide::indentation_ui::menu
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled

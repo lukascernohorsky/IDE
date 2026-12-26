@@ -725,6 +725,73 @@ test pin-core-4 {Newly pinned targets conflict while missing source is harmless}
         [::ide::view::tab_pin_conflict {a b} {p}] \
         [::ide::view::tab_close_targets {a b} {} right stale]
 } -result {b {} {}}
+test indent-settings-core-1 {Legacy explicit indentation retains four spaces} -body {
+    ::ide::document::indent_lines "a\nb" indent
+} -result "    a\n    b"
+test indent-settings-core-2 {Explicit width two} -body {
+    ::ide::document::indent_lines "a\nb" indent 2
+} -result "  a\n  b"
+test indent-settings-core-3 {Outdent width eight removes only leading characters} -body {
+    ::ide::document::indent_lines "        a\n\tb\n  c" outdent 8
+} -result "a\nb\nc"
+test indent-settings-core-4 {Old expand remains width four} -body {
+    ::ide::document::expand_indentation_tabs " \tx"
+} -result "    x"
+test indent-settings-core-5 {Old compress remains width four} -body {
+    ::ide::document::compress_indentation_tabs "    x"
+} -result "\tx"
+test indent-settings-core-6 {Copy mixed prefix literally} -body {
+    ::ide::document::copy_indent_newline " \t  code"
+} -result "\n \t  "
+test indent-settings-core-7 {Recipe tab stays literal} -body {
+    ::ide::document::copy_indent_newline "\tcc foo"
+} -result "\n\t"
+test indent-settings-core-8 {Empty prefix makes a newline} -body {
+    ::ide::document::copy_indent_newline {}
+} -result "\n"
+test indent-settings-core-9 {NBSP is not ASCII indentation} -body {
+    ::ide::document::copy_indent_newline "\u00a0text"
+} -result "\n"
+test indent-settings-core-10 {Unicode content not copied} -body {
+    ::ide::document::copy_indent_newline "  žluťoučký"
+} -result "\n  "
+test indent-settings-core-11 {Boundary prefix length is supported} -body {
+    string length [::ide::document::copy_indent_newline [string repeat { } 4096]]
+} -result 4097
+test indent-settings-core-12 {Oversized prefix falls back} -body {
+    ::ide::document::copy_indent_newline [string repeat { } 4097]
+} -result {}
+test indent-settings-core-13 {Next stop two} -body {
+    ::ide::document::spaces_for_indent_tab { } 2
+} -result { }
+test indent-settings-core-14 {Next stop four after a tab} -body {
+    ::ide::document::spaces_for_indent_tab "\t " 4
+} -result {   }
+test indent-settings-core-15 {Next stop eight with mixed indentation} -body {
+    ::ide::document::spaces_for_indent_tab " \t  " 8
+} -result {      }
+test indent-settings-core-16 {Content falls back to native tab} -body {
+    ::ide::document::spaces_for_indent_tab "  x" 4
+} -result {}
+test indent-settings-core-17 {NBSP falls back to native tab} -body {
+    ::ide::document::spaces_for_indent_tab "\u00a0" 4
+} -result {}
+test indent-settings-core-18 {Oversized Tab prefix falls back} -body {
+    ::ide::document::spaces_for_indent_tab [string repeat { } 4097] 4
+} -result {}
+test indent-settings-core-19 {Invalid Tab width rejected} -body {
+    catch {::ide::document::spaces_for_indent_tab {} 3}
+} -result 1
+test indent-settings-core-20 {Invalid explicit indentation width rejected} -body {
+    catch {::ide::document::indent_lines text indent 3}
+} -result 1
+test indent-settings-core-21 {Canonical preferences} -body {
+    ::ide::document::indent_settings 1 0 8
+} -result {auto 1 spaces 0 width 8}
+test indent-settings-core-22 {Invalid preference has no state} -body {
+    catch {::ide::document::indent_settings true 1 4}
+} -result 1
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
