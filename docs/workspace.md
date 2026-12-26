@@ -50,6 +50,12 @@ Edit → Trim Trailing Whitespace removes only ASCII spaces and tabs at the end 
 
 View → Word Wrap wraps long lines at word boundaries without editing the text; the horizontal scrollbar is hidden while wrapping and restored when wrapping is disabled. This is a per-tab, session-only view setting, not a document format.
 
+View → Line Numbers optionally shows logical line numbers in every editor
+tab (off by default; session-wide only). Wrapped continuation rows are
+not numbered again. The gutter follows vertical scrolling, the current
+editor font and appearance without modifying text, selection, cursor,
+undo state or the file format.
+
 File → Save All saves the currently open modified tabs in notebook order using the ordinary document-save rules. Clean tabs are skipped; a dirty untitled tab opens the usual Save As dialog. If a save is refused, fails or is cancelled, the IDE selects that tab and stops, leaving later tabs untouched. Earlier successful saves remain committed to disk. A successful Save All keeps the current tab selected.
 
 File → Close All Tabs and the tab menu's Close Others / Close Tabs to the Right ask about every modified target before removing any tab. A cancelled save or discard decision leaves all target tabs open. If a target is modified after its earlier confirmation, the operation also stops so the new edits can be reviewed. Earlier successful saves remain on disk. A successful Close All leaves a new blank editor.

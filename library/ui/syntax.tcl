@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 namespace eval ::ide::syntax_ui {variable jobs {}}
 proc ::ide::syntax_ui::schedule {tab} {
+    # Editing and all programmatic text transforms already use this path.
+    ::ide::ui::schedule_gutter $tab
     variable jobs
     if {[dict exists $jobs $tab]} {after cancel [dict get $jobs $tab]}
     dict set jobs $tab [after 150 [list ::ide::syntax_ui::refresh $tab]]

@@ -17,3 +17,23 @@ proc ::ide::view::editor_font_size {current baseline action} {
     }
     return [expr {$sign * max($low, min($high, abs($current) + $delta))}]
 }
+
+# Return only visible logical-line baselines. When scrolling into a wrapped
+# continuation, the first logical line's initial display row may be absent.
+# Its number is omitted; subsequent invisible rows terminate the scan.
+proc ::ide::view::line_number_rows {first last height lineInfo} {
+    set rows {}
+    for {set line $first} {$line <= $last} {incr line} {
+        set geometry [{*}$lineInfo $line]
+        if {$geometry eq {}} {
+            if {$line == $first} {continue}
+            break
+        }
+        lassign $geometry x y width lineHeight baseline
+        if {$y >= $height} {break}
+        if {$y + $lineHeight > 0} {
+            lappend rows [list $line [expr {$y + $baseline}]]
+        }
+    }
+    return $rows
+}

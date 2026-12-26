@@ -5,6 +5,8 @@ namespace eval ::ide::ui {
     variable serial 0
     variable wordWrap 0
     variable editorBaseSize 0
+    variable lineNumbers 0
+    variable gutterJobs {}
 }
 
 proc ::ide::ui::init_editor_font {} {
@@ -23,6 +25,63 @@ proc ::ide::ui::zoom_editor {action} {
     init_editor_font
     set current [font configure ::ide::ui::EditorFont -size]
     font configure ::ide::ui::EditorFont -size [::ide::view::editor_font_size $current $editorBaseSize $action]
+    foreach tab [.editor tabs] {schedule_gutter $tab}
+}
+# A canvas renders only visible line labels; the actual text widget remains
+# the sole document and owns selection, cursor, modification and undo state.
+proc ::ide::ui::gutter_line_info {w line} {
+    return [$w dlineinfo $line.0]
+}
+proc ::ide::ui::cancel_gutter {tab} {
+    variable gutterJobs
+    if {[dict exists $gutterJobs $tab]} {
+        after cancel [dict get $gutterJobs $tab]
+        dict unset gutterJobs $tab
+    }
+}
+proc ::ide::ui::schedule_gutter {tab} {
+    variable lineNumbers
+    variable gutterJobs
+    if {!$lineNumbers || ![winfo exists $tab.gutter] || [dict exists $gutterJobs $tab]} {return}
+    dict set gutterJobs $tab [after idle [list ::ide::ui::draw_gutter $tab]]
+}
+proc ::ide::ui::draw_gutter {tab} {
+    variable lineNumbers
+    cancel_gutter $tab
+    if {!$lineNumbers || ![winfo exists $tab.gutter] || ![winfo ismapped $tab.text]} {return}
+    set w $tab.text
+    set gutter $tab.gutter
+    set first [lindex [split [$w index @0,0] .] 0]
+    set last [lindex [split [$w index end-1c] .] 0]
+    set font [$w cget -font]
+    # The number of digits, not the document length, determines width.
+    set digits [string length $last]
+    set width [expr {[font measure $font [string repeat 0 $digits]] + 12}]
+    if {[$gutter cget -width] != $width} {$gutter configure -width $width}
+    $gutter delete line-number
+    lassign [dict get $::ide::appearance::palettes $::ide::appearance::current] bg panel bar fg accent
+    set ascent [font metrics $font -ascent]
+    foreach row [::ide::view::line_number_rows $first $last [winfo height $w] [list ::ide::ui::gutter_line_info $w]] {
+        lassign $row line baseline
+        $gutter create text [expr {$width - 5}] [expr {$baseline - $ascent}] \
+            -anchor ne -font $font -fill $fg -text $line -tags line-number
+    }
+}
+proc ::ide::ui::gutter_scroll {tab first last} {
+    if {[winfo exists $tab.y]} {$tab.y set $first $last}
+    schedule_gutter $tab
+}
+proc ::ide::ui::apply_line_numbers {} {
+    variable lineNumbers
+    foreach tab [.editor tabs] {
+        if {$lineNumbers} {
+            grid $tab.gutter
+            schedule_gutter $tab
+        } else {
+            cancel_gutter $tab
+            grid remove $tab.gutter
+        }
+    }
 }
 
 proc ::ide::ui::active {} {
@@ -95,6 +154,7 @@ proc ::ide::ui::apply_word_wrap {} {
         grid $tab.x
     }
     $tab.text see insert
+    schedule_gutter $tab
 }
 
 proc ::ide::ui::selected {} {
@@ -105,6 +165,7 @@ proc ::ide::ui::selected {} {
         update_status
         sync_file_menu
         sync_word_wrap $tab
+        schedule_gutter $tab
     }
 }
 
@@ -921,6 +982,7 @@ proc ::ide::ui::find_replace_all {} {
 proc ::ide::ui::create {{path {}} {doc {}}} {
     variable documents
     variable serial
+    variable lineNumbers
     set tab .editor.d[incr serial]
     if {$doc eq {}} {
         set doc [dict create text {} original {} eol "\n" bom 0]
@@ -928,13 +990,21 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     ttk::frame $tab
     init_editor_font
     text $tab.text -undo 1 -wrap none -font ::ide::ui::EditorFont \
-        -yscrollcommand [list $tab.y set] -xscrollcommand [list $tab.x set]
+        -yscrollcommand [list ::ide::ui::gutter_scroll $tab] -xscrollcommand [list $tab.x set]
     ttk::scrollbar $tab.y -orient vertical -command [list $tab.text yview]
     ttk::scrollbar $tab.x -orient horizontal -command [list $tab.text xview]
-    grid $tab.text $tab.y -sticky nsew
-    grid $tab.x -sticky ew
+    canvas $tab.gutter -width 1 -highlightthickness 0 -borderwidth 0 -takefocus 0
+    grid $tab.gutter -row 0 -column 0 -sticky ns
+    grid $tab.text -row 0 -column 1 -sticky nsew
+    grid $tab.y -row 0 -column 2 -sticky ns
+    grid $tab.x -row 1 -column 1 -sticky ew
+    if {!$lineNumbers} {grid remove $tab.gutter}
     grid rowconfigure $tab 0 -weight 1
-    grid columnconfigure $tab 0 -weight 1
+    grid columnconfigure $tab 1 -weight 1
+    bind $tab.gutter <Destroy> [list ::ide::ui::cancel_gutter $tab]
+    foreach event {<Configure> <Map>} {
+        bind $tab.text $event +[list ::ide::ui::schedule_gutter $tab]
+    }
     $tab.text insert 1.0 [dict get $doc text]
     $tab.text edit reset
     $tab.text edit modified 0
@@ -1091,6 +1161,7 @@ proc ::ide::ui::may_discard {tab} {
 # and creation of a replacement blank tab after the entire operation.
 proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
+    cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
     destroy $tab
@@ -1328,6 +1399,7 @@ proc ::ide::ui::start {} {
     menu .menubar.view -tearoff 0
     .menubar add cascade -label View -menu .menubar.view
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
+    .menubar.view add checkbutton -label "Line Numbers" -variable ::ide::ui::lineNumbers -command ::ide::ui::apply_line_numbers
     .menubar.view add separator
     .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
     .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
