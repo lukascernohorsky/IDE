@@ -117,3 +117,30 @@ Qualification: the preceding editor features were tested by Native Make #185
 passed 94/95 with one Unix-only case excluded. This does not qualify macOS or
 BSD on that candidate. The two new editor-font GUI cases require a fresh real
 GUI run; the headless font-size policy has independent regression coverage.
+
+## Quick Open
+
+Navigate → Quick Open (Ctrl+P, Command+P on macOS) opens a filename picker for
+the explicitly selected project folder. Enter a literal filename or relative
+path; matching ignores case and ranks filename matches before path-only
+matches. Punctuation such as brackets is not interpreted as a pattern.
+Leave the field empty to list files. Up/Down in the query select a result;
+Return, Open or a row double-click opens it. Escape cancels. An already-open
+document is selected without reloading or replacing any unsaved edits.
+
+The picker indexes metadata, not content, and starts a fresh snapshot each
+time it opens. Refresh rescans the original folder; the filter operates on
+the snapshot between scans. It skips non-regular entries, symlinks and
+.git, BitKeeper and SCCS entries; it examines at most 5,000 eligible entries
+and descends at most 24 levels. It displays up to 200 matches and reports
+match count, truncation and skipped entries. Filenames are handled according
+to Tcl's system filesystem encoding. Enumeration itself is synchronous, so
+unusually large directories or slow mounts can delay opening or refresh.
+A changed workspace, deleted file or directory replaced with a symlink is
+rejected at activation. These checks are not race-free filesystem confinement.
+No file is written, renamed or executed. The existing document opener still
+enforces normal text decoding and file size limits.
+
+Five headless regression cases and three native Tk GUI cases (108–110) cover
+these operations. Headless results are recorded in [progress](progress.md);
+the new GUI cases await actual graphical qualification.

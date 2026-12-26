@@ -2864,4 +2864,116 @@ test gui-events-107 {Bookmark collection is bounded and slots can be reused} -se
     if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
 } -result {256 1 256 2 257 0 1}
 
+test gui-events-108 {Quick Open shortcut and keyboard selection reuse the unsaved editor} -setup {
+    set oldRoot $::ide::files::root
+    set root [::tcltest::makeDirectory quickopen-gui-a]
+    foreach name {alpha.txt beta.txt} {
+        ::ide::document::save [file join $root $name] $name "\n" 0
+    }
+    ::ide::files::set_root $root
+    set tab [::ide::ui::open_file [file join $root beta.txt]]
+    set w $tab.text
+    $w insert end-1c " unsaved"
+    $w mark set insert 1.3
+    $w tag add sel 1.0 1.3
+    update
+    focus -force $w
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    set before [llength [.editor tabs]]
+    if {[focus] ne $w} {error "Quick Open shortcut test did not obtain editor focus"}
+    event generate $w <$modifier-KeyPress-p>
+    update
+    .quickopen.query insert 0 .TXT
+    focus -force .quickopen.query
+    update
+    set tree .quickopen.results
+    if {[focus] ne ".quickopen.query"} {error "Quick Open keyboard test did not obtain query focus"}
+    set count [llength [$tree children {}]]
+    set first [$tree item [lindex [$tree selection] 0] -text]
+    event generate .quickopen.query <KeyPress-Down>
+    event generate .quickopen.query <KeyRelease-Down>
+    update
+    set second [$tree item [lindex [$tree selection] 0] -text]
+    event generate .quickopen.query <KeyPress-Return>
+    update
+    list $count $first $second [winfo exists .quickopen] \
+        [expr {[.editor select] eq $tab && [llength [.editor tabs]] == $before}] \
+        [$w get 1.0 end-1c] [$w index insert] [$w tag ranges sel] [$w edit modified]
+} -cleanup {
+    if {[winfo exists .quickopen]} {destroy .quickopen}
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory quickopen-gui-a
+} -result {2 alpha.txt beta.txt 0 1 {beta.txt unsaved} 1.3 {1.0 1.3} 1}
+
+test gui-events-109 {Quick Open refuses stale selection and refresh finds a new file} -setup {
+    set oldRoot $::ide::files::root
+    set root [::tcltest::makeDirectory quickopen-gui-b]
+    set otherRoot [::tcltest::makeDirectory quickopen-gui-c]
+    ::ide::document::save [file join $root old.txt] old "\n" 0
+    ::ide::files::set_root $root
+    .menubar.navigate invoke "Quick Open"
+    update
+} -body {
+    set before [llength [.editor tabs]]
+    file delete [file join $root old.txt]
+    .quickopen.open invoke
+    set missing [string match {*no longer available*} [.quickopen.status cget -text]]
+    ::ide::document::save [file join $root new.txt] new "\n" 0
+    .quickopen.refresh invoke
+    set tree .quickopen.results
+    set refreshed [$tree item [lindex [$tree selection] 0] -text]
+    ::ide::files::set_root $otherRoot
+    .quickopen.open invoke
+    set changed [string match {*folder changed*} [.quickopen.status cget -text]]
+    set unchanged [expr {[llength [.editor tabs]] == $before}]
+    focus -force .quickopen.query
+    update
+    event generate .quickopen.query <KeyPress-Escape>
+    update
+    list $missing $refreshed $changed $unchanged [winfo exists .quickopen]
+} -cleanup {
+    if {[winfo exists .quickopen]} {destroy .quickopen}
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory quickopen-gui-b
+    ::tcltest::removeDirectory quickopen-gui-c
+} -result {1 new.txt 1 1 0}
+
+test gui-events-110 {Literal filename search and real row double-click open the correct file} -setup {
+    set oldRoot $::ide::files::root
+    set opened {}
+    set root [::tcltest::makeDirectory quickopen-gui-d]
+    foreach name {{[x].txt} other.txt} {
+        ::ide::document::save [file join $root $name] $name "\n" 0
+    }
+    ::ide::files::set_root $root
+    .menubar.navigate invoke "Quick Open"
+    update
+} -body {
+    .quickopen.query insert 0 {[x]}
+    update
+    set tree .quickopen.results
+    set children [$tree children {}]
+    set label [$tree item [lindex $children 0] -text]
+    lassign [$tree bbox [lindex $children 0]] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    set opened [.editor select]
+    list [llength $children] $label [winfo exists .quickopen] [$opened.text get 1.0 end-1c]
+} -cleanup {
+    if {[winfo exists .quickopen]} {destroy .quickopen}
+    if {$opened in [.editor tabs] && [dict get $::ide::ui::documents $opened path] eq [file normalize [file join $root {[x].txt}]]} {::ide::ui::close $opened}
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory quickopen-gui-d
+} -result {1 {[x].txt} 0 {[x].txt}}
+
 ::qa_finish

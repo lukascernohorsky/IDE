@@ -105,3 +105,9 @@ press below the document does not begin a drag. The new native Tk case
 awaits qualification.
 
 The next candidate pins libai PR #67 exact qualified checkout `51383eb2156d4f161275271a47ee91b162a7ed8589254e03b696b68af2070a58` (Native Make #77 and C17 #183, 3/3 jobs). Four relocated packages and an independent CMake build-tree consumer passed. Downstream graphical qualification remains pending.
+
+The Quick Open draft adds a bounded project filename picker (Ctrl+P / Cmd+P);
+the preceding bookmark candidate passed Native Make #192 (5/5). Quick Open
+has separate local headless coverage and awaits native graphical qualification.
+See the [workspace guide](docs/workspace.md#quick-open) and
+[development progress](docs/progress.md#quick-open-workspace-candidate-2026-12-26).

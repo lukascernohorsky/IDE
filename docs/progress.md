@@ -2,6 +2,37 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Quick Open workspace candidate (2026-12-26)
+
+The bookmark base [PR #98](https://github.com/lukascernohorsky/IDE/pull/98)
+(`351f7d5b0a14bfe38cc88e11210d62d693dcbc94`, tree
+`db5d4f3eb8a1d76cab9d6f37ad9c0ae652c96285`) passed Native Make
+[CI #192](https://github.com/lukascernohorsky/IDE/actions/runs/51917989828)
+5/5 at the exact tested checkout `7512a40091b47c2f136853eb2e4b8cfafca9ff45`.
+Linux passed 107/107 GUI cases; Windows passed 106/107 with the existing
+Unix-only exclusion. This does not qualify the new Quick Open feature.
+
+The next candidate adds Navigate → Quick Open for #4: a bounded metadata-only
+snapshot of an explicitly selected folder, literal case-insensitive filtering
+with basename matches first, keyboard and mouse selection, explicit refresh,
+and guarded activation through the existing editor opener. It does not read
+file contents until selected, follow symlinks, change unsaved editors, save,
+or execute workspace data. The scan is synchronous and is not race-free
+filesystem confinement. It reports truncation and skipped entries; see the
+[workspace guide](workspace.md).
+
+Local Debian GCC 14.2/C17 and Tcl/Tk 8.6.16 passed 153/153 headless tests
+(including the 100 MiB regression) with GNU and BSD make AI disabled and
+GNU make AI enabled against the relocated qualified libai #68 package.
+The installed AI-off entry point passed core 58/58. Five new headless cases
+cover scanning, literal Unicode matching, result/entry/depth bounds, stale
+paths and Unix symlink replacement. The three new native Tk GUI cases
+108–110 cover keyboard navigation and reuse of dirty tabs, stale folder
+guards/refresh, and real mouse opening of a literal filename. The Tk
+scripts are complete, but these graphical cases have not yet been executed
+in a graphical session or hosted CI. No main/stable changes, new runner or
+release qualification are claimed.
+
 ## Editor bookmark candidate (2026-12-26)
 
 Base draft [PR #97](https://github.com/lukascernohorsky/IDE/pull/97) at

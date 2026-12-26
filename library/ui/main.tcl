@@ -1166,6 +1166,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     dict set documents $tab path $path
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
+    bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
     bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
     bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
     bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
@@ -1542,6 +1543,7 @@ proc ::ide::ui::start {} {
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
+    .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
     .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
     .menubar.navigate add separator
     menu .menubar.navigate.bookmarks -tearoff 0
@@ -1618,7 +1620,7 @@ proc ::ide::ui::start {} {
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open p ::ide::quickopen_ui::open} {
         bind . <$modifier-$key> "$command; break"
     }
     bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}

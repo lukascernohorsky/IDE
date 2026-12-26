@@ -352,6 +352,86 @@ test core-bookmark-target-1 {Bookmark navigation is strict, sorted, deduplicated
         [::ide::view::bookmark_target {} 1 next] \
         [catch {::ide::view::bookmark_target {7} 1 invalid}]
 } -result {4 2 2 9 7 {} 1}
+test quickopen-core-1 {Metadata-only index retains literal paths and avoids VCS trees} -setup {
+    set root [::tcltest::makeDirectory quickopen-index]
+    foreach name {{src/0005.c} {src/caj.txt} {src/[x].h} {~literal} {.git/private} {BitKeeper/log} {SCCS/old}} {
+        set p "$root/$name"
+        file mkdir [file dirname $p]
+        set ch [open $p wb]
+        puts -nonewline $ch [binary format H* ff00]
+        close $ch
+    }
+} -body {
+    set snapshot [::ide::quickopen::scan [file normalize $root]]
+    set matches [dict get [::ide::quickopen::filter [dict get $snapshot paths] {}] matches]
+    set labels [lsort -ascii [lmap item $matches {lindex $item 0}]]
+    set resolved [lmap item $matches {
+        file exists [::ide::quickopen::resolve [file normalize $root] [lindex $item 1]]
+    }]
+    list $labels $resolved [dict get $snapshot truncated]
+} -cleanup {::tcltest::removeDirectory quickopen-index} -result [list [lsort -ascii {src/0005.c src/caj.txt {src/[x].h} ~literal}] {1 1 1 1} 0]
+
+test quickopen-core-2 {Literal case-insensitive ranking, numeric strings and bounded display} -body {
+    set index {{{abc/0005.txt} {abc 0005.txt}} {{ABC.c} ABC.c} {{abc/[x].h} {abc {[x].h}}} {{zero/ABC.H} {zero ABC.H}}}
+    set result [::ide::quickopen::filter $index abc 2]
+    set unicode [dict get [::ide::quickopen::filter {{{src/Čaj.txt} {src Čaj.txt}}} čAJ] count]
+    list [dict get $result count] [lmap item [dict get $result matches] {lindex $item 0}] \
+        [lmap item [dict get [::ide::quickopen::filter $index {[x]}] matches] {lindex $item 0}] \
+        [dict get [::ide::quickopen::filter $index 0005] count] \
+        [dict get [::ide::quickopen::filter $index xyz] count] \
+        $unicode \
+        [catch {::ide::quickopen::filter $index "bad\nterm"}]
+} -result {4 {ABC.c zero/ABC.H} {{abc/[x].h}} 1 0 1 1}
+
+test quickopen-core-3 {Entry and depth limits distinguish exactly full from truncated} -setup {
+    set root [::tcltest::makeDirectory quickopen-limits]
+    file mkdir "$root/deep/more"
+    foreach name {a b deep/c deep/more/d} {close [open "$root/$name" wb]}
+} -body {
+    set root [file normalize $root]
+    set limited [::ide::quickopen::scan $root 2]
+    set depth [::ide::quickopen::scan $root 100 0]
+    set exact [::ide::quickopen::scan $root 6]
+    list [dict get $limited examined] [dict get $limited truncated] \
+        [dict get $depth truncated] [llength [dict get $depth paths]] \
+        [dict get $exact examined] [dict get $exact truncated] \
+        [llength [dict get $exact paths]]
+} -cleanup {::tcltest::removeDirectory quickopen-limits} -result {2 1 1 2 6 0 4}
+
+test quickopen-core-4 {Revalidation rejects deleted files, directories and traversal} -setup {
+    set root [file normalize [::tcltest::makeDirectory quickopen-resolve]]
+    file mkdir "$root/sub"
+    close [open "$root/sub/0005" wb]
+} -body {
+    set valid [expr {[::ide::quickopen::resolve $root {sub 0005}] eq [file normalize "$root/sub/0005"]}]
+    file delete "$root/sub/0005"
+    list $valid [catch {::ide::quickopen::resolve $root {sub 0005}}] \
+        [catch {::ide::quickopen::resolve $root {sub}}] \
+        [catch {::ide::quickopen::resolve $root {.. outside}}] \
+        [catch {::ide::quickopen::resolve $root {sub/other}}] \
+        [catch {::ide::quickopen::resolve $root [list {}]}]
+} -cleanup {::tcltest::removeDirectory quickopen-resolve} -result {1 1 1 1 1 1}
+
+test quickopen-core-5 {Symlink entries and a replaced intermediate directory are rejected} -constraints unix -setup {
+    set root [file normalize [::tcltest::makeDirectory quickopen-links]]
+    set outside [file normalize [::tcltest::makeDirectory quickopen-outside]]
+    file mkdir "$root/sub"
+    close [open "$root/sub/file" wb]
+    close [open "$outside/file" wb]
+    file link -symbolic "$root/link" $outside
+    file link -symbolic "$root/file-link" "$outside/file"
+} -body {
+    set snap [::ide::quickopen::scan $root]
+    file delete -force "$root/sub"
+    file link -symbolic "$root/sub" $outside
+    list [llength [dict get $snap paths]] [dict get $snap skipped] \
+        [catch {::ide::quickopen::resolve $root {sub file}}] \
+        [catch {::ide::quickopen::resolve $root {file-link}}]
+} -cleanup {
+    ::tcltest::removeDirectory quickopen-links
+    ::tcltest::removeDirectory quickopen-outside
+} -result {1 2 1 1}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
