@@ -2,6 +2,48 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Find All and direct FreeBSD test-entry qualification (2026-12-26)
+
+The previous [PR #101](https://github.com/lukascernohorsky/IDE/pull/101)
+tree `3397c0d37add26a0f3b2902ec6a13f355dfa782c` was qualified by
+[Native Make #196](https://github.com/lukascernohorsky/IDE/actions/runs/51935385565)
+on exact test checkout `1c90410784761ef04358bf4dca88eef25cebe673`.
+All five jobs passed, with 119/119 native GUI cases on each of four Linux
+lanes and 118/119 on Windows (one existing Unix-only exclusion).
+
+Find All Matches now lists at most 500 literal nonoverlapping live-buffer
+results with one-based line and column and a bounded preview, reports
+truncation, and only activates a selected result if the exact live buffer,
+tab and query remain current. The scan is limited to 1,048,576 characters;
+normal Find is unchanged. The feature never reads or writes a file or
+creates an Undo record. [English guide](workspace.md#find-all-results-in-the-current-document)
+and [Czech guide](cs/find-all.md).
+
+Direct `make check` now calls the existing actual FreeBSD kernel/userland
+15.2-RELEASE minimum checker only on FreeBSD; CTest registers a single
+FreeBSD-only setup fixture required by every test, including individually
+selected tests. Build/configure/install remain unaffected. The existing
+version parser has 17/17 modeled fixtures; an independent intentional-
+rejection model uses the actual Make check rule (GNU/BSD make) and CTest
+fixture to demonstrate build-only success and prevention of all selected
+test execution. Model results are not native FreeBSD qualification.
+No new runner or workflow is introduced.
+
+The Native Make workflow pins libai #72's exact qualified checkout
+`de8b44ff8ae9f7e29a4c89052101d8d178e8ecd3c3f1a6379fbda0cf0c9dd5b6`
+and tree `27a5e82328b2d489d0e687779d3f47eaae002433cf28ac7144c324b1102684c5`.
+Actual local GNU/BSD make AI-off/on each passed 160/160 headless cases
+including 100 MiB, with new search cases 30/30. Installed GNU/BSD AI-on
+core 62/62 and search 30/30, installed BSD AI-off and CMake CONFIG
+search 30/30; AI configuration/context scripts passed. The relocated
+CMake CONFIG build passed 20/20 selected non-network cases; 7 socket
+fixtures remain for hosted testing. Six actual native GUI cases 120–125
+cover literal current-buffer positions and activation, case-insensitive
+Czech matching, stale snapshot/query/tab changes, bounded results and
+document size, nonoverlapping end-of-document matching and supplementary Unicode endpoints. They are
+prepared, not executed locally. New hosted CI, main/stable or macOS
+qualification is not yet claimed.
+
 ## Open Editors and previous-active navigation (2026-12-26)
 
 The previous [PR #100](https://github.com/lukascernohorsky/IDE/pull/100)

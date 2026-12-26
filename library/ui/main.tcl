@@ -952,7 +952,8 @@ proc ::ide::ui::find_open {} {
     ttk::button .find.replaceAll -text "Replace all in current document" -command ::ide::ui::find_replace_all
     ttk::label .find.status -text ""
     ttk::button .find.close -text Close -command {destroy .find}
-    foreach child {prompt query case next previous replacePrompt replacement replace replaceAll status close} {
+    ::ide::find_results::prepare
+    foreach child {prompt query case next previous replacePrompt replacement replace replaceAll findAll status close} {
         pack .find.$child -fill x -padx 8 -pady 3
     }
     bind .find.query <Return> {::ide::ui::find_step next; break}

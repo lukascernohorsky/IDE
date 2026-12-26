@@ -186,3 +186,22 @@ not traverse or read any file or reload, save, close, or change a buffer.
 Navigate → Previous Active Editor (Ctrl+Shift+Y or Cmd+Shift+Y) returns to
 the previous still-open selected tab. Repeating toggles the two most recent
 editors; closed tabs are removed from the history. No history is persisted.
+
+### Find All results in the current document
+
+In the existing Edit → Find in Current Document dialog, **Find All Matches**
+lists literal nonoverlapping matches in the current live buffer, including
+unsaved edits. Each result includes a one-based logical line and column and
+a short line excerpt. Match case is shared with Next/Previous; the search
+term is not interpreted as a pattern or regular expression. This does not
+read a file, change the document, create Undo entries, or replace matches.
+
+The scan is deliberately explicit and bounded: a buffer of at most
+1,048,576 characters, up to 500 result rows (the status reports if more
+exist). Normal Next/Previous Find remains available for larger buffers.
+Use the result list with arrow keys, Return, double-click, or **Go to
+Selected Match** to select the matching text in the editor. Its cursor moves
+only after an explicit result activation. Clear Results hides the list.
+Changing the query or Match case clears the snapshot; after editing, run
+Find All again. A result cannot jump into changed text or another editor:
+the IDE checks the exact live snapshot and refuses stale positions.

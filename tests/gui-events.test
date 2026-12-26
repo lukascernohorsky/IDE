@@ -3335,4 +3335,187 @@ test gui-events-119 {Arrow selection and real double-click use exact tree row id
     ::tcltest::removeDirectory open-editors-rows
 } -result {1 1 0 1 one two}
 
+test gui-events-120 {Find All uses live literal buffer, leaves selection and cursor until explicit jump} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text "one \[x\] two\n\[x\] end" original {} eol "\n" bom 0]]
+    set w $tab.text
+    $w insert end-1c " \[x\]"
+    $w mark set insert 1.1
+    $w tag add sel 1.0 1.3
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 {[x]}
+    set ::ide::ui::findMatchCase 1
+} -body {
+    set before [$w get 1.0 end-1c]
+    set n [.find.findAll invoke]
+    set tree .find.results.rows
+    set rows [$tree children {}]
+    set positions [lmap item $rows {$tree item $item -text}]
+    set initial [list [$w index insert] [$w tag ranges sel]]
+    $tree selection set [lindex $rows 2]
+    focus -force $tree
+    update
+    event generate $tree <Return>
+    update
+    list $n $positions $initial [$w tag ranges sel] [$w index insert] \
+        [expr {[$w get 1.0 end-1c] eq $before}] [$w edit modified]
+} -cleanup {
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {3 {1:5 2:1 2:9} {1.1 {1.0 1.3}} {2.8 2.11} 2.11 1 1}
+
+test gui-events-121 {Case-insensitive Czech matches, real mouse activation and clearing without modifications} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text "ČÁRKA a\nčárka b\nČárka" original {} eol "\n" bom 0]]
+    set w $tab.text
+    $w mark set insert 1.0
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 čárka
+    set ::ide::ui::findMatchCase 0
+    .find.findAll invoke
+    update
+} -body {
+    set tree .find.results.rows
+    set rows [$tree children {}]
+    lassign [$tree bbox [lindex $rows 1]] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    set selected [$w get {*}[$w tag ranges sel]]
+    .find.results.clear invoke
+    update
+    list [llength $rows] $selected [$w index insert] [$w edit modified] \
+        [catch {$w edit undo}] [llength [$tree children {}]] [winfo ismapped .find.results]
+} -cleanup {
+    catch {destroy .find}
+    set ::ide::ui::findMatchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {3 čárka 2.5 0 1 0 0}
+
+test gui-events-122 {Edits and query/case changes invalidate results; tab changes cannot jump to another buffer} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text "match match" original {} eol "\n" bom 0]]
+    set w $tab.text
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 match
+    set ::ide::ui::findMatchCase 1
+    .find.findAll invoke
+} -body {
+    $w insert 1.0 x
+    $w mark set insert 1.0
+    set changed [.find.results.jump invoke]
+    set stale [string match {*changed*} [.find.status cget -text]]
+    set noSelection [expr {[$w tag ranges sel] eq {}}]
+    set refresh [.find.findAll invoke]
+    .find.query delete 0 end
+    .find.query insert 0 absent
+    set empty [llength [.find.results.rows children {}]]
+    set missing [.find.findAll invoke]
+    set ::ide::ui::findNeedle match
+    .find.findAll invoke
+    set ::ide::ui::findMatchCase 0
+    set caseEmpty [llength [.find.results.rows children {}]]
+    .find.findAll invoke
+    set other [::ide::ui::new]
+    set wrong [.find.results.jump invoke]
+    set mismatch [string match {*Active document changed*} [.find.status cget -text]]
+    list $changed $stale $noSelection $refresh $empty $missing $caseEmpty $wrong $mismatch \
+        [$other.text index insert] [$other.text edit modified] [$w get 1.0 end-1c]
+} -cleanup {
+    catch {destroy .find}
+    set ::ide::ui::findMatchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {0 1 1 2 0 0 0 0 1 1.0 0 {xmatch match}}
+
+test gui-events-123 {Find All limits results and large buffers, preserving normal Find} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text [string repeat x 501] original {} eol "\n" bom 0]]
+    set w $tab.text
+    $w mark set insert 1.0
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 x
+    set ::ide::ui::findMatchCase 1
+} -body {
+    set n [.find.findAll invoke]
+    set tree .find.results.rows
+    set rows [$tree children {}]
+    set limited [string match {*more exist*} [.find.status cget -text]]
+    set last [$tree item [lindex $rows end] -text]
+    $w delete 1.0 end-1c
+    $w insert 1.0 [string repeat y 1048577]
+    $w mark set insert 1.0
+    set ::ide::ui::findNeedle y
+    set over [.find.findAll invoke]
+    set cap [string match {*1048576*} [.find.status cget -text]]
+    set normal [.find.next invoke]
+    list $n [llength $rows] $limited $last $over $cap $normal [$w tag ranges sel] \
+        [llength [$tree children {}]]
+} -cleanup {
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {500 500 1 1:500 0 1 1 {1.0 1.1} 0}
+
+test gui-events-124 {Nonoverlapping matches and exact terminal match, without implicit newline} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text "aaa\naaaa\naa" original {} eol "\n" bom 0]]
+    set w $tab.text
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 aa
+    set ::ide::ui::findMatchCase 1
+} -body {
+    set n [.find.findAll invoke]
+    set tree .find.results.rows
+    set rows [$tree children {}]
+    set positions [lmap item $rows {$tree item $item -text}]
+    $tree selection set [lindex $rows end]
+    set jump [.find.results.jump invoke]
+    list $n $positions $jump [$w tag ranges sel] [$w index insert] [$w edit modified]
+} -cleanup {
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {4 {1:1 2:1 2:3 3:1} 1 {3.0 3.2} 3.2 0}
+
+test gui-events-125 {Find All supplementary Unicode endpoints select exact match text} -setup {
+    set oldTabs [.editor tabs]
+    set smile [encoding convertfrom utf-8 [binary format H* f09f9880]]
+    set tab [::ide::ui::create {} [dict create text "a $smile x\n$smile" original {} eol "\n" bom 0]]
+    set w $tab.text
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 $smile
+    set ::ide::ui::findMatchCase 1
+} -body {
+    set count [.find.findAll invoke]
+    set tree .find.results.rows
+    set rows [$tree children {}]
+    $tree selection set [lindex $rows end]
+    set jump [.find.results.jump invoke]
+    set ranges [$w tag ranges sel]
+    list $count [llength $rows] $jump [expr {[$w get {*}$ranges] eq $smile}] \
+        [$w compare insert == end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {2 2 1 1 1 0 1}
+
 ::qa_finish

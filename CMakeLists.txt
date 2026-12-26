@@ -264,3 +264,9 @@ else()
     target_compile_definitions(ide PRIVATE IDE_HAVE_CLOSEFROM)
   endif()
 endif()
+
+# Qualify the actual FreeBSD host only when executing tests, not when
+# configuring or building. No extra fixture on other hosts.
+if(BUILD_TESTING AND CMAKE_HOST_SYSTEM_NAME STREQUAL "FreeBSD")
+  include(ci/freebsd-test-gate.cmake)
+endif()

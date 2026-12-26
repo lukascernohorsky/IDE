@@ -122,3 +122,23 @@ proc ::ide::search::document_replace_all {text needle replacement matchCase} {
     }
     return [dict create count $count text [replace_text $text $needle $replacement $matchCase]]
 }
+
+# A result list is a bounded, explicit snapshot rather than a live scan.
+# Check the buffer size before obtaining its complete text.
+proc ::ide::search::document_result_size {chars} {
+    if {$chars ne {} && $chars > 1048576} {
+        error "Find All supports up to 1048576 characters."
+    }
+}
+proc ::ide::search::document_result_preview {text leftClipped rightClipped} {
+    set text [string map [list "\t" {\t} "\r" {\r} "\n" {\n}] $text]
+    if {$leftClipped} {set text "…$text"}
+    if {$rightClipped} {append text …}
+    return $text
+}
+proc ::ide::search::document_result_current {snapshot tab needle matchCase text} {
+    expr {[dict get $snapshot tab] eq $tab &&
+        [dict get $snapshot needle] eq $needle &&
+        [dict get $snapshot matchCase] eq $matchCase &&
+        [dict get $snapshot text] eq $text}
+}

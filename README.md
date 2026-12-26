@@ -10,7 +10,7 @@ This is a new implementation, not a fork of OpenKomodoIDE.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
-FreeBSD test qualification now requires **15.2-RELEASE or a newer RELEASE**, including patch levels, for both the running kernel and installed userland. The existing CI guest is configured for 15.2; its first real run is pending. Earlier 15.1 results above are historical evidence only, not qualification at the new minimum.
+FreeBSD test qualification now requires **15.2-RELEASE or a newer RELEASE**, including patch levels, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The existing CI guest is configured for 15.2; its first real run is pending. Earlier 15.1 results above are historical evidence only, not qualification at the new minimum.
 
 ## Planned visual interface designer
 
@@ -32,7 +32,7 @@ make check
 make install
 ```
 
-With a graphical environment, run `./native-build/ide --script tests/gui-events.test` (or use `xvfb-run -a` on Linux). `make check` is the headless suite; it is not evidence that native GUI tests passed. Windows uses `native-build/ide.exe`; its tested build environment uses MSYS2 UCRT64 GCC and matching Tcl/Tk packages, not a standalone installer.
+With a graphical environment, run `./native-build/ide --script tests/gui-events.test` (or use `xvfb-run -a` on Linux). On FreeBSD, first run `sh ci/check-freebsd-release.sh` and proceed only if it passes. `make check` is the headless suite; it is not evidence that native GUI tests passed. Windows uses `native-build/ide.exe`; its tested build environment uses MSYS2 UCRT64 GCC and matching Tcl/Tk packages, not a standalone installer.
 
 ### CMake
 
@@ -138,3 +138,5 @@ Windows 113/114 with the existing Unix-only exclusion).
 Navigate → Open Editors (Ctrl/Cmd+Shift+O) searches and switches existing tabs, including dirty and unnamed editors. Previous Active Editor (Ctrl/Cmd+Shift+Y) returns to the preceding live tab without touching disk. See [workspace guide](docs/workspace.md) or [český návod](docs/cs/open-editors.md).
 
 The Open Editors candidate pins the qualified libai #71 checkout. Local GNU/BSD headless and installed tests and relocated CONFIG checks passed; its five new native graphical tests await CI.
+
+The Find dialog also lists bounded literal matches with **Find All Matches** (including unsaved text); jump explicitly to a result, and refresh after editing. [English guide](docs/workspace.md#find-all-results-in-the-current-document) · [Český návod](docs/cs/find-all.md).

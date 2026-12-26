@@ -141,6 +141,27 @@ test search-27 {Bulk replacement validates query and prevents large expansion} -
         [catch {::ide::search::document_replace_all [string repeat x 1048577] x y 1}] \
         [catch {::ide::search::document_replace_all [string repeat x 2048] x [string repeat z 1024] 1}]
 } -result {1 1 1}
+test find-results-core-1 {Size bound permits exact capacity and refuses larger documents} -body {
+    list [catch {::ide::search::document_result_size {}}] \
+        [catch {::ide::search::document_result_size 0}] \
+        [catch {::ide::search::document_result_size 1048576}] \
+        [catch {::ide::search::document_result_size 1048577} error] $error
+} -result {0 0 0 1 {Find All supports up to 1048576 characters.}}
+
+test find-results-core-2 {Preview displays whitespace and clips only when instructed} -body {
+    list [::ide::search::document_result_preview "a\tb\nc\rd" 1 1] \
+        [::ide::search::document_result_preview {[x] čárka} 0 0]
+} -result [list {…a\tb\nc\rd…} {[x] čárka}]
+
+test find-results-core-3 {Snapshot comparison is exact, including tab identity, case choice and numeric-looking content} -body {
+    set snap [dict create tab d1 needle 0005 matchCase 1 text "one 0005\n"]
+    list [::ide::search::document_result_current $snap d1 0005 1 "one 0005\n"] \
+        [::ide::search::document_result_current $snap d2 0005 1 "one 0005\n"] \
+        [::ide::search::document_result_current $snap d1 5 1 "one 0005\n"] \
+        [::ide::search::document_result_current $snap d1 0005 0 "one 0005\n"] \
+        [::ide::search::document_result_current $snap d1 0005 1 "one 0005"] \
+        [::ide::search::document_result_current $snap d1 0005 1 "one 5\n"]
+} -result {1 0 0 0 0 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
