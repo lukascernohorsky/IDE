@@ -2,6 +2,46 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Find in Open Editors (2026-12-26)
+
+The previous [PR #102](https://github.com/lukascernohorsky/IDE/pull/102)
+tree `bb7c073bc43c8857efbf08fdf3f8c2aff51d318d` passed the corrected
+[Native Make #198](https://github.com/lukascernohorsky/IDE/actions/runs/51942045376)
+on exact checkout `33ee205e9db25ceac3628de3ad3f618ba19338ac`: five jobs
+passed, 126/126 native GUI cases in all four Linux lanes, 125/126 on
+Windows (one existing Unix-only exclusion); original Find All assertion
+120 and new actual keyboard-focus regression 126 passed everywhere.
+
+This follow-up introduces an independent nonediting Find in Open Editors
+dialog with Ctrl/Cmd+Shift+F. Shared native range enumeration uses the
+already-qualified Unicode endpoint validation of Find All. The combined
+limits are 64 tabs, 1,048,576 characters per buffer, 4,194,304 characters
+across examined buffers and 500 rows. It includes unsaved and unnamed
+documents, distinguishes equal filenames by path, refuses any stale
+buffer/path/tab/query before switching, and preserves result-list
+keyboard focus across valid tab jumps. No disk reads/writes or
+replacement operations occur. The previous tab-bound Find/Replace
+dialog is never retargeted. See [English](workspace.md#find-in-open-editors)
+and [Czech](cs/find-open-editors.md) documentation.
+
+The Native Make workflow pins the exact CI-qualified libai #73 checkout
+`ef1003f05908500f8f2bd15454d1b3b1cac9945fc1125f0a04847630774de665`
+and tree `db46492fae1d8b0d429c3ab2d5ccdaef0846672f885198b5b06f81f765c2a05f`.
+Actual local GNU/BSD make AI-off/on each passed 162/162 headless cases
+including 100 MiB, search 32/32. Installed GNU/BSD AI-on core 62/62
+and search 32/32, BSD AI-off and CMake CONFIG installed search 32/32;
+AI configuration/context entry points passed. Relocated CMake CONFIG
+passed 20/20 non-network cases (seven fixtures deferred to hosted
+qualification). The native Make test-entry host gate remains in effect;
+no native FreeBSD host is claimed here.
+
+Six actual new native Tk cases 127–132 cover dirty/unnamed/duplicate
+editor results and real cross-tab keyboard focus, stale inactive editor,
+closed and Save As path changes, limits, supplementary Unicode and
+double-click, and preservation of the tab-bound Find/Replace dialog.
+Prepared, not yet graphically run locally. No new runner, main/stable,
+macOS or native FreeBSD qualification is claimed.
+
 ## Find All and direct FreeBSD test-entry qualification (2026-12-26)
 
 The previous [PR #101](https://github.com/lukascernohorsky/IDE/pull/101)

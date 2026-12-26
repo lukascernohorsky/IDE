@@ -88,6 +88,27 @@ proc ::ide::find_results::match_end {w start count needle matchCase} {
     }
     return {}
 }
+# Shared, bounded nonoverlapping native range enumeration. Look one
+# match beyond the supplied cap to distinguish exact from truncated.
+proc ::ide::find_results::ranges {w needle matchCase limit} {
+    set opts [list -exact -count matched -forwards]
+    if {!$matchCase} {lappend opts -nocase}
+    set ranges {}
+    set from 1.0
+    set truncated 0
+    while {[$w compare $from < end-1c]} {
+        set found [$w search {*}$opts -- $needle $from end-1c]
+        if {$found eq {} || $matched <= 0} {break}
+        set finish [match_end $w $found $matched $needle $matchCase]
+        if {$finish eq {} || [$w compare $finish <= $found]} {
+            error "Cannot represent this match accurately."
+        }
+        if {[llength $ranges] == $limit} {set truncated 1; break}
+        lappend ranges [list $found $finish]
+        set from $finish
+    }
+    return [dict create ranges $ranges truncated $truncated]
+}
 proc ::ide::find_results::scan {} {
     variable snapshot
     if {![winfo exists .find]} {return 0}
@@ -107,26 +128,19 @@ proc ::ide::find_results::scan {} {
         return 0
     }
     set matchCase $::ide::ui::findMatchCase
-    set opts [list -exact -count matched -forwards]
-    if {!$matchCase} {lappend opts -nocase}
+    if {[catch {ranges $w $needle $matchCase 500} result]} {
+        clear $result
+        return 0
+    }
     set tree .find.results.rows
     set ranges {}
-    set from 1.0
-    set truncated 0
-    while {[$w compare $from < end-1c]} {
-        set found [$w search {*}$opts -- $needle $from end-1c]
-        if {$found eq {} || $matched <= 0} {break}
-        set finish [match_end $w $found $matched $needle $matchCase]
-        if {$finish eq {} || [$w compare $finish <= $found]} {
-            clear "Cannot represent this match accurately."
-            return 0
-        }
-        if {[dict size $ranges] == 500} {set truncated 1; break}
+    set truncated [dict get $result truncated]
+    foreach range [dict get $result ranges] {
+        lassign $range found finish
         lassign [split $found .] line column
         set item [$tree insert {} end -text "$line:[expr {$column+1}]" \
             -values [list [preview $w $found]]]
-        dict set ranges $item [list $found $finish]
-        set from $finish
+        dict set ranges $item $range
     }
     if {![dict size $ranges]} {
         .find.status configure -text "No match."

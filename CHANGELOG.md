@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor navigation: Find in Open Editors searches bounded literal matches across live named/unnamed/dirty buffers and jumps to an exact current result without retargeting the existing Find/Replace dialog.
 - Editor: Find All Matches lists bounded literal results from the live unsaved buffer with line/column and excerpts, and explicitly jumps to a result only when its snapshot remains current.
 - Workspace: search and switch open editor tabs by title or full path, including unnamed and dirty editors, and return to the previous active open editor; session-only navigation without file I/O.
 - Workspace (#4): Reopen Last Closed File (Ctrl/Cmd+Shift+T) and a bounded session-only Recently Closed Files menu, restoring the logical cursor from a saved path after an approved close without retaining discarded contents.

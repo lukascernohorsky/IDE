@@ -205,3 +205,29 @@ only after an explicit result activation. Clear Results hides the list.
 Changing the query or Match case clears the snapshot; after editing, run
 Find All again. A result cannot jump into changed text or another editor:
 the IDE checks the exact live snapshot and refuses stale positions.
+
+### Find in Open Editors
+
+Navigate → Find in Open Editors (Ctrl+Shift+F, or Cmd+Shift+F on macOS)
+searches literal nonoverlapping matches in already open live editor buffers.
+Saved paths distinguish duplicate filenames; unnamed and modified documents
+are included. The separate read-only window has no replacement controls,
+does not scan project directories or read saved files, and does not change
+the tab binding of an existing Find/Replace dialog.
+
+Search explicitly using Return in the query field or Search. The combined
+scan is bounded to the first 64 open tabs in notebook order, 1,048,576
+characters per document, 4,194,304 characters across examined buffers, and
+500 result rows. Oversized or over-budget buffers are skipped, and the
+status gives scan/skip counts and reports reached limits. Each row gives the
+editor, saved path if any, one-based logical line/column and a short excerpt.
+Case-insensitive matching is optional. No regex or file I/O is performed.
+
+Select a result with Up/Down, Return, double-click or Go to Selected Match.
+The corresponding existing tab is selected, and only its matching text
+and cursor are selected/moved. The result list retains keyboard focus
+across the explicit tab jump; Escape or Close returns to the editor.
+Changing the query or Match case clears the results. After edits, closing
+or renaming a tab, search again: an activation is refused unless the exact
+tab, saved path, query and current buffer match its snapshot. The editor
+never reopens a closed file, changes or saves text, or creates Undo entries.

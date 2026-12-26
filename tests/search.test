@@ -162,6 +162,22 @@ test find-results-core-3 {Snapshot comparison is exact, including tab identity, 
         [::ide::search::document_result_current $snap d1 0005 1 "one 0005"] \
         [::ide::search::document_result_current $snap d1 0005 1 "one 5\n"]
 } -result {1 0 0 0 0 0}
+test open-search-core-1 {Combined open editor policy bounds each buffer, aggregate size, tabs and rows} -body {
+    lmap args {{0 {} 0 0} {63 1048576 3145728 499}
+        {64 0 0 0} {0 1 0 500} {0 1048577 0 0}
+        {0 1048576 3145729 0} {0 1 4194304 0} {0 0 4194304 0}} {
+        ::ide::search::open_result_budget {*}$args
+    }
+} -result {scan scan stop stop oversized budget budget scan}
+test open-search-core-2 {Snapshot requires the same exact saved path including numeric-looking paths and text} -body {
+    set saved [dict create tab d1 path {/tmp/0005} needle 0005 matchCase 1 text {x 0005}]
+    list [::ide::search::open_result_current $saved d1 /tmp/0005 0005 1 {x 0005}] \
+        [::ide::search::open_result_current $saved d1 /tmp/5 0005 1 {x 0005}] \
+        [::ide::search::open_result_current $saved d2 /tmp/0005 0005 1 {x 0005}] \
+        [::ide::search::open_result_current $saved d1 /tmp/0005 0005 0 {x 0005}] \
+        [::ide::search::open_result_current $saved d1 /tmp/0005 0005 1 {x 5}] \
+        [::ide::search::open_result_current [dict replace $saved path {}] d1 {} 0005 1 {x 0005}]
+} -result {1 0 0 0 0 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

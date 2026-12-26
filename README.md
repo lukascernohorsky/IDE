@@ -140,3 +140,5 @@ Navigate → Open Editors (Ctrl/Cmd+Shift+O) searches and switches existing tabs
 The Open Editors candidate pins the qualified libai #71 checkout. Local GNU/BSD headless and installed tests and relocated CONFIG checks passed; its five new native graphical tests await CI.
 
 The Find dialog also lists bounded literal matches with **Find All Matches** (including unsaved text); jump explicitly to a result, and refresh after editing. [English guide](docs/workspace.md#find-all-results-in-the-current-document) · [Český návod](docs/cs/find-all.md).
+
+Navigate → Find in Open Editors (Ctrl/Cmd+Shift+F) searches existing live editor buffers, including unsaved and unnamed documents, with exact-result validation. It does not search saved files on disk or change or replace any content. [English guide](docs/workspace.md#find-in-open-editors) · [Český návod](docs/cs/find-open-editors.md).

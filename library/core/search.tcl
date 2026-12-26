@@ -142,3 +142,18 @@ proc ::ide::search::document_result_current {snapshot tab needle matchCase text}
         [dict get $snapshot matchCase] eq $matchCase &&
         [dict get $snapshot text] eq $text}
 }
+
+# Bound the combined live-buffer scope independently of per-document Find
+# All. Return a decision before copying any editor text. Oversized or
+# over-budget buffers can be skipped in notebook order.
+proc ::ide::search::open_result_budget {seen size total rows} {
+    if {$seen >= 64 || $rows >= 500} {return stop}
+    if {$size eq {}} {set size 0}
+    if {$size > 1048576} {return oversized}
+    if {$total + $size > 4194304} {return budget}
+    return scan
+}
+proc ::ide::search::open_result_current {snapshot tab path needle matchCase text} {
+    expr {[dict get $snapshot path] eq $path &&
+        [document_result_current $snapshot $tab $needle $matchCase $text]}
+}

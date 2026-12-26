@@ -3569,4 +3569,246 @@ test gui-events-126 {Normal Find All button keyboard activation focuses mapped r
     }
 } -result {1 1 2 1 {1.5 1.9} 1.9 {word word} 0}
 
+test gui-events-127 {Open-scope shortcut searches dirty duplicate-name and unnamed buffers; keyboard switches across live editors} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set oldHistory $::ide::editors_ui::history
+    set root [::tcltest::makeDirectory open-search-a]
+    file mkdir [file join $root left] [file join $root right]
+    set a [file normalize [file join $root left 0005.txt]]
+    set b [file normalize [file join $root right 0005.txt]]
+    ::ide::document::save $a disk-a "\n" 0
+    ::ide::document::save $b disk-b "\n" 0
+    set first [::ide::ui::open_file $a]
+    set second [::ide::ui::open_file $b]
+    $first.text insert end-1c " live-only-127"
+    $second.text insert end-1c " live-only-127"
+    set third [::ide::ui::new]
+    $third.text insert 1.0 live-only-127
+    update
+    focus -force $third.text
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    if {[focus] ne "$third.text"} {error "Open Search shortcut needs actual editor focus"}
+    event generate $third.text <$modifier-Shift-KeyPress-F>
+    update
+    set ::ide::open_search::query live-only-127
+    set ::ide::open_search::matchCase 1
+    focus -force .opensearch.query
+    update
+    event generate .opensearch.query <Return>
+    update
+    set tree .opensearch.rows
+    set rows [$tree children {}]
+    if {[focus] ne $tree || [llength $rows] != 3} {error "Expected three actual live-buffer results and list focus"}
+    set paths [lmap item $rows {lindex [$tree item $item -values] 0}]
+    set before [llength [.editor tabs]]
+    event generate $tree <Down>
+    update
+    event generate $tree <Return>
+    update
+    set picked [expr {[.editor select] eq $second}]
+    set match [$second.text get {*}[$second.text tag ranges sel]]
+    if {[focus] ne $tree} {error "Switching editors must retain result-list keyboard focus"}
+    event generate $tree <Down>
+    update
+    event generate $tree <Return>
+    update
+    list [expr {$paths eq [list $a $b {}]}] $picked $match \
+        [expr {[.editor select] eq $third}] [$third.text get {*}[$third.text tag ranges sel]] \
+        [expr {[llength [.editor tabs]] == $before}] [$first.text edit modified] \
+        [$second.text edit modified] [$third.text edit modified] \
+        [dict get [::ide::document::read $a] text] [dict get [::ide::document::read $b] text]
+} -cleanup {
+    catch {::ide::open_search::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::editors_ui::history $oldHistory
+    ::tcltest::removeDirectory open-search-a
+} -result {1 1 live-only-127 1 live-only-127 1 1 1 1 disk-a disk-b}
+
+test gui-events-128 {Changed inactive buffer is refused without selecting or editing another tab; query and case invalidate} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set first [::ide::ui::create {} [dict create text prefix-stale128 original {} eol "\n" bom 0]]
+    set second [::ide::ui::create {} [dict create text keep-stale128 original {} eol "\n" bom 0]]
+    $second.text mark set insert 1.2
+    .menubar.navigate invoke "Find in Open Editors"
+    set ::ide::open_search::query stale128
+    set ::ide::open_search::matchCase 1
+    .opensearch.search invoke
+    update
+} -body {
+    $first.text insert 1.0 new-
+    set tree .opensearch.rows
+    set original [lindex [$tree children {}] 0]
+    $tree selection set $original
+    set refused [.opensearch.jump invoke]
+    set stale [string match {*changed*} [.opensearch.status cget -text]]
+    set safe [expr {[.editor select] eq $second && [$second.text index insert] eq "1.2"}]
+    set empty [llength [$tree children {}]]
+    set refreshed [.opensearch.search invoke]
+    set ::ide::open_search::query absent128
+    set queryClear [llength [$tree children {}]]
+    set missing [.opensearch.search invoke]
+    set ::ide::open_search::query stale128
+    .opensearch.search invoke
+    set ::ide::open_search::matchCase 0
+    set caseClear [llength [$tree children {}]]
+    list $refused $stale $safe $empty $refreshed $queryClear $missing $caseClear \
+        [$first.text get 1.0 end-1c] [$first.text edit modified] [$second.text edit modified]
+} -cleanup {
+    catch {::ide::open_search::dismiss}
+    set ::ide::open_search::matchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {0 1 1 0 2 0 0 0 new-prefix-stale128 1 0}
+
+test gui-events-129 {Closed or renamed editor results cannot reopen the old file or jump to stale path} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set oldHistory $::ide::editors_ui::history
+    set root [::tcltest::makeDirectory open-search-stale]
+    set original [file normalize [file join $root before.txt]]
+    set ::qa_open_search_save_path [file normalize [file join $root after.txt]]
+    ::ide::document::save $original gone129 "\n" 0
+    set doomed [::ide::ui::open_file $original]
+    set keep [::ide::ui::create {} [dict create text rename129 original {} eol "\n" bom 0]]
+    .menubar.navigate invoke "Find in Open Editors"
+    set ::ide::open_search::query gone129
+    .opensearch.search invoke
+    update
+    rename ::tk_getSaveFile ::qa_open_search_save
+    proc ::tk_getSaveFile {args} {return $::qa_open_search_save_path}
+} -body {
+    ::ide::ui::close $doomed
+    set before [llength [.editor tabs]]
+    set closed [.opensearch.jump invoke]
+    set noReopen [expr {[llength [.editor tabs]] == $before && [::ide::ui::find_path $original] eq {}}]
+    set ::ide::open_search::query rename129
+    set found [.opensearch.search invoke]
+    set saved [::ide::ui::save 1 $keep]
+    set renameStale [.opensearch.jump invoke]
+    list $closed $noReopen $found $saved $renameStale \
+        [expr {[.editor select] eq $keep}] [$keep.text get 1.0 end-1c] [$keep.text edit modified] \
+        [dict get [::ide::document::read $original] text]
+} -cleanup {
+    if {[llength [info commands ::qa_open_search_save]]} {
+        rename ::tk_getSaveFile {}
+        rename ::qa_open_search_save ::tk_getSaveFile
+        unset -nocomplain ::qa_open_search_save_path
+    }
+    catch {::ide::open_search::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::editors_ui::history $oldHistory
+    ::tcltest::removeDirectory open-search-stale
+} -result {0 1 1 1 0 1 rename129 0 gone129}
+
+test gui-events-130 {Open-scope limits report skipped oversized editors and bounded match rows} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set huge [::ide::ui::create {} [dict create text [string repeat z 1048577] original {} eol "\n" bom 0]]
+    set tab [::ide::ui::create {} [dict create text [string repeat "marker130 " 501] original {} eol "\n" bom 0]]
+    .menubar.navigate invoke "Find in Open Editors"
+    set ::ide::open_search::query marker130
+    set ::ide::open_search::matchCase 1
+} -body {
+    set n [.opensearch.search invoke]
+    set tree .opensearch.rows
+    set rows [$tree children {}]
+    set skipped [string match {*skipped*} [.opensearch.status cget -text]]
+    set limited [string match {*limits reached*} [.opensearch.status cget -text]]
+    $tree selection set [lindex $rows end]
+    set jump [.opensearch.jump invoke]
+    set w $tab.text
+    list $n [llength $rows] $skipped $limited $jump \
+        [expr {[.editor select] eq $tab}] [$w get {*}[$w tag ranges sel]] [$w edit modified] [$huge.text edit modified]
+} -cleanup {
+    catch {::ide::open_search::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {500 500 1 1 1 1 marker130 0 0}
+
+test gui-events-131 {Case-insensitive supplementary Unicode search and real double-click select exact other editor} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set smile [encoding convertfrom utf-8 [binary format H* f09f9880]]
+    set first [::ide::ui::create {} [dict create text "A ČÁRKA$smile" original {} eol "\n" bom 0]]
+    set second [::ide::ui::create {} [dict create text "B čárka$smile" original {} eol "\n" bom 0]]
+    .menubar.navigate invoke "Find in Open Editors"
+    set ::ide::open_search::query "čárka$smile"
+    set ::ide::open_search::matchCase 0
+    .opensearch.search invoke
+    update
+} -body {
+    set tree .opensearch.rows
+    set rows [$tree children {}]
+    if {[llength $rows] != 2} {error "Expected two Unicode results"}
+    lassign [$tree bbox [lindex $rows 0]] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    set w $first.text
+    list [expr {[.editor select] eq $first}] \
+        [expr {[$w get {*}[$w tag ranges sel]] eq "ČÁRKA$smile"}] \
+        [$w compare insert == end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    catch {::ide::open_search::dismiss}
+    set ::ide::open_search::matchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {1 1 1 0 1}
+
+test gui-events-132 {Open-scope navigation never retargets the existing tab-bound Find/Replace dialog} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set first [::ide::ui::create {} [dict create text first-bound132 original {} eol "\n" bom 0]]
+    set second [::ide::ui::create {} [dict create text second-bound132 original {} eol "\n" bom 0]]
+    .editor select $first
+    ::ide::ui::selected
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 bound132
+    .find.replacement delete 0 end
+    .find.replacement insert 0 changed
+    .menubar.navigate invoke "Find in Open Editors"
+    set ::ide::open_search::query second-bound132
+    .opensearch.search invoke
+    update
+} -body {
+    set jump [.opensearch.jump invoke]
+    set noNext [.find.next invoke]
+    set noReplace [.find.replace invoke]
+    set noAll [.find.replaceAll invoke]
+    list $jump [expr {[.editor select] eq $second}] \
+        [expr {$::ide::ui::findTab eq $first}] $noNext $noReplace $noAll \
+        [string match {*Active document changed*} [.find.status cget -text]] \
+        [$first.text get 1.0 end-1c] [$second.text get 1.0 end-1c] \
+        [$first.text edit modified] [$second.text edit modified]
+} -cleanup {
+    catch {::ide::open_search::dismiss}
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {1 1 1 0 0 0 1 first-bound132 second-bound132 0 0}
+
 ::qa_finish
