@@ -28,6 +28,7 @@ if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui delimiters.tcl]
     source -encoding utf-8 [file join $::ide::library ui bookmarks.tcl]
     source -encoding utf-8 [file join $::ide::library ui find-results.tcl]
+    source -encoding utf-8 [file join $::ide::library ui open-replace.tcl]
     source -encoding utf-8 [file join $::ide::library ui open-search.tcl]
     source -encoding utf-8 [file join $::ide::library ui project-matches.tcl]
     source -encoding utf-8 [file join $::ide::library ui compare.tcl]

@@ -141,7 +141,7 @@ The Open Editors candidate pins the qualified libai #71 checkout. Local GNU/BSD 
 
 The Find dialog also lists bounded literal matches with **Find All Matches** (including unsaved text); jump explicitly to a result, and refresh after editing. [English guide](docs/workspace.md#find-all-results-in-the-current-document) · [Český návod](docs/cs/find-all.md).
 
-Navigate → Find in Open Editors (Ctrl/Cmd+Shift+F) searches existing live editor buffers, including unsaved and unnamed documents, with exact-result validation. It does not search saved files on disk or change or replace any content. [English guide](docs/workspace.md#find-in-open-editors) · [Český návod](docs/cs/find-open-editors.md).
+Navigate → Find in Open Editors (Ctrl/Cmd+Shift+F) searches existing live editor buffers, including unsaved and unnamed documents, with exact-result validation. It does not search saved files on disk. Explicit preview and confirmation can replace selected listed matches in live buffers, with one Undo per changed editor and no automatic saving. [English guide](docs/workspace.md#find-in-open-editors) · [Český návod](docs/cs/find-open-editors.md).
 
 Navigate → Find Matches in Project (Ctrl/Cmd+Shift+G) lists individual literal occurrences in the selected folder with saved/live-editor source labels and exact snapshot validation; no replacing or writing files. [English guide](docs/workspace.md#find-matches-in-project) · [Český návod](docs/cs/find-project-matches.md).
 
@@ -217,3 +217,11 @@ checkout `f455fd20e6b492bdd9f373b04b7903f393c525147f4d54c25cc88e41b30f3a27`
 libai Native #88/C17 #194 and Agent #120/C17 #226 passed 6/6.
 CMake CONFIG locally passed 20 non-network tests; the six new actual
 Tk cases await hosted qualification.
+
+The reviewed multi-editor replacement candidate consumes exact libai #79
+checkout `2f6c7c059544d2066f24df97c7c2d9cecb72dac17832fe3d09b0586b05f37a71`
+(tree `00247affd19f30f5dd1dee0ba4202d66b9a31d9cec39af9900179fd933dbb59a`). Its three hosted C17/Native Make
+jobs and Agent #90's three jobs passed. Local GNU/BSD AI-on and AI-off
+IDE builds passed all 190 headless Tcl scenarios, including 38 search
+cases, plus installed tests. This candidate includes seven new native Tk
+replacement scenarios; their hosted qualification is pending.

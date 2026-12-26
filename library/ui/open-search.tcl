@@ -7,12 +7,14 @@ namespace eval ::ide::open_search {
     variable lastTab {}
 }
 proc ::ide::open_search::clear {{message {}}} {
+    ::ide::open_replace::invalidate
     variable snapshots {}
     variable identities {}
     variable lastTab {}
     if {![winfo exists .opensearch.rows]} {return}
     .opensearch.rows delete [.opensearch.rows children {}]
     .opensearch.jump state disabled
+    .opensearch.review state disabled
     if {$message ne {}} {.opensearch.status configure -text $message}
 }
 proc ::ide::open_search::changed {args} {
@@ -22,6 +24,7 @@ trace add variable ::ide::open_search::query write ::ide::open_search::changed
 trace add variable ::ide::open_search::matchCase write ::ide::open_search::changed
 proc ::ide::open_search::destroyed {w} {
     if {$w ne ".opensearch"} {return}
+    ::ide::open_replace::invalidate
     variable snapshots {}
     variable identities {}
     variable lastTab {}
@@ -36,6 +39,7 @@ proc ::ide::open_search::open {} {
     }
     set snapshots {}
     set query {}
+    set ::ide::open_replace::replacement {}
     toplevel .opensearch
     wm title .opensearch "Find in Open Editors"
     wm transient .opensearch .
@@ -54,6 +58,9 @@ proc ::ide::open_search::open {} {
     ttk::label .opensearch.status -text ""
     ttk::button .opensearch.jump -text "Go to Selected Match" -command ::ide::open_search::activate
     ttk::button .opensearch.clear -text "Clear Results" -command {::ide::open_search::clear "Results cleared."}
+    ttk::label .opensearch.replaceLabel -text "Replace with (literal):"
+    ttk::entry .opensearch.replace -textvariable ::ide::open_replace::replacement -exportselection 0
+    ttk::button .opensearch.review -text "Preview Replace Listed Matches..." -command ::ide::open_replace::open
     ttk::button .opensearch.close -text Close -command ::ide::open_search::dismiss
     grid .opensearch.prompt -row 0 -column 0 -columnspan 3 -sticky w -padx 8 -pady 3
     grid .opensearch.query -row 1 -column 0 -sticky ew -padx 8 -pady 3
@@ -64,6 +71,9 @@ proc ::ide::open_search::open {} {
     grid .opensearch.x -row 3 -column 0 -columnspan 3 -sticky ew
     grid .opensearch.status -row 4 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
     grid .opensearch.jump .opensearch.clear .opensearch.close -row 5 -sticky ew -padx 4 -pady 4
+    grid .opensearch.replaceLabel -row 6 -column 0 -sticky w -padx 8 -pady 4
+    grid .opensearch.replace -row 6 -column 1 -sticky ew -padx 4
+    grid .opensearch.review -row 6 -column 2 -sticky ew -padx 4
     grid rowconfigure .opensearch 2 -weight 1
     grid columnconfigure .opensearch 0 -weight 1
     grid columnconfigure .opensearch 1 -weight 1
@@ -153,6 +163,7 @@ proc ::ide::open_search::scan {} {
     .opensearch.status configure -text $status
     if {!$count} {focus .opensearch.query; return 0}
     .opensearch.jump state !disabled
+    .opensearch.review state !disabled
     set first [lindex [$tree children {}] 0]
     $tree selection set $first
     $tree focus $first

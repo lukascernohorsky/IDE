@@ -200,6 +200,28 @@ test project-matches-core-2 {Bounded saved read exact size and invalid limit rej
         [catch {::ide::search::read_file $path [expr {$n-1}]} tooSmall] $tooSmall \
         [catch {::ide::search::read_file $path -1}] [catch {::ide::search::read_file $path 1048577}]
 } -cleanup {::tcltest::removeDirectory project-matches-read} -result [list 1 "0005\nč" 1 "File too large" 1 1]
+test open-replace-core-1 {Ordered exact ranges grouped by editor; unchanged matches excluded} -body {
+    set plan [::ide::search::reviewed_replace_plan {{a 1.2 1.5 foo} {a 1.10 1.13 FOO} {b 2.0 2.3 foo}} {a 30 b 10} foo]
+    list [dict get $plan groups] [dict get $plan selected] [dict get $plan changed] [dict get $plan unchanged]
+} -result {{a {{1.10 1.13 FOO}}} 3 1 2}
+test open-replace-core-2 {Invalid or overlapping indices and multiline terms are rejected} -body {
+    lmap records {{{a 1.2 1.2 x}} {{a 1.2 2.1 x}} {{a 1.01 1.2 x}} {{a 1.0 1.3 x} {a 1.2 1.4 x}} {{a 1.9 1.10 x} {a 1.2 1.3 x}} {{a 1.0 1.1 {}}} {{b 1.0 1.1 x}}} {
+        catch {::ide::search::reviewed_replace_plan $records {a 10} y}
+    }
+} -result {1 1 1 1 1 1 1}
+test open-replace-core-3 {Precise output bounds, including Unicode and combined editor sizes} -body {
+    list [catch {::ide::search::reviewed_replace_plan {{a 1.0 1.1 x}} {a 1048576} xy}] \
+        [catch {::ide::search::reviewed_replace_plan {{a 1.0 1.1 x}} {a 1048576} {}}] \
+        [catch {::ide::search::reviewed_replace_plan {{a 1.0 1.1 a} {b 1.0 1.1 b} {c 1.0 1.1 c} {d 1.0 1.1 d}} {a 1048576 b 1048576 c 1048576 d 1048576} z}] \
+        [catch {::ide::search::reviewed_replace_plan {{a 1.0 1.1 x}} {a 1048576} 😀x}] \
+        [catch {::ide::search::reviewed_replace_plan {{a 1.0 1.1 x}} {a 1} "a\nb"}]
+} -result {1 0 0 1 1}
+test open-replace-core-4 {Listed result cap and exact deletion plan} -body {
+    set records {}
+    for {set i 0} {$i<501} {incr i} {lappend records [list a 1.$i 1.[expr {$i+1}] x]}
+    list [catch {::ide::search::reviewed_replace_plan $records {a 501} {}}] \
+        [dict get [::ide::search::reviewed_replace_plan [lrange $records 0 499] {a 501} {}] changed]
+} -result {1 500}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

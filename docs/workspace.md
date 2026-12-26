@@ -227,8 +227,8 @@ the IDE checks the exact live snapshot and refuses stale positions.
 Navigate → Find in Open Editors (Ctrl+Shift+F, or Cmd+Shift+F on macOS)
 searches literal nonoverlapping matches in already open live editor buffers.
 Saved paths distinguish duplicate filenames; unnamed and modified documents
-are included. The separate read-only window has no replacement controls,
-does not scan project directories or read saved files, and does not change
+are included. The separate window does not scan project directories or
+read saved files, and does not change
 the tab binding of an existing Find/Replace dialog.
 
 Search explicitly using Return in the query field or Search. The combined
@@ -246,7 +246,21 @@ across the explicit tab jump; Escape or Close returns to the editor.
 Changing the query or Match case clears the results. After edits, closing
 or renaming a tab, search again: an activation is refused unless the exact
 tab, saved path, query and current buffer match its snapshot. The editor
-never reopens a closed file, changes or saves text, or creates Undo entries.
+never reopens a closed file. Navigation alone does not modify content.
+
+To make a deliberate bulk edit, enter a literal single-line replacement
+(up to 1024 characters; empty deletes the matches), then select
+**Preview Replace Listed Matches...**. The preview lists exact original
+and replacement text; select or deselect rows. Only selected, changed
+listed ranges are applied, never results omitted by search limits.
+**Apply Selected (Unsaved)** asks for explicit confirmation and rechecks
+all selected buffers and ranges before and after the dialog. A stale
+buffer, changed selection or closed/reloaded editor refuses the operation
+before edits. Output remains limited to 1,048,576 characters per editor
+and 4,194,304 characters combined. Changes remain unsaved, and one Undo
+per affected editor restores the prior text. An unexpected widget failure
+may stop a partially completed edit; the status gives completed ranges so
+you can Undo the affected editors. No project files are written.
 
 ### Find Matches in Project
 

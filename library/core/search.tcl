@@ -162,6 +162,60 @@ proc ::ide::search::open_result_current {snapshot tab path needle matchCase text
 }
 
 
+# Validate ordered, nonoverlapping ranges from a reviewed open-editor
+# result snapshot. Calculate output bounds before changing any widget.
+proc ::ide::search::reviewed_index_compare {a b} {
+    foreach index [list $a $b] {
+        if {![regexp {^[1-9][0-9]{0,6}\.(0|[1-9][0-9]{0,6})$} $index]} {
+            error "Invalid result index"
+        }
+    }
+    lassign [split $a .] al ac
+    lassign [split $b .] bl bc
+    if {$al != $bl} {return [expr {$al < $bl ? -1 : 1}]}
+    return [expr {$ac == $bc ? 0 : ($ac < $bc ? -1 : 1)}]
+}
+proc ::ide::search::reviewed_replace_plan {records sizes replacement} {
+    document_replacement $replacement
+    if {[llength $records] > 500 || [dict size $sizes] > 64} {error "Replacement review limit exceeded"}
+    set groups {}; set ends {}; set deltas {}; set selected {}; set changed 0
+    foreach record $records {
+        if {[llength $record] != 4} {error "Invalid replacement result"}
+        lassign $record tab found finish matched
+        if {![dict exists $sizes $tab]} {error "Missing editor size"}
+        document_query $matched
+        if {[reviewed_index_compare $found $finish] >= 0 ||
+            [lindex [split $found .] 0] ne [lindex [split $finish .] 0]} {
+            error "Invalid single-line replacement range"
+        }
+        if {[dict exists $ends $tab] && [reviewed_index_compare [dict get $ends $tab] $found] > 0} {
+            error "Replacement ranges overlap or are out of order"
+        }
+        dict set ends $tab $finish
+        dict set selected $tab 1
+        if {$matched eq $replacement} {continue}
+        dict lappend groups $tab [list $found $finish $matched]
+        dict incr deltas $tab [expr {[string length $replacement]-[string length $matched]}]
+        incr changed
+    }
+    set totalBefore 0; set totalAfter 0
+    foreach tab [dict keys $selected] {
+        set before [dict get $sizes $tab]
+        if {![string is entier -strict $before] || $before < 0 || $before > 1048576} {
+            error "Editor exceeds replacement size limit"
+        }
+        set delta 0
+        if {[dict exists $deltas $tab]} {set delta [dict get $deltas $tab]}
+        set after [expr {$before+$delta}]
+        if {$after < 0 || $after > 1048576} {error "Replacement result exceeds editor size limit"}
+        incr totalBefore $before
+        incr totalAfter $after
+        if {$totalBefore > 4194304 || $totalAfter > 4194304} {error "Combined replacement size limit exceeded"}
+    }
+    return [dict create groups $groups selected [llength $records] changed $changed \
+        unchanged [expr {[llength $records]-$changed}]]
+}
+
 # Separate combined budgets for saved-file bytes (including a one-byte
 # growth sentinel for each attempted read) and live editor characters.
 # Each content attempt counts, even when decoding fails.

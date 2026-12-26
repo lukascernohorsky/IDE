@@ -1268,6 +1268,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     dict set documents $tab eol [dict get $doc eol]
     ::ide::compare_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::open_replace::source_changed $tab
     $tab.text edit modified 0
     modified $tab
     if {$tab eq [active]} {update_status}
@@ -1327,6 +1328,7 @@ proc ::ide::ui::reload {} {
     dict set documents $tab [dict remove $fresh text]
     ::ide::compare_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::open_replace::source_changed $tab
     modified $tab
     update_status
     ::ide::syntax_ui::schedule $tab
@@ -1349,6 +1351,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     ::ide::navigation_ui::forget $tab
     ::ide::compare_ui::source_changed $tab 1
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::open_replace::source_changed $tab
     cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
