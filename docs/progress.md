@@ -1,6 +1,24 @@
 # Development progress
 
-Last reviewed: 2026-12-25. Current development version: 0.1.0 (unreleased).
+Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
+
+## Editor bookmark candidate (2026-12-26)
+
+Base draft [PR #97](https://github.com/lukascernohorsky/IDE/pull/97) at
+`3f684de0733f21b798cc6fdc37e5e8aeafbeabf5` (tree
+`1effb70b5164ce4241f8578e9876ef759940be45`) passed Native Make
+[CI #191](https://github.com/lukascernohorsky/IDE/actions/runs/51915165940) 5/5
+at exact test checkout `8a92159b38fe3c5a49d415d22ed8d1091075a62e`.
+The next candidate adds session-only, tab-local bookmarks with bounded marks,
+keyboard and menu navigation, visual gutter markers and reload cleanup.
+Local Debian GCC/C17 with Tcl/Tk 8.6.16 passed all 148 headless tests
+(including the 100 MiB regression) with GNU and BSD make AI disabled, and
+with GNU make linked to the qualified libai #67 package. Installed AI-off
+core tests passed 53/53. The separate AI config and context scripts also
+completed locally with AI enabled; no new hosted workflow or actual GUI
+session was run. Native Tk event regressions 104–107 are prepared but not yet
+hosted-verified.
+No main/stable changes or new platform qualification are claimed.
 
 ## Current candidate verification (2026-12-25)
 

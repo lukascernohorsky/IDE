@@ -2711,4 +2711,157 @@ test gui-events-103 {Dragging the gutter selects whole lines until release; blan
     if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
 } -result [list "second\nžába\nlast" "first\nsecond\n" "first\nsecond\n" "first\nsecond\n" 2.0 0 1]
 
+test gui-events-104 {Bookmark menu, keys and gutter navigate without document or undo changes} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "one\nžába\nthree\nfour"
+    $w edit reset
+    $w edit modified 0
+    update
+} -body {
+    set menu .menubar.navigate.bookmarks
+    $w mark set insert 1.1
+    $w tag add sel 1.0 1.1
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    lassign [$w dlineinfo 2.0] x y width height baseline
+    event generate $tab.gutter <$modifier-Button-1> -x 3 -y [expr {$y+$height/2}]
+    event generate $tab.gutter <ButtonRelease-1> -x 3 -y [expr {$y+$height/2}]
+    update
+    set anchor [list [$w index insert] [$w tag ranges sel]]
+    $w mark set insert 4.1
+    $menu invoke "Toggle Bookmark"
+    update
+    set initial [::ide::ui::bookmark_lines $w]
+    set markers [list [llength [$tab.gutter find withtag bookmark-line-2]] \
+        [llength [$tab.gutter find withtag bookmark-line-4]]]
+    focus -force $w
+    update
+    set hasFocus [expr {[focus] eq $w}]
+    event generate $w <F2>
+    update
+    set forward [$w index insert]
+    event generate $w <Shift-F2>
+    update
+    set previous [$w index insert]
+    $menu invoke "Toggle Bookmark"
+    update
+    set remaining [::ide::ui::bookmark_lines $w]
+    set visible [llength [$tab.gutter find withtag bookmark]]
+    $menu invoke "Clear Bookmarks in Tab"
+    update
+    list $anchor $initial $markers $hasFocus $forward $previous $remaining $visible \
+        [::ide::ui::bookmark_lines $w] [$tab.gutter find withtag bookmark] \
+        [$w get 1.0 end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result [list {1.1 {1.0 1.1}} {2 4} {1 1} 1 2.0 4.0 2 1 {} {} "one\nžába\nthree\nfour" 0 1]
+
+test gui-events-105 {Bookmark anchors follow insertions, merge after deletion, and stay tab-local} -setup {
+    set other {}
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "one\ntwo\nthree\nfour"
+    $w edit reset
+    $w edit modified 0
+    update
+} -body {
+    set menu .menubar.navigate.bookmarks
+    $w mark set insert 2.0
+    $menu invoke "Toggle Bookmark"
+    $w mark set insert 3.0
+    $menu invoke "Toggle Bookmark"
+    $w insert 1.0 "prefix\n"
+    ::ide::syntax_ui::schedule $tab
+    update
+    set shifted [::ide::ui::bookmark_lines $w]
+    $w delete 3.0 4.0
+    ::ide::syntax_ui::schedule $tab
+    update
+    set collapsed [::ide::ui::bookmark_lines $w]
+    set markerCount [llength [$tab.gutter find withtag bookmark]]
+    set other [::ide::ui::new]
+    set ow $other.text
+    $menu invoke "Toggle Bookmark"
+    set independent [::ide::ui::bookmark_lines $ow]
+    $menu invoke "Clear Bookmarks in Tab"
+    .editor select $tab
+    ::ide::ui::selected
+    update
+    set restored [::ide::ui::bookmark_lines $w]
+    $w mark set insert 3.0
+    $menu invoke "Toggle Bookmark"
+    list $shifted $collapsed $markerCount $independent \
+        [::ide::ui::bookmark_lines $ow] $restored [::ide::ui::bookmark_lines $w] \
+        [$w get 1.0 end-1c]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    foreach t [list $tab $other] {
+        if {$t in [.editor tabs]} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result [list {3 4} 3 1 1 {} 3 {} "prefix\none\nthree\nfour"]
+
+test gui-events-106 {Successful disk reload clears obsolete bookmarks, hidden gutter still navigates} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ch [file tempfile path]
+    close $ch
+    ::ide::document::save $path "one\ntwo\nthree" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    set ::ide::ui::lineNumbers 0
+    ::ide::ui::apply_line_numbers
+    update
+} -body {
+    set menu .menubar.navigate.bookmarks
+    $w mark set insert 2.0
+    $menu invoke "Toggle Bookmark"
+    $w mark set insert 1.0
+    $menu invoke "Next Bookmark"
+    set position [$w index insert]
+    set hidden [expr {![winfo ismapped $tab.gutter]}]
+    ::ide::document::save $path "replacement\ntext" "\n" 0
+    set reloaded [::ide::ui::reload]
+    list $position $hidden $reloaded [::ide::ui::bookmark_lines $w] \
+        [$w get 1.0 end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+    file delete -force -- $path
+} -result [list 2.0 1 1 {} "replacement\ntext" 0 1]
+
+test gui-events-107 {Bookmark collection is bounded and slots can be reused} -setup {
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 [string repeat "a\n" 257]
+    $w edit reset
+    $w edit modified 0
+    update
+} -body {
+    set menu .menubar.navigate.bookmarks
+    for {set line 1} {$line <= 257} {incr line} {
+        $w mark set insert $line.0
+        $menu invoke "Toggle Bookmark"
+    }
+    set count [llength [::ide::ui::bookmark_lines $w]]
+    set limit [string match {Bookmark limit reached*} [.status cget -text]]
+    $w mark set insert 1.0
+    $menu invoke "Toggle Bookmark"
+    $w mark set insert 257.0
+    $menu invoke "Toggle Bookmark"
+    set bookmarks [::ide::ui::bookmark_lines $w]
+    list $count $limit [llength $bookmarks] [lindex $bookmarks 0] [lindex $bookmarks end] \
+        [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result {256 1 256 2 257 0 1}
+
 ::qa_finish

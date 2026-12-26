@@ -56,6 +56,20 @@ not numbered again. The gutter follows vertical scrolling, the current
 editor font and appearance without modifying text, selection, cursor,
 undo state or the file format.
 
+Navigate → Bookmarks provides temporary per-tab bookmarks at logical lines.
+Toggle Bookmark (Ctrl+F2, Command+F2 on macOS) marks or unmarks the cursor line.
+Next Bookmark (F2) and Previous Bookmark (Shift+F2) move to the next or previous
+marked line, wrapping at either end. Clear Bookmarks in Tab removes only the
+active tab's marks. When line numbers are visible, the gutter shows colored
+markers beside bookmarked lines. Ctrl-click (Command-click on macOS) on a gutter
+row toggles its bookmark without moving the cursor or changing the selection.
+Navigation also works with the gutter hidden.
+Bookmarks follow ordinary insertions and deletions as Tk text marks; deleting
+marked lines can collapse their anchors onto one surviving line. They are
+positional aids, not persistent source-code identities. At most 256 anchors are
+kept per tab. They are not saved to disk, do not edit the text or undo history,
+and disappear on a successful reload or when their tab is closed.
+
 File → Save All saves the currently open modified tabs in notebook order using the ordinary document-save rules. Clean tabs are skipped; a dirty untitled tab opens the usual Save As dialog. If a save is refused, fails or is cancelled, the IDE selects that tab and stops, leaving later tabs untouched. Earlier successful saves remain committed to disk. A successful Save All keeps the current tab selected.
 
 File → Close All Tabs and the tab menu's Close Others / Close Tabs to the Right ask about every modified target before removing any tab. A cancelled save or discard decision leaves all target tabs open. If a target is modified after its earlier confirmation, the operation also stops so the new edits can be reviewed. Earlier successful saves remain on disk. A successful Close All leaves a new blank editor.
