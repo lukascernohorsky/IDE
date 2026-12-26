@@ -2,6 +2,36 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Quick Open dependency qualification (2026-12-26)
+
+The Quick Open draft [PR #99](https://github.com/lukascernohorsky/IDE/pull/99)
+at `b4aafd1aab5093fc7d92f9f6f686de696ac2fc13` (tree
+`e85c76d5952e2478c000aa590fa6e69c7671dd2d`) is requalified with libai
+[PR #69](https://github.com/lukascernohorsky/libai/pull/69), draft head
+`7138f973268b28129f9e2ff41da79404ce1078b662284eae165c13831e908650`.
+The actual libai qualification checkout
+`8e7c3ae76cc3e3838026d8d0b71f83946a8d3a9b2decb079da00654443fa45c8`
+has identical source tree
+`0d2322cdbcc374194a50b485d3af133b5d8b240d0b36dc5cc18921c88b8cdf35`;
+[Native Make #79](https://github.com/lukascernohorsky/libai/actions/runs/51921613851)
+and [C17 #185](https://github.com/lukascernohorsky/libai/actions/runs/51921613862)
+passed all three jobs. Native Make now checks the exact tested libai commit
+and tree before building.
+
+An isolated copy of the exact source tree was built as the standalone libai
+CMake 3.31.6 Release package and installed to a prefix subsequently moved
+to a new path; the original prefix was absent when IDE was built. On Debian
+GCC 14.2 / Tcl/Tk 8.6.16 (LC_ALL=C), GNU and BSD make AI-on each passed
+153/153 headless tests (100 MiB included); core passed 58/58 using each
+build-tree and independently installed IDE executable. Both AI config and
+context scripts passed from both entry points. The actual relocated
+CMake CONFIG path built successfully and passed 20/20 selected CTest cases
+out of 27 registered, including the external libai probe. Its installed IDE
+also passed core 58/58 and both AI config/context scripts. Seven socket-based
+fixtures were not run locally; native GUI cases 108–110, the remaining
+network-fixture cases and hosted platform qualification await the coordinated
+CI. No extra macOS runner or main/stable change was made.
+
 ## Quick Open workspace candidate (2026-12-26)
 
 The bookmark base [PR #98](https://github.com/lukascernohorsky/IDE/pull/98)

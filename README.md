@@ -111,3 +111,10 @@ the preceding bookmark candidate passed Native Make #192 (5/5). Quick Open
 has separate local headless coverage and awaits native graphical qualification.
 See the [workspace guide](docs/workspace.md#quick-open) and
 [development progress](docs/progress.md#quick-open-workspace-candidate-2026-12-26).
+
+The Quick Open dependency qualification now pins the exact successful libai
+PR #69 test checkout (Native Make #79 and C17 #185, all three jobs).
+GNU/BSD make AI-on passed 153/153 headless tests each; the standalone
+relocated CMake CONFIG package passed 20/20 selected local CTest cases
+(seven socket fixtures deferred), with installed runtime checks also passing.
+See [dependency qualification](docs/progress.md#quick-open-dependency-qualification-2026-12-26).
