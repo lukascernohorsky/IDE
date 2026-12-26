@@ -202,3 +202,18 @@ Windows. The older Go to Line test selected the Navigate menu's item 0,
 which now means Navigation Back, so no Go to Line dialog opened. The fixture
 now invokes the existing Go to Line label, as its later coverage already
 does; every cursor, range, keyboard and stale-tab assertion is retained.
+
+**Go to Matching Delimiter** and **Select Enclosing Delimiters**
+provide bounded explicit navigation/selection of nested braces,
+parentheses and square brackets in the live editor. C/C++ mode
+uses conservative lexical shielding; other file types use literal
+matching. [Guide](docs/workspace.md#matching-delimiters-and-enclosing-selection) · [Český návod](docs/cs/delimiters.md).
+
+Delimiter candidate: strict local GNU/BSD AI-on and AI-off each passed
+186 headless tests (76 core, 25 syntax), and relocated installed core
+and syntax checks. The AI builds consume the exact relocated libai #78
+checkout `f455fd20e6b492bdd9f373b04b7903f393c525147f4d54c25cc88e41b30f3a27`
+(tree `e6e00ace6c72c229441b38577f8f860932afb74eb2ccd0148161713367b6ef6b`).
+libai Native #88/C17 #194 and Agent #120/C17 #226 passed 6/6.
+CMake CONFIG locally passed 20 non-network tests; the six new actual
+Tk cases await hosted qualification.

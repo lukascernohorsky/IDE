@@ -1576,6 +1576,7 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Move Selected Lines Up" -command {::ide::ui::edit_selected_block up}
     .menubar.edit add command -label "Move Selected Lines Down" -command {::ide::ui::edit_selected_block down}
     .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
+    .menubar.edit add command -label "Select Enclosing Delimiters" -command ::ide::delimiters_ui::select
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled
@@ -1599,6 +1600,7 @@ proc ::ide::ui::start {} {
     .menubar.navigate.bookmarks add command -label "Clear Bookmarks in Tab" -command ::ide::ui::bookmark_clear
     .menubar.navigate.bookmarks add separator
     .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
+    .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new

@@ -57,3 +57,91 @@ proc ::ide::syntax::spans {text lang} {
     }
     return $out
 }
+
+# Explicit bounded delimiter navigation. C/C++ mode shields ordinary
+# comments and string/character literals; other files are textual.
+# Indices are Unicode scalars (Tcl split units), not Tcl 8.6 code units.
+proc ::ide::syntax::delimiter_mode {path} {
+    if {[string tolower [file extension $path]] in {.c .h .cc .cpp .cxx .c++ .hh .hpp .hxx .h++}} {return c}
+    return literal
+}
+proc ::ide::syntax::delimiter_c_skip {chars i} {
+    set n [llength $chars]
+    set ch [lindex $chars $i]
+    set next [lindex $chars [expr {$i+1}]]
+    if {$ch eq "/" && $next eq "/"} {
+        for {set j [expr {$i+2}]} {$j < $n} {incr j} {
+            if {[lindex $chars $j] eq "\n" && [lindex $chars [expr {$j-1}]] ne "\\"} {return $j}
+        }
+        return $n
+    }
+    if {$ch eq "/" && $next eq "*"} {
+        for {set j [expr {$i+2}]} {$j+1 < $n} {incr j} {
+            if {[lindex $chars $j] eq "*" && [lindex $chars [expr {$j+1}]] eq "/"} {return [expr {$j+2}]}
+        }
+        return $n
+    }
+    if {$ch ne "\"" && $ch ne "'"} {return $i}
+    if {$ch eq "\"" && [regexp {(?:^|[^[:alnum:]_])(?:u8|u|U|L)?R$} [join [lrange $chars [expr {max(0,$i-4)}] [expr {$i-1}]] {}]]} {
+        set delim {}; set valid 0
+        for {set j [expr {$i+1}]} {$j < $n && $j <= $i+17} {incr j} {
+            set d [lindex $chars $j]
+            if {$d eq "("} {set valid 1; break}
+            if {![regexp {^[!-~]$} $d] || $d in [list "(" ")" "\\"]} {break}
+            lappend delim $d
+        }
+        if {$valid} {
+            set closing [list ")" {*}$delim "\""]
+            set width [llength $closing]
+            for {incr j} {$j < $n} {incr j} {
+                if {[lindex $chars $j] eq ")" && [lrange $chars $j [expr {$j+$width-1}]] eq $closing} {return [expr {$j+$width}]}
+            }
+            return $n
+        }
+    }
+    for {set j [expr {$i+1}]} {$j < $n} {incr j} {
+        set c [lindex $chars $j]
+        if {$c eq "\\"} {incr j; continue}
+        if {$c eq $ch} {return [expr {$j+1}]}
+        if {$c eq "\n"} {return $j}
+    }
+    return $n
+}
+proc ::ide::syntax::delimiter_find {text cursor mode} {
+    if {$mode ni {c literal}} {error "Unknown delimiter mode"}
+    if {[string length $text] > 262144} {error "Delimiter navigation is limited to 262,144 characters."}
+    set chars [split $text {}]
+    set n [llength $chars]
+    if {![regexp {^(0|[1-9][0-9]*)$} $cursor] || $cursor > $n} {error "Invalid delimiter cursor"}
+    set opens [dict create "(" ")" "\[" "\]" "\{" "\}"]
+    set closes [list ")" "\]" "\}"]
+    set candidate -1
+    foreach k [list $cursor [expr {$cursor-1}]] {
+        if {$k >= 0 && $k < $n && ([dict exists $opens [lindex $chars $k]] || [lindex $chars $k] in $closes)} {
+            set candidate $k
+            break
+        }
+    }
+    set depth 0; set adjacent {}; set enclosing {}
+    for {set i 0} {$i < $n} {incr i} {
+        if {$mode eq "c"} {
+            set after [delimiter_c_skip $chars $i]
+            if {$after > $i} {set i [expr {$after-1}]; continue}
+        }
+        set ch [lindex $chars $i]
+        if {[dict exists $opens $ch]} {
+            set stack([incr depth]) [list $i [dict get $opens $ch]]
+        } elseif {$ch in $closes && $depth} {
+            lassign $stack($depth) a expected
+            if {$ch ne $expected} {array unset stack; set depth 0; continue}
+            unset stack($depth); incr depth -1
+            if {$candidate == $a || $candidate == $i} {
+                set adjacent [list $a $i [expr {$candidate == $a ? $i : $a}]]
+            }
+            if {$a <= $cursor && $cursor <= $i+1 && ($enclosing eq {} || $a >= [lindex $enclosing 0])} {
+                set enclosing [list $a $i]
+            }
+        }
+    }
+    return [dict create adjacent $adjacent enclosing $enclosing]
+}

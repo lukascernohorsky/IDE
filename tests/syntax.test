@@ -62,6 +62,61 @@ test syntax-16 {GNU make directives and comments use lexical highlighting} -body
 test syntax-17 {BSD make dotted directives and strings use lexical highlighting} -body {
     tokens ".include \"bsd.mk\"\n.if FLAG\n# comment\n.else\n.endif\n.for item in LIST\n.endfor" [::ide::syntax::language Makefile.inc]
 } -result {{keyword .include} {string {"bsd.mk"}} {keyword .if} {comment {# comment}} {keyword .else} {keyword .endif} {keyword .for} {keyword .endfor}}
+test delimiter-1 {C and C++ lexical mode; every other file uses explicit literal mode} -body {
+    lmap path {source.C source.HPP sample.cxx file.tcl test.js file.mk {}} {::ide::syntax::delimiter_mode $path}
+} -result {c c c literal literal literal literal}
+test delimiter-2 {Nested adjacent, after-close and smallest enclosing pair} -body {
+    set text {(a[b]c)}
+    list [::ide::syntax::delimiter_find $text 2 literal] \
+        [::ide::syntax::delimiter_find $text 4 literal] \
+        [::ide::syntax::delimiter_find $text 7 literal] \
+        [dict get [::ide::syntax::delimiter_find {(abc)} 2 literal] enclosing]
+} -result {{adjacent {2 4 4} enclosing {2 4}} {adjacent {2 4 2} enclosing {2 4}} {adjacent {0 6 0} enclosing {0 6}} {0 4}}
+test delimiter-3 {Crossing mismatches do not invent pairs; later independent pairs still work} -body {
+    list [dict get [::ide::syntax::delimiter_find {([)] tail (x)} 0 literal] adjacent] \
+        [dict get [::ide::syntax::delimiter_find {([)] tail (x)} 10 literal] adjacent] \
+        [dict get [::ide::syntax::delimiter_find {(unfinished} 1 literal] enclosing] \
+        [dict get [::ide::syntax::delimiter_find {) (ok)} 2 literal] adjacent]
+} -result {{} {10 12 12} {} {2 5 5}}
+test delimiter-4 {C ordinary strings, character literals and block comments are not delimiter pairs} -body {
+    set text [format {f("%s", '%c', /* %c */ (x))} {[)]} 125 123]
+    set last [expr {[string length $text]-1}]
+    set inner [string first "(x)" $text]
+    list [expr {[dict get [::ide::syntax::delimiter_find $text 1 c] adjacent] eq [list 1 $last $last]}] \
+        [dict get [::ide::syntax::delimiter_find $text [string first "\[" $text] c] adjacent] \
+        [expr {[dict get [::ide::syntax::delimiter_find $text $inner c] adjacent] eq [list $inner [expr {$inner+2}] [expr {$inner+2}]]}]
+} -result {1 {} 1}
+test delimiter-5 {C line comments, continued comments, unfinished block and quoted literals} -body {
+    set continued "f(// skip \[ \\\n still \]\n(x))"
+    set last [expr {[string length $continued]-1}]
+    set unfinished [format {f(/* %c [x]} 125]
+    set quote "f(\"escaped\\\" \[x\]"
+    list [expr {[dict get [::ide::syntax::delimiter_find $continued 1 c] adjacent] eq [list 1 $last $last]}] \
+        [dict get [::ide::syntax::delimiter_find $continued [string first "\[" $continued] c] adjacent] \
+        [dict get [::ide::syntax::delimiter_find $unfinished 1 c] adjacent] \
+        [dict get [::ide::syntax::delimiter_find $quote 1 c] adjacent]
+} -result {1 {} {} {}}
+test delimiter-6 {Raw C++ literal shield includes custom delimiter and unfinished raw text} -body {
+    set text [format {f(u8R"tag([%c)tag", (x))} 125]
+    set last [expr {[string length $text]-1}]
+    list [expr {[dict get [::ide::syntax::delimiter_find $text 1 c] adjacent] eq [list 1 $last $last]}] \
+        [dict get [::ide::syntax::delimiter_find $text [string first "\[" $text] c] adjacent] \
+        [dict get [::ide::syntax::delimiter_find {f(R"tag([x)]} 1 c] adjacent]
+} -result {1 {} {}}
+test delimiter-7 {Supplementary Unicode is one scalar, not two Tcl8.6 code units} -body {
+    set text {😀 (a😀b)!}
+    list [dict get [::ide::syntax::delimiter_find $text 2 literal] adjacent] \
+        [dict get [::ide::syntax::delimiter_find $text 6 literal] adjacent] \
+        [dict get [::ide::syntax::delimiter_find $text 4 literal] enclosing]
+} -result {{2 6 6} {2 6 2} {2 6}}
+test delimiter-8 {Bounded scan, invalid mode/caret and deeply nested brackets} -body {
+    set deep "[string repeat ( 10000][string repeat ) 10000]"
+    list [catch {::ide::syntax::delimiter_find [string repeat x 262145] 0 literal}] \
+        [catch {::ide::syntax::delimiter_find {(a)} 4 literal}] \
+        [catch {::ide::syntax::delimiter_find {(a)} 0 unknown}] \
+        [dict get [::ide::syntax::delimiter_find $deep 0 literal] adjacent] \
+        [dict get [::ide::syntax::delimiter_find $deep 19999 literal] adjacent]
+} -result {1 1 1 {0 19999 19999} {0 19999 0}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -332,3 +332,20 @@ History does not open files, retain document text, alter selections or
 undo records, or persist between sessions. **Clear Navigation History**
 discards both directions. Ordinary tab clicks and cursor movement do
 not populate navigation history.
+
+### Matching delimiters and enclosing selection
+
+**Navigate → Go to Matching Delimiter** jumps between matching
+parentheses, square brackets or braces at the caret or immediately
+before it. The jump participates in Navigation Back/Forward.
+**Edit → Select Enclosing Delimiters** selects the adjacent matched pair
+or the innermost matching pair containing the caret, including both
+delimiters, without moving the caret. These operations only inspect the
+active live text; no disk access, edit, undo change or automatic scan.
+An unmatched or crossing pair is not repaired, and a failed operation
+preserves the current selection. Both commands are explicitly bounded
+to 262,144 Tcl characters. C/C++ source extensions use conservative
+lexical shielding for ordinary comments, strings, character literals
+and raw strings (not a parser, not macro/preprocessor semantics).
+Other and unnamed files use literal textual matching, not
+language-specific comments, template or regex interpretation.
