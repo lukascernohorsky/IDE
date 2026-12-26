@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Editor: Show All Open Bookmarks lists and filters bookmarks in open editors, with identity-safe navigation/removal and bounded excerpts. No editor or disk contents are modified.
 - Editor: Compare with Saved Snapshot offers bounded read-only side-by-side line comparison of remembered original text and the live buffer, stale-safe cursor navigation, refresh, and encoding/final-newline details without disk reads or writes.
 - Editor navigation: Find Matches in Project lists bounded individual literal occurrences from saved files or their live editor overlays, validates exact sources before navigation, and never replaces or writes text.
 - Editor navigation: Find in Open Editors searches bounded literal matches across live named/unnamed/dirty buffers and jumps to an exact current result without retargeting the existing Find/Replace dialog.

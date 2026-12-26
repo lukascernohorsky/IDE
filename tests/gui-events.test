@@ -4326,4 +4326,209 @@ test gui-events-145 {Real keyboard and portable tree double-click navigate selec
     ::tcltest::removeDirectory compare-snapshot-g
 } -result [list 2.0 4.0 0 1 "keep\nnew\nsame\nnew\nend"]
 
+test gui-events-146 {Workspace bookmark navigator lists named and unnamed dirty tabs, literal filter and duplicate basenames} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory bookmark-nav-a]]
+    foreach dir {one two} {file mkdir [file join $root $dir]}
+    set a [file join $root one 0005.txt]
+    set b [file join $root two 0005.txt]
+    ::ide::document::save $a {navigator [x]} "\n" 0
+    ::ide::document::save $b {navigator Čaj} "\n" 0
+    set ta [::ide::ui::open_file $a]
+    ::ide::ui::bookmark_toggle_at $ta 1.0
+    set tb [::ide::ui::open_file $b]
+    ::ide::ui::bookmark_toggle_at $tb 1.0
+    set tc [::ide::ui::new]
+    $tc.text insert 1.0 {navigator draft}
+    ::ide::ui::bookmark_toggle_at $tc 1.0
+    .menubar.navigate.bookmarks invoke "Show All Open Bookmarks"
+} -body {
+    set ::ide::bookmarks_ui::query 0005.txt
+    set named [llength [.bookmarknav.results children {}]]
+    set ::ide::bookmarks_ui::query {[x]}
+    set literal [llength [.bookmarknav.results children {}]]
+    set ::ide::bookmarks_ui::query čAJ
+    set unicode [llength [.bookmarknav.results children {}]]
+    set ::ide::bookmarks_ui::query {navigator draft}
+    set unnamed [llength [.bookmarknav.results children {}]]
+    set row [lindex [.bookmarknav.results children {}] 0]
+    set entry [dict get $::ide::bookmarks_ui::identities $row]
+    list $named $literal $unicode $unnamed [expr {[dict get $entry tab] eq $tc}] [$tc.text edit modified]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory bookmark-nav-a
+} -result {2 1 1 1 1 1}
+
+test gui-events-147 {Jump re-resolves the same live anchor after ordinary edits and preserves text and undo} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory bookmark-nav-b]]
+    set path [file join $root bookmark-move.txt]
+    ::ide::document::save $path "keep\nmove anchor\nend" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    ::ide::ui::bookmark_toggle_at $tab 2.0
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query bookmark-move.txt
+    $w edit reset
+    $w insert 1.0 "prefix\n"
+    $w edit separator
+    set changed [$w get 1.0 end-1c]
+} -body {
+    set result [.bookmarknav.jump invoke]
+    set cursor [$w index insert]
+    set unchanged [expr {[$w get 1.0 end-1c] eq $changed}]
+    set disk [dict get [::ide::document::read $path] text]
+    $w edit undo
+    list $result $cursor $unchanged [expr {$disk eq "keep\nmove anchor\nend"}] [$w get 1.0 end-1c]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory bookmark-nav-b
+} -result [list 1 3.0 1 1 "keep\nmove anchor\nend"]
+
+test gui-events-148 {Removed and recreated mark on same line is not the prior identity} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "old navigator identity\nnext"
+    ::ide::ui::bookmark_toggle_at $tab 1.0
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {old navigator identity}
+    set mark [lindex [::ide::ui::bookmark_marks $w] 0]
+    $w mark unset $mark
+    set newMark ideBookmark[incr ::ide::ui::bookmarkSerial]
+    $w mark set $newMark 1.0
+    $w mark set insert 2.0
+} -body {
+    set refused [.bookmarknav.jump invoke]
+    list $refused [$w index insert] [string match {*no longer identifies*} [.bookmarknav.status cget -text]] \
+        [::ide::ui::bookmark_lines $w]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {0 2.0 1 1}
+
+test gui-events-149 {Collapsed anchors group together and explicit remove does not edit the document} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "first\nsecond\ncollapse navigator anchors\nlast"
+    ::ide::ui::bookmark_toggle_at $tab 2.0
+    ::ide::ui::bookmark_toggle_at $tab 3.0
+    $w delete 2.0 3.0
+    set text [$w get 1.0 end-1c]
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {collapse navigator anchors}
+} -body {
+    set rows [.bookmarknav.results children {}]
+    set entry [dict get $::ide::bookmarks_ui::identities [lindex $rows 0]]
+    set count [llength [dict get $entry marks]]
+    set result [.bookmarknav.remove invoke]
+    list [llength $rows] $count $result [::ide::ui::bookmark_marks $w] \
+        [expr {[$w get 1.0 end-1c] eq $text}] [$w edit modified]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {1 2 1 {} 1 1}
+
+test gui-events-150 {Reload, close and picker destruction clear captured snippets and never retarget reopened paths} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory bookmark-nav-e]]
+    set path [file join $root bookmark-reload.txt]
+    ::ide::document::save $path {previous navigator snippet} "\n" 0
+    set tab [::ide::ui::open_file $path]
+    ::ide::ui::bookmark_toggle_at $tab 1.0
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query bookmark-reload.txt
+} -body {
+    ::ide::document::save $path {new navigator snippet} "\n" 0
+    set reloaded [::ide::ui::reload]
+    set afterReload [llength [.bookmarknav.results children {}]]
+    ::ide::ui::bookmark_toggle_at $tab 1.0
+    .bookmarknav.refresh invoke
+    set fresh [llength [.bookmarknav.results children {}]]
+    ::ide::ui::close $tab
+    set afterClose [llength [.bookmarknav.results children {}]]
+    set reopened [::ide::ui::open_file $path]
+    set noRetarget [::ide::bookmarks_ui::jump]
+    ::ide::bookmarks_ui::dismiss
+    list $reloaded $afterReload $fresh $afterClose $noRetarget \
+        [::ide::ui::bookmark_marks $reopened.text] $::ide::bookmarks_ui::cached $::ide::bookmarks_ui::identities
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory bookmark-nav-e
+} -result {1 0 1 0 0 {} {} {}}
+
+test gui-events-151 {Bound navigator display at 500 matching logical anchors} -setup {
+    set oldTabs [.editor tabs]
+    foreach count {256 245} {
+        set tab [::ide::ui::new]
+        set w $tab.text
+        $w insert 1.0 [string repeat "navigator-cap-marker\n" $count]
+        for {set line 1} {$line <= $count} {incr line} {
+            set mark ideBookmark[incr ::ide::ui::bookmarkSerial]
+            $w mark set $mark $line.0
+            $w mark gravity $mark right
+        }
+        .editor insert 0 $tab
+    }
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query navigator-cap-marker
+} -body {
+    list [llength [.bookmarknav.results children {}]] \
+        [string match {*Showing 500 of 501 matching bookmarks*} [.bookmarknav.status cget -text]]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {500 1}
+
+test gui-events-152 {Real keyboard and tree mouse navigation, empty area never navigates} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "navigator event first\nplain\nnavigator event second"
+    ::ide::ui::bookmark_toggle_at $tab 1.0
+    ::ide::ui::bookmark_toggle_at $tab 3.0
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {navigator event}
+    update
+} -body {
+    set tree .bookmarknav.results
+    set row [lindex [$tree children {}] 0]
+    $tree focus $row
+    $tree selection set $row
+    focus -force $tree
+    update
+    event generate $tree <Return>
+    update
+    set keyboard [$w index insert]
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {navigator event}
+    update
+    set tree .bookmarknav.results
+    set row [lindex [$tree children {}] 1]
+    set empty [::ide::bookmarks_ui::click 5 [expr {[winfo height $tree]-2}]]
+    lassign [$tree bbox $row] x y width height
+    set cx [expr {$x+10}]; set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    list $keyboard [$w index insert] $empty [$w edit modified]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {1.0 3.0 0 1}
+
 ::qa_finish

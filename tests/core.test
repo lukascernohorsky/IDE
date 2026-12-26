@@ -352,6 +352,33 @@ test core-bookmark-target-1 {Bookmark navigation is strict, sorted, deduplicated
         [::ide::view::bookmark_target {} 1 next] \
         [catch {::ide::view::bookmark_target {7} 1 invalid}]
 } -result {4 2 2 9 7 {} 1}
+test workspace-bookmark-core-1 {Groups collapsed anchors in numeric line order} -body {
+    ::ide::view::bookmark_groups {{ideBookmark3 12} {ideBookmark2 2} {ideBookmark1 2} {ideBookmark1 2}}
+} -result {{line 2 marks {ideBookmark1 ideBookmark2}} {line 12 marks ideBookmark3}}
+test workspace-bookmark-core-2 {Re-resolve live identity, reject recreated ID and split group} -body {
+    list [::ide::view::bookmark_resolve {a} {{a 9} {b 2}}] \
+        [::ide::view::bookmark_resolve {a b} {{b 4}}] \
+        [::ide::view::bookmark_resolve {a} {{new 2}}] \
+        [::ide::view::bookmark_resolve {a b} {{a 2} {b 4}}] \
+        [::ide::view::bookmark_resolve {a b} {{a 2} {b 2} {new 2}}] \
+        [::ide::view::bookmark_resolve {} {{a 1}}]
+} -result {9 4 {} {} 2 {}}
+test workspace-bookmark-core-3 {Literal Unicode and numeric names, duplicate basename and unnamed tabs} -body {
+    set entries [list [dict create title 0005 path a/0005 excerpt Čaj] \
+        [dict create title 0005 path b/0005 excerpt {[x]}] \
+        [dict create title {Untitled (tab 3)} path {} excerpt draft]]
+    lmap query [list 0005 b/ {[x]} čAJ Untitled missing {}] {
+        dict get [::ide::view::bookmark_filter $entries $query] matches
+    }
+} -result {2 1 1 1 1 0 3}
+test workspace-bookmark-core-4 {Bound displayed entries and reject malformed queries} -body {
+    set entry [dict create title editor path /tmp/line excerpt text]
+    set rows [::ide::view::bookmark_filter [lrepeat 502 $entry] {}]
+    list [llength [dict get $rows rows]] [dict get $rows matches] [dict get $rows limited] \
+        [catch {::ide::view::bookmark_filter {} "one\ntwo"}] \
+        [catch {::ide::view::bookmark_filter {} "\u0000"}] \
+        [catch {::ide::view::bookmark_filter {} [string repeat x 1025]}]
+} -result {500 502 1 1 1 1}
 test quickopen-core-1 {Metadata-only index retains literal paths and avoids VCS trees} -setup {
     set root [::tcltest::makeDirectory quickopen-index]
     foreach name {{src/0005.c} {src/caj.txt} {src/[x].h} {~literal} {.git/private} {BitKeeper/log} {SCCS/old}} {

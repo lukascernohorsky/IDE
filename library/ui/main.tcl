@@ -199,6 +199,7 @@ proc ::ide::ui::bookmark_toggle_at {tab index} {
         $w mark set $mark $line.0
         $w mark gravity $mark right
     }
+    ::ide::bookmarks_ui::invalidate $tab
     schedule_gutter $tab
     update_status
     return 1
@@ -227,6 +228,7 @@ proc ::ide::ui::bookmark_clear {} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set removed [bookmark_clear_widget $tab.text]
+    if {$removed} {::ide::bookmarks_ui::invalidate $tab}
     schedule_gutter $tab
     update_status
     return $removed
@@ -1259,6 +1261,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
     ::ide::compare_ui::source_changed $tab
+    ::ide::bookmarks_ui::invalidate $tab
     $tab.text edit modified 0
     modified $tab
     if {$tab eq [active]} {update_status}
@@ -1316,6 +1319,7 @@ proc ::ide::ui::reload {} {
     $w edit modified 0
     dict set documents $tab [dict remove $fresh text]
     ::ide::compare_ui::source_changed $tab
+    ::ide::bookmarks_ui::invalidate $tab
     modified $tab
     update_status
     ::ide::syntax_ui::schedule $tab
@@ -1336,6 +1340,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
     ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
     ::ide::compare_ui::source_changed $tab 1
+    ::ide::bookmarks_ui::invalidate $tab
     cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
@@ -1579,6 +1584,8 @@ proc ::ide::ui::start {} {
     .menubar.navigate.bookmarks add command -label "Next Bookmark" -accelerator F2 -command {::ide::ui::bookmark_jump next}
     .menubar.navigate.bookmarks add command -label "Previous Bookmark" -accelerator Shift+F2 -command {::ide::ui::bookmark_jump previous}
     .menubar.navigate.bookmarks add command -label "Clear Bookmarks in Tab" -command ::ide::ui::bookmark_clear
+    .menubar.navigate.bookmarks add separator
+    .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new

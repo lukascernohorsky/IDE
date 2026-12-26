@@ -52,6 +52,52 @@ proc ::ide::view::bookmark_target {lines current direction} {
     return [lindex $lines 0]
 }
 
+# Snapshot logical bookmark groups by line, keeping private Tk mark names
+# as identities. Multiple anchors may collapse onto a surviving line.
+proc ::ide::view::bookmark_groups {anchors} {
+    set byLine {}
+    foreach anchor $anchors {
+        lassign $anchor mark line
+        dict lappend byLine $line $mark
+    }
+    set groups {}
+    foreach line [lsort -integer [dict keys $byLine]] {
+        lappend groups [dict create line $line marks [lsort -dictionary -unique [dict get $byLine $line]]]
+    }
+    return $groups
+}
+proc ::ide::view::bookmark_resolve {captured anchors} {
+    set lines {}
+    foreach anchor $anchors {
+        lassign $anchor mark line
+        if {$mark in $captured} {lappend lines $line}
+    }
+    set lines [lsort -integer -unique $lines]
+    if {[llength $lines] != 1} {return {}}
+    return [lindex $lines 0]
+}
+proc ::ide::view::bookmark_filter {entries query} {
+    if {[string length $query] > 1024 || [regexp {[\x00\r\n]} $query]} {
+        error "Enter a single-line bookmark filter (up to 1024 characters)."
+    }
+    set term [string tolower $query]
+    set rows {}
+    set total 0
+    foreach entry $entries {
+        set matched 0
+        foreach key {title path excerpt} {
+            if {$term eq {} || [string first $term [string tolower [dict get $entry $key]]] >= 0} {
+                set matched 1
+                break
+            }
+        }
+        if {!$matched} {continue}
+        incr total
+        if {$total <= 500} {lappend rows $entry}
+    }
+    return [dict create rows $rows matches $total limited [expr {$total > 500}]]
+}
+
 # A closed-file history contains paths and logical cursors only. Never retain
 # document text, undo records, bookmarks, or discarded changes. Path
 # comparison is exact (including numeric-looking filenames).

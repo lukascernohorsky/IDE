@@ -70,6 +70,22 @@ positional aids, not persistent source-code identities. At most 256 anchors are
 kept per tab. They are not saved to disk, do not edit the text or undo history,
 and disappear on a successful reload or when their tab is closed.
 
+### Show All Open Bookmarks
+
+Navigate → Bookmarks → Show All Open Bookmarks opens a workspace list of
+the retained bookmarks in open editors, including dirty and unnamed tabs.
+Filter the saved path, editor title or a short (up to 120 characters) line
+excerpt literally, without reading files. At most the first 64 open tabs
+and 500 matching rows are displayed. Multiple marks collapsed onto one
+logical line appear as one row. Refresh explicitly captures current lines
+and excerpts; save, reload, close and explicit bookmark changes invalidate
+affected captured rows. Jump and Remove revalidate the original mark
+identities against the live editor. If a mark was removed/recreated or
+the captured group now identifies multiple lines, choose a refreshed row
+instead. Jump changes only the active tab and cursor; Remove removes marks
+on the current logical line without touching text, undo or disk. Closing
+the navigator immediately drops its captured excerpts.
+
 File → Save All saves the currently open modified tabs in notebook order using the ordinary document-save rules. Clean tabs are skipped; a dirty untitled tab opens the usual Save As dialog. If a save is refused, fails or is cancelled, the IDE selects that tab and stops, leaving later tabs untouched. Earlier successful saves remain committed to disk. A successful Save All keeps the current tab selected.
 
 File → Close All Tabs and the tab menu's Close Others / Close Tabs to the Right ask about every modified target before removing any tab. A cancelled save or discard decision leaves all target tabs open. If a target is modified after its earlier confirmation, the operation also stops so the new edits can be reviewed. Earlier successful saves remain on disk. A successful Close All leaves a new blank editor.

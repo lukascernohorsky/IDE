@@ -167,3 +167,16 @@ The saved-snapshot candidate pins qualified libai PR #75; local
 GNU/BSD AI-on tests (170/170 each) and installed core checks (68/68 each)
 passed against its fresh relocated package. Native GUI qualification
 remains pending; see [progress](docs/progress.md#saved-snapshot-comparison-dependency-refresh).
+
+Navigate → Bookmarks → Show All Open Bookmarks adds a bounded workspace
+bookmark picker covering open dirty and unnamed editors. Jump/Remove
+rechecks the live Tk mark identities, so positional bookmarks follow
+ordinary edits without retargeting a recreated or deleted bookmark.
+[English guide](docs/workspace.md#show-all-open-bookmarks) · [Český návod](docs/cs/bookmarks.md).
+
+The preceding saved-snapshot Native Make #201 passed all five jobs
+(145/145 GUI cases on Linux, 144/145 on Windows with one existing Unix-only
+exclusion). The workspace bookmark candidate now pins the exact qualified
+libai PR #76 checkout. Local strict C17 GNU/BSD Make AI-off/on passed
+174/174 headless checks and 72/72 installed core checks per lane; native
+GUI cases 146–152 await hosted qualification.

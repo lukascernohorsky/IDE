@@ -788,3 +788,35 @@ standard package was used in GNU/BSD AI-on 170/170 and installed core
 68/68 tests per lane, plus CMake CONFIG 20/20 non-network tests.
 The seven native GUI cases remain pending hosted IDE qualification
 after Agent succeeds.
+
+## Workspace bookmark navigator (2026-12-26)
+
+Native Make #201 qualified the preceding saved-snapshot candidate
+(all five jobs pass; 145/145 native GUI cases on each Linux lane and
+144/145 on Windows with one existing Unix-only skip).
+
+The navigator lists actual open-editor Tk marks with literal filtering
+over names, paths and bounded excerpts. It groups marks on the same logical
+line and resolves the captured original mark identities again before
+Jump or Remove. Closing/saving/reloading or explicitly modifying marks
+invalidates affected captures; no file scan, VCS operation, AI action or
+text/undo mutation. The first 64 tabs and at most 500 matching rows are
+displayed. Four added core Tcl tests cover grouping, live identity,
+Unicode/literal filtering and bounds; seven native Tk cases (146–152)
+exercise real marks, dirty/unnamed editors, edit/undo, stale identity,
+collapsed anchors, reload/close, limit and keyboard/mouse actions.
+
+This candidate uses the exact libai PR #76 test checkout
+`416950445ae71c7462913f4f0c5ace28709db0b2962f26b9f4d95e074a48e699`
+and tree `618f9646046d3062ee129b4d8407db43d211792972f30f62463849385c0a30e4`.
+Libai Native Make #86 and C17 #192 passed 3/3 including new custom
+Make layout tests; Agent Native Make #118 and C17 #224 passed 3/3,
+including 71/71 actual GUI tests in both Linux lanes.
+
+Local strict C17 GNU/BSD Make AI-off/on each passed 174/174 headless
+tests (100 MiB regression enabled) and 72/72 installed core tests.
+The AI lanes used the freshly and physically relocated libai #76
+standard CMake package. Local installed AI configuration/context
+checks and the CMake CONFIG 20/20 non-network tests passed. The seven
+new Tk cases still require native graphical qualification. Seven
+existing network-fixture cases are deferred to the hosted suite.
