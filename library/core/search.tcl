@@ -25,11 +25,14 @@ proc ::ide::search::document_matches {text needle matchCase} {
     return [string equal -nocase $text $needle]
 }
 
-proc ::ide::search::read_file {path} {
+proc ::ide::search::read_file {path {limit 1048576}} {
+    if {![string is entier -strict $limit] || $limit < 0 || $limit > 1048576} {
+        error "Invalid file read limit"
+    }
     if {[file type $path] ne "file"} {error "Not a regular file"}
     set c [open $path rb]
-    try {set bytes [read $c 1048577]} finally {close $c}
-    if {[string length $bytes] > 1048576} {error "File too large"}
+    try {set bytes [read $c [expr {$limit+1}]]} finally {close $c}
+    if {[string length $bytes] > $limit} {error "File too large"}
     return [::ide::document::decode $bytes]
 }
 proc ::ide::search::line_at {text index} {
@@ -156,4 +159,20 @@ proc ::ide::search::open_result_budget {seen size total rows} {
 proc ::ide::search::open_result_current {snapshot tab path needle matchCase text} {
     expr {[dict get $snapshot path] eq $path &&
         [document_result_current $snapshot $tab $needle $matchCase $text]}
+}
+
+
+# Separate combined budgets for saved-file bytes (including a one-byte
+# growth sentinel for each attempted read) and live editor characters.
+# Each content attempt counts, even when decoding fails.
+proc ::ide::search::project_match_budget {seen source size total rows} {
+    if {$seen >= 200 || $rows >= 500} {return stop}
+    if {$size eq {}} {set size 0}
+    if {$size > 1048576} {return oversized}
+    switch -- $source {
+        saved {if {$total + $size + 1 > 8388608} {return budget}}
+        live {if {$total + $size > 4194304} {return budget}}
+        default {error "Unknown project match source"}
+    }
+    return scan
 }

@@ -2,6 +2,46 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Find Matches in Project (2026-12-26)
+
+The previous [PR #103](https://github.com/lukascernohorsky/IDE/pull/103)
+tree `735913292bf9002c16c8b855ba0f683c589a2093` passed
+[Native Make #199](https://github.com/lukascernohorsky/IDE/actions/runs/51948422601)
+on exact checkout `306e29a8c4385852d4167ecdcbbb898576d9eef7`: all five
+jobs passed, with 132/132 GUI cases in every Linux lane and 131/132 on
+Windows (one existing Unix-only exclusion).
+
+The new read-only project match dialog is separate from the existing
+aggregate Search and Replace and Find in Open Editors. It indexes only
+regular paths in the explicitly selected folder via the existing bounded
+Quick Open traversal; searches expected saved bytes or a corresponding
+open editor's live text instead; and lists individual Unicode-validated
+nonoverlapping occurrences with a source label. It checks the current
+root, resolved path, query and exact live buffer or saved raw bytes
+before navigation. An unopened saved result uses the exact bounded
+document through the ordinary tab creation path, not a second unbounded
+read. New or existing editor jumps keep keyboard focus on results.
+No replacement, disk write, automatic reload or Undo entry is created.
+
+The scan is bounded at 200 file attempts, 1,048,576 bytes per saved input
+and 8,388,608 bytes aggregate including per-read growth sentinels, or
+1,048,576 characters per live buffer and 4,194,304 aggregate live
+characters, and 500 rows. See [English](workspace.md#find-matches-in-project)
+and [Czech](cs/find-project-matches.md) guides.
+
+The exact already-qualified libai #73 pin is unchanged. Actual local
+GNU/BSD make AI-off/on each passed 164/164 headless cases including the
+100 MiB regression, search 34/34. Installed GNU/BSD AI-on core 62/62
+and search 34/34, BSD AI-off and CMake CONFIG installed search 34/34;
+AI configuration/context entry points passed. Relocated CMake CONFIG
+passed 20/20 selected non-network cases; seven socket fixtures remain
+deferred to hosted qualification. Six real native Tk cases 133–138 cover
+saved/live overlay and keyboard navigation, stale disk/root/live/tab
+changes, bounds/invalid/outside files, supplementary Unicode in
+CRLF/BOM files, and a saved result opened and modified in another action.
+These GUI tests are prepared, not executed locally. No new hosted CI,
+main/stable, native FreeBSD or macOS qualification is claimed.
+
 ## Find in Open Editors (2026-12-26)
 
 The previous [PR #102](https://github.com/lukascernohorsky/IDE/pull/102)

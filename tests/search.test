@@ -178,6 +178,28 @@ test open-search-core-2 {Snapshot requires the same exact saved path including n
         [::ide::search::open_result_current $saved d1 /tmp/0005 0005 1 {x 5}] \
         [::ide::search::open_result_current [dict replace $saved path {}] d1 {} 0005 1 {x 0005}]
 } -result {1 0 0 0 0 1}
+test project-matches-core-1 {Project content bounds include saved growth sentinel, live aggregate, files and rows} -body {
+    lmap args {{0 saved 0 0 0} {199 saved 1048576 7340031 499}
+        {0 saved 1048576 7340032 0} {0 live 1048576 3145728 0}
+        {0 live 1048576 3145729 0} {0 saved 1048577 0 0}
+        {200 saved 0 0 0} {0 live 0 0 500}} {
+        ::ide::search::project_match_budget {*}$args
+    }
+} -result {scan scan budget scan budget oversized stop stop}
+test project-matches-core-2 {Bounded saved read exact size and invalid limit rejection preserve original bytes} -setup {
+    set root [::tcltest::makeDirectory project-matches-read]
+    set path [file join $root sample.txt]
+    set bytes [encoding convertto utf-8 "0005\r\nč"]
+    set f [open $path wb]
+    puts -nonewline $f $bytes
+    close $f
+} -body {
+    set n [string length $bytes]
+    set doc [::ide::search::read_file $path $n]
+    list [expr {[dict get $doc original] eq $bytes}] [dict get $doc text] \
+        [catch {::ide::search::read_file $path [expr {$n-1}]} tooSmall] $tooSmall \
+        [catch {::ide::search::read_file $path -1}] [catch {::ide::search::read_file $path 1048577}]
+} -cleanup {::tcltest::removeDirectory project-matches-read} -result [list 1 "0005\nč" 1 "File too large" 1 1]
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

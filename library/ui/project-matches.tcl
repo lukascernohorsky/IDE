@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: Apache-2.0
+namespace eval ::ide::project_matches {
+    variable root {}
+    variable query {}
+    variable matchCase 1
+    variable snapshots {}
+    variable identities {}
+    variable lastTab {}
+    variable creating 0
+}
+proc ::ide::project_matches::clear {{message {}}} {
+    variable snapshots {}
+    variable identities {}
+    variable lastTab {}
+    if {![winfo exists .projectmatches.rows]} {return}
+    .projectmatches.rows delete [.projectmatches.rows children {}]
+    .projectmatches.jump state disabled
+    if {$message ne {}} {.projectmatches.status configure -text $message}
+}
+proc ::ide::project_matches::changed {args} {
+    if {[winfo exists .projectmatches.rows]} {clear "Query changed. Search again."}
+}
+trace add variable ::ide::project_matches::query write ::ide::project_matches::changed
+trace add variable ::ide::project_matches::matchCase write ::ide::project_matches::changed
+proc ::ide::project_matches::destroyed {w} {
+    if {$w ne ".projectmatches"} {return}
+    variable snapshots {}
+    variable identities {}
+    variable lastTab {}
+}
+proc ::ide::project_matches::open {} {
+    variable root
+    variable query
+    if {[winfo exists .projectmatches]} {
+        raise .projectmatches
+        focus .projectmatches.query
+        return 1
+    }
+    if {$::ide::files::root eq {}} {
+        .status configure -text "Open a project folder first."
+        return 0
+    }
+    set root $::ide::files::root
+    set query {}
+    toplevel .projectmatches
+    wm title .projectmatches "Find Matches in Project"
+    wm transient .projectmatches .
+    ttk::label .projectmatches.prompt -text "Find literal text in this project folder"
+    ttk::label .projectmatches.root -text [::ide::editors_ui::show_text $root]
+    ttk::entry .projectmatches.query -textvariable ::ide::project_matches::query -exportselection 0
+    ttk::checkbutton .projectmatches.case -text "Match case" -variable ::ide::project_matches::matchCase
+    ttk::button .projectmatches.search -text Search -command ::ide::project_matches::scan
+    ttk::treeview .projectmatches.rows -show {tree headings} -columns {source position preview} \
+        -selectmode browse -height 12 -yscrollcommand {.projectmatches.y set} -xscrollcommand {.projectmatches.x set}
+    foreach {column title width} {#0 {Relative path} 215 source Source 125 position Position 85 preview {Line excerpt} 300} {
+        .projectmatches.rows heading $column -text $title
+        .projectmatches.rows column $column -width $width -stretch [expr {$column eq "preview"}]
+    }
+    ttk::scrollbar .projectmatches.y -orient vertical -command {.projectmatches.rows yview}
+    ttk::scrollbar .projectmatches.x -orient horizontal -command {.projectmatches.rows xview}
+    ttk::label .projectmatches.status -text "Opened editors use their live text instead of disk."
+    ttk::button .projectmatches.jump -text "Go to Selected Match" -command ::ide::project_matches::activate
+    ttk::button .projectmatches.clear -text "Clear Results" -command {::ide::project_matches::clear "Results cleared."}
+    ttk::button .projectmatches.close -text Close -command ::ide::project_matches::dismiss
+    # Reuse the qualified native Unicode range matcher for saved files
+    # using one unmapped scratch text widget; never create hidden editor tabs.
+    text .projectmatches.scratch -undo 0 -wrap none -exportselection 0
+    grid .projectmatches.prompt -row 0 -column 0 -columnspan 3 -sticky w -padx 8 -pady 3
+    grid .projectmatches.root -row 1 -column 0 -columnspan 3 -sticky ew -padx 8
+    grid .projectmatches.query -row 2 -column 0 -sticky ew -padx 8 -pady 3
+    grid .projectmatches.case -row 2 -column 1 -sticky w
+    grid .projectmatches.search -row 2 -column 2 -sticky ew -padx 4
+    grid .projectmatches.rows -row 3 -column 0 -columnspan 3 -sticky nsew
+    grid .projectmatches.y -row 3 -column 3 -sticky ns
+    grid .projectmatches.x -row 4 -column 0 -columnspan 3 -sticky ew
+    grid .projectmatches.status -row 5 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
+    grid .projectmatches.jump .projectmatches.clear .projectmatches.close -row 6 -sticky ew -padx 4 -pady 4
+    grid rowconfigure .projectmatches 3 -weight 1
+    foreach column {0 1 2} {grid columnconfigure .projectmatches $column -weight 1}
+    bind .projectmatches.query <Return> {::ide::project_matches::scan; break}
+    bind .projectmatches.rows <Return> {::ide::project_matches::activate; break}
+    bind .projectmatches.rows <Double-1> {::ide::project_matches::click %x %y; break}
+    bind .projectmatches <Escape> {::ide::project_matches::dismiss; break}
+    bind .projectmatches <Destroy> {::ide::project_matches::destroyed %W}
+    wm protocol .projectmatches WM_DELETE_WINDOW ::ide::project_matches::dismiss
+    ::ide::appearance::paint .projectmatches
+    clear
+    focus .projectmatches.query
+    return 1
+}
+proc ::ide::project_matches::dismiss {} {
+    if {[winfo exists .projectmatches]} {destroy .projectmatches}
+    set w [::ide::ui::widget]
+    if {[winfo exists $w]} {focus $w}
+}
+proc ::ide::project_matches::retains_focus {tab} {
+    variable lastTab
+    variable creating
+    expr {($lastTab eq $tab || $creating) && [winfo exists .projectmatches.rows] &&
+        [focus] eq ".projectmatches.rows"}
+}
+proc ::ide::project_matches::scan {} {
+    variable root
+    variable query
+    variable matchCase
+    variable snapshots
+    variable identities
+    clear
+    if {![winfo exists .projectmatches]} {return 0}
+    if {$root ne $::ide::files::root} {
+        .projectmatches.status configure -text "Project folder changed; reopen Find Matches."
+        return 0
+    }
+    if {[catch {
+        set needle [::ide::search::document_query $query]
+        set index [::ide::quickopen::scan $root]
+    } message]} {
+        .projectmatches.status configure -text $message
+        focus .projectmatches.query
+        return 0
+    }
+    set tree .projectmatches.rows
+    set scratch .projectmatches.scratch
+    set seen 0
+    set scanned 0
+    set liveTotal 0
+    set savedTotal 0
+    set count 0
+    set skipped [dict get $index skipped]
+    set limited [dict get $index truncated]
+    foreach entry [dict get $index paths] {
+        if {$seen >= 200 || $count >= 500} {set limited 1; break}
+        incr seen
+        lassign $entry display parts
+        if {[catch {::ide::quickopen::resolve $root $parts} path]} {incr skipped; continue}
+        set tab [::ide::ui::find_path $path]
+        set source saved
+        if {$tab ne {} && [winfo exists $tab.text]} {
+            set source live
+            set w $tab.text
+            set size [$w count -chars 1.0 end-1c]
+            set decision [::ide::search::project_match_budget [expr {$seen-1}] live $size $liveTotal $count]
+            if {$decision ne "scan"} {incr skipped; set limited 1; continue}
+            if {$size ne {}} {incr liveTotal $size}
+            set label "Live editor"
+            if {[$w edit modified]} {append label " (modified)"}
+            set snapshot [dict create source live tab $tab path $path parts $parts needle $needle matchCase $matchCase \
+                text [$w get 1.0 end-1c]]
+        } else {
+            if {[catch {file size $path} size]} {incr skipped; continue}
+            set decision [::ide::search::project_match_budget [expr {$seen-1}] saved $size $savedTotal $count]
+            if {$decision ne "scan"} {incr skipped; set limited 1; continue}
+            # Charge the exact bounded read plus its one-byte size-change
+            # sentinel, including unsuccessful decoding attempts.
+            incr savedTotal [expr {$size+1}]
+            if {[catch {::ide::search::read_file $path $size} doc] ||
+                [string length [dict get $doc original]] != $size} {incr skipped; continue}
+            set w $scratch
+            $scratch delete 1.0 end
+            $scratch insert 1.0 [dict get $doc text]
+            set label "Saved file"
+            set snapshot [dict create source saved path $path parts $parts needle $needle matchCase $matchCase \
+                doc $doc]
+        }
+        incr scanned
+        try {
+            if {[catch {::ide::find_results::ranges $w $needle $matchCase [expr {500-$count}]} result]} {
+                incr skipped
+                continue
+            }
+            set ranges [dict get $result ranges]
+            if {[llength $ranges]} {
+                dict set snapshots $path $snapshot
+                foreach range $ranges {
+                    lassign $range found finish
+                    lassign [split $found .] line column
+                    set item [$tree insert {} end -text [::ide::editors_ui::show_text $display] \
+                        -values [list $label "$line:[expr {$column+1}]" [::ide::find_results::preview $w $found]]]
+                    dict set identities $item [list $path $found $finish]
+                    incr count
+                }
+            }
+            if {[dict get $result truncated]} {set limited 1; break}
+        } finally {
+            if {$source eq "saved"} {$scratch delete 1.0 end}
+        }
+    }
+    set status "$count matches in [dict size $snapshots] files; $scanned scanned"
+    if {$skipped} {append status "; $skipped skipped"}
+    if {$limited} {append status "; search limits reached"}
+    if {$count} {append status ". Refresh after changes."}
+    .projectmatches.status configure -text $status
+    if {!$count} {focus .projectmatches.query; return 0}
+    .projectmatches.jump state !disabled
+    set first [lindex [$tree children {}] 0]
+    $tree selection set $first
+    $tree focus $first
+    update idletasks
+    if {[winfo ismapped $tree] && [dict exists $identities $first]} {focus $tree}
+    return $count
+}
+proc ::ide::project_matches::click {x y} {
+    set tree .projectmatches.rows
+    set item [$tree identify item $x $y]
+    if {$item eq {}} {return}
+    $tree selection set $item
+    activate
+}
+proc ::ide::project_matches::stale {} {
+    clear "Project, file or editor changed. Search again."
+    focus .projectmatches.query
+    return 0
+}
+proc ::ide::project_matches::activate {} {
+    variable root
+    variable query
+    variable matchCase
+    variable snapshots
+    variable identities
+    variable lastTab
+    variable creating
+    if {![winfo exists .projectmatches]} {return 0}
+    set tree .projectmatches.rows
+    set item [lindex [$tree selection] 0]
+    if {![dict exists $identities $item]} {return 0}
+    lassign [dict get $identities $item] path found finish
+    if {![dict exists $snapshots $path] || $root ne $::ide::files::root} {return [stale]}
+    set snapshot [dict get $snapshots $path]
+    if {[catch {::ide::quickopen::resolve $root [dict get $snapshot parts]} resolved] ||
+        $resolved ne $path || $query ne [dict get $snapshot needle] ||
+        $matchCase ne [dict get $snapshot matchCase]} {return [stale]}
+    set tab [::ide::ui::find_path $path]
+    if {[dict get $snapshot source] eq "live"} {
+        if {$tab ne [dict get $snapshot tab] || $tab ni [.editor tabs] || ![winfo exists $tab.text]} {
+            return [stale]
+        }
+        set w $tab.text
+        if {[catch {::ide::search::document_result_size [$w count -chars 1.0 end-1c]}] ||
+            ![::ide::search::open_result_current $snapshot $tab $path $query $matchCase [$w get 1.0 end-1c]]} {
+            return [stale]
+        }
+    } else {
+        set prior [dict get $snapshot doc]
+        set expected [string length [dict get $prior original]]
+        if {[catch {::ide::search::read_file $path $expected} doc] ||
+            [dict get $doc original] ne [dict get $prior original]} {return [stale]}
+        if {$tab ne {}} {
+            if {$tab ni [.editor tabs] || ![winfo exists $tab.text]} {return [stale]}
+            set w $tab.text
+            if {[catch {::ide::search::document_result_size [$w count -chars 1.0 end-1c]}] ||
+                [$w get 1.0 end-1c] ne [dict get $doc text]} {return [stale]}
+        } else {
+            # Verify the range before opening anything, then use the exact
+            # bounded document through the ordinary editor creation path.
+            set scratch .projectmatches.scratch
+            $scratch delete 1.0 end
+            $scratch insert 1.0 [dict get $doc text]
+            try {
+                set valid [::ide::search::document_matches [$scratch get $found $finish] $query $matchCase]
+            } finally {$scratch delete 1.0 end}
+            if {!$valid} {return [stale]}
+            focus $tree
+            set creating 1
+            try {
+                set tab [::ide::ui::create $path $doc]
+            } finally {set creating 0}
+            ::ide::recent_ui::forget $path
+            set w $tab.text
+        }
+    }
+    if {![::ide::search::document_matches [$w get $found $finish] $query $matchCase]} {return [stale]}
+    set lastTab $tab
+    focus $tree
+    .editor select $tab
+    ::ide::ui::selected
+    $w tag remove sel 1.0 end
+    $w tag add sel $found $finish
+    $w mark set insert $finish
+    $w see $found
+    ::ide::ui::update_status
+    .projectmatches.status configure -text "Match selected in [::ide::editors_ui::show_text [::ide::ui::label $tab]]. Refresh after changes."
+    return 1
+}

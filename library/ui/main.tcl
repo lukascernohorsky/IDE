@@ -309,7 +309,7 @@ proc ::ide::ui::selected {} {
     set tab [active]
     ::ide::editors_ui::note $tab
     if {$tab ne {}} {
-        if {![::ide::open_search::retains_focus $tab]} {focus $tab.text}
+        if {![::ide::open_search::retains_focus $tab] && ![::ide::project_matches::retains_focus $tab]} {focus $tab.text}
         title
         update_status
         sync_file_menu
@@ -1172,6 +1172,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     bind $tab.text <$findModifier-Shift-T> {::ide::recent_ui::reopen; break}
     bind $tab.text <$findModifier-Shift-O> {::ide::editors_ui::open; break}
     bind $tab.text <$findModifier-Shift-F> {::ide::open_search::open; break}
+    bind $tab.text <$findModifier-Shift-G> {::ide::project_matches::open; break}
     bind $tab.text <$findModifier-Shift-Y> {::ide::editors_ui::previous; break}
     bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
     bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
@@ -1563,6 +1564,7 @@ proc ::ide::ui::start {} {
     .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
     .menubar.navigate add command -label "Open Editors" -accelerator "$accelPrefix+Shift+O" -command ::ide::editors_ui::open
     .menubar.navigate add command -label "Find in Open Editors" -accelerator "$accelPrefix+Shift+F" -command ::ide::open_search::open
+    .menubar.navigate add command -label "Find Matches in Project" -accelerator "$accelPrefix+Shift+G" -command ::ide::project_matches::open
     .menubar.navigate add command -label "Previous Active Editor" -accelerator "$accelPrefix+Shift+Y" -command ::ide::editors_ui::previous
     .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
     .menubar.navigate add separator
@@ -1649,6 +1651,7 @@ proc ::ide::ui::start {} {
     bind . <$modifier-Shift-T> {::ide::recent_ui::reopen; break}
     bind . <$modifier-Shift-O> {::ide::editors_ui::open; break}
     bind . <$modifier-Shift-F> {::ide::open_search::open; break}
+    bind . <$modifier-Shift-G> {::ide::project_matches::open; break}
     bind . <$modifier-Shift-Y> {::ide::editors_ui::previous; break}
     new
     ::ide::appearance::apply $::ide::appearance::current

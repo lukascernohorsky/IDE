@@ -142,3 +142,5 @@ The Open Editors candidate pins the qualified libai #71 checkout. Local GNU/BSD 
 The Find dialog also lists bounded literal matches with **Find All Matches** (including unsaved text); jump explicitly to a result, and refresh after editing. [English guide](docs/workspace.md#find-all-results-in-the-current-document) · [Český návod](docs/cs/find-all.md).
 
 Navigate → Find in Open Editors (Ctrl/Cmd+Shift+F) searches existing live editor buffers, including unsaved and unnamed documents, with exact-result validation. It does not search saved files on disk or change or replace any content. [English guide](docs/workspace.md#find-in-open-editors) · [Český návod](docs/cs/find-open-editors.md).
+
+Navigate → Find Matches in Project (Ctrl/Cmd+Shift+G) lists individual literal occurrences in the selected folder with saved/live-editor source labels and exact snapshot validation; no replacing or writing files. [English guide](docs/workspace.md#find-matches-in-project) · [Český návod](docs/cs/find-project-matches.md).

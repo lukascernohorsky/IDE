@@ -231,3 +231,39 @@ Changing the query or Match case clears the results. After edits, closing
 or renaming a tab, search again: an activation is refused unless the exact
 tab, saved path, query and current buffer match its snapshot. The editor
 never reopens a closed file, changes or saves text, or creates Undo entries.
+
+### Find Matches in Project
+
+Navigate → Find Matches in Project (Ctrl+Shift+G, or Cmd+Shift+G on macOS)
+lists individual literal match locations under the explicitly selected folder
+instead of the aggregate saved-file Search and Replace results. The separate
+window has no replacement controls. Only regular files indexed by the
+existing Quick Open traversal are considered (5,000 directory entries,
+depth 24; excluded version-control directories and symbolic links are not
+followed). An indexed path that is open in an editor uses its current live
+buffer, including unsaved edits, in place of saved content. Unnamed editors
+and editors outside that project are not part of this scope; use Find in
+Open Editors for them. Each row displays the relative path, source
+(Saved file, Live editor, or Live editor (modified)), one-based logical
+line and column and a short excerpt.
+
+Search explicitly with Return in the query field or Search; match case is
+optional. The content scan considers at most 200 indexed paths and displays
+at most 500 nonoverlapping results. Each saved file is limited to 1,048,576
+bytes, with a combined budget of 8,388,608 bytes including one growth
+sentinel per read attempt; live text is limited to 1,048,576 characters per
+editor and 4,194,304 characters in total. Invalid UTF-8, unavailable,
+oversized and over-budget files are skipped. The status shows scan and skip
+counts and whether limits were reached. The scan does not open tabs or
+write files.
+
+Use Up/Down, Return, double-click or Go to Selected Match. The IDE verifies
+the same project root and indexed path, then checks the exact source:
+saved bytes still match the scan and any newly opened editor has identical
+text, or the same live tab still has its original path and full buffer.
+Stale results are cleared rather than reopening a closed editor or selecting
+wrong text. A saved match opens the verified existing file without re-reading
+it outside the bounded check; an open editor is reused without reload.
+The keyboard focus stays in the results list for repeated navigation, and
+Escape/Close returns to the editor. Search/query changes invalidate results.
+No replacement, save, document edit or Undo record is created.

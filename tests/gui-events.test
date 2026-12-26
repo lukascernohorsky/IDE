@@ -3811,4 +3811,281 @@ test gui-events-132 {Open-scope navigation never retargets the existing tab-boun
     set ::ide::editors_ui::history $oldHistory
 } -result {1 1 1 0 0 0 1 first-bound132 second-bound132 0 0}
 
+test gui-events-133 {Project match shortcut finds saved occurrences and live overlay, retains keyboard focus across new/existing tab jumps} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set oldHistory $::ide::editors_ui::history
+    set root [file normalize [::tcltest::makeDirectory project-matches-a]]
+    set a [file join $root a.txt]
+    set b [file join $root b.txt]
+    ::ide::document::save $a "hit133 hit133" "\n" 0
+    ::ide::document::save $b old-disk "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $b]
+    $live.text insert end-1c " hit133"
+    set scratch [::ide::ui::new]
+    $scratch.text insert 1.0 hit133
+    update
+    focus -force $scratch.text
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    if {[focus] ne "$scratch.text"} {error "Project match shortcut needs actual editor focus"}
+    event generate $scratch.text <$modifier-Shift-KeyPress-G>
+    update
+    set ::ide::project_matches::query hit133
+    set ::ide::project_matches::matchCase 1
+    focus -force .projectmatches.query
+    update
+    event generate .projectmatches.query <Return>
+    update
+    set tree .projectmatches.rows
+    set rows [$tree children {}]
+    if {[llength $rows] != 3 || [focus] ne $tree} {error "Expected three project results with actual list focus"}
+    set labels [lmap item $rows {$tree item $item -text}]
+    set sources [lmap item $rows {lindex [$tree item $item -values] 0}]
+    set positions [lmap item $rows {lindex [$tree item $item -values] 1}]
+    set before [llength [.editor tabs]]
+    event generate $tree <Return>
+    update
+    set opened [.editor select]
+    if {[focus] ne $tree} {error "New editor open must preserve project result focus"}
+    set first [$opened.text tag ranges sel]
+    event generate $tree <Down>
+    update
+    event generate $tree <Return>
+    update
+    set duplicate [expr {[.editor select] eq $opened}]
+    set second [$opened.text tag ranges sel]
+    event generate $tree <Down>
+    update
+    event generate $tree <Return>
+    update
+    list $labels $sources $positions $first $second $duplicate [expr {[.editor select] eq $live}] \
+        [$live.text get {*}[$live.text tag ranges sel]] [expr {[llength [.editor tabs]] == $before+1}] \
+        [$live.text edit modified] [$opened.text edit modified] [$scratch.text edit modified] \
+        [dict get [::ide::document::read $a] text] [dict get [::ide::document::read $b] text]
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::editors_ui::history $oldHistory
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-a
+} -result {{a.txt a.txt b.txt} {{Saved file} {Saved file} {Live editor (modified)}} {1:1 1:8 1:10} {1.0 1.6} {1.7 1.13} 1 1 hit133 1 1 0 1 {hit133 hit133} old-disk}
+
+test gui-events-134 {Changed saved file or project root refuses stale results without opening anything} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory project-matches-b]]
+    set otherRoot [file normalize [::tcltest::makeDirectory project-matches-other]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path stale134 "\n" 0
+    ::ide::files::set_root $root
+    set keep [::ide::ui::new]
+    .menubar.navigate invoke "Find Matches in Project"
+    set ::ide::project_matches::query stale134
+    .projectmatches.search invoke
+    update
+} -body {
+    set before [llength [.editor tabs]]
+    ::ide::document::save $path "changed stale134" "\n" 0
+    set refused [.projectmatches.jump invoke]
+    set status [string match {*changed*} [.projectmatches.status cget -text]]
+    set same [expr {[.editor select] eq $keep && [llength [.editor tabs]] == $before}]
+    set refresh [.projectmatches.search invoke]
+    ::ide::files::set_root $otherRoot
+    set wrong [.projectmatches.jump invoke]
+    set noOpen [expr {[::ide::ui::find_path $path] eq {} && [llength [.editor tabs]] == $before}]
+    list $refused $status $same $refresh $wrong $noOpen
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-b
+    ::tcltest::removeDirectory project-matches-other
+} -result {0 1 1 1 0 1}
+
+test gui-events-135 {Updated or closed live buffer cannot jump or reopen its saved file; query and case clear rows} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-matches-c]]
+    set path [file join $root live.txt]
+    ::ide::document::save $path match135 "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $path]
+    set keep [::ide::ui::new]
+    .menubar.navigate invoke "Find Matches in Project"
+    set ::ide::project_matches::query match135
+    set ::ide::project_matches::matchCase 1
+    .projectmatches.search invoke
+    update
+} -body {
+    $live.text insert 1.0 edited-
+    set stale [.projectmatches.jump invoke]
+    set retained [expr {[.editor select] eq $keep}]
+    set refreshed [.projectmatches.search invoke]
+    set ::ide::project_matches::query absent135
+    set empty [llength [.projectmatches.rows children {}]]
+    set ::ide::project_matches::query match135
+    .projectmatches.search invoke
+    set ::ide::project_matches::matchCase 0
+    set clearCase [llength [.projectmatches.rows children {}]]
+    .projectmatches.search invoke
+    $live.text edit modified 0
+    ::ide::ui::close $live
+    set closed [.projectmatches.jump invoke]
+    list $stale $retained $refreshed $empty $clearCase $closed \
+        [expr {[::ide::ui::find_path $path] eq {}}] [dict get [::ide::document::read $path] text]
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    set ::ide::project_matches::matchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-c
+} -result {0 1 1 0 0 0 1 match135}
+
+test gui-events-136 {Project scan limits rows and skips oversized or invalid files; live outside scope not searched} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-matches-d]]
+    set outside [file normalize [::tcltest::makeDirectory project-matches-outside]]
+    ::ide::document::save [file join $root a-large.txt] [string repeat z 1048577] "\n" 0
+    set f [open [file join $root b-invalid.bin] wb]
+    puts -nonewline $f [binary format H* ff00]
+    close $f
+    set path [file join $root c-match.txt]
+    ::ide::document::save $path [string repeat "marker136 " 501] "\n" 0
+    set outsidePath [file join $outside outside.txt]
+    ::ide::document::save $outsidePath marker136 "\n" 0
+    set other [::ide::ui::open_file $outsidePath]
+    ::ide::files::set_root $root
+    .menubar.navigate invoke "Find Matches in Project"
+    set ::ide::project_matches::query marker136
+} -body {
+    set n [.projectmatches.search invoke]
+    set tree .projectmatches.rows
+    set rows [$tree children {}]
+    set skipped [string match {*2 skipped*} [.projectmatches.status cget -text]]
+    set limited [string match {*limits reached*} [.projectmatches.status cget -text]]
+    set labels [lsort -unique [lmap item $rows {$tree item $item -text}]]
+    $tree selection set [lindex $rows end]
+    set jump [.projectmatches.jump invoke]
+    set w [::ide::ui::widget]
+    list $n [llength $rows] $skipped $limited $labels $jump \
+        [$w get {*}[$w tag ranges sel]] [$w edit modified] [$other.text edit modified]
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-d
+    ::tcltest::removeDirectory project-matches-outside
+} -result {500 500 1 1 c-match.txt 1 marker136 0 0}
+
+test gui-events-137 {Saved CRLF BOM Unicode match and mouse activation preserve exact original bytes} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-matches-e]]
+    set path [file join $root unicode.txt]
+    set smile [encoding convertfrom utf-8 [binary format H* f09f9880]]
+    ::ide::document::save $path "ČÁRKA$smile\nčárka$smile" "\r\n" 1
+    set before [dict get [::ide::document::read $path] original]
+    ::ide::files::set_root $root
+    .menubar.navigate invoke "Find Matches in Project"
+    set ::ide::project_matches::query "čárka$smile"
+    set ::ide::project_matches::matchCase 0
+    .projectmatches.search invoke
+    update
+} -body {
+    set tree .projectmatches.rows
+    set rows [$tree children {}]
+    if {[llength $rows] != 2} {error "Expected two Unicode project matches"}
+    lassign [$tree bbox [lindex $rows 1]] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    set w [::ide::ui::widget]
+    list [expr {[$w get {*}[$w tag ranges sel]] eq "čárka$smile"}] \
+        [$w compare insert == end-1c] [$w edit modified] [catch {$w edit undo}] \
+        [expr {[dict get [::ide::document::read $path] original] eq $before}]
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    set ::ide::project_matches::matchCase 1
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-e
+} -result {1 1 0 1 1}
+
+test gui-events-138 {Saved result refuses newly opened changed live text; refresh uses it without reloading} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-matches-f]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path hit138 "\n" 0
+    ::ide::files::set_root $root
+    set keep [::ide::ui::new]
+    .menubar.navigate invoke "Find Matches in Project"
+    set ::ide::project_matches::query hit138
+    set ::ide::project_matches::matchCase 1
+    .projectmatches.search invoke
+    update
+} -body {
+    set tab [::ide::ui::open_file $path]
+    $tab.text insert 1.0 "dirty "
+    .editor select $keep
+    ::ide::ui::selected
+    set before [llength [.editor tabs]]
+    set stale [.projectmatches.jump invoke]
+    set untouched [expr {[.editor select] eq $keep && [$tab.text get 1.0 end-1c] eq "dirty hit138"}]
+    set n [.projectmatches.search invoke]
+    set tree .projectmatches.rows
+    set row [lindex [$tree children {}] 0]
+    set source [lindex [$tree item $row -values] 0]
+    set jump [.projectmatches.jump invoke]
+    list $stale $untouched $n $source $jump [expr {[.editor select] eq $tab}] \
+        [expr {[llength [.editor tabs]] == $before}] [$tab.text get 1.0 end-1c] \
+        [$tab.text get {*}[$tab.text tag ranges sel]] [$tab.text edit modified] \
+        [dict get [::ide::document::read $path] text]
+} -cleanup {
+    catch {::ide::project_matches::dismiss}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory project-matches-f
+} -result {0 1 1 {Live editor (modified)} 1 1 1 {dirty hit138} hit138 1 hit138}
+
 ::qa_finish
