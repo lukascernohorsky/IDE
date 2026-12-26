@@ -94,3 +94,5 @@ row now selects the logical-line range between the insertion line and
 the clicked line, in either direction, leaving the insertion anchor,
 document text and undo history intact. The new graphical regression
 awaits native qualification.
+
+The subsequent candidate pins libai PR #66 exact qualified checkout `7d2867359600396823eda798a68370ff313e9627c111028c82a600ac2f1b16f9` (Native Make #76 and C17 #182, 3/3 jobs). Four relocated libai package layouts with whitespace in the path passed public consumer, header, license and archive inventories. Downstream qualification uses a standard relocated prefix; downstream whitespace support is not implied.
