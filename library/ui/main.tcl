@@ -1167,6 +1167,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
     bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
+    bind $tab.text <$findModifier-Shift-T> {::ide::recent_ui::reopen; break}
     bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
     bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
     bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
@@ -1215,9 +1216,12 @@ proc ::ide::ui::open_file {{chosen {}}} {
     if {$existing ne {}} {
         .editor select $existing
         selected
+        ::ide::recent_ui::forget $chosen
         return $existing
     }
-    return [create $chosen $doc]
+    set tab [create $chosen $doc]
+    ::ide::recent_ui::forget $chosen
+    return $tab
 }
 
 proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
@@ -1244,6 +1248,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
         return 0
     }
     dict set documents $tab path $chosen
+    ::ide::recent_ui::forget $chosen
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
     $tab.text edit modified 0
@@ -1320,6 +1325,7 @@ proc ::ide::ui::may_discard {tab} {
 # and creation of a replacement blank tab after the entire operation.
 proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
+    ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
     cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
@@ -1507,6 +1513,12 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
     .menubar.file add separator
+    set recentAccel [expr {$modifier eq "Command" ? "Cmd+Shift+T" : "Ctrl+Shift+T"}]
+    .menubar.file add command -label "Reopen Last Closed File" -accelerator $recentAccel -command ::ide::recent_ui::reopen -state disabled
+    menu .menubar.file.recent -tearoff 0
+    .menubar.file add cascade -label "Recently Closed Files" -menu .menubar.file.recent -state disabled
+    ::ide::recent_ui::sync
+    .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
     menu .menubar.edit -tearoff 0
     .menubar add cascade -label Edit -menu .menubar.edit
@@ -1626,6 +1638,7 @@ proc ::ide::ui::start {} {
     bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
     bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
     bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
+    bind . <$modifier-Shift-T> {::ide::recent_ui::reopen; break}
     new
     ::ide::appearance::apply $::ide::appearance::current
 }

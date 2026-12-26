@@ -144,3 +144,31 @@ enforces normal text decoding and file size limits.
 Five headless regression cases and three native Tk GUI cases (108–110) cover
 these operations. Headless results are recorded in [progress](progress.md);
 the new GUI cases await actual graphical qualification.
+
+## Recently Closed Files
+
+[Český návod](cs/recent-closed.md)
+
+File → Reopen Last Closed File (Ctrl+Shift+T, Command+Shift+T on macOS)
+reopens the most recently closed saved file. File → Recently Closed Files
+lets you select one of up to 32 distinct saved paths with newest first;
+Clear History forgets the list without affecting any open editor or file.
+The list is temporary and is not saved across IDE restarts. Long menu labels
+are shortened for display, but each entry retains the full path.
+
+Only a successfully approved close contributes to history, including a
+saved file whose unsaved edits were explicitly discarded. A cancelled
+single or batch close records nothing, and unnamed tabs are never recorded.
+No document text, undo history, bookmarks or discarded changes are retained
+in this list. Reopening loads the current saved file content using the
+regular opener and restores its previous logical cursor, clamped if the
+file is shorter. It does not write the file. If the file is temporarily
+unavailable or unreadable, the entry remains available for a later retry.
+A final path entry replaced by a symbolic link is not followed by this action. Regular Open
+or successful Save As to that same path consumes the entry. If a matching
+tab is already open, its current text and cursor are kept and it is selected
+without reloading. This is not a recovery/autosave feature.
+
+Two headless tests and four native GUI scenarios (111–114) cover the feature;
+see [development progress](progress.md#recently-closed-files-candidate-2026-12-26)
+for the current verification state.

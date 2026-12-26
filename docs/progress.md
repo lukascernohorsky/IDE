@@ -2,6 +2,51 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Recently Closed Files candidate (2026-12-26)
+
+The corrected Quick Open base [PR #99](https://github.com/lukascernohorsky/IDE/pull/99)
+at `3336c7b6e672ada9fdee770d7190d47aecfc47ab` (tree
+`9aec06ac018aa21a859c70c8a97cd74bf7eceeb0`) passed Native Make
+[CI #194](https://github.com/lukascernohorsky/IDE/actions/runs/51922993466) 5/5
+on exact test checkout `a493259d29d5a30e824ce71b4e966bfd87c4f18b`.
+All four Linux jobs passed 110/110 GUI cases, Windows passed 109/110 with
+one existing Unix-only exclusion; the two CMake lanes passed 27/27 each.
+The original #193 double-click defect was fixed without weakening its real
+GUI assertion. This does not qualify the new Recently Closed Files feature.
+
+The new editor candidate adds File → Reopen Last Closed File (Ctrl+Shift+T,
+Command+Shift+T on macOS) and an explicitly selectable list of the most recent
+32 closed saved paths, only in the current IDE process. Approved close
+records retain their logical cursor, not content. The normal opener reads
+fresh disk content, refuses unavailable files and selects existing tabs
+without replacing dirty buffers. Cancelled closes do not enter history;
+unnamed tabs and discarded contents are never recorded. See the [English
+guide](workspace.md#recently-closed-files) and [Czech guide](cs/recent-closed.md).
+
+The new Native Make pin uses the exact tested libai #70 checkout
+`41a8af18e928045700ad3c8155f5ee86aa68de120c39113a9f443d802bdb7ac4`
+and tree `fb6b62a81139374e63f0b480159c88d862b4bab2bd2fef7eec8a5f851d24467e`,
+matching [PR #70](https://github.com/lukascernohorsky/libai/pull/70) head
+`cac9378ccadcaa1992db4e5b28f0ffced36de3e5b0068403b6ad69cb77574c18`.
+[Native Make #80](https://github.com/lukascernohorsky/libai/actions/runs/51928120155)
+and [C17 #186](https://github.com/lukascernohorsky/libai/actions/runs/51928120203)
+passed all three jobs. Both checkout and source-tree guards remain mandatory.
+
+Local Debian GCC 14.2/C17 and Tcl/Tk 8.6.16 (LC_ALL=C): GNU/BSD make
+AI-off and AI-on each passed 155/155 headless tests (100 MiB included).
+The AI-on builds link the actual freshly built, physically relocated
+standalone libai #70 package from the independently verified exact source
+tree. Installed BSD AI-off, GNU/BSD AI-on and CMake CONFIG IDE executables
+passed core 60/60; AI config/context scripts also passed from build-tree
+and installed GNU/BSD AI-on and installed CMake CONFIG entry points. The
+relocated CONFIG build passed 20/20 selected CTest cases; seven socket
+fixtures were not executed locally. New native Tk GUI cases 111–114 cover
+keyboard/menu reopening with equal basenames, cursor and undo behavior,
+cancelled batch closure and explicitly discarded changes, vanished files,
+normal reopening, Save As and explicit history clearing. They are prepared
+but not yet graphically executed. No new hosted CI, main/stable or macOS
+change is claimed.
+
 ## Quick Open Tk double-click portability correction (2026-12-26)
 
 Native Make [CI #193](https://github.com/lukascernohorsky/IDE/actions/runs/51922778072)

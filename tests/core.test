@@ -432,6 +432,29 @@ test quickopen-core-5 {Symlink entries and a replaced intermediate directory are
     ::tcltest::removeDirectory quickopen-outside
 } -result {1 2 1 1}
 
+test core-recent-closed-1 {History is exact, latest first and remembers no unsaved anonymous record} -body {
+    set h [::ide::view::closed_remember {} /root/0005 1.3]
+    set h [::ide::view::closed_remember $h /root/5 2.0]
+    set h [::ide::view::closed_remember $h {/root/[x] notes} 3.2]
+    set unchanged [expr {[::ide::view::closed_remember $h {} 9.0] eq $h}]
+    set h [::ide::view::closed_remember $h /root/0005 4.1]
+    list $unchanged [lmap e $h {dict get $e path}] \
+        [dict get [::ide::view::closed_find $h /root/0005] cursor] \
+        [lmap e $h {lsort [dict keys $e]}]
+} -result {1 {/root/0005 {/root/[x] notes} /root/5} 4.1 {{cursor path} {cursor path} {cursor path}}}
+test core-recent-closed-2 {History is bounded and entries are reusable without numeric coercion} -body {
+    set h {}
+    for {set n 0} {$n < 33} {incr n} {
+        set h [::ide::view::closed_remember $h [format /p/%04d $n] 1.0]
+    }
+    set h [::ide::view::closed_forget $h /p/0030]
+    set h [::ide::view::closed_remember $h /p/0000 5.2]
+    list [llength $h] [dict get [lindex $h 0] path] \
+        [dict get [lindex $h end] path] \
+        [::ide::view::closed_find $h /p/0030] \
+        [::ide::view::closed_find $h /p/30] \
+        [dict get [::ide::view::closed_find $h /p/0000] cursor]
+} -result {32 /p/0000 /p/0001 {} {} 5.2}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
