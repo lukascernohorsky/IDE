@@ -84,3 +84,5 @@ The editor supports multiple UTF-8 documents, a read-only folder tree, workspace
 A passing job on one platform is not evidence that the whole matrix passes.
 
 The optional line-number gutter candidate pins libai PR #64 test revision `891158a354928ee8273209899b3c007b44c294f87cd0c1e2441dd72adddf17c8` (Native Make #74 and C17 #180, 3/3 jobs). All four relocated libai package layouts preserve the license. Native Make #188 passed all five selected jobs: 100/100 graphical tests per Linux lane and 99/100 on Windows (one Unix-only exclusion); both CMake lanes passed 27/27. The follow-on gutter selection action selects a logical line on an explicit gutter click without changing document contents or undo state. A new graphical regression awaits qualification.
+
+The next candidate pins libai PR #65 exact qualified checkout `50ba0b2a0248fedeb290654e79beb9be6bc26154af407c811de42f2d6b1fe464` (Native Make #75 and C17 #181, 3/3 jobs). The generated header inventory regression and all four relocated package layouts passed. Downstream graphical qualification remains pending.
