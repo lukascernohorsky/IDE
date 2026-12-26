@@ -149,5 +149,16 @@ The Find Matches in Project candidate pins the qualified libai PR #74
 checkout (Native Make #84 and C17 #190, 3/3).
 Against its standard relocated CMake installation local GNU and BSD
 make headless checks passed 164/164 each, and non-network CMake CONFIG
-checks passed 20/20. The full hosted AI-on and native graphical
-qualification remain pending.
+checks passed 20/20. Subsequent [Native Make #200](https://github.com/lukascernohorsky/IDE/actions/runs/51961118500)
+qualified all five selected jobs, with GUI 138/138 on each Linux lane and
+137/138 on Windows (one existing Unix-only exclusion), and both CMake
+configurations 27/27.
+
+File → Compare with Saved Snapshot shows bounded read-only line differences
+between the last opened/saved snapshot and current editor, without reading
+the disk or modifying content. [English guide](docs/workspace.md#compare-with-saved-snapshot) · [Český návod](docs/cs/compare-saved.md).
+
+Local GNU and BSD Make AI-off/on each passed 170/170 headless tests
+(100 MiB regression enabled) and 68/68 installed core tests. Relocated
+CMake CONFIG passed 20/20 non-network tests; seven new GUI cases and
+seven existing network-fixture cases await hosted qualification.

@@ -267,3 +267,37 @@ it outside the bounded check; an open editor is reused without reload.
 The keyboard focus stays in the results list for repeated navigation, and
 Escape/Close returns to the editor. Search/query changes invalidate results.
 No replacement, save, document edit or Undo record is created.
+
+## Compare with Saved Snapshot
+
+File → Compare with Saved Snapshot opens a separate, read-only view
+for a named editor. The saved side is exactly the remembered UTF-8
+snapshot from the most recent successful open, save or reload; no file
+is read from disk. The editor side is the current live buffer, including
+unsaved changes. This distinction matters if an external program has
+changed or deleted the file: the comparison is **not** a disk check, and
+the usual save/reload conflict checks remain unchanged.
+
+The list shows changed logical-line regions side by side (not display
+wraps). Select one to highlight and scroll each version independently.
+Go to Change, Return, or double-click jumps to its current editor line,
+or the real document end for a deletion past the last line. The action
+rechecks the exact editor identity, saved metadata and live text first.
+If the editor changed since comparison, navigation refuses and discards
+the stale comparison; select Refresh to compute it again. Successful
+save/reload invalidates the remembered display, and closing the source
+or comparison releases its retained text. Opening the command from a
+different saved editor explicitly changes the comparison source.
+
+The line comparison preserves case, whitespace, tab characters,
+Unicode and numeric spelling. The panes also show saved encoding/BOM,
+line-ending format and final-newline presence; the real final empty
+logical line is distinguished from no final newline. Both versions
+are limited to 1 MiB UTF-8 and 10,000 logical lines. The exact
+longest-common-subsequence calculation first trims equal prefixes and
+suffixes and uses at most 100,000 matrix cells. If the differing middle
+exceeds that limit, the UI clearly labels a single **coarse differing
+region** rather than pretending its interior is an exact diff.
+There are no automatic edits, saves, disk reads, VCS commands or
+patch applications. This is snapshot review, not a BitKeeper/Git diff.
+See [Czech guide](cs/compare-saved.md).

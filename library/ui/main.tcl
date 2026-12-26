@@ -266,6 +266,7 @@ proc ::ide::ui::sync_file_menu {} {
         set state normal
     }
     .menubar.file entryconfigure "Reload from Disk" -state $state
+    .menubar.file entryconfigure "Compare with Saved Snapshot" -state $state
 }
 
 proc ::ide::ui::modified {tab} {
@@ -1257,6 +1258,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     ::ide::recent_ui::forget $chosen
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
+    ::ide::compare_ui::source_changed $tab
     $tab.text edit modified 0
     modified $tab
     if {$tab eq [active]} {update_status}
@@ -1313,6 +1315,7 @@ proc ::ide::ui::reload {} {
     $w edit reset
     $w edit modified 0
     dict set documents $tab [dict remove $fresh text]
+    ::ide::compare_ui::source_changed $tab
     modified $tab
     update_status
     ::ide::syntax_ui::schedule $tab
@@ -1332,6 +1335,7 @@ proc ::ide::ui::may_discard {tab} {
 proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
     ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
+    ::ide::compare_ui::source_changed $tab 1
     cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
@@ -1513,6 +1517,7 @@ proc ::ide::ui::start {} {
         .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
+    .menubar.file add command -label "Compare with Saved Snapshot" -command ::ide::compare_ui::open -state disabled
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start

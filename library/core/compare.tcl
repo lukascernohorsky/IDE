@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: Apache-2.0
+namespace eval ::ide::compare {
+    variable maxBytes 1048576
+    variable maxLines 10000
+    variable maxCells 100000
+}
+
+# One-based logical positions refer to the unmodified normalized snapshots.
+# Keep a final empty logical line (if present) distinct from no final newline.
+proc ::ide::compare::lines {text} {
+    variable maxLines
+    variable maxBytes
+    if {[string length $text] > $maxBytes ||
+        [regexp -all {\n} $text] >= $maxLines} {
+        error "Comparison is limited to 1 MiB and 10,000 logical lines per version."
+    }
+    if {$text eq {}} {return {}}
+    return [split $text "\n"]
+}
+
+proc ::ide::compare::hunk {oldStart oldEnd newStart newEnd} {
+    list [expr {$oldStart+1}] [expr {$oldEnd-$oldStart}] \
+        [expr {$newStart+1}] [expr {$newEnd-$newStart}]
+}
+
+# A bounded exact line-level longest-common-subsequence comparison. Trim
+# identical ends first, then compute only the changed middle. Oversized
+# matrices are reported explicitly as one coarse differing region instead
+# of claiming that its unchanged interior is known to have changed.
+proc ::ide::compare::diff {before after} {
+    variable maxCells
+    set old [lines $before]
+    set new [lines $after]
+    set n [llength $old]
+    set m [llength $new]
+    set prefix 0
+    while {$prefix < min($n,$m) &&
+           [lindex $old $prefix] eq [lindex $new $prefix]} {
+        incr prefix
+    }
+    while {$n > $prefix && $m > $prefix &&
+           [lindex $old [expr {$n-1}]] eq [lindex $new [expr {$m-1}]]} {
+        incr n -1
+        incr m -1
+    }
+    set a [expr {$n-$prefix}]
+    set b [expr {$m-$prefix}]
+    if {!$a && !$b} {return [dict create hunks {} coarse 0]}
+    if {!$a || !$b || ($a+1)*($b+1) > $maxCells} {
+        return [dict create hunks [list [hunk $prefix $n $prefix $m]] \
+            coarse [expr {$a && $b}]]
+    }
+    set next [lrepeat [expr {$b+1}] 0]
+    set reverseRows [list $next]
+    for {set i [expr {$n-1}]} {$i >= $prefix} {incr i -1} {
+        set reverseRow {0}
+        set right 0
+        set oldLine [lindex $old $i]
+        for {set j [expr {$b-1}]} {$j >= 0} {incr j -1} {
+            if {$oldLine eq [lindex $new [expr {$j+$prefix}]]} {
+                set right [expr {1+[lindex $next [expr {$j+1}]]}]
+            } else {
+                set right [expr {max($right,[lindex $next $j])}]
+            }
+            lappend reverseRow $right
+        }
+        set next [lreverse $reverseRow]
+        lappend reverseRows $next
+    }
+    set table [lreverse $reverseRows]
+    set hunks {}
+    set i $prefix
+    set j $prefix
+    set start {}
+    while {$i < $n || $j < $m} {
+        if {$i < $n && $j < $m && [lindex $old $i] eq [lindex $new $j]} {
+            if {$start ne {}} {
+                lappend hunks [hunk [lindex $start 0] $i [lindex $start 1] $j]
+                set start {}
+            }
+            incr i
+            incr j
+        } else {
+            if {$start eq {}} {set start [list $i $j]}
+            if {$i < $n && ($j == $m ||
+                [lindex $table [expr {$i-$prefix+1}] [expr {$j-$prefix}]] >=
+                [lindex $table [expr {$i-$prefix}] [expr {$j-$prefix+1}]])} {
+                incr i
+            } else {
+                incr j
+            }
+        }
+    }
+    if {$start ne {}} {
+        lappend hunks [hunk [lindex $start 0] $i [lindex $start 1] $j]
+    }
+    return [dict create hunks $hunks coarse 0]
+}
+
+# The baseline is the document's remembered original bytes, not whatever
+# may currently exist on disk. Neither this helper nor the UI reads files.
+proc ::ide::compare::snapshot {doc live} {
+    variable maxBytes
+    if {[dict get $doc path] eq {}} {error "Save this document before comparing."}
+    set bytes [dict get $doc original]
+    if {[string length $bytes] > $maxBytes || [string length $live] > $maxBytes} {
+        error "Comparison is limited to 1 MiB and 10,000 logical lines per version."
+    }
+    set saved [::ide::document::decode $bytes]
+    set before [dict get $saved text]
+    # The normalized UTF-8 editor content also has a byte bound.
+    if {[string length [encoding convertto utf-8 $live]] > $maxBytes} {
+        error "Comparison is limited to 1 MiB and 10,000 logical lines per version."
+    }
+    return [dict merge [diff $before $live] [dict create before $before after $live \
+        savedFormat [::ide::document::format_label $saved] \
+        liveFormat [::ide::document::format_label $doc]]]
+}

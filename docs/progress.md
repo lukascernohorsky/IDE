@@ -733,3 +733,46 @@ search cases and the 100 MiB document). CMake CONFIG passed all 20
 local non-network tests; seven hosted fixture tests and six new native
 GUI cases remain pending. The GUI workflow is not started until Agent
 qualification succeeds.
+
+## Saved-snapshot comparison candidate (2026-12-26)
+
+The parent candidate [PR #104](https://github.com/lukascernohorsky/IDE/pull/104)
+(`c43ad11700f2caf577d0b1dc55a462470976b02f`, tree
+`4bcb59266d1233d1c69f5a04ef1ca2dcefa7b72d`) completed
+[Native Make #200](https://github.com/lukascernohorsky/IDE/actions/runs/51961118500)
+5/5, including 138/138 GUI tests on each Linux lane and 137/138 on
+Windows (one existing Unix-only exclusion), as well as both CMake
+configuration routes (27/27). That is prior-tree evidence, not this change.
+
+File → Compare with Saved Snapshot adds a bounded line-level comparison
+of remembered original bytes and the live editor without any file reads
+or writes. The model uses an exact LCS within a bounded matrix after
+trimming equal ends, explicitly labels a coarse region at the budget
+limit, and preserves numeric spelling, Unicode and final-newline presence.
+The read-only native Tk panes display both snapshots; a navigation action
+rechecks the exact original path/metadata and live buffer. Save, reload
+and source close invalidate retained views. No VCS, AI, network, automatic
+save, reload or undo operation has been introduced. This is a preparatory
+editor comparison, not completion of VCS integration (#6).
+
+Six new headless Tcl tests include an independent brute-force oracle for
+961 small comparisons, exact reconstruction, decimal spelling, Unicode,
+insert/delete/terminal newline, strict size limits and a nonexistent
+baseline path. Seven new native Tk cases (139–145) exercise real menu
+invocation, external rewrite of the fixture, exact jump, stale refresh,
+save/reload/close invalidation, deleted EOF, oversized input and explicit
+coarse fallback, and native keyboard/mouse navigation. Native graphical qualification awaits an actual display
+runner; the local machine has no display.
+
+Local Debian 13 / Tcl 8.6.16 builds using GCC strict C17
+(`-Wall -Wextra -Wpedantic -Werror`) passed all 170/170 headless
+tests in each of four GNU/BSD Make AI-off/on lanes (100 MiB document
+regression enabled), plus 68/68 installed core tests in each lane.
+The AI-enabled lanes used the prior candidate's exact qualified libai
+#74 standard relocated package. AI configuration/context tests passed
+locally and after installation, without provider requests. The fresh
+CMake CONFIG build passed 20/20 non-network tests, and copied core and
+UI comparison scripts match the source. GUI-exit result integrity passed
+1/1; all new procedures compile and Tcl files are complete. No new hosted
+run, real GUI, non-Linux platform, or seven existing network-fixture
+results are claimed for this candidate.

@@ -478,6 +478,101 @@ test core-open-editors-2 {Literal case-insensitive title and path selection pres
         [catch {::ide::view::editor_filter $entries [string repeat x 1025]}]
     set result
 } -result {{d1 d2} {d2 d3} d3 d3 d4 d1 {} {d1 d2 d3 d4} 1 1}
+test compare-core-1 {Exact distinct regions preserve numeric spellings, case, and Unicode} -body {
+    ::ide::compare::diff "keep\n0005\nnext\nčaj\nend" "keep\n5\nnext\nČAJ\nend"
+} -result {hunks {{2 1 2 1} {4 1 4 1}} coarse 0}
+test compare-core-2 {Insertions, deletions, empty text, and final newline are distinct} -body {
+    lmap {a b} [list {} {} {} x x {} "a\n" a a "a\n" "a\nb\n" "a\n" "a\n" "a\nb\n"] {
+        ::ide::compare::diff $a $b
+    }
+} -result {{hunks {} coarse 0} {hunks {{1 0 1 1}} coarse 0} {hunks {{1 1 1 0}} coarse 0} {hunks {{2 1 2 0}} coarse 0} {hunks {{2 0 2 1}} coarse 0} {hunks {{2 1 2 0}} coarse 0} {hunks {{2 0 2 1}} coarse 0}}
+test compare-core-3 {Coarse fallback is explicit; identical ends keep sparse edits precise} -body {
+    set a [string repeat "old\n" 400]
+    set b [string repeat "new\n" 400]
+    set prefix [string repeat "first\n" 1000]
+    set suffix [string repeat "\nlast" 1000]
+    list [::ide::compare::diff $a $b] \
+        [::ide::compare::diff "${prefix}old$suffix" "${prefix}new$suffix"]
+} -result {{hunks {{1 400 1 400}} coarse 1} {hunks {{1001 1 1001 1}} coarse 0}}
+test compare-core-4 {Input and UTF-8 limits checked before creating difference matrix} -body {
+    set base [dict create path /some/file original {} eol "\n" bom 0]
+    list [catch {::ide::compare::diff [string repeat x 1048577] {}}] \
+        [catch {::ide::compare::diff {} [string repeat "\n" 10000]}] \
+        [catch {::ide::compare::snapshot [dict replace $base original [string repeat x 1048577]] {}}] \
+        [catch {::ide::compare::snapshot $base [string repeat č 524289]}] \
+        [catch {::ide::compare::snapshot [dict replace $base path {}] x}]
+} -result {1 1 1 1 1}
+test compare-core-5 {Saved snapshot uses remembered bytes without opening any path} -body {
+    set missing [file join $dir compare-nonexistent-[pid].txt]
+    set bytes [::ide::document::encode "čaj\n0005\n" "\r\n" 1]
+    set result [::ide::compare::snapshot [dict create path $missing original $bytes eol "\r\n" bom 1] "čaj\n5\n"]
+    list [dict get $result before] [dict get $result after] [dict get $result hunks] \
+        [dict get $result savedFormat] [dict get $result liveFormat] [file exists $missing]
+} -cleanup {unset -nocomplain missing bytes result} -result [list "čaj\n0005\n" "čaj\n5\n" {{2 1 2 1}} {UTF-8 BOM | CRLF} {UTF-8 BOM | CRLF} 0]
+
+# Independent brute-force subsequence oracle for short inputs: enumerate
+# subsets of the old list, then find the longest that occurs in new order.
+proc compare_oracle {old new} {
+    set best 0
+    set n [llength $old]
+    for {set mask 1} {$mask < (1<<$n)} {incr mask} {
+        set seq {}
+        for {set i 0} {$i < $n} {incr i} {
+            if {$mask & (1<<$i)} {lappend seq [lindex $old $i]}
+        }
+        set at 0
+        foreach line $new {
+            if {$at < [llength $seq] && [lindex $seq $at] eq $line} {incr at}
+        }
+        if {$at == [llength $seq]} {set best [expr {max($best,$at)}]}
+    }
+    return $best
+}
+test compare-core-6 {Every short binary sequence reconstructs exactly and has minimal changed-line count} -body {
+    set sequences [list {}]
+    set current [list {}]
+    for {set i 0} {$i < 4} {incr i} {
+        set next {}
+        foreach s $current {
+            foreach letter {a b} {lappend next [list {*}$s $letter]}
+        }
+        lappend sequences {*}$next
+        set current $next
+    }
+    set tested 0
+    foreach old $sequences {
+        foreach new $sequences {
+            set result [::ide::compare::diff [join $old "\n"] [join $new "\n"]]
+            set oi 0
+            set ni 0
+            set reconstructed {}
+            set changes 0
+            foreach h [dict get $result hunks] {
+                lassign $h os oc ns nc
+                incr os -1
+                incr ns -1
+                if {$os < $oi || $ns < $ni || $os-$oi != $ns-$ni ||
+                    [lrange $old $oi [expr {$os-1}]] ne [lrange $new $ni [expr {$ns-1}]]} {
+                    error "Invalid hunk sequence for $old -> $new: $h"
+                }
+                lappend reconstructed {*}[lrange $old $oi [expr {$os-1}]] \
+                    {*}[lrange $new $ns [expr {$ns+$nc-1}]]
+                set oi [expr {$os+$oc}]
+                set ni [expr {$ns+$nc}]
+                incr changes [expr {$oc+$nc}]
+            }
+            lappend reconstructed {*}[lrange $old $oi end]
+            set expected [expr {[llength $old]+[llength $new]-2*[compare_oracle $old $new]}]
+            if {$reconstructed ne $new || [dict get $result coarse] || $changes != $expected} {
+                error "Unexpected difference for $old -> $new: $result"
+            }
+            incr tested
+        }
+    }
+    set tested
+} -result 961
+rename compare_oracle {}
+
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

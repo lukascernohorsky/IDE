@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 source -encoding utf-8 [file join $::ide::library core document.tcl]
+source -encoding utf-8 [file join $::ide::library core compare.tcl]
 source -encoding utf-8 [file join $::ide::library core view.tcl]
 if {$::ide::ai_enabled} {
     source -encoding utf-8 [file join $::ide::library core ai_config.tcl]
@@ -26,6 +27,7 @@ if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui find-results.tcl]
     source -encoding utf-8 [file join $::ide::library ui open-search.tcl]
     source -encoding utf-8 [file join $::ide::library ui project-matches.tcl]
+    source -encoding utf-8 [file join $::ide::library ui compare.tcl]
     source -encoding utf-8 [file join $::ide::library ui recovery.tcl]
     source -encoding utf-8 [file join $::ide::library ui tasks.tcl]
     source -encoding utf-8 [file join $::ide::library ui terminal.tcl]

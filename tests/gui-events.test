@@ -4088,4 +4088,242 @@ test gui-events-138 {Saved result refuses newly opened changed live text; refres
     ::tcltest::removeDirectory project-matches-f
 } -result {0 1 1 {Live editor (modified)} 1 1 1 {dirty hit138} hit138 1 hit138}
 
+test gui-events-139 {Compare two live edits against remembered BOM/CRLF bytes, not external disk changes} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-a]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path "keep\nold\nsame\nčaj\nend" "\r\n" 1
+    set original [dict get [::ide::document::read $path] original]
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 2.0 2.end new
+    $w edit separator
+    $w replace 4.0 4.end ČAJ
+    $w edit separator
+    $w mark set insert 1.1
+    set external [::ide::document::save $path external "\n" 0]
+} -body {
+    .menubar.file invoke "Compare with Saved Snapshot"
+    update
+    set tree .savedcompare.rows
+    set rows [$tree children {}]
+    set before [.savedcompare.saved.text get 1.0 end-1c]
+    set after [.savedcompare.live.text get 1.0 end-1c]
+    set labels [lmap r $rows {$tree item $r -values}]
+    set protected [list [.savedcompare.saved.text cget -state] [.savedcompare.live.text cget -state]]
+    set unchanged [list [$w index insert] [$w edit modified] [expr {[dict get $::ide::ui::documents $tab original] eq $original}]]
+    $tree selection set [lindex $rows 1]
+    set jump [.savedcompare.jump invoke]
+    set location [$w index insert]
+    $w edit undo
+    list $before $after $labels $protected $unchanged $jump $location \
+        [$w get 1.0 end-1c] [expr {[dict get [::ide::document::read $path] original] eq $external}] \
+        [string match {*BOM*CRLF*} [.savedcompare.saved.label cget -text]]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-a
+} -result [list "keep\nold\nsame\nčaj\nend" "keep\nnew\nsame\nČAJ\nend" \
+    {{{2 (1 line)} {2 (1 line)}} {{4 (1 line)} {4 (1 line)}}} {disabled disabled} \
+    {1.1 1 1} 1 4.0 "keep\nnew\nsame\nčaj\nend" 1 1]
+
+test gui-events-140 {A changed live editor invalidates cursor navigation; explicit refresh restores it} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-b]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path "first\nold\nlast" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 2.0 2.end live
+    .menubar.file invoke "Compare with Saved Snapshot"
+} -body {
+    $w insert 1.0 "added\n"
+    $w mark set insert 1.2
+    set stale [.savedcompare.jump invoke]
+    set untouched [$w index insert]
+    set cleared [llength [.savedcompare.rows children {}]]
+    set released [expr {$::ide::compare_ui::snapshot eq {} && [.savedcompare.live.text get 1.0 end-1c] eq {}}]
+    set n [.savedcompare.refresh invoke]
+    set selected [.savedcompare.rows children {}]
+    .savedcompare.rows selection set [lindex $selected 1]
+    set jump [.savedcompare.jump invoke]
+    list $stale $untouched $cleared $released $n $jump [$w index insert] \
+        [$w get 1.0 end-1c] [$w edit modified]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-b
+} -result [list 0 1.2 0 1 2 1 3.0 "added\nfirst\nlive\nlast" 1]
+
+test gui-events-141 {Save, close, and reopen release comparison data rather than retaining discarded text} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-c]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path old "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 1.0 end-1c changed
+    .menubar.file invoke "Compare with Saved Snapshot"
+} -body {
+    set saved [::ide::ui::save 0 $tab]
+    set cleared [expr {$::ide::compare_ui::snapshot eq {} && [.savedcompare.live.text get 1.0 end-1c] eq {}}]
+    set refreshed [.savedcompare.refresh invoke]
+    $w insert end-1c " discarded"
+    .savedcompare.refresh invoke
+    # Model the already-approved discard: no modal interaction in this case.
+    $w edit modified 0
+    ::ide::ui::close $tab
+    set released [expr {$::ide::compare_ui::tab eq {} && $::ide::compare_ui::doc eq {} &&
+        $::ide::compare_ui::snapshot eq {} && [.savedcompare.live.text get 1.0 end-1c] eq {}}]
+    set reopened [::ide::ui::open_file $path]
+    list $saved $cleared $refreshed $released \
+        [.savedcompare.refresh instate disabled] [.savedcompare.jump instate disabled] \
+        [expr {$reopened ne $tab}] [$reopened.text get 1.0 end-1c]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-c
+} -result {1 1 0 1 1 1 1 changed}
+
+test gui-events-142 {Reload invalidates both snapshots and reports no differences on refresh} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-d]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path original "\n" 0
+    set tab [::ide::ui::open_file $path]
+    .menubar.file invoke "Compare with Saved Snapshot"
+    ::ide::document::save $path "external\n" "\r" 1
+} -body {
+    set loaded [::ide::ui::reload]
+    set invalidated [expr {$::ide::compare_ui::snapshot eq {} && [.savedcompare.saved.text get 1.0 end-1c] eq {}}]
+    set refreshed [.savedcompare.refresh invoke]
+    list $loaded $invalidated $refreshed [.savedcompare.saved.text get 1.0 end-1c] \
+        [string match {*BOM*CR*Final newline: yes*} [.savedcompare.saved.label cget -text]] \
+        [$tab.text edit modified] [catch {$tab.text edit undo}]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-d
+} -result [list 1 1 0 "external\n" 1 0 1]
+
+test gui-events-143 {Deletion at EOF navigates to real document end; unnamed menu remains disabled} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-e]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path "stay\ndelete" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    $tab.text delete 1.end end-1c
+    .menubar.file invoke "Compare with Saved Snapshot"
+    set unnamed [::ide::ui::new]
+} -body {
+    set disabled [.menubar.file entrycget "Compare with Saved Snapshot" -state]
+    set label [.savedcompare.rows item h1 -values]
+    set jumped [.savedcompare.jump invoke]
+    list $disabled $label $jumped [expr {[.editor select] eq $tab}] \
+        [$tab.text index insert] [$tab.text index end-1c] [$tab.text edit modified] \
+        [$unnamed.text get 1.0 end-1c] [dict get [::ide::document::read $path] text]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-e
+} -result [list disabled {{2 (1 line)} {Before 2 (0 lines)}} 1 1 1.4 1.4 1 {} "stay\ndelete"]
+
+test gui-events-144 {Large editors refuse comparison without copying; coarse alignment is disclosed} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-f]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path [string repeat "old\n" 400] "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 1.0 end-1c [string repeat "new\n" 400]
+    .menubar.file invoke "Compare with Saved Snapshot"
+} -body {
+    set coarse [string match {*coarse differing region*} [.savedcompare.status cget -text]]
+    set rows [llength [.savedcompare.rows children {}]]
+    $w replace 1.0 end-1c [string repeat x 1048577]
+    set refused [.savedcompare.refresh invoke]
+    list $coarse $rows $refused [string match {*1 MiB*} [.savedcompare.status cget -text]] \
+        [expr {$::ide::compare_ui::snapshot eq {} && [.savedcompare.live.text get 1.0 end-1c] eq {}}] \
+        [$w count -chars 1.0 end-1c] [$w edit modified] \
+        [expr {[dict get [::ide::document::read $path] text] eq [string repeat "old\n" 400]}]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-f
+} -result {1 1 0 1 1 1048577 1 1}
+
+test gui-events-145 {Real keyboard and portable tree double-click navigate selected difference; empty area does not jump} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory compare-snapshot-g]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path "keep\nold\nsame\nold\nend" "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 2.0 2.end new
+    $w replace 4.0 4.end new
+    .menubar.file invoke "Compare with Saved Snapshot"
+    update
+} -body {
+    set tree .savedcompare.rows
+    $tree focus h1
+    $tree selection set h1
+    focus -force $tree
+    update
+    if {[focus] ne $tree} {error "Comparison row focus did not settle"}
+    event generate $tree <Return>
+    update
+    set keyboard [$w index insert]
+    $w mark set insert 1.0
+    update
+    lassign [$tree bbox h2] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    set mouse [$w index insert]
+    set empty [::ide::compare_ui::click 5 [expr {[winfo height $tree]-2}]]
+    list $keyboard $mouse $empty [$w edit modified] [$w get 1.0 end-1c]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory compare-snapshot-g
+} -result [list 2.0 4.0 0 1 "keep\nnew\nsame\nnew\nend"]
+
 ::qa_finish
