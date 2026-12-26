@@ -7,6 +7,7 @@ namespace eval ::ide::ui {
     variable editorBaseSize 0
     variable lineNumbers 0
     variable gutterJobs {}
+    variable gutterDrag {}
 }
 
 proc ::ide::ui::init_editor_font {} {
@@ -109,6 +110,23 @@ proc ::ide::ui::gutter_select_line {tab y {extend 0}} {
     update_status
     return $selected
 }
+# Only a press on a visible logical row anchors a drag. A press below
+# the document must not reuse a selection from an earlier gesture.
+proc ::ide::ui::gutter_begin {tab y {extend 0}} {
+    variable gutterDrag
+    set gutterDrag {}
+    if {[gutter_hit_line $tab $y] eq {}} {return}
+    gutter_select_line $tab $y $extend
+    set gutterDrag $tab
+}
+proc ::ide::ui::gutter_drag {tab y} {
+    variable gutterDrag
+    if {$gutterDrag eq $tab} {gutter_select_line $tab $y 1}
+}
+proc ::ide::ui::gutter_end {tab} {
+    variable gutterDrag
+    if {$gutterDrag eq $tab} {set gutterDrag {}}
+}
 proc ::ide::ui::gutter_scroll {tab first last} {
     if {[winfo exists $tab.y]} {$tab.y set $first $last}
     schedule_gutter $tab
@@ -121,6 +139,7 @@ proc ::ide::ui::apply_line_numbers {} {
             schedule_gutter $tab
         } else {
             cancel_gutter $tab
+            gutter_end $tab
             grid remove $tab.gutter
         }
     }
@@ -1043,9 +1062,11 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     if {!$lineNumbers} {grid remove $tab.gutter}
     grid rowconfigure $tab 0 -weight 1
     grid columnconfigure $tab 1 -weight 1
-    bind $tab.gutter <Destroy> [list ::ide::ui::cancel_gutter $tab]
-    bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_select_line $tab] %y; break"
-    bind $tab.gutter <Shift-Button-1> "[list ::ide::ui::gutter_select_line $tab] %y 1; break"
+    bind $tab.gutter <Destroy> "[list ::ide::ui::cancel_gutter $tab]; [list ::ide::ui::gutter_end $tab]"
+    bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_begin $tab] %y; break"
+    bind $tab.gutter <Shift-Button-1> "[list ::ide::ui::gutter_begin $tab] %y 1; break"
+    bind $tab.gutter <B1-Motion> "[list ::ide::ui::gutter_drag $tab] %y; break"
+    bind $tab.gutter <ButtonRelease-1> "[list ::ide::ui::gutter_end $tab]; break"
     foreach event {<Configure> <Map>} {
         bind $tab.text $event +[list ::ide::ui::schedule_gutter $tab]
     }
