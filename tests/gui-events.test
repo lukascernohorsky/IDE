@@ -2641,4 +2641,33 @@ test gui-events-101 {Clicking a gutter row selects the full logical line without
     if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
 } -result [list "žába\n" 2.0 {2.0 3.0} 1 1 0 1]
 
+test gui-events-102 {Shift clicking gutter extends whole logical lines in either direction} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "first\nsecond\nžába\nlast"
+    $w edit reset
+    $w edit modified 0
+    update
+} -body {
+    lassign [$w dlineinfo 2.0] x y width height baseline
+    event generate $tab.gutter <Button-1> -x 3 -y [expr {$y+$height/2}]
+    update
+    lassign [$w dlineinfo 4.0] x y width height baseline
+    event generate $tab.gutter <Shift-Button-1> -x 3 -y [expr {$y+$height/2}]
+    update
+    set forward [$w get sel.first sel.last]
+    set anchor [$w index insert]
+    lassign [$w dlineinfo 1.0] x y width height baseline
+    event generate $tab.gutter <Shift-Button-1> -x 3 -y [expr {$y+$height/2}]
+    update
+    list $forward [$w get sel.first sel.last] $anchor [$w index insert]  [$w tag ranges sel] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result [list "second\nžába\nlast" "first\nsecond\n" 2.0 2.0 {1.0 3.0} 0 1]
+
 ::qa_finish
