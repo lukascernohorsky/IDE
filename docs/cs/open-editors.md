@@ -18,3 +18,10 @@ dokumenty. Na rozdíl od Quick Open pracuje pouze s otevřenými kartami.
 se vrací na předchozí stále otevřenou kartu. Opakovaným použitím se přepínají
 dvě naposledy aktivní karty. Zavřené karty se z historie odstraní; historie
 se mezi spuštěními neukládá.
+
+Karty editoru lze připnout z kontextové nabídky nebo File → Pin / Unpin
+Current Tab. Připnuté karty se drží vlevo, přesun je možný v jejich vlastní
+skupině. Prostřední tlačítko a hromadné zavření ostatních, pravých nebo
+nepřipnutých karet je nezavírá. Výslovné zavření karty, všech karet nebo
+IDE nadále respektuje potvrzení neuložených změn. Připnutí platí jen v aktuální
+relaci a znovu otevřená karta je nepřipnutá.

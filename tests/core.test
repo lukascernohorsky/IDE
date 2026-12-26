@@ -703,6 +703,28 @@ test disk-review-core-5 {Read limit includes growth sentinel on each full-sized 
     }
     list $outcomes $remaining
 } -cleanup {file delete -- $path} -result {{unchanged unchanged unchanged budget} 1048573}
+test pin-core-1 {Pin/unpin changes group boundary and preserves other order} -body {
+    set a [::ide::view::tab_pin_toggle {01 2 3 4} {01} 3]
+    set b [::ide::view::tab_pin_toggle [dict get $a order] [dict get $a pinned] 01]
+    list [dict get $a order] [dict get $a pinned] [dict get $b order] [dict get $b pinned]
+} -result {{01 3 2 4} {01 3} {3 01 2 4} 3}
+test pin-core-2 {Exact widget identities and same-group drag only} -body {
+    list [::ide::view::tab_pins {001 1 2} {001 stale}] \
+        [::ide::view::tab_drag_allowed {001 1 2} {001} 001 1] \
+        [::ide::view::tab_drag_allowed {001 1 2} {001} 1 2] \
+        [::ide::view::tab_drag_allowed {001 1 2} {001} 2 stale]
+} -result {001 0 1 0}
+test pin-core-3 {Protected close scopes and explicit close all} -body {
+    list [::ide::view::tab_close_targets {p q a b c} {p q} others b] \
+        [::ide::view::tab_close_targets {p q a b c} {p q} right p] \
+        [::ide::view::tab_close_targets {p q a b c} {p q} unpinned] \
+        [::ide::view::tab_close_targets {p q a b c} {p q} all]
+} -result {{a c} {a b c} {a b c} {p q a b c}}
+test pin-core-4 {Newly pinned targets conflict while missing source is harmless} -body {
+    list [::ide::view::tab_pin_conflict {a b} {p b}] \
+        [::ide::view::tab_pin_conflict {a b} {p}] \
+        [::ide::view::tab_close_targets {a b} {} right stale]
+} -result {b {} {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

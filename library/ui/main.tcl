@@ -2,6 +2,7 @@
 source -encoding utf-8 [file join [file dirname [info script]] appearance.tcl]
 namespace eval ::ide::ui {
     variable documents {}
+    variable pinned {}
     variable serial 0
     variable wordWrap 0
     variable editorBaseSize 0
@@ -253,6 +254,32 @@ proc ::ide::ui::label {tab} {
     return "$mark$name"
 }
 
+proc ::ide::ui::tab_is_pinned {tab} {
+    variable pinned
+    expr {$tab in $pinned}
+}
+proc ::ide::ui::tab_label {tab} {
+    set name [label $tab]
+    if {[tab_is_pinned $tab]} {return "\[P\] $name"}
+    return $name
+}
+proc ::ide::ui::tab_pin_toggle {{tab {}}} {
+    variable pinned
+    if {$tab eq {}} {set tab [active]}
+    set result [::ide::view::tab_pin_toggle [.editor tabs] $pinned $tab]
+    set pinned [dict get $result pinned]
+    if {![dict get $result changed]} {return 0}
+    set prior [active]
+    set i 0
+    foreach wanted [dict get $result order] {
+        if {[lindex [.editor tabs] $i] ne $wanted} {.editor insert $i $wanted}
+        incr i
+    }
+    .editor tab $tab -text [tab_label $tab] -image [expr {[tab_is_pinned $tab] ? "" : "::ide::ui::closeImage"}]
+    if {$prior ne [active] && $prior in [.editor tabs]} {.editor select $prior; selected}
+    return 1
+}
+
 proc ::ide::ui::title {} {
     set tab [active]
     if {$tab ne {}} {
@@ -277,7 +304,7 @@ proc ::ide::ui::sync_file_menu {} {
 proc ::ide::ui::modified {tab} {
     variable documents
     if {![dict exists $documents $tab]} {return}
-    .editor tab $tab -text [label $tab]
+    .editor tab $tab -text [tab_label $tab]
     if {$tab eq [active]} {title; sync_file_menu}
 }
 
@@ -1190,7 +1217,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     foreach {key action} {equal larger plus larger minus smaller 0 reset} {
         bind $tab.text <$findModifier-$key> "[list ::ide::ui::zoom_editor $action]; break"
     }
-    .editor add $tab -text [label $tab] -image ::ide::ui::closeImage -compound right
+    .editor add $tab -text [tab_label $tab] -image ::ide::ui::closeImage -compound right
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event {+after idle ::ide::ui::update_status}
     }
@@ -1349,6 +1376,7 @@ proc ::ide::ui::may_discard {tab} {
 # Remove only an already-approved editor. The caller handles selection
 # and creation of a replacement blank tab after the entire operation.
 proc ::ide::ui::forget_approved_tab {tab} {
+    variable pinned
     variable documents
     ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
     ::ide::navigation_ui::forget $tab
@@ -1359,6 +1387,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     cancel_gutter $tab
     dict unset documents $tab
     .editor forget $tab
+    set pinned [::ide::view::tab_pins [.editor tabs] $pinned]
     destroy $tab
 }
 
@@ -1373,17 +1402,28 @@ proc ::ide::ui::close_cancelled {tab {changed 0}} {
 # Preflight every target before destroying any editor. A cancelled save or
 # discard prompt leaves the entire set of tabs open. Successful saves that
 # happened during preflight remain on disk.
-proc ::ide::ui::close_batch {tabs {fallback {}}} {
+proc ::ide::ui::close_pin_conflict {tabs} {
+    variable pinned
+    set tab [::ide::view::tab_pin_conflict $tabs $pinned]
+    if {$tab eq {}} {return 0}
+    close_cancelled $tab
+    .status configure -text "Tab became pinned while closing; review again."
+    return 1
+}
+
+proc ::ide::ui::close_batch {tabs {fallback {}} {preservePins 0}} {
     variable documents
     set original [active]
     set approvals {}
     foreach tab $tabs {
+        if {$preservePins && [close_pin_conflict $tabs]} {return 0}
         if {![dict exists $documents $tab]} {return [close_cancelled $tab]}
         set w $tab.text
         set dirty [$w edit modified]
         set before {}
         if {$dirty} {set before [$w get 1.0 end-1c]}
         if {![may_discard $tab]} {return [close_cancelled $tab]}
+        if {$preservePins && [close_pin_conflict $tabs]} {return 0}
         if {![dict exists $documents $tab] || ![winfo exists $w]} {return 0}
         set approvedDirty [$w edit modified]
         if {$approvedDirty && (!$dirty || [$w get 1.0 end-1c] ne $before)} {
@@ -1402,6 +1442,7 @@ proc ::ide::ui::close_batch {tabs {fallback {}}} {
             return [close_cancelled $tab 1]
         }
     }
+    if {$preservePins && [close_pin_conflict $tabs]} {return 0}
     foreach tab $tabs {forget_approved_tab $tab}
     set remaining [.editor tabs]
     if {![llength $remaining]} {
@@ -1456,7 +1497,7 @@ proc ::ide::ui::tab_at {x y} {
 }
 proc ::ide::ui::tab_press {x y} {
     variable dragTab [tab_at $x $y]
-    if {$dragTab ne {} && [string match *image* [.editor identify $x $y]]} {
+    if {$dragTab ne {} && ![tab_is_pinned $dragTab] && [string match *image* [.editor identify $x $y]]} {
         set tab $dragTab
         set dragTab {}
         close $tab
@@ -1465,38 +1506,44 @@ proc ::ide::ui::tab_press {x y} {
 }
 proc ::ide::ui::tab_drag {x y} {
     variable dragTab
+    variable pinned
     if {![info exists dragTab] || $dragTab eq {} || $dragTab ni [.editor tabs]} {return}
     set target [tab_at $x $y]
-    .editor configure -cursor [expr {$target ne {} && $target ne $dragTab ? "hand2" : ""}]
+    .editor configure -cursor [expr {[::ide::view::tab_drag_allowed [.editor tabs] $pinned $dragTab $target] ? "hand2" : ""}]
 }
 proc ::ide::ui::tab_release {x y} {
     variable dragTab
+    variable pinned
     .editor configure -cursor {}
     if {![info exists dragTab]} {return}
     set source $dragTab
     set dragTab {}
     set target [tab_at $x $y]
-    if {$source ne {} && $source in [.editor tabs] && $target ne {} && $target in [.editor tabs] && $target ne $source} {
+    if {[::ide::view::tab_drag_allowed [.editor tabs] $pinned $source $target]} {
         .editor insert [.editor index $target] $source
         .editor select $source
     }
 }
 proc ::ide::ui::tab_middle {x y} {
     set tab [tab_at $x $y]
+    if {[tab_is_pinned $tab]} {.status configure -text "Pinned tab; use explicit Close Tab or Unpin."; return 0}
     if {$tab ne {}} {close $tab}
 }
 proc ::ide::ui::tab_close_others {tab} {
+    variable pinned
     if {$tab ni [.editor tabs]} {return 0}
-    set targets {}
-    foreach other [.editor tabs] {
-        if {$other ne $tab} {lappend targets $other}
-    }
-    return [close_batch $targets $tab]
+    return [close_batch [::ide::view::tab_close_targets [.editor tabs] $pinned others $tab] $tab 1]
 }
 proc ::ide::ui::tab_close_right {tab} {
+    variable pinned
     if {$tab ni [.editor tabs]} {return 0}
-    set targets [lrange [.editor tabs] [expr {[.editor index $tab]+1}] end]
-    return [close_batch $targets $tab]
+    return [close_batch [::ide::view::tab_close_targets [.editor tabs] $pinned right $tab] $tab 1]
+}
+proc ::ide::ui::close_unpinned {} {
+    variable pinned
+    set targets [::ide::view::tab_close_targets [.editor tabs] $pinned unpinned]
+    if {![llength $targets]} {.status configure -text "All open tabs are pinned."; return 0}
+    return [close_batch $targets {} 1]
 }
 proc ::ide::ui::close_all {} {
     return [close_batch [.editor tabs]]
@@ -1508,6 +1555,8 @@ proc ::ide::ui::build_tab_menu {tab} {
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
     .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
+    .tabmenu add command -label [expr {[tab_is_pinned $tab] ? "Unpin Tab" : "Pin Tab"}] -command [list ::ide::ui::tab_pin_toggle $tab]
+    .tabmenu add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
     return .tabmenu
 }
 proc ::ide::ui::tab_menu {x y X Y} {
@@ -1542,6 +1591,8 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Review Open File Changes" -command ::ide::disk_review_ui::open
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
+    .menubar.file add command -label "Pin / Unpin Current Tab" -command ::ide::ui::tab_pin_toggle
+    .menubar.file add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore

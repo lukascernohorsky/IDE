@@ -252,3 +252,11 @@ passed 195 headless Tcl scenarios, including 81 core and 38 search,
 plus installed core tests. CMake CONFIG passed 20 non-network tests
 locally; four new Tk cases and the remaining native qualification
 await hosted results.
+
+Editor tabs can be pinned for the current IDE session using their context
+menu or File → Pin / Unpin Current Tab. Pinned tabs stay at the left,
+move only inside their group, and are protected from middle-click and
+bulk Close Others/Close Right/Close Unpinned. Explicit Close Tab, Close
+All Tabs and Quit retain the ordinary unsaved-change decisions. Pinning
+does not save or persist a document, and reopening a closed editor starts
+unpinned.

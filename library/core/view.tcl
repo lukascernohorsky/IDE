@@ -196,3 +196,45 @@ proc ::ide::view::trail_move {state current direction resolve} {
     dict set state $direction {}
     return [list $state {}]
 }
+
+# Pinned tabs are live widget identities, never document paths or persisted data.
+proc ::ide::view::tab_pins {tabs pinned} {
+    set live {}
+    foreach tab $tabs {if {$tab in $pinned} {lappend live $tab}}
+    return $live
+}
+proc ::ide::view::tab_pin_toggle {tabs pinned tab} {
+    set pinned [tab_pins $tabs $pinned]
+    if {$tab ni $tabs} {return [dict create order $tabs pinned $pinned changed 0]}
+    set pin [expr {$tab ni $pinned}]
+    set left {}; set right {}
+    foreach other $tabs {
+        if {$other eq $tab} {continue}
+        if {$other in $pinned} {lappend left $other} else {lappend right $other}
+    }
+    set order [list {*}$left $tab {*}$right]
+    if {$pin} {lappend left $tab}
+    return [dict create order $order pinned $left changed 1]
+}
+proc ::ide::view::tab_drag_allowed {tabs pinned from to} {
+    expr {$from ne $to && $from in $tabs && $to in $tabs && ($from in $pinned) == ($to in $pinned)}
+}
+proc ::ide::view::tab_close_targets {tabs pinned mode {source {}}} {
+    if {$mode ni {others right unpinned all}} {error "Unknown tab close scope"}
+    if {$mode in {others right} && $source ni $tabs} {return {}}
+    set result {}; set sourceIndex [lsearch -exact $tabs $source]; set index 0
+    foreach tab $tabs {
+        set include 1
+        switch -- $mode {
+            others {set include [expr {$tab ne $source}]}
+            right {set include [expr {$index > $sourceIndex}]}
+        }
+        if {$include && ($mode eq "all" || $tab ni $pinned)} {lappend result $tab}
+        incr index
+    }
+    return $result
+}
+proc ::ide::view::tab_pin_conflict {targets pinned} {
+    foreach tab $targets {if {$tab in $pinned} {return $tab}}
+    return {}
+}
