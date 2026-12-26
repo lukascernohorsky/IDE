@@ -67,6 +67,25 @@ proc ::ide::ui::draw_gutter {tab} {
             -anchor ne -font $font -fill $fg -text $line -tags line-number
     }
 }
+# Clicking a visible gutter row selects its logical line, including the
+# real newline. A wrapped continuation belongs to the same logical line.
+# Tk clamps @0,y below the document to its last line; reject that space.
+proc ::ide::ui::gutter_select_line {tab y} {
+    variable lineNumbers
+    if {!$lineNumbers || $tab ne [active] || ![winfo exists $tab.text] ||
+        ![winfo ismapped $tab.gutter]} {return 0}
+    set w $tab.text
+    set index [$w index @0,$y]
+    set geometry [$w dlineinfo $index]
+    if {$geometry eq {}} {return 0}
+    lassign $geometry x rowY width rowHeight baseline
+    if {$y < $rowY || $y >= $rowY + $rowHeight} {return 0}
+    $w mark set insert "$index linestart"
+    set selected [select_current_line]
+    focus $w
+    update_status
+    return $selected
+}
 proc ::ide::ui::gutter_scroll {tab first last} {
     if {[winfo exists $tab.y]} {$tab.y set $first $last}
     schedule_gutter $tab
@@ -1002,6 +1021,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     grid rowconfigure $tab 0 -weight 1
     grid columnconfigure $tab 1 -weight 1
     bind $tab.gutter <Destroy> [list ::ide::ui::cancel_gutter $tab]
+    bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_select_line $tab] %y; break"
     foreach event {<Configure> <Map>} {
         bind $tab.text $event +[list ::ide::ui::schedule_gutter $tab]
     }

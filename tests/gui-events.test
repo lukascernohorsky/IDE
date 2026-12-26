@@ -2611,4 +2611,34 @@ test gui-events-100 {Line number display follows new tabs, zoom and theme withou
     }
 } -result {{1 2 3} 1 1 1 1 1 1.2 {1.0 1.2} 0 1}
 
+test gui-events-101 {Clicking a gutter row selects the full logical line without editing} -setup {
+    set oldNumbers $::ide::ui::lineNumbers
+    set ::ide::ui::lineNumbers 1
+    ::ide::ui::apply_line_numbers
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "first\nžába\nlast"
+    $w edit reset
+    $w edit modified 0
+    update
+} -body {
+    lassign [$w dlineinfo 2.0] x y width height baseline
+    event generate $tab.gutter <Button-1> -x 3 -y [expr {$y + $height/2}]
+    update
+    set selected [$w get sel.first sel.last]
+    set cursor [$w index insert]
+    set selection [$w tag ranges sel]
+    lassign [$w dlineinfo 3.0] x y width height baseline
+    set blank [expr {$y + $height + 5}]
+    set below [expr {$blank < [winfo height $tab.gutter]}]
+    event generate $tab.gutter <Button-1> -x 3 -y $blank
+    update
+    list $selected $cursor $selection $below \
+        [expr {[$w tag ranges sel] eq $selection}] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    set ::ide::ui::lineNumbers $oldNumbers
+    ::ide::ui::apply_line_numbers
+    if {$tab in [.editor tabs]} {$w edit modified 0; ::ide::ui::close $tab}
+} -result [list "žába\n" 2.0 {2.0 3.0} 1 1 0 1]
+
 ::qa_finish
