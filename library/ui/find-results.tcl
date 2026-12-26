@@ -103,6 +103,7 @@ proc ::ide::find_results::scan {} {
         ::ide::search::document_result_size [$w count -chars 1.0 end-1c]
     } message]} {
         .find.status configure -text $message
+        focus .find.query
         return 0
     }
     set matchCase $::ide::ui::findMatchCase
@@ -129,6 +130,7 @@ proc ::ide::find_results::scan {} {
     }
     if {![dict size $ranges]} {
         .find.status configure -text "No match."
+        focus .find.query
         return 0
     }
     set snapshot [dict create tab $tab needle $needle matchCase $matchCase \
@@ -143,6 +145,10 @@ proc ::ide::find_results::scan {} {
     } else {
         .find.status configure -text "$n matches listed. Refresh after editing."
     }
+    # Map the newly packed result pane before offering keyboard navigation.
+    # This is ordinary focus within Find, never a forced window activation.
+    update idletasks
+    if {[winfo ismapped $tree] && [dict exists $snapshot ranges $first]} {focus $tree}
     return $n
 }
 proc ::ide::find_results::click {x y} {

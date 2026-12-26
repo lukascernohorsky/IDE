@@ -44,6 +44,19 @@ document size, nonoverlapping end-of-document matching and supplementary Unicode
 prepared, not executed locally. New hosted CI, main/stable or macOS
 qualification is not yet claimed.
 
+[Native Make #197](https://github.com/lukascernohorsky/IDE/actions/runs/51941653917)
+ran the first Find All candidate in all five lanes. Tests 121–125 passed
+(including mouse/Unicode/stale and size cases), and 120 reported the
+correct scan positions and initial cursor/selection. It failed because
+the fixture attempted to force focus on the newly packed but unmapped
+results tree; Return went to the editor and inserted a newline. The
+fixture now maps the pane before taking and explicitly verifying the
+actual keyboard focus. The production Find All action likewise maps the pane
+then offers ordinary focus to the results list. A new keyboard test 126
+verifies query focus for empty/no-match searches, activates the actual button
+with Space and verifies result focus before Down/Return.
+No expected result was relaxed; native retest is required.
+
 ## Open Editors and previous-active navigation (2026-12-26)
 
 The previous [PR #100](https://github.com/lukascernohorsky/IDE/pull/100)

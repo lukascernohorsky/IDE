@@ -3354,8 +3354,12 @@ test gui-events-120 {Find All uses live literal buffer, leaves selection and cur
     set positions [lmap item $rows {$tree item $item -text}]
     set initial [list [$w index insert] [$w tag ranges sel]]
     $tree selection set [lindex $rows 2]
+    # The result pane is packed by Find All. Map it before taking focus;
+    # otherwise Tk may leave the editor as the keyboard event recipient.
+    update
     focus -force $tree
     update
+    if {[focus] ne $tree} {error "Find All Return requires actual result-tree focus"}
     event generate $tree <Return>
     update
     list $n $positions $initial [$w tag ranges sel] [$w index insert] \
@@ -3517,5 +3521,52 @@ test gui-events-125 {Find All supplementary Unicode endpoints select exact match
         if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
     }
 } -result {2 2 1 1 1 0 1}
+
+test gui-events-126 {Normal Find All button keyboard activation focuses mapped results for Down and Return} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text "word word" original {} eol "\n" bom 0]]
+    set w $tab.text
+    ::ide::ui::find_open
+    .find.query delete 0 end
+    .find.query insert 0 word
+    set ::ide::ui::findMatchCase 1
+    update
+    focus -force .find.findAll
+    update
+} -body {
+    .find.query delete 0 end
+    .find.findAll invoke
+    update
+    set emptyFocus [expr {[focus] eq ".find.query" && ![winfo ismapped .find.results]}]
+    .find.query insert 0 absent
+    .find.findAll invoke
+    update
+    set missingFocus [expr {[focus] eq ".find.query" && ![winfo ismapped .find.results]}]
+    .find.query delete 0 end
+    .find.query insert 0 word
+    focus -force .find.findAll
+    update
+    if {[focus] ne ".find.findAll"} {error "Find All button requires actual keyboard focus"}
+    event generate .find.findAll <KeyPress-space>
+    event generate .find.findAll <KeyRelease-space>
+    update
+    after 150
+    update
+    set tree .find.results.rows
+    if {[focus] ne $tree || ![winfo ismapped $tree]} {error "Find All must focus its mapped result list"}
+    set rows [$tree children {}]
+    event generate $tree <KeyPress-Down>
+    update
+    set chosen [expr {[lindex [$tree selection] 0] eq [lindex $rows 1]}]
+    event generate $tree <Return>
+    update
+    list $emptyFocus $missingFocus [llength $rows] $chosen [$w tag ranges sel] [$w index insert] \
+        [$w get 1.0 end-1c] [$w edit modified]
+} -cleanup {
+    catch {destroy .find}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {1 1 2 1 {1.5 1.9} 1.9 {word word} 0}
 
 ::qa_finish
