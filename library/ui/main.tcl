@@ -271,6 +271,7 @@ proc ::ide::ui::sync_file_menu {} {
     }
     .menubar.file entryconfigure "Reload from Disk" -state $state
     .menubar.file entryconfigure "Compare with Saved Snapshot" -state $state
+    .menubar.file entryconfigure "Compare with Current Disk" -state $state
 }
 
 proc ::ide::ui::modified {tab} {
@@ -1267,6 +1268,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
     ::ide::compare_ui::source_changed $tab
+    ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     $tab.text edit modified 0
@@ -1327,6 +1329,7 @@ proc ::ide::ui::reload {} {
     $w edit modified 0
     dict set documents $tab [dict remove $fresh text]
     ::ide::compare_ui::source_changed $tab
+    ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     modified $tab
@@ -1350,6 +1353,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
     ::ide::navigation_ui::forget $tab
     ::ide::compare_ui::source_changed $tab 1
+    ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     cancel_gutter $tab
@@ -1534,6 +1538,8 @@ proc ::ide::ui::start {} {
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     .menubar.file add command -label "Compare with Saved Snapshot" -command ::ide::compare_ui::open -state disabled
+    .menubar.file add command -label "Compare with Current Disk" -command {::ide::compare_ui::open disk} -state disabled
+    .menubar.file add command -label "Review Open File Changes" -command ::ide::disk_review_ui::open
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start

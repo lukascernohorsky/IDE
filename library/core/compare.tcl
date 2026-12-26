@@ -116,3 +116,13 @@ proc ::ide::compare::snapshot {doc live} {
         savedFormat [::ide::document::format_label $saved] \
         liveFormat [::ide::document::format_label $doc]]]
 }
+proc ::ide::compare::disk_snapshot {doc live bytes} {
+    variable maxBytes
+    if {[string length [dict get $doc original]] > $maxBytes} {
+        error "Comparison is limited to 1 MiB and 10,000 logical lines per version."
+    }
+    set result [snapshot [dict replace $doc original $bytes] $live]
+    dict set result diskBytes $bytes
+    dict set result diskState [::ide::disk_review::classify [dict get $doc original] $bytes]
+    return $result
+}

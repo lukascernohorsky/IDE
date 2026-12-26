@@ -3,6 +3,12 @@ namespace eval ::ide::compare_ui {
     variable tab {}
     variable doc {}
     variable snapshot {}
+    variable mode saved
+}
+
+proc ::ide::compare_ui::baseline_label {} {
+    variable mode
+    return [expr {$mode eq "disk" ? "Disk" : "Saved"}]
 }
 
 proc ::ide::compare_ui::show_text {w text} {
@@ -19,7 +25,7 @@ proc ::ide::compare_ui::clear {message} {
     .savedcompare.rows delete [.savedcompare.rows children {}]
     foreach pane {saved live} {
         show_text .savedcompare.$pane.text {}
-        .savedcompare.$pane.label configure -text [string totitle $pane]
+        .savedcompare.$pane.label configure -text [expr {$pane eq "saved" ? [baseline_label] : "Live"}]
     }
     .savedcompare.jump state disabled
     .savedcompare.status configure -text $message
@@ -54,9 +60,11 @@ proc ::ide::compare_ui::source_changed {source {closed 0}} {
     }
 }
 
-proc ::ide::compare_ui::open {} {
+proc ::ide::compare_ui::open {{newMode saved} {sourceTab {}}} {
     variable tab
-    set active [::ide::ui::active]
+    variable mode
+    if {$newMode ni {saved disk}} {error "Invalid comparison mode"}
+    set active [expr {$sourceTab eq {} ? [::ide::ui::active] : $sourceTab}]
     if {![dict exists $::ide::ui::documents $active] ||
         [dict get $::ide::ui::documents $active path] eq {}} {
         .status configure -text "Save this document before comparing."
@@ -114,6 +122,16 @@ proc ::ide::compare_ui::open {} {
         ::ide::appearance::paint .savedcompare
     }
     set tab $active
+    set mode $newMode
+    if {$mode eq "disk"} {
+        wm title .savedcompare "Compare with Current Disk"
+        .savedcompare.note configure -text "Current disk snapshot vs. live editor; reread only for explicit refresh/navigation"
+        .savedcompare.rows heading saved -text "Disk lines"
+    } else {
+        wm title .savedcompare "Compare with Saved Snapshot"
+        .savedcompare.note configure -text "Last opened/saved snapshot vs. current editor (not a disk re-read)"
+        .savedcompare.rows heading saved -text "Saved lines"
+    }
     .savedcompare.refresh state !disabled
     refresh
     raise .savedcompare
@@ -136,6 +154,7 @@ proc ::ide::compare_ui::refresh {} {
     variable tab
     variable doc
     variable snapshot
+    variable mode
     clear {}
     if {![dict exists $::ide::ui::documents $tab] || ![winfo exists $tab.text]} {
         clear "Source editor unavailable."
@@ -149,7 +168,17 @@ proc ::ide::compare_ui::refresh {} {
         clear "Comparison is limited to 1 MiB and 10,000 logical lines per version."
         return 0
     }
-    if {[catch {::ide::compare::snapshot $source [$w get 1.0 end-1c]} result]} {
+    if {$mode eq "disk"} {
+        set observed [::ide::disk_review::probe [dict get $source path] [expr {$::ide::disk_review::maxBytes+1}]]
+        if {[dict get $observed status] ne "read"} {
+            clear "Disk comparison unavailable: [::ide::disk_review::label [dict get $observed status]]."
+            return 0
+        }
+        set command [list ::ide::compare::disk_snapshot $source [$w get 1.0 end-1c] [dict get $observed bytes]]
+    } else {
+        set command [list ::ide::compare::snapshot $source [$w get 1.0 end-1c]]
+    }
+    if {[catch { {*}$command } result]} {
         clear $result
         return 0
     }
@@ -158,7 +187,8 @@ proc ::ide::compare_ui::refresh {} {
     foreach {pane which format} {saved before savedFormat live after liveFormat} {
         set text [dict get $result $which]
         show_text .savedcompare.$pane.text $text
-        .savedcompare.$pane.label configure -text "[string totitle $pane]: [format_label [dict get $result $format] $text]"
+        set name [expr {$pane eq "saved" ? [baseline_label] : "Live"}]
+        .savedcompare.$pane.label configure -text "$name: [format_label [dict get $result $format] $text]"
     }
     set tree .savedcompare.rows
     set n 0
@@ -167,12 +197,18 @@ proc ::ide::compare_ui::refresh {} {
         $tree insert {} end -id h[incr n] -values [list \
             [range_label $oldStart $oldCount] [range_label $newStart $newCount]]
     }
+    set prefix {}
+    if {$mode eq "disk"} {
+        set prefix "Disk vs. last opened/saved snapshot: [::ide::disk_review::label [dict get $result diskState]]. "
+    }
     if {!$n} {
-        .savedcompare.status configure -text "No text differences against the saved snapshot."
+        set message [expr {$mode eq "disk" ? "No text differences against current disk." : "No text differences against the saved snapshot."}]
+        if {$mode eq "disk" && [dict get $result savedFormat] ne [dict get $result liveFormat]} {append message " Formats differ."}
+        .savedcompare.status configure -text "$prefix$message"
     } elseif {[dict get $result coarse]} {
-        .savedcompare.status configure -text "One coarse differing region: exact line alignment exceeds comparison budget."
+        .savedcompare.status configure -text "${prefix}One coarse differing region: exact line alignment exceeds comparison budget."
     } else {
-        .savedcompare.status configure -text "$n changed region(s). Select a region to view both versions."
+        .savedcompare.status configure -text "$prefix$n changed region(s). Select a region to view both versions."
     }
     if {$n} {
         $tree selection set h1
@@ -227,6 +263,7 @@ proc ::ide::compare_ui::activate {} {
     variable tab
     variable doc
     variable snapshot
+    variable mode
     set h [selected_hunk]
     if {$h eq {}} {return 0}
     if {![dict exists $::ide::ui::documents $tab] || ![winfo exists $tab.text]} {
@@ -240,6 +277,14 @@ proc ::ide::compare_ui::activate {} {
         [$w get 1.0 end-1c] ne [dict get $snapshot after]} {
         clear "Editor changed. Refresh comparison before navigation."
         return 0
+    }
+    if {$mode eq "disk"} {
+        set observed [::ide::disk_review::probe [dict get $doc path] [expr {$::ide::disk_review::maxBytes+1}]]
+        if {[dict get $observed status] ne "read" ||
+            [dict get $observed bytes] ne [dict get $snapshot diskBytes]} {
+            clear "Disk changed or unavailable. Refresh comparison."
+            return 0
+        }
     }
     lassign $h oldStart oldCount newStart newCount
     set navigationBefore [::ide::navigation_ui::capture]

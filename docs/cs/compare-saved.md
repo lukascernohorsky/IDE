@@ -34,3 +34,20 @@ Nic se automaticky nemění, neukládá, nečte z disku ani nespouští.
 Nejde o porovnání revizí BitKeeperu/Gitu nebo aplikaci záplat.
 
 [Anglická dokumentace](../workspace.md#compare-with-saved-snapshot)
+
+## Změny na disku mimo IDE
+
+**File → Review Open File Changes** provede pouze na vyžádání přehled
+prvních 64 pojmenovaných otevřených editorů. Rozlišuje shodné bajty,
+změněný text, samotnou změnu BOM/konců řádků, nepodporované kódování,
+chybějící či nepřístupný soubor a překročené limity. Na soubor připadá
+nejvýše 1 MiB, na přehled 4 MiB včetně kontrolního bajtu očekávaného konce.
+Přehled neukládá kopie souborů ani automaticky nenačítá editory.
+
+**Compare with Current Disk** porovná zvolený soubor s aktuálním
+editorem, včetně neuložených změn. Před navigací do editoru se ověří,
+že se nezměnil editor ani právě porovnané bajty disku. Pokud ano,
+je nutné použít Refresh. Původní porovnání s uloženým snímkem se nemění.
+Čtení je synchronní a pomalý souborový systém může operaci zdržet;
+kontrola metadat detekuje běžné změny během čtení, nikoli všechny souběhy.
+Nejde o automatický reload, zápis ani náhradu ochrany při ukládání.

@@ -652,6 +652,57 @@ test navigation-trail-core-4 {Empty and failed movement cannot fabricate history
     list [dict get $f back] [dict get $f forward] [expr {$f eq $same}] $target [dict get $done forward]
 } -result {{{t1 1.0} {closed 1.0}} {{t1 2.0}} 1 {} {{t1 2.0}}}
 rename qa_trail_resolve {}
+test disk-review-core-1 {Byte-level classification preserves format-only and unsupported distinctions} -body {
+    set bom [binary format H* efbbbf]
+    list [::ide::disk_review::classify 0005 0005] \
+        [::ide::disk_review::classify 0005 5] \
+        [::ide::disk_review::classify "a\n" "${bom}a\r\n"] \
+        [::ide::disk_review::classify a "a\n"] \
+        [::ide::disk_review::classify a [binary format H* ff]] \
+        [::ide::disk_review::classify a "a\u0000"] \
+        [::ide::disk_review::classify a "a\r\nb\n"]
+} -result {unchanged changed format-only changed changed-unsupported changed-unsupported changed-unsupported}
+test disk-review-core-2 {Real bounded read charges sentinel and releases bytes from metadata-only inspection} -setup {
+    ::ide::document::save $path 0005 "\n" 0
+} -body {
+    set doc [dict merge [::ide::document::read $path] [dict create path $path]]
+    set probe [::ide::disk_review::probe $path 5]
+    set same [::ide::disk_review::inspect $doc 5]
+    ::ide::document::save $path 5 "\n" 0
+    set changed [::ide::disk_review::inspect $doc 5]
+    list [dict get $probe status] [dict get $probe bytes] [dict get $probe charge] \
+        $same $changed [dict get [::ide::disk_review::probe $path 1] status] \
+        [dict get $doc original]
+} -cleanup {file delete -- $path} -result {read 0005 5 {status unchanged charge 5} {status changed charge 2} budget 0005}
+test disk-review-core-3 {Missing nonregular oversized and remembered-over-limit paths have no read charge} -setup {
+    set folder [::tcltest::makeDirectory disk-review-directory]
+    ::ide::document::save $path [string repeat x 1048577] "\n" 0
+} -body {
+    list [::ide::disk_review::probe "$path.missing" 4194304] \
+        [::ide::disk_review::probe $folder 4194304] \
+        [::ide::disk_review::probe $path 4194304] \
+        [::ide::disk_review::inspect [dict create path $path original [string repeat x 1048577]] 4194304] \
+        [::ide::disk_review::inspect [dict create path {} original {}] 4194304]
+} -cleanup {file delete -- $path; ::tcltest::removeDirectory disk-review-directory} \
+    -result {{status missing charge 0} {status nonregular charge 0} {status oversized charge 0} {status baseline-large charge 0} {status unnamed charge 0}}
+test disk-review-core-4 {Current-disk comparison preserves original document data and explicitly tracks disk snapshot} -body {
+    set original [dict merge [::ide::document::decode "old\n"] [dict create path /example]]
+    set r [::ide::compare::disk_snapshot $original "live\n" "disk\n"]
+    list [dict get $r before] [dict get $r after] [dict get $r diskState] [dict get $r diskBytes] [dict get $original original]
+} -result [list "disk\n" "live\n" changed "disk\n" "old\n"]
+test disk-review-core-5 {Read limit includes growth sentinel on each full-sized regular file} -setup {
+    ::ide::document::save $path [string repeat x 1048576] "\n" 0
+} -body {
+    set doc [dict merge [::ide::document::read $path] [dict create path $path]]
+    set remaining $::ide::disk_review::budget
+    set outcomes {}
+    for {set i 0} {$i < 4} {incr i} {
+        set result [::ide::disk_review::inspect $doc $remaining]
+        incr remaining -[dict get $result charge]
+        lappend outcomes [dict get $result status]
+    }
+    list $outcomes $remaining
+} -cleanup {file delete -- $path} -result {{unchanged unchanged unchanged budget} 1048573}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

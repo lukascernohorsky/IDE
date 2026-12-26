@@ -225,3 +225,30 @@ jobs and Agent #90's three jobs passed. Local GNU/BSD AI-on and AI-off
 IDE builds passed all 190 headless Tcl scenarios, including 38 search
 cases, plus installed tests. This candidate includes seven new native Tk
 replacement scenarios; their hosted qualification is pending.
+
+**File → Review Open File Changes** explicitly checks the first 64
+named open tabs against their remembered bytes, with a 1 MiB per-file
+and 4 MiB aggregate read budget including an end-of-file sentinel.
+It distinguishes unchanged data, text changes, BOM/line-ending-only
+changes, unsupported text and missing/unavailable/limited files.
+The list keeps only editor/path identities. **Compare with Current
+Disk** separately reads the current regular file in the existing
+read-only comparison UI and refuses stale navigation after a disk or
+editor change. Refresh is explicit; the saved-snapshot comparison,
+undo, buffer content, and save/reload conflict policy are unchanged.
+Reads are synchronous and may take time on a slow filesystem. Metadata
+checks detect common concurrent changes but do not guarantee race-free
+filesystem confinement. No automatic reload, provider, or VCS command
+is involved.
+
+Prior IDE #109 subsequently passed Native Make #206 on all five lanes
+(173/173 Linux Tk and 172/173 Windows with the previously documented
+Unix-only skip). The explicit disk-review candidate uses the exact libai
+#80 checkout `51605fc710279f3d0808c64b4d4df2d0a4b2145205024d90f2d0285c2873ae3f`
+(tree `a11a3e890696e816e81b884074ee4c3b5721ba5c5975de596ee169375d2b6b65`).
+Its Native Make #90 and C17 #196 passed 3/3 including the effective
+version and package verification. All local GNU/BSD AI-on/off IDE lanes
+passed 195 headless Tcl scenarios, including 81 core and 38 search,
+plus installed core tests. CMake CONFIG passed 20 non-network tests
+locally; four new Tk cases and the remaining native qualification
+await hosted results.
