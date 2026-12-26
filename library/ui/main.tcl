@@ -70,18 +70,41 @@ proc ::ide::ui::draw_gutter {tab} {
 # Clicking a visible gutter row selects its logical line, including the
 # real newline. A wrapped continuation belongs to the same logical line.
 # Tk clamps @0,y below the document to its last line; reject that space.
-proc ::ide::ui::gutter_select_line {tab y} {
+proc ::ide::ui::gutter_hit_line {tab y} {
     variable lineNumbers
     if {!$lineNumbers || $tab ne [active] || ![winfo exists $tab.text] ||
-        ![winfo ismapped $tab.gutter]} {return 0}
+        ![winfo ismapped $tab.gutter]} {return {}}
     set w $tab.text
     set index [$w index @0,$y]
     set geometry [$w dlineinfo $index]
-    if {$geometry eq {}} {return 0}
+    if {$geometry eq {}} {return {}}
     lassign $geometry x rowY width rowHeight baseline
-    if {$y < $rowY || $y >= $rowY + $rowHeight} {return 0}
-    $w mark set insert "$index linestart"
-    set selected [select_current_line]
+    if {$y < $rowY || $y >= $rowY + $rowHeight} {return {}}
+    return [$w index "$index linestart"]
+}
+proc ::ide::ui::gutter_select_line {tab y {extend 0}} {
+    set hit [gutter_hit_line $tab $y]
+    if {$hit eq {}} {return 0}
+    set w $tab.text
+    if {!$extend} {
+        $w mark set insert $hit
+        set selected [select_current_line]
+    } else {
+        # The existing insertion line anchors the range. Repeated shift
+        # clicks can extend in either direction without moving that anchor.
+        set anchor [$w index "insert linestart"]
+        if {[$w compare $anchor <= $hit]} {
+            set start $anchor
+            set finish [$w index "$hit lineend + 1c"]
+        } else {
+            set start $hit
+            set finish [$w index "$anchor lineend + 1c"]
+        }
+        if {[$w compare $finish > end-1c]} {set finish [$w index end-1c]}
+        $w tag remove sel 1.0 end
+        set selected [$w compare $start < $finish]
+        if {$selected} {$w tag add sel $start $finish}
+    }
     focus $w
     update_status
     return $selected
@@ -1022,6 +1045,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     grid columnconfigure $tab 1 -weight 1
     bind $tab.gutter <Destroy> [list ::ide::ui::cancel_gutter $tab]
     bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_select_line $tab] %y; break"
+    bind $tab.gutter <Shift-Button-1> "[list ::ide::ui::gutter_select_line $tab] %y 1; break"
     foreach event {<Configure> <Map>} {
         bind $tab.text $event +[list ::ide::ui::schedule_gutter $tab]
     }
