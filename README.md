@@ -162,3 +162,8 @@ Local GNU and BSD Make AI-off/on each passed 170/170 headless tests
 (100 MiB regression enabled) and 68/68 installed core tests. Relocated
 CMake CONFIG passed 20/20 non-network tests; seven new GUI cases and
 seven existing network-fixture cases await hosted qualification.
+
+The saved-snapshot candidate pins qualified libai PR #75; local
+GNU/BSD AI-on tests (170/170 each) and installed core checks (68/68 each)
+passed against its fresh relocated package. Native GUI qualification
+remains pending; see [progress](docs/progress.md#saved-snapshot-comparison-dependency-refresh).

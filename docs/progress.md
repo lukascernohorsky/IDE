@@ -776,3 +776,15 @@ UI comparison scripts match the source. GUI-exit result integrity passed
 1/1; all new procedures compile and Tcl files are complete. No new hosted
 run, real GUI, non-Linux platform, or seven existing network-fixture
 results are claimed for this candidate.
+
+### Saved-snapshot comparison dependency refresh
+
+The candidate now pins libai PR #75 test checkout
+`707581ba1664c870d140509592bc0c0f4fdd16e2753ddd9a7e7c5622d5a68a43`
+and tree `0bc6aede458ca231191bf178686eb66fa5e21886b8650ac4b56606dd18465761`.
+Libai Native Make #85 and C17 #191 completed all three jobs, including
+the generated package output freshness checks. The fresh, relocated
+standard package was used in GNU/BSD AI-on 170/170 and installed core
+68/68 tests per lane, plus CMake CONFIG 20/20 non-network tests.
+The seven native GUI cases remain pending hosted IDE qualification
+after Agent succeeds.
