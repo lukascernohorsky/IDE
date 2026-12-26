@@ -103,3 +103,5 @@ exclusion). Dragging from a valid gutter row now selects a range of
 whole logical lines, in either direction, until button release. A
 press below the document does not begin a drag. The new native Tk case
 awaits qualification.
+
+The next candidate pins libai PR #67 exact qualified checkout `51383eb2156d4f161275271a47ee91b162a7ed8589254e03b696b68af2070a58` (Native Make #77 and C17 #183, 3/3 jobs). Four relocated packages and an independent CMake build-tree consumer passed. Downstream graphical qualification remains pending.
