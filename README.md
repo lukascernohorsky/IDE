@@ -180,3 +180,19 @@ exclusion). The workspace bookmark candidate now pins the exact qualified
 libai PR #76 checkout. Local strict C17 GNU/BSD Make AI-off/on passed
 174/174 headless checks and 72/72 installed core checks per lane; native
 GUI cases 146–152 await hosted qualification.
+
+The Navigate menu also includes **Navigation Back / Forward** for explicit
+source jumps (Go to Line, find results, bookmarks, comparison, Quick
+Open and Open Editors). History is session-local and bounded; no file
+contents are stored, and closed or reloaded editor locations are
+discarded. [Workspace guide](docs/workspace.md#navigation-back-and-forward) · [Český návod](docs/cs/navigation.md).
+
+Navigation candidate: local strict GNU/BSD AI-on and AI-off each passed
+178 headless tests (76 core) and all installed core tests. The AI builds
+consume the relocated libai #77 checkout
+`4ca86fe1ff761a7b9aa17921173a65a59a79de9748f183ab235ad983ba225789`
+(tree `e423661e1eea8800abbb1b484b4ae74b4feb89850d8439d523157dc411a1d721`).
+libai Native #87/C17 #193 and Agent #119/C17 #225 passed all six
+prerequisite jobs. Local CMake CONFIG passed 20 non-network tests; the
+full hosted native lane qualifies all CMake tests and the eight new
+real Tk cases, which are not claimed as locally run.

@@ -199,7 +199,7 @@ proc ::ide::ui::bookmark_toggle_at {tab index} {
         $w mark set $mark $line.0
         $w mark gravity $mark right
     }
-    ::ide::bookmarks_ui::invalidate $tab
+    ::ide::bookmarks_ui::invalidate $tab 1
     schedule_gutter $tab
     update_status
     return 1
@@ -213,10 +213,12 @@ proc ::ide::ui::bookmark_jump {direction} {
         .status configure -text "No bookmarks in this tab."
         return 0
     }
+    set navigationBefore [::ide::navigation_ui::capture]
     $w mark set insert $target.0
     $w see insert
     focus $w
     update_status
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }
 proc ::ide::ui::bookmark_clear_widget {w} {
@@ -228,7 +230,7 @@ proc ::ide::ui::bookmark_clear {} {
     set tab [active]
     if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
     set removed [bookmark_clear_widget $tab.text]
-    if {$removed} {::ide::bookmarks_ui::invalidate $tab}
+    if {$removed} {::ide::bookmarks_ui::invalidate $tab 1}
     schedule_gutter $tab
     update_status
     return $removed
@@ -919,11 +921,13 @@ proc ::ide::ui::goto_apply {} {
         .goto.status configure -text $offset
         return 0
     }
+    set navigationBefore [::ide::navigation_ui::capture]
     $w mark set insert $line.$offset
     $w see insert
     destroy .goto
     focus $w
     update_status
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }
 
@@ -1009,6 +1013,7 @@ proc ::ide::ui::find_step {direction} {
         .find.status configure -text "No match."
         return 0
     }
+    set navigationBefore [::ide::navigation_ui::capture]
     set wrapped [expr {$direction eq "next" ? [$w compare $found < $start] : [$w compare $found >= $start]}]
     $w tag remove sel 1.0 end
     $w tag add sel $found $finish
@@ -1020,6 +1025,7 @@ proc ::ide::ui::find_step {direction} {
     } else {
         .find.status configure -text "Match."
     }
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }
 
@@ -1308,6 +1314,7 @@ proc ::ide::ui::reload {} {
     }
     set cursor [$w index insert]
     # A successful disk reload replaces the document identity of all anchors.
+    ::ide::navigation_ui::forget $tab
     bookmark_clear_widget $w
     $w delete 1.0 end
     $w insert 1.0 [dict get $fresh text]
@@ -1339,6 +1346,7 @@ proc ::ide::ui::may_discard {tab} {
 proc ::ide::ui::forget_approved_tab {tab} {
     variable documents
     ::ide::recent_ui::remember [dict get $documents $tab path] [$tab.text index insert]
+    ::ide::navigation_ui::forget $tab
     ::ide::compare_ui::source_changed $tab 1
     ::ide::bookmarks_ui::invalidate $tab
     cancel_gutter $tab
@@ -1570,6 +1578,11 @@ proc ::ide::ui::start {} {
     .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
     menu .menubar.navigate -tearoff 0
     .menubar add cascade -label Navigate -menu .menubar.navigate
+    .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled
+    .menubar.navigate add command -label "Navigation Forward" -command {::ide::navigation_ui::move forward} -state disabled
+    .menubar.navigate add command -label "Clear Navigation History" -command ::ide::navigation_ui::clear -state disabled
+    .menubar.navigate add separator
+    ::ide::navigation_ui::sync
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
     .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
     .menubar.navigate add command -label "Open Editors" -accelerator "$accelPrefix+Shift+O" -command ::ide::editors_ui::open

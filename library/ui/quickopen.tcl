@@ -146,7 +146,9 @@ proc ::ide::quickopen_ui::activate {} {
     }
     # Reuse the normal document-opening path, including open-tab detection
     # and document decoding/size guards. Do not reload or discard dirty tabs.
+    set navigationBefore [::ide::navigation_ui::capture]
     if {[::ide::ui::open_file $path] eq {}} {return 0}
     dismiss
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }

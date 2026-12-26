@@ -229,6 +229,7 @@ proc ::ide::project_matches::activate {} {
     if {[catch {::ide::quickopen::resolve $root [dict get $snapshot parts]} resolved] ||
         $resolved ne $path || $query ne [dict get $snapshot needle] ||
         $matchCase ne [dict get $snapshot matchCase]} {return [stale]}
+    set navigationBefore [::ide::navigation_ui::capture]
     set tab [::ide::ui::find_path $path]
     if {[dict get $snapshot source] eq "live"} {
         if {$tab ne [dict get $snapshot tab] || $tab ni [.editor tabs] || ![winfo exists $tab.text]} {
@@ -279,5 +280,6 @@ proc ::ide::project_matches::activate {} {
     $w see $found
     ::ide::ui::update_status
     .projectmatches.status configure -text "Match selected in [::ide::editors_ui::show_text [::ide::ui::label $tab]]. Refresh after changes."
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }

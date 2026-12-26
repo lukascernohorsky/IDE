@@ -151,3 +151,48 @@ proc ::ide::view::editor_filter {entries query} {
     }
     return $result
 }
+
+# Session-only explicit navigation points, not editor MRU history. Store
+# live tab identities and canonical logical text indices, never file paths.
+proc ::ide::view::trail_empty {} {
+    return [dict create back {} forward {}]
+}
+proc ::ide::view::trail_push {stack point} {
+    if {$point eq {} || [lindex $stack end] eq $point} {return $stack}
+    return [lrange [linsert $stack end $point] end-63 end]
+}
+proc ::ide::view::trail_record {state before after} {
+    if {$before eq {} || $after eq {} || $before eq $after} {return $state}
+    dict set state back [trail_push [dict get $state back] $before]
+    dict set state forward {}
+    return $state
+}
+proc ::ide::view::trail_forget {state tab} {
+    foreach direction {back forward} {
+        set keep {}
+        foreach point [dict get $state $direction] {
+            if {[lindex $point 0] ne $tab} {lappend keep $point}
+        }
+        dict set state $direction $keep
+    }
+    return $state
+}
+# The UI supplies a resolver that rejects a closed identity and clamps a
+# remembered logical location in its live widget. Skip invalid and same-
+# position entries without manufacturing history or losing the other stack.
+proc ::ide::view::trail_move {state current direction resolve} {
+    if {$direction ni {back forward}} {error "Unknown navigation direction"}
+    set opposite [expr {$direction eq "back" ? "forward" : "back"}]
+    set stack [dict get $state $direction]
+    while {[llength $stack]} {
+        set point [lindex $stack end]
+        set stack [lrange $stack 0 end-1]
+        set target [{*}$resolve $point]
+        if {$target eq {} || $target eq $current} {continue}
+        dict set state $direction $stack
+        dict set state $opposite [trail_push [dict get $state $opposite] $current]
+        return [list $state $target]
+    }
+    dict set state $direction {}
+    return [list $state {}]
+}

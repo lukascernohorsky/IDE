@@ -177,7 +177,7 @@ proc ::ide::bookmarks_ui::click {x y} {
     $tree selection set $item
     return [jump]
 }
-proc ::ide::bookmarks_ui::invalidate {tab} {
+proc ::ide::bookmarks_ui::invalidate {tab {markChanged 0}} {
     variable cached
     variable refreshNeeded
     if {![winfo exists .bookmarknav.status]} {return}
@@ -185,7 +185,7 @@ proc ::ide::bookmarks_ui::invalidate {tab} {
     foreach entry $cached {
         if {[dict get $entry tab] ne $tab} {lappend remaining $entry}
     }
-    if {$remaining eq $cached} {return}
+    if {$remaining eq $cached && !$markChanged} {return}
     set cached $remaining
     set refreshNeeded 1
     filter 0
@@ -209,12 +209,14 @@ proc ::ide::bookmarks_ui::jump {} {
     set target [resolve]
     if {$target eq {}} {return 0}
     lassign $target tab line
+    set navigationBefore [::ide::navigation_ui::capture]
     .editor select $tab
     ::ide::ui::selected
     $tab.text mark set insert $line.0
     $tab.text see insert
     ::ide::ui::update_status
     dismiss
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }
 proc ::ide::bookmarks_ui::remove {} {

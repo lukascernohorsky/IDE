@@ -196,11 +196,13 @@ proc ::ide::find_results::activate {} {
         clear "Document or query changed. Run Find All again."
         return 0
     }
+    set navigationBefore [::ide::navigation_ui::capture]
     $w tag remove sel 1.0 end
     $w tag add sel $found $finish
     $w mark set insert $finish
     $w see $found
     ::ide::ui::update_status
     .find.status configure -text "Match selected. Refresh after editing."
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }

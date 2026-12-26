@@ -4531,4 +4531,246 @@ test gui-events-152 {Real keyboard and tree mouse navigation, empty area never n
     foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
 } -result {1.0 3.0 0 1}
 
+test gui-events-153 {Navigation menu returns to exact caret and preserves selection, content and undo} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::new]
+    set w $tab.text
+    $w insert 1.0 "first\nsecond\nthird"
+    $w edit reset
+    $w edit modified 0
+    $w mark set insert 1.2
+    $w tag add sel 1.0 1.2
+    ::ide::navigation_ui::clear
+} -body {
+    .menubar.navigate invoke "Go to Line"
+    set ::ide::ui::gotoLine 3
+    set ::ide::ui::gotoColumn 3
+    .goto.go invoke
+    set destination [$w index insert]
+    $w tag add sel 1.0 1.2
+    set enabled [.menubar.navigate entrycget "Navigation Back" -state]
+    .menubar.navigate invoke "Navigation Back"
+    set back [$w index insert]
+    .menubar.navigate invoke "Navigation Forward"
+    list $destination $enabled $back [$w index insert] [$w tag ranges sel] \
+        [$w get 1.0 end-1c] [$w edit modified] [catch {$w edit undo}]
+} -cleanup {
+    catch {destroy .goto}
+    ::ide::navigation_ui::clear
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result [list 3.2 normal 1.2 3.2 {1.0 1.2} "first\nsecond\nthird" 0 1]
+
+test gui-events-154 {Cross-editor bookmark navigation captures actual manual caret for Forward} -setup {
+    set oldTabs [.editor tabs]
+    set a [::ide::ui::new]
+    $a.text insert 1.0 "alpha\nbeta"
+    $a.text mark set insert 2.1
+    set b [::ide::ui::new]
+    $b.text insert 1.0 "one\ntwo\ntrail cross marker"
+    ::ide::ui::bookmark_toggle_at $b 3.0
+    .editor select $a
+    ::ide::ui::selected
+    ::ide::navigation_ui::clear
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {trail cross marker}
+} -body {
+    set jump [.bookmarknav.jump invoke]
+    set first [list [expr {[::ide::ui::active] eq $b}] [$b.text index insert]]
+    $b.text mark set insert 2.2
+    set back [::ide::navigation_ui::move back]
+    set origin [list [expr {[::ide::ui::active] eq $a}] [$a.text index insert]]
+    set forward [::ide::navigation_ui::move forward]
+    list $jump $first $back $origin $forward [expr {[::ide::ui::active] eq $b}] [$b.text index insert]
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    ::ide::navigation_ui::clear
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {1 {1 3.0} 1 {1 2.1} 1 1 2.2}
+
+test gui-events-155 {Failed find does not branch history; new successful find discards Forward} -setup {
+    set oldTabs [.editor tabs]
+    set t [::ide::ui::new]
+    set w $t.text
+    $w insert 1.0 "a\nmatch\nlast"
+    $w mark set insert 1.0
+    ::ide::navigation_ui::clear
+    ::ide::ui::goto_open
+    set ::ide::ui::gotoLine 3
+    set ::ide::ui::gotoColumn 1
+    .goto.go invoke
+    ::ide::navigation_ui::move back
+    ::ide::ui::find_open
+} -body {
+    set original $::ide::navigation_ui::trail
+    set ::ide::ui::findNeedle missing
+    set failed [::ide::ui::find_step next]
+    set unchanged [expr {$original eq $::ide::navigation_ui::trail}]
+    set ::ide::ui::findNeedle match
+    set success [::ide::ui::find_step next]
+    set target [$w index insert]
+    set noForward [::ide::navigation_ui::move forward]
+    set back [::ide::navigation_ui::move back]
+    list $failed $unchanged $success $target $noForward $back [$w index insert] [$w tag ranges sel]
+} -cleanup {
+    catch {destroy .find}
+    catch {destroy .goto}
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+} -result {0 1 1 2.5 0 1 1.0 {2.0 2.5}}
+
+test gui-events-156 {Save As preserves live trail; reload and close purge all obsolete identities} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory nav-reload]]
+    set path [file join $root nav.txt]
+    set saved [file join $root nav-new.txt]
+    ::ide::document::save $path "one\ntwo\nthree" "\n" 0
+    set t [::ide::ui::open_file $path]
+    $t.text mark set insert 1.0
+    ::ide::navigation_ui::clear
+    ::ide::ui::goto_open
+    set ::ide::ui::gotoLine 2
+    .goto.go invoke
+    rename ::tk_getSaveFile ::qa_navigation_save
+    proc ::tk_getSaveFile {args} {return $::saved}
+} -body {
+    set before $::ide::navigation_ui::trail
+    set save [::ide::ui::save 1 $t]
+    set retained [expr {$before eq $::ide::navigation_ui::trail}]
+    ::ide::navigation_ui::move back
+    set back [$t.text index insert]
+    ::ide::navigation_ui::move forward
+    set reload [::ide::ui::reload]
+    set empty [expr {$::ide::navigation_ui::trail eq [::ide::view::trail_empty]}]
+    ::ide::ui::goto_open
+    set ::ide::ui::gotoLine 3
+    .goto.go invoke
+    set closed [::ide::ui::close $t]
+    set reopened [::ide::ui::open_file $saved]
+    list $save $retained $back $reload $empty $closed [expr {$reopened ne $t}] [::ide::navigation_ui::move back]
+} -cleanup {
+    rename ::tk_getSaveFile {}
+    rename ::qa_navigation_save ::tk_getSaveFile
+    catch {destroy .goto}
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory nav-reload
+} -result {1 1 1.0 1 1 1 1 0}
+
+test gui-events-157 {Navigator first new bookmark prompts refresh and cached excerpts are bounded and forgotten} -setup {
+    set oldTabs [.editor tabs]
+    set t [::ide::ui::new]
+    $t.text insert 1.0 "unique-trail-excerpt:[string repeat x 130]tail-secret\nnext"
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query unique-trail-excerpt:
+} -body {
+    ::ide::ui::bookmark_toggle_at $t 1.0
+    set hinted [string match {*refresh for changed editors*} [.bookmarknav.status cget -text]]
+    .bookmarknav.refresh invoke
+    set row [lindex [.bookmarknav.results children {}] 0]
+    set excerpt [dict get $::ide::bookmarks_ui::identities $row excerpt]
+    set removed [::ide::ui::bookmark_clear]
+    set cleared 0
+    foreach entry $::ide::bookmarks_ui::cached {if {[dict get $entry tab] eq $t} {incr cleared}}
+    list $hinted [string length $excerpt] [expr {$excerpt eq [string range "unique-trail-excerpt:[string repeat x 130]" 0 119]}] $removed \
+        [llength [.bookmarknav.results children {}]] $cleared
+} -cleanup {
+    ::ide::bookmarks_ui::dismiss
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+} -result {1 120 1 1 0 0}
+
+test gui-events-158 {Quick Open records cross-tab navigation; ordinary tab selection does not} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set priorRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory nav-quick]]
+    set path [file join $root trail-quick-open.txt]
+    ::ide::document::save $path "quick target" "\n" 0
+    set a [::ide::ui::new]
+    $a.text insert 1.0 "origin"
+    $a.text mark set insert 1.2
+    ::ide::files::set_root $root
+    ::ide::navigation_ui::clear
+    ::ide::quickopen_ui::open
+    set ::ide::quickopen_ui::query trail-quick-open.txt
+} -body {
+    set opened [::ide::quickopen_ui::activate]
+    set b [::ide::ui::active]
+    set snapshot $::ide::navigation_ui::trail
+    .editor select $a
+    ::ide::ui::selected
+    set unchanged [expr {$snapshot eq $::ide::navigation_ui::trail}]
+    .editor select $b
+    ::ide::ui::selected
+    set back [::ide::navigation_ui::move back]
+    list $opened [expr {$b ne $a}] $unchanged $back [expr {[::ide::ui::active] eq $a}] [$a.text index insert]
+} -cleanup {
+    ::ide::quickopen_ui::dismiss
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
+    ::tcltest::removeDirectory nav-quick
+} -result {1 1 1 1 1 1.2}
+test gui-events-159 {Actual bookmark index scans at most the first 64 open tab identities} -setup {
+    set oldTabs [.editor tabs]
+    set first {}
+    for {set i 0} {$i < 65} {incr i} {
+        set tab [::ide::ui::new]
+        .editor insert 0 $tab
+        if {$i == 0 || $i == 64} {
+            $tab.text insert 1.0 "navigation-bound-$i"
+            ::ide::ui::bookmark_toggle_at $tab 1.0
+            if {$i == 0} {set first $tab} else {set last $tab}
+        }
+    }
+} -body {
+    set scanned [lmap entry [::ide::bookmarks_ui::entries] {dict get $entry tab}]
+    list $::ide::bookmarks_ui::tabLimited [expr {$last in $scanned}] [expr {$first in $scanned}]
+} -cleanup {
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+} -result {1 1 0}
+
+test gui-events-160 {Ordinary save and Save As remove cached snippets until refresh with updated path} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory nav-save-cache]]
+    set path [file join $root trail-cache-old.txt]
+    set saved [file join $root trail-cache-new.txt]
+    ::ide::document::save $path "unique trail cache row" "\n" 0
+    set t [::ide::ui::open_file $path]
+    ::ide::ui::bookmark_toggle_at $t 1.0
+    ::ide::bookmarks_ui::open
+    set ::ide::bookmarks_ui::query {unique trail cache row}
+    rename ::tk_getSaveFile ::qa_cache_save
+    proc ::tk_getSaveFile {args} {return $::saved}
+} -body {
+    set countBefore [llength [.bookmarknav.results children {}]]
+    set ordinary [::ide::ui::save]
+    set afterSave [llength [.bookmarknav.results children {}]]
+    .bookmarknav.refresh invoke
+    set rename [::ide::ui::save 1 $t]
+    set afterRename [llength [.bookmarknav.results children {}]]
+    set count 0
+    foreach e $::ide::bookmarks_ui::cached {if {[dict get $e tab] eq $t} {incr count}}
+    .bookmarknav.refresh invoke
+    set row [lindex [.bookmarknav.results children {}] 0]
+    set entry [dict get $::ide::bookmarks_ui::identities $row]
+    list $countBefore $ordinary $afterSave $rename $afterRename $count \
+        [expr {[dict get $entry tab] eq $t}] [expr {[dict get $entry path] eq $saved}]
+} -cleanup {
+    rename ::tk_getSaveFile {}
+    rename ::qa_cache_save ::tk_getSaveFile
+    ::ide::bookmarks_ui::dismiss
+    ::ide::navigation_ui::clear
+    foreach x [.editor tabs] {if {$x ni $oldTabs} {$x.text edit modified 0; ::ide::ui::close $x}}
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory nav-save-cache
+} -result {1 1 0 1 0 0 1 1}
 ::qa_finish

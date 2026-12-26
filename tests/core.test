@@ -600,6 +600,58 @@ test compare-core-6 {Every short binary sequence reconstructs exactly and has mi
 } -result 961
 rename compare_oracle {}
 
+proc qa_trail_resolve {point} {
+    if {[lindex $point 0] eq "closed"} {return {}}
+    if {[lindex $point 1] eq "99.99"} {return [list [lindex $point 0] 2.0]}
+    return $point
+}
+test navigation-trail-core-1 {Explicit jump history and branching forward behavior} -body {
+    set s [::ide::view::trail_empty]
+    set s [::ide::view::trail_record $s {a 1.0} {a 2.0}]
+    set s [::ide::view::trail_record $s {a 2.0} {b 1.0}]
+    lassign [::ide::view::trail_move $s {b 2.0} back qa_trail_resolve] s back
+    lassign [::ide::view::trail_move $s $back forward qa_trail_resolve] s forward
+    lassign [::ide::view::trail_move $s $forward back qa_trail_resolve] s again
+    set unchanged [::ide::view::trail_record $s $again $again]
+    set branch [::ide::view::trail_record $s $again {c 3.0}]
+    list $back $forward $again [expr {$unchanged eq $s}] [dict get $branch back] [dict get $branch forward]
+} -result {{a 2.0} {b 2.0} {a 2.0} 1 {{a 1.0} {a 2.0}} {}}
+test navigation-trail-core-2 {Skip closed and clamped same-position entries without losing current selection history} -body {
+    set s [dict create back {{b 1.0} {a 99.99} {closed 3.0}} forward {{c 4.0}}]
+    lassign [::ide::view::trail_move $s {a 2.0} back qa_trail_resolve] s target
+    set pruned [::ide::view::trail_forget $s a]
+    lassign [::ide::view::trail_move $pruned $target forward qa_trail_resolve] final next
+    list $target [dict get $s back] [dict get $s forward] $next [dict get $final back]
+} -result {{b 1.0} {} {{c 4.0} {a 2.0}} {c 4.0} {{b 1.0}}}
+test navigation-trail-core-3 {64 points survive a complete bounded back and forward round trip} -body {
+    set s [::ide::view::trail_empty]
+    for {set line 1} {$line <= 80} {incr line} {
+        set s [::ide::view::trail_record $s [list a $line.0] [list a [expr {$line+1}].0]]
+    }
+    set current {a 81.0}
+    set back {}
+    for {set i 1} {$i <= 64} {incr i} {
+        lassign [::ide::view::trail_move $s $current back qa_trail_resolve] s current
+        lappend back [lindex $current 1]
+    }
+    lassign [::ide::view::trail_move $s $current back qa_trail_resolve] s none
+    set forward {}
+    for {set i 1} {$i <= 64} {incr i} {
+        lassign [::ide::view::trail_move $s $current forward qa_trail_resolve] s current
+        lappend forward [lindex $current 1]
+    }
+    list [llength [lsort -unique $back]] [lindex $back 0] [lindex $back end] $none \
+        [llength [lsort -unique $forward]] [lindex $forward 0] [lindex $forward end] \
+        [llength [dict get $s back]] [dict get $s forward]
+} -result {64 80.0 17.0 {} 64 18.0 81.0 64 {}}
+test navigation-trail-core-4 {Empty and failed movement cannot fabricate history; tab removal is exact} -body {
+    set s [dict create back {{t01 1.0} {t1 1.0} {closed 1.0}} forward {{t01 2.0} {t1 2.0}}]
+    set f [::ide::view::trail_forget $s t01]
+    set same [::ide::view::trail_record $f {} {t1 1.0}]
+    lassign [::ide::view::trail_move $same {t1 1.0} back qa_trail_resolve] done target
+    list [dict get $f back] [dict get $f forward] [expr {$f eq $same}] $target [dict get $done forward]
+} -result {{{t1 1.0} {closed 1.0}} {{t1 2.0}} 1 {} {{t1 2.0}}}
+rename qa_trail_resolve {}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

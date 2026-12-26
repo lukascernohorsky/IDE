@@ -317,3 +317,18 @@ region** rather than pretending its interior is an exact diff.
 There are no automatic edits, saves, disk reads, VCS commands or
 patch applications. This is snapshot review, not a BitKeeper/Git diff.
 See [Czech guide](cs/compare-saved.md).
+
+### Navigation Back and Forward
+
+Use **Navigate → Navigation Back** or **Navigation Forward** to return to
+a location visited before an explicit jump (Go to Line, find-result or
+bookmark navigation, comparison hunks, Quick Open, or Open Editors).
+The current caret is remembered when moving backward or forward, even
+after manual movement. A successful new jump branches the history;
+failed or same-position jumps do not. Each direction keeps at most 64
+positions in this session. Close and reload discard the corresponding
+old live editor locations; Save As keeps the same live identity.
+History does not open files, retain document text, alter selections or
+undo records, or persist between sessions. **Clear Navigation History**
+discards both directions. Ordinary tab clicks and cursor movement do
+not populate navigation history.

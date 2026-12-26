@@ -24,6 +24,7 @@ if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui quickopen.tcl]
     source -encoding utf-8 [file join $::ide::library ui recent.tcl]
     source -encoding utf-8 [file join $::ide::library ui editors.tcl]
+    source -encoding utf-8 [file join $::ide::library ui navigation.tcl]
     source -encoding utf-8 [file join $::ide::library ui bookmarks.tcl]
     source -encoding utf-8 [file join $::ide::library ui find-results.tcl]
     source -encoding utf-8 [file join $::ide::library ui open-search.tcl]

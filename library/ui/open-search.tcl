@@ -195,6 +195,7 @@ proc ::ide::open_search::activate {} {
     }
     set lastTab $tab
     focus $tree
+    set navigationBefore [::ide::navigation_ui::capture]
     .editor select $tab
     ::ide::ui::selected
     $w tag remove sel 1.0 end
@@ -203,5 +204,6 @@ proc ::ide::open_search::activate {} {
     $w see $found
     ::ide::ui::update_status
     .opensearch.status configure -text "Match selected in [::ide::editors_ui::show_text [::ide::ui::label $tab]]. Refresh after editing."
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }

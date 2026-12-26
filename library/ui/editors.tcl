@@ -145,8 +145,10 @@ proc ::ide::editors_ui::activate {} {
         .openeditors.status configure -text "Editor is no longer open. Choose another tab."
         return 0
     }
+    set navigationBefore [::ide::navigation_ui::capture]
     .editor select $tab
     ::ide::ui::selected
     dismiss
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }

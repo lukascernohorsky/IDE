@@ -242,6 +242,7 @@ proc ::ide::compare_ui::activate {} {
         return 0
     }
     lassign $h oldStart oldCount newStart newCount
+    set navigationBefore [::ide::navigation_ui::capture]
     .editor select $tab
     ::ide::ui::selected
     $w tag remove sel 1.0 end
@@ -249,5 +250,6 @@ proc ::ide::compare_ui::activate {} {
     $w see insert
     focus $w
     ::ide::ui::update_status
+    ::ide::navigation_ui::record $navigationBefore
     return 1
 }
