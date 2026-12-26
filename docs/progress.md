@@ -2,6 +2,38 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Open Editors and previous-active navigation (2026-12-26)
+
+The previous [PR #100](https://github.com/lukascernohorsky/IDE/pull/100)
+tree `48a97666623b6f200ea3477e19c1ad21836ed34c` was qualified by
+[Native Make #195](https://github.com/lukascernohorsky/IDE/actions/runs/51928699733)
+on exact test checkout `afed2a0671ee4d69c30a572008c2b0961d4877cd`.
+All five jobs passed, with 114/114 native GUI cases on each of four Linux
+lanes and 113/114 on Windows (one existing Unix-only exclusion).
+
+This follow-up searches titles and full saved paths of live editor tabs.
+Unnamed/modified tabs remain distinct, and the previous-active command
+keeps only live notebook identities. Switching never opens a file from
+disk, changes content, or modifies the saved-file history. See the
+[workspace guide](workspace.md) and [Czech guide](cs/open-editors.md).
+The existing Native Make workflow now pins the qualified libai #71 test
+commit `85fc618d4e5b161cfb3615c3ab4a463ff5a3df5fa31ba30bcef8106cf741554a`
+and tree `486925864111aaad6f8e96f4918ccef3db2bb543732dfca20643b5f81e9a5e8a`.
+No additional workflow or runner was added.
+
+Local native GNU/BSD make AI-off and AI-on passed 157/157 headless cases
+each, including the 100 MiB test. AI-on used the actual freshly built,
+physically relocated libai #71 package; configuration and context scripts
+passed in both build and installed entry points. Installed core tests
+passed 62/62 (BSD AI-off, GNU/BSD AI-on, CMake CONFIG); relocated CMake
+CONFIG passed 20/20 selected cases, excluding seven socket fixtures to
+be covered in hosted qualification. Two new core tests cover literal
+matching, distinct identities and live history, while native Tk cases
+115–119 cover real shortcut/menu activation, modified/unnamed/duplicate
+tabs, previous-editor and stale-tab behavior, arrow keys and mouse
+double-click. GUI cases are prepared, not executed locally. No new
+hosted CI, main/stable or macOS update is claimed.
+
 ## Recently Closed Files candidate (2026-12-26)
 
 The corrected Quick Open base [PR #99](https://github.com/lukascernohorsky/IDE/pull/99)

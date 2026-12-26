@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Workspace: search and switch open editor tabs by title or full path, including unnamed and dirty editors, and return to the previous active open editor; session-only navigation without file I/O.
 - Workspace (#4): Reopen Last Closed File (Ctrl/Cmd+Shift+T) and a bounded session-only Recently Closed Files menu, restoring the logical cursor from a saved path after an approved close without retaining discarded contents.
 - Quick Open: use the portable Tk treeview item identification API when double-clicking a filename (Tk 8.6 Linux/Windows regression 110).
 - Workspace (#4): Quick Open indexes regular filenames within the selected project, provides literal path filtering with keyboard/mouse navigation and explicit refresh, and reuses unsaved editor tabs.

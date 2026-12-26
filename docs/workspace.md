@@ -172,3 +172,17 @@ without reloading. This is not a recovery/autosave feature.
 Two headless tests and four native GUI scenarios (111–114) cover the feature;
 see [development progress](progress.md#recently-closed-files-candidate-2026-12-26)
 for the current verification state.
+
+Navigate → Open Editors (Ctrl+Shift+O or Cmd+Shift+O) switches among tabs
+already open in the current notebook, including unnamed and modified
+documents. Search titles or full saved paths literally, case-insensitively;
+the rows follow notebook order and distinguish equal filenames by path.
+Unnamed editors show their current tab number. Use Up/Down, Return,
+double-click or Switch; Escape cancels. Refresh updates the rows if tabs
+change while the window is open. An editor closed since it was listed is
+not reopened; select another live row. Unlike Quick Open, this action does
+not traverse or read any file or reload, save, close, or change a buffer.
+
+Navigate → Previous Active Editor (Ctrl+Shift+Y or Cmd+Shift+Y) returns to
+the previous still-open selected tab. Repeating toggles the two most recent
+editors; closed tabs are removed from the history. No history is persisted.

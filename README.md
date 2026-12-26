@@ -131,5 +131,10 @@ Unix-only exclusion). The follow-on Recently Closed Files candidate provides
 Ctrl/Cmd+Shift+T and temporary cursor-aware history of saved paths.
 [English guide](docs/workspace.md#recently-closed-files) ·
 [Český návod](docs/cs/recent-closed.md).
-It pins the tested libai #70 checkout; local headless and relocated-package
-checks passed, while the four new graphical cases await CI.
+The preceding candidate pinned libai #70, and Native Make #195 subsequently
+passed all five lanes including its four new GUI cases (Linux 114/114,
+Windows 113/114 with the existing Unix-only exclusion).
+
+Navigate → Open Editors (Ctrl/Cmd+Shift+O) searches and switches existing tabs, including dirty and unnamed editors. Previous Active Editor (Ctrl/Cmd+Shift+Y) returns to the preceding live tab without touching disk. See [workspace guide](docs/workspace.md) or [český návod](docs/cs/open-editors.md).
+
+The Open Editors candidate pins the qualified libai #71 checkout. Local GNU/BSD headless and installed tests and relocated CONFIG checks passed; its five new native graphical tests await CI.

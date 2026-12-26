@@ -73,3 +73,35 @@ proc ::ide::view::closed_find {history path} {
     }
     return {}
 }
+
+# Keep only live notebook identities, most recently activated first. This
+# is a session view operation: no file path or editor text is retained.
+proc ::ide::view::editor_history {history live current} {
+    set result {}
+    if {$current in $live} {lappend result $current}
+    foreach tab $history {
+        if {$tab in $live && $tab ni $result} {lappend result $tab}
+    }
+    return $result
+}
+proc ::ide::view::editor_previous {history live current} {
+    return [lindex [editor_history $history $live $current] 1]
+}
+
+# Entries are dicts of tab identity, title and full path. Retain notebook
+# order and match literally, even numeric or glob-looking filenames.
+proc ::ide::view::editor_filter {entries query} {
+    if {[string length $query] > 1024 || [regexp {[\x00\r\n]} $query]} {
+        error "Enter a single-line tab title or path (up to 1024 characters)."
+    }
+    set term [string tolower $query]
+    set result {}
+    foreach entry $entries {
+        if {$term eq {} ||
+            [string first $term [string tolower [dict get $entry title]]] >= 0 ||
+            [string first $term [string tolower [dict get $entry path]]] >= 0} {
+            lappend result $entry
+        }
+    }
+    return $result
+}
