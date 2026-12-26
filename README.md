@@ -124,3 +124,12 @@ all five lanes; the keyboard and stale-path GUI cases passed on all five.
 The production Tk item hit-test call is corrected without changing the GUI
 assertions. A fresh qualification is required; see
 [the portability correction](docs/progress.md#quick-open-tk-double-click-portability-correction-2026-12-26).
+
+Native Make #194 qualified the portable Quick Open correction (5/5; all four
+Linux lanes 110/110 graphical cases, Windows 109/110 with one existing
+Unix-only exclusion). The follow-on Recently Closed Files candidate provides
+Ctrl/Cmd+Shift+T and temporary cursor-aware history of saved paths.
+[English guide](docs/workspace.md#recently-closed-files) ·
+[Český návod](docs/cs/recent-closed.md).
+It pins the tested libai #70 checkout; local headless and relocated-package
+checks passed, while the four new graphical cases await CI.

@@ -51,3 +51,25 @@ proc ::ide::view::bookmark_target {lines current direction} {
     }
     return [lindex $lines 0]
 }
+
+# A closed-file history contains paths and logical cursors only. Never retain
+# document text, undo records, bookmarks, or discarded changes. Path
+# comparison is exact (including numeric-looking filenames).
+proc ::ide::view::closed_forget {history path} {
+    set result {}
+    foreach entry $history {
+        if {[dict get $entry path] ne $path} {lappend result $entry}
+    }
+    return $result
+}
+proc ::ide::view::closed_remember {history path cursor} {
+    if {$path eq {}} {return $history}
+    set entry [dict create path $path cursor $cursor]
+    return [lrange [linsert [closed_forget $history $path] 0 $entry] 0 31]
+}
+proc ::ide::view::closed_find {history path} {
+    foreach entry $history {
+        if {[dict get $entry path] eq $path} {return $entry}
+    }
+    return {}
+}

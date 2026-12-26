@@ -2976,4 +2976,176 @@ test gui-events-110 {Literal filename search and real row double-click open the 
     ::tcltest::removeDirectory quickopen-gui-d
 } -result {1 {[x].txt} 0 {[x].txt}}
 
+test gui-events-111 {Reopen shortcut and menu restore distinct saved tabs and logical cursors} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::recent_ui::closed
+    ::ide::recent_ui::clear
+    set root [::tcltest::makeDirectory recent-closed-a]
+    foreach folder {one two} {
+        file mkdir [file join $root $folder]
+        ::ide::document::save [file join $root $folder 0005.txt] "one\ntwo" "\n" 0
+    }
+    set a [file normalize [file join $root one 0005.txt]]
+    set b [file normalize [file join $root two 0005.txt]]
+    set keep [::ide::ui::new]
+    set first [::ide::ui::open_file $a]
+    $first.text mark set insert 2.2
+    set second [::ide::ui::open_file $b]
+    $second.text mark set insert 1.3
+    ::ide::ui::close $first
+    ::ide::ui::close $second
+    .editor select $keep
+    ::ide::ui::selected
+    update
+    focus -force $keep.text
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    if {[focus] ne "$keep.text"} {error "Reopen shortcut requires actual editor focus"}
+    set before [llength [.editor tabs]]
+    event generate $keep.text <$modifier-Shift-KeyPress-T>
+    update
+    set openedB [.editor select]
+    set result [list [expr {[dict get $::ide::ui::documents $openedB path] eq $b}] \
+        [$openedB.text index insert] [$openedB.text edit modified] \
+        [catch {$openedB.text edit undo}]]
+    .menubar.file.recent invoke 0
+    update
+    set openedA [.editor select]
+    lappend result [expr {[dict get $::ide::ui::documents $openedA path] eq $a}] \
+        [$openedA.text index insert] [$openedA.text edit modified] \
+        [expr {[llength [.editor tabs]] == $before+2}] \
+        [.menubar.file entrycget "Reopen Last Closed File" -state] \
+        [llength $::ide::recent_ui::closed]
+    set result
+} -cleanup {
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::recent_ui::closed $oldHistory
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory recent-closed-a
+} -result {1 1.3 0 1 1 2.2 0 1 disabled 0}
+
+test gui-events-112 {Cancelled batch records nothing; explicit discard reopens fresh disk content} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::recent_ui::closed
+    ::ide::recent_ui::clear
+    set root [::tcltest::makeDirectory recent-closed-b]
+    set a [file normalize [file join $root first.txt]]
+    set b [file normalize [file join $root second.txt]]
+    foreach path [list $a $b] {::ide::document::save $path "one\ntwo\nthree" "\n" 0}
+    set first [::ide::ui::open_file $a]
+    set second [::ide::ui::open_file $b]
+    foreach tab [list $first $second] {$tab.text insert end-1c " discarded"; $tab.text mark set insert 3.5}
+    set ::qa_recent_answers {no cancel}
+    rename ::tk_messageBox ::qa_recent_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesnocancel" &&
+            [llength $::qa_recent_answers]} {
+            set answer [lindex $::qa_recent_answers 0]
+            set ::qa_recent_answers [lrange $::qa_recent_answers 1 end]
+            return $answer
+        }
+        return [::qa_recent_message {*}$args]
+    }
+} -body {
+    set cancelled [::ide::ui::close_batch [list $first $second]]
+    set before [expr {$first in [.editor tabs] && $second in [.editor tabs]}]
+    set empty [llength $::ide::recent_ui::closed]
+    set ::qa_recent_answers {no no}
+    set closed [::ide::ui::close_batch [list $first $second]]
+    set paths [lmap e $::ide::recent_ui::closed {dict get $e path}]
+    ::ide::document::save $b short "\n" 0
+    .menubar.file invoke "Reopen Last Closed File"
+    update
+    set reopened [.editor select]
+    list $cancelled $before $empty $closed [expr {$paths eq [list $b $a]}] \
+        [$reopened.text get 1.0 end-1c] [$reopened.text index insert] \
+        [$reopened.text edit modified] [catch {$reopened.text edit undo}] \
+        [dict get [::ide::document::read $a] text] [llength $::ide::recent_ui::closed]
+} -cleanup {
+    if {[llength [info commands ::qa_recent_message]]} {
+        rename ::tk_messageBox {}
+        rename ::qa_recent_message ::tk_messageBox
+        unset -nocomplain ::qa_recent_answers
+    }
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::recent_ui::closed $oldHistory
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory recent-closed-b
+} -result [list 0 1 0 1 1 short 1.5 0 1 "one\ntwo\nthree" 1]
+
+test gui-events-113 {Deleted file stays in history, ordinary reopen consumes it, and untitled tabs never appear} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::recent_ui::closed
+    ::ide::recent_ui::clear
+    set root [::tcltest::makeDirectory recent-closed-c]
+    set path [file normalize [file join $root {[5].txt}]]
+    ::ide::document::save $path original "\n" 0
+    set tab [::ide::ui::open_file $path]
+    ::ide::ui::close $tab
+    set keep [::ide::ui::new]
+    set scratch [::ide::ui::new]
+    ::ide::ui::close $scratch
+    file delete -- $path
+} -body {
+    set before [llength [.editor tabs]]
+    set result [.menubar.file invoke "Reopen Last Closed File"]
+    set missing [string match {*no longer available*} [.status cget -text]]
+    set stillClosed [llength $::ide::recent_ui::closed]
+    set unchanged [expr {[llength [.editor tabs]] == $before}]
+    ::ide::document::save $path restored "\n" 0
+    set reopened [::ide::ui::open_file $path]
+    set noHistory [llength $::ide::recent_ui::closed]
+    set same [expr {[::ide::ui::open_file $path] eq $reopened}]
+    ::ide::ui::close $reopened
+    .menubar.file.recent invoke "Clear History"
+    list $result $missing $stillClosed $unchanged $noHistory $same \
+        [.menubar.file entrycget "Recently Closed Files" -state] \
+        [file exists $path] [llength $::ide::recent_ui::closed]
+} -cleanup {
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::recent_ui::closed $oldHistory
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory recent-closed-c
+} -result {{} 1 1 1 0 1 disabled 1 0}
+
+test gui-events-114 {Save As to a recently closed path consumes the history record} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::recent_ui::closed
+    ::ide::recent_ui::clear
+    set root [::tcltest::makeDirectory recent-closed-d]
+    set ::qa_recent_save_path [file normalize [file join $root sample.txt]]
+    ::ide::document::save $::qa_recent_save_path original "\n" 0
+    set tab [::ide::ui::open_file $::qa_recent_save_path]
+    ::ide::ui::close $tab
+    set draft [::ide::ui::new]
+    $draft.text insert 1.0 replacement
+    rename ::tk_getSaveFile ::qa_recent_save_file
+    proc ::tk_getSaveFile {args} {return $::qa_recent_save_path}
+} -body {
+    set result [.menubar.file invoke "Save As"]
+    list $result [llength $::ide::recent_ui::closed] \
+        [expr {[::ide::ui::open_file $::qa_recent_save_path] eq $draft}] \
+        [$draft.text get 1.0 end-1c] [$draft.text edit modified] \
+        [.menubar.file entrycget "Reopen Last Closed File" -state]
+} -cleanup {
+    if {[llength [info commands ::qa_recent_save_file]]} {
+        rename ::tk_getSaveFile {}
+        rename ::qa_recent_save_file ::tk_getSaveFile
+        unset -nocomplain ::qa_recent_save_path
+    }
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::recent_ui::closed $oldHistory
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory recent-closed-d
+} -result {1 0 1 replacement 0 disabled}
+
 ::qa_finish
