@@ -3148,4 +3148,191 @@ test gui-events-114 {Save As to a recently closed path consumes the history reco
     ::tcltest::removeDirectory recent-closed-d
 } -result {1 0 1 replacement 0 disabled}
 
+test gui-events-115 {Open Editors keyboard search switches an existing dirty editor by full path} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set oldRecent $::ide::recent_ui::closed
+    set root [::tcltest::makeDirectory open-editors-a]
+    file mkdir [file join $root left] [file join $root right]
+    set a [file normalize [file join $root left 0005.txt]]
+    set b [file normalize [file join $root right 0005.txt]]
+    ::ide::document::save $a first "\n" 0
+    ::ide::document::save $b second "\n" 0
+    set first [::ide::ui::open_file $a]
+    $first.text insert end-1c " pending"
+    $first.text mark set insert 1.4
+    set second [::ide::ui::open_file $b]
+    focus -force $second.text
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    set before [llength [.editor tabs]]
+    if {[focus] ne "$second.text"} {error "Open Editors requires actual editor focus"}
+    event generate $second.text <$modifier-Shift-KeyPress-O>
+    update
+    set opened [winfo exists .openeditors]
+    set ::ide::editors_ui::query open-editors-a
+    set both [llength [.openeditors.results children {}]]
+    set ::ide::editors_ui::query $a
+    focus -force .openeditors.query
+    update
+    event generate .openeditors.query <Return>
+    update
+    list $opened $both [winfo exists .openeditors] [expr {[.editor select] eq $first}] \
+        [expr {[llength [.editor tabs]] == $before}] [$first.text get 1.0 end-1c] \
+        [$first.text index insert] [$first.text edit modified] [dict get [::ide::document::read $a] text]
+} -cleanup {
+    if {[winfo exists .openeditors]} {::ide::editors_ui::dismiss}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::editors_ui::history $oldHistory
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory open-editors-a
+} -result {1 2 0 1 1 {first pending} 1.4 1 first}
+
+test gui-events-116 {Untitled dirty tabs remain distinct; keyboard choice and Escape never save} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set first [::ide::ui::new]
+    set second [::ide::ui::new]
+    $first.text insert 1.0 pending-a
+    $second.text insert 1.0 pending-b
+    update
+} -body {
+    .menubar.navigate invoke "Open Editors"
+    set ordinal [expr {[.editor index $first] + 1}]
+    set ::ide::editors_ui::query "Untitled (tab $ordinal)"
+    update
+    set items [.openeditors.results children {}]
+    set count [llength $items]
+    .openeditors.activate invoke
+    update
+    set chosen [expr {[.editor select] eq $first}]
+    .menubar.navigate invoke "Open Editors"
+    focus -force .openeditors.query
+    update
+    event generate .openeditors.query <Escape>
+    update
+    list $count $chosen [winfo exists .openeditors] [expr {[.editor select] eq $first}] \
+        [$first.text get 1.0 end-1c] [$second.text get 1.0 end-1c] \
+        [$first.text edit modified] [$second.text edit modified]
+} -cleanup {
+    if {[winfo exists .openeditors]} {::ide::editors_ui::dismiss}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {1 1 0 1 pending-a pending-b 1 1}
+
+test gui-events-117 {Previous Active Editor toggles real tabs and prunes closed tabs} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set first [::ide::ui::new]
+    set second [::ide::ui::new]
+    set third [::ide::ui::new]
+    update
+    focus -force $third.text
+    update
+} -body {
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    event generate $third.text <$modifier-Shift-KeyPress-Y>
+    update
+    set a [expr {[.editor select] eq $second}]
+    .menubar.navigate invoke "Previous Active Editor"
+    update
+    set b [expr {[.editor select] eq $third}]
+    ::ide::ui::close $second
+    .menubar.navigate invoke "Previous Active Editor"
+    update
+    list $a $b [expr {[.editor select] eq $first}] \
+        [expr {$second ni $::ide::editors_ui::history}] \
+        [expr {$third in [.editor tabs]}]
+} -cleanup {
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::editors_ui::history $oldHistory
+} -result {1 1 1 1 1}
+
+test gui-events-118 {Stale selected tab does not reopen a file; refreshing can switch another tab} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set oldRecent $::ide::recent_ui::closed
+    set root [::tcltest::makeDirectory open-editors-stale]
+    set path [file normalize [file join $root stale.txt]]
+    ::ide::document::save $path original "\n" 0
+    set doomed [::ide::ui::open_file $path]
+    set keep [::ide::ui::new]
+    .menubar.navigate invoke "Open Editors"
+    set ::ide::editors_ui::query $path
+    update
+} -body {
+    ::ide::ui::close $doomed
+    set before [llength [.editor tabs]]
+    set ok [::ide::editors_ui::activate]
+    set stale [string match {*no longer open*} [.openeditors.status cget -text]]
+    set retained [expr {[llength [.editor tabs]] == $before && [::ide::ui::find_path $path] eq {}}]
+    set ::ide::editors_ui::query "Untitled (tab [expr {[.editor index $keep]+1}])"
+    .openeditors.refresh invoke
+    set switched [.openeditors.activate invoke]
+    list $ok $stale $retained $switched [expr {[.editor select] eq $keep}] [winfo exists .openeditors]
+} -cleanup {
+    if {[winfo exists .openeditors]} {::ide::editors_ui::dismiss}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::editors_ui::history $oldHistory
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory open-editors-stale
+} -result {0 1 1 1 1 0}
+
+test gui-events-119 {Arrow selection and real double-click use exact tree row identity} -setup {
+    set oldTabs [.editor tabs]
+    set oldHistory $::ide::editors_ui::history
+    set oldRecent $::ide::recent_ui::closed
+    set root [::tcltest::makeDirectory open-editors-rows]
+    set a [file normalize [file join $root {[x].txt}]]
+    set b [file normalize [file join $root {[y].txt}]]
+    ::ide::document::save $a one "\n" 0
+    ::ide::document::save $b two "\n" 0
+    set first [::ide::ui::open_file $a]
+    set second [::ide::ui::open_file $b]
+    .menubar.navigate invoke "Open Editors"
+    set ::ide::editors_ui::query open-editors-rows
+    update
+    focus -force .openeditors.query
+    update
+} -body {
+    set tree .openeditors.results
+    set children [$tree children {}]
+    if {[llength $children] != 2} {error "Expected two actual matching rows"}
+    event generate .openeditors.query <Down>
+    update
+    set down [expr {[lindex [$tree selection] 0] eq [lindex $children 1]}]
+    event generate .openeditors.query <Up>
+    update
+    set up [expr {[lindex [$tree selection] 0] eq [lindex $children 0]}]
+    lassign [$tree bbox [lindex $children 0]] x y width height
+    set cx [expr {$x+10}]
+    set cy [expr {$y+$height/2}]
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    event generate $tree <ButtonRelease-1> -x $cx -y $cy
+    event generate $tree <ButtonPress-1> -x $cx -y $cy
+    update
+    list $down $up [winfo exists .openeditors] [expr {[.editor select] eq $first}] \
+        [$first.text get 1.0 end-1c] [$second.text get 1.0 end-1c]
+} -cleanup {
+    if {[winfo exists .openeditors]} {::ide::editors_ui::dismiss}
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {$tab.text edit modified 0; ::ide::ui::close $tab}
+    }
+    set ::ide::editors_ui::history $oldHistory
+    set ::ide::recent_ui::closed $oldRecent
+    ::ide::recent_ui::sync
+    ::tcltest::removeDirectory open-editors-rows
+} -result {1 1 0 1 one two}
+
 ::qa_finish

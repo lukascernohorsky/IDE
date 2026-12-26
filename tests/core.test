@@ -455,6 +455,29 @@ test core-recent-closed-2 {History is bounded and entries are reusable without n
         [::ide::view::closed_find $h /p/30] \
         [dict get [::ide::view::closed_find $h /p/0000] cursor]
 } -result {32 /p/0000 /p/0001 {} {} 5.2}
+test core-open-editors-1 {History prunes closed identities, deduplicates, and toggles previous} -body {
+    set h [::ide::view::editor_history {d2 d3 d2 d4} {d1 d2 d3} d1]
+    set previous [::ide::view::editor_previous $h {d1 d2 d3} d1]
+    set next [::ide::view::editor_history $h {d1 d2 d3} $previous]
+    list $h $previous $next [::ide::view::editor_previous $next {d1 d2 d3} $previous] \
+        [::ide::view::editor_previous $next {d2 d3} d2] \
+        [::ide::view::editor_previous $next {d2} d2]
+} -result {{d1 d2 d3} d2 {d2 d1 d3} d1 d3 {}}
+
+test core-open-editors-2 {Literal case-insensitive title and path selection preserves distinct identities and order} -body {
+    set entries [list \
+        [dict create tab d1 title {*0005.txt} path {/a/0005.txt}] \
+        [dict create tab d2 title {0005.txt} path {/b/0005.txt}] \
+        [dict create tab d3 title {Čaj[x].txt} path {/b/Čaj[x].txt}] \
+        [dict create tab d4 title {Untitled (tab 4)} path {}]]
+    set result {}
+    foreach query [list 0005 /b/ {[x]} čAJ Untitled /a/ 0x5 {}] {
+        lappend result [lmap e [::ide::view::editor_filter $entries $query] {dict get $e tab}]
+    }
+    lappend result [catch {::ide::view::editor_filter $entries "bad\nterm"}] \
+        [catch {::ide::view::editor_filter $entries [string repeat x 1025]}]
+    set result
+} -result {{d1 d2} {d2 d3} d3 d3 d4 d1 {} {d1 d2 d3 d4} 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

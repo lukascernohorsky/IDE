@@ -307,6 +307,7 @@ proc ::ide::ui::apply_word_wrap {} {
 
 proc ::ide::ui::selected {} {
     set tab [active]
+    ::ide::editors_ui::note $tab
     if {$tab ne {}} {
         focus $tab.text
         title
@@ -1168,6 +1169,8 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
     bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
     bind $tab.text <$findModifier-Shift-T> {::ide::recent_ui::reopen; break}
+    bind $tab.text <$findModifier-Shift-O> {::ide::editors_ui::open; break}
+    bind $tab.text <$findModifier-Shift-Y> {::ide::editors_ui::previous; break}
     bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
     bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
     bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
@@ -1556,6 +1559,8 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label Navigate -menu .menubar.navigate
     .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
     .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
+    .menubar.navigate add command -label "Open Editors" -accelerator "$accelPrefix+Shift+O" -command ::ide::editors_ui::open
+    .menubar.navigate add command -label "Previous Active Editor" -accelerator "$accelPrefix+Shift+Y" -command ::ide::editors_ui::previous
     .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
     .menubar.navigate add separator
     menu .menubar.navigate.bookmarks -tearoff 0
@@ -1639,6 +1644,8 @@ proc ::ide::ui::start {} {
     bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
     bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
     bind . <$modifier-Shift-T> {::ide::recent_ui::reopen; break}
+    bind . <$modifier-Shift-O> {::ide::editors_ui::open; break}
+    bind . <$modifier-Shift-Y> {::ide::editors_ui::previous; break}
     new
     ::ide::appearance::apply $::ide::appearance::current
 }

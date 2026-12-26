@@ -22,6 +22,7 @@ if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui search.tcl]
     source -encoding utf-8 [file join $::ide::library ui quickopen.tcl]
     source -encoding utf-8 [file join $::ide::library ui recent.tcl]
+    source -encoding utf-8 [file join $::ide::library ui editors.tcl]
     source -encoding utf-8 [file join $::ide::library ui recovery.tcl]
     source -encoding utf-8 [file join $::ide::library ui tasks.tcl]
     source -encoding utf-8 [file join $::ide::library ui terminal.tcl]
