@@ -82,3 +82,5 @@ The editor supports multiple UTF-8 documents, a read-only folder tree, workspace
 | [Agent instructions](AGENTS.md) | Rules for autonomous development |
 
 A passing job on one platform is not evidence that the whole matrix passes.
+
+The optional line-number gutter candidate pins libai PR #64 test revision `891158a354928ee8273209899b3c007b44c294f87cd0c1e2441dd72adddf17c8` (Native Make #74 and C17 #180, 3/3 jobs). All four relocated libai package layouts preserve the license. The 100 current IDE GUI scenarios still require new graphical qualification.
