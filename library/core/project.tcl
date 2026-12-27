@@ -103,11 +103,12 @@ proc ::ide::project::creation_prepare {root parent} {
     set token [::ide::fs_create prepare $root $checked]
     return [dict create root $root parent $parent parts $checked identity $token]
 }
-# Only a leading tilde needs Tcl's ./ protection. For ordinary leaves
-# file join preserves a literal ./ component, violating the tree's normalized
-# absolute identity. Do not normalize the child: it might be a symlink.
+# Tcl 8 expands a leading tilde; Tcl 9 (TIP 602) treats it as relative.
+# Add ./ only when path semantics need protection. In Tcl 9 file join
+# retains that prefix, as it does for ordinary leaves in Tcl 8.
+# Do not normalize the child: it might be a symlink.
 proc ::ide::project::literal_child {parent name} {
-    if {[string index $name 0] eq "~"} {set name ./$name}
+    if {[string index $name 0] eq "~" && [file pathtype $name] ne "relative"} {set name ./$name}
     return [file join $parent $name]
 }
 proc ::ide::project::creation_path {snapshot name} {

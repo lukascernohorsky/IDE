@@ -167,7 +167,7 @@ test project-create-1 {Create exactly one empty file and folder, never overwrite
     ::ide::document::save $tilde tilde "\n" 0 {} 1
     list $empty $fileDenied $folderDenied [dict get [::ide::document::read $file] text] \
         [file isdirectory $folder] [dict get [::ide::document::read $tilde] text] \
-        [expr {$tilde eq [file join $parent ./~literal.txt]}]
+        [expr {$tilde eq [format {%s/%s} [string trimright $parent /] ~literal.txt]}]
 } -cleanup {::tcltest::removeDirectory creation-file} -result {0 1 1 data 1 tilde 1}
 test project-create-2 {Portable new names reject traversal, devices, ADS, separators and metadata} -body {
     set rejected {}
@@ -272,9 +272,9 @@ test project-create-7 {Tree and creation identities are canonical for normal and
     set actual [::ide::project::creation_apply $snapshot normal.txt file]
     set tildeActual [::ide::project::creation_apply $snapshot {~literal [name].txt} file]
     list [expr {$child eq $parent}] [expr {$folder eq [file join $parent {Nested folder}]}] \
-        [expr {$tilde eq [file join $parent {Nested folder} {./~literal [name].txt}]}] \
+        [expr {$tilde eq [format {%s/%s} [string trimright [file join $parent {Nested folder}] /] {~literal [name].txt}]}] \
         [expr {$actual eq [file join $parent normal.txt]}] \
-        [expr {$tildeActual eq [file join $parent {./~literal [name].txt}]}] \
+        [expr {$tildeActual eq [format {%s/%s} [string trimright $parent /] {~literal [name].txt}]}] \
         [::ide::project::relative_components $root $actual] \
         [expr {[file size $actual]==0 && [file size $tildeActual]==0}]
 } -cleanup {::tcltest::removeDirectory creation-canonical} -result {1 1 1 1 1 {0005 normal.txt} 1}

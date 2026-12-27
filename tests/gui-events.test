@@ -6604,7 +6604,7 @@ test gui-project-create-1 {Project tree creates a folder and literal file, prese
     set madeFile [.filecreate.apply invoke]
     # The complete literal name is a single component regardless of Tcl
     # list metacharacters or leading tilde.
-    set path [file join $folder {./~literal [name].txt}]
+    set path [format {%s/%s} [string trimright $folder /] {~literal [name].txt}]
     set active [::ide::ui::active]
     set fileNode [lindex [$tree selection] 0]
     list $madeDir $dirSelected $madeFile [file size $path] \

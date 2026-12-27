@@ -1315,3 +1315,12 @@ declaration. Enable _DARWIN_C_SOURCE locally in the native source before
 headers, preserving every no-follow check. Apple header reference:
 https://github.com/apple/darwin-xnu/blob/main/bsd/sys/fcntl.h .
 Native macOS compilation must be verified by the next hosted run.
+
+The next hosted exact build passed all five Build and five Native Make
+jobs. macOS compiled, but Tcl 9.1 GUI alone found another literal-tilde
+identity mismatch (227/228). TIP 602 removed tilde expansion in Tcl 9;
+the ./ escape must therefore only be inserted for tilde paths classified
+as non-relative by the runtime. Headless/GUI expected paths now use
+independent canonical lexical names instead of assuming Tcl 8
+normalization. Reference: https://core.tcl-lang.org/tips/doc/main/tip/602.md .
+No GUI acceptance value was relaxed.
