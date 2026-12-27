@@ -1,5 +1,17 @@
 # Workspace (C03–C10)
 
+On Unix, the portable C/POSIX locale (or no selected locale) uses UTF-8
+filesystem paths in the IDE. This prevents a Unicode filename from being
+converted into a different literal filename such as one containing `?`.
+Startup tries installed UTF-8 locale aliases using the native CTYPE
+locale API before Tcl initializes. If none is installed it retains Tcl's
+native encoding, accepting it only if already UTF-8. The inherited locale
+environment is restored before the interpreter or child tasks start;
+explicitly selected other locales and Windows retain Tcl's platform encoding. Use a UTF-8 locale for Unicode filenames; arbitrary
+non-UTF-8 filesystem bytes are not guaranteed to be representable. If the
+portable locale cannot initialize UTF-8 path encoding, startup fails
+explicitly instead of risking a lossy filename conversion.
+
 The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree is read-only. Project files and task data are created exclusively, not silently overwritten.
 
 Navigate → Go to Line (Ctrl+G, or Command+G on macOS) moves the cursor to a specified logical line and optional column in the current editor. A blank column moves to the start of the line, as before. Both values are one-based decimal; leading zeroes are harmless. The column uses Tk's logical text position (matching the status bar), not wrapped display rows, tab expansion or visual cells. The position immediately after the final character is valid. Invalid or out-of-range values are reported in the dialog without changing the document, and switching tabs prevents pending navigation from acting on a different document.

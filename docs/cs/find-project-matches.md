@@ -31,6 +31,20 @@ a soubory se neukládají. Fokus zůstává v seznamu pro další přechody;
 Escape nebo Close jej vrátí do editoru. Změna dotazu vymaže výsledky.
 Žádný text se nenahrazuje, neupravuje ani nevytváří záznamy Undo.
 
+## Kódování názvů souborů na Unixu
+
+V základním prostředí C/POSIX nebo bez nastaveného jazykového prostředí
+používá IDE pro názvy souborů UTF-8. Unicode název se tak nepřevede
+ztrátově na jiný soubor s doslovným otazníkem. Při startu se ověří
+dostupné varianty UTF-8 prostředí pomocí nativního CTYPE API. Pokud
+žádná není dostupná, původní kódování Tcl se přijme jen tehdy, je-li
+již UTF-8. Proměnné prostředí se obnoví před spuštěním interpretu i
+podřízených procesů. Výslovně
+vybrané jiné prostředí a Windows si ponechají kódování platformy Tcl.
+Pro názvy v Unicode používejte UTF-8; libovolné neplatné bajty názvů
+nemusí být reprezentovatelné. Pokud UTF-8 v C/POSIX nelze inicializovat,
+IDE raději ukončí start s chybou.
+
 ## Omezení vyhledávání podle souborů
 
 **Project → Search and Replace** (uložené soubory) i **Navigate → Find

@@ -9,6 +9,107 @@ if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] 
 }
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
 test runtime-encoding-1 {Source scripts are UTF-8 independently of locale} -body {scan "čř" %c%c} -result {269 345}
+# Exercise actual installed or build-tree native startup in a subprocess,
+# rather than changing the current interpreter's encoding and hiding startup
+# bugs. The literal '?' neighbor detects destructive filename substitution.
+proc qa_locale_fixture {path} {
+    set c [open $path w]
+    fconfigure $c -encoding utf-8 -translation lf
+    puts $c {
+        set path [file join [file dirname [info script]] names-[pid]]
+        file mkdir $path
+        try {
+            set literal [file join $path ?-file.txt]
+            set unicode [file join $path "\u4E2D-file.txt"]
+            ::ide::document::save $literal literal "\n" 0
+            ::ide::document::save $unicode unicode "\n" 0
+            set names [lsort [lmap n [glob -tails -directory $path -- *] {
+                binary encode hex [encoding convertto utf-8 $n]
+            }]]
+            set envValues {}
+            foreach key {LC_ALL LC_CTYPE LANG} {
+                lappend envValues [expr {[info exists ::env($key)] ? $::env($key) : "<absent>"}]
+            }
+            puts [list [encoding system] $names \
+                [dict get [::ide::document::read $literal] text] \
+                [dict get [::ide::document::read $unicode] text] \
+                $envValues [binary encode hex [encoding convertto utf-8 [file tail [file dirname [info nameofexecutable]]]]]]
+        } finally {file delete -force -- $path}
+    }
+    close $c
+}
+proc qa_locale_run {exe script settings} {
+    set old {}
+    try {
+        foreach {key value} $settings {
+            if {[info exists ::env($key)]} {dict set old $key $::env($key)}
+            if {$value eq "<absent>"} {unset -nocomplain ::env($key)} else {set ::env($key) $value}
+        }
+        exec $exe --headless --script $script
+    } finally {
+        foreach {key value} $settings {
+            if {[dict exists $old $key]} {set ::env($key) [dict get $old $key]} else {unset -nocomplain ::env($key)}
+        }
+    }
+}
+test runtime-locale-1 {C/POSIX/unset locales preserve separate Unicode paths and inherited environment} -constraints unix -setup {
+    set root [::tcltest::makeDirectory runtime-locale]
+    set fixture [file join $root fixture.tcl]
+    qa_locale_fixture $fixture
+} -body {
+    set result {}
+    foreach values {
+        {C C.UTF-8 C.UTF-8}
+        {POSIX C.UTF-8 C.UTF-8}
+        {<absent> C C.UTF-8}
+        {{} {} POSIX}
+        {<absent> <absent> <absent>}
+    } {
+        lassign $values all ctype lang
+        set observed [qa_locale_run [info nameofexecutable] $fixture [list LC_ALL $all LC_CTYPE $ctype LANG $lang]]
+        lappend result [expr {[lrange $observed 0 3] eq {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode} &&
+            [lindex $observed 4] eq $values}]
+    }
+    set result
+} -cleanup {::tcltest::removeDirectory runtime-locale} -result {1 1 1 1 1}
+test runtime-locale-2 {Unicode executable and script paths survive startup under C locale} -constraints unix -setup {
+    set root [::tcltest::makeDirectory runtime-locale-exe]
+    set folder [file join $root "\u4E2D-dir"]
+    file mkdir $folder
+    set exe [file join $folder ide]
+    file copy -- [info nameofexecutable] $exe
+    file copy -- $::ide::library [file join $folder library]
+    set fixture [file join $folder "\u4E2D-script.tcl"]
+    qa_locale_fixture $fixture
+} -body {
+    set observed [qa_locale_run $exe $fixture {LC_ALL C LC_CTYPE <absent> LANG C}]
+    list [lindex $observed 0] [lindex $observed 1] [lindex $observed 2] [lindex $observed 3] \
+        [lindex $observed 4] [lindex $observed 5]
+} -cleanup {::tcltest::removeDirectory runtime-locale-exe} \
+    -result {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode {C <absent> C} e4b8ad2d646972}
+# Do not assume a particular UTF-8 locale spelling is installed on BSD/macOS.
+set qa_utf8_alias {}
+if {$::tcl_platform(platform) eq "unix" && ![catch {exec locale -a} available]} {
+    foreach alias [split $available "\n"] {
+        if {[regexp -nocase {(^|[.])utf-?8$} [string trim $alias]]} {
+            set qa_utf8_alias [string trim $alias]
+            break
+        }
+    }
+}
+::tcltest::testConstraint utf8Locale [expr {$qa_utf8_alias ne {}}]
+test runtime-locale-3 {Explicit installed UTF-8 locale is preserved rather than replaced} -constraints {unix utf8Locale} -setup {
+    set root [::tcltest::makeDirectory runtime-locale-explicit]
+    set fixture [file join $root fixture.tcl]
+    qa_locale_fixture $fixture
+} -body {
+    set observed [qa_locale_run [info nameofexecutable] $fixture [list LC_ALL $qa_utf8_alias LC_CTYPE C LANG C]]
+    expr {[lrange $observed 0 3] eq {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode} &&
+        [lindex $observed 4] eq [list $qa_utf8_alias C C]}
+} -cleanup {::tcltest::removeDirectory runtime-locale-explicit} -result 1
+unset qa_utf8_alias
+rename qa_locale_fixture {}
+rename qa_locale_run {}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]

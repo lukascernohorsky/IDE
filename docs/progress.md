@@ -2,6 +2,36 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Unix C/POSIX filename encoding (2026-12-27)
+
+Exact PR #122 head `f42ad0715d10d91e5204f0296179a0d4089ec5a1`, tree
+`d677e9b7797ecbfa7de4f1736b9913dde7982aea`, failed Debian Trixie
+Build #266
+job 161069085048 in `project-path-filter-4`. Reproduced on the original
+native executable: LC_ALL=C search 44/45 with `src/?.H` instead of
+`src/Č.H`; explicit UTF-8 locale 45/45. Tcl 8.6 chooses iso8859-1 for C
+and substitutes unrepresentable Unicode characters with a literal question
+mark, affecting real filesystem names. The correction selects UTF-8
+before Tcl caches the executable path for C/POSIX/unset Unix locale,
+restores inherited environment before interpreter creation, preserves
+explicit other locales and Windows, and fails safely if fallback cannot
+initialize. Native subprocess regressions verify separate literal-question
+mark and Unicode filenames, original environment and a Unicode executable
+and script path. The alias probe checks installed CTYPE locale spellings
+(C.UTF-8, C.utf8, C.UTF8, en_US variants and UTF-8) and restores the
+previous CTYPE before Tcl initialization. If none is installed, no
+unavailable locale is invented: Tcl's native encoding is accepted only
+if it is already UTF-8. The explicitly selected UTF-8 regression uses
+an installed alias from locale -a. Strict local GNU/BSD make AI-off/on
+against exact libai #92 passed 268/268 in both C and UTF-8 locales,
+including the opt-in large-file case. Installed core 144/144 and search
+45/45 passed both modes in both AI configurations. Actual AI-off CMake
+CTest passed 9/9 under both locales. The original executable fails two
+new startup regressions (142/144) while its explicit UTF-8 case passes.
+A separate local legacy cs_CZ locale retained iso8859-2. No native BSD,
+macOS or GUI runtime claim is made for this exact revision; hosted retest
+pending.
+
 ## Saved-file search boundary fix (2026-12-27)
 
 The branch audit found two historical refs (commit `e3de0aa91bbeb921ab192620d921287ebe47507c`

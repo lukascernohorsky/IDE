@@ -1,5 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include <stdio.h>
+#include <stdlib.h>
+#include <locale.h>
 #include <string.h>
 #include <tcl.h>
 #include <tk.h>
@@ -39,6 +44,88 @@ static int report_error(Tcl_Interp *interp)
     return 1;
 }
 
+#ifndef _WIN32
+/* Locale spellings differ across BSD, Linux and macOS. Probe only CTYPE
+ * before Tcl startup, then restore the process's original CTYPE. If none
+ * is installed, retain native Tcl's locale choice and verify its actual
+ * encoding before exposing any filesystem editing commands. */
+static int utf8_locale_hint(const char **hint)
+{
+    static const char *const candidates[]={
+        "C.UTF-8", "C.utf8", "C.UTF8",
+        "en_US.UTF-8", "en_US.utf8", "en_US.UTF8", "UTF-8", NULL
+    };
+    *hint=NULL;
+    const char *current=setlocale(LC_CTYPE,NULL);
+    if(!current) return 1;
+    size_t n=strlen(current)+1;
+    char *saved=malloc(n);
+    if(!saved) return 1;
+    memcpy(saved,current,n);
+    const char *selected=NULL;
+    for(size_t i=0;candidates[i];++i) {
+        if(setlocale(LC_CTYPE,candidates[i])) {
+            selected=candidates[i];
+            break;
+        }
+    }
+    int restored=setlocale(LC_CTYPE,saved)!=NULL;
+    free(saved);
+    if(!restored) return 1;
+    *hint=selected;
+    return 0;
+}
+#endif
+
+/* Tcl 8.6 chooses a lossy Latin-1 encoding for a POSIX C locale.
+ * Unix filenames are byte strings, and IDE's source/document paths use
+ * UTF-8. Choose UTF-8 for the unqualified portable locale only; an explicit
+ * other locale and the native Windows path encoding remain Tcl's choice.
+ * Set the temporary locale before Tcl_FindExecutable so its cached path
+ * is decoded correctly even when the executable's own directory is UTF-8.
+ * Restore the inherited environment before creating the interpreter.
+ */
+static int find_executable(const char *argv0, int *utf8_fallback)
+{
+    *utf8_fallback=0;
+#ifndef _WIN32
+    const char *all=getenv("LC_ALL");
+    const char *locale=all;
+    if(!locale || !*locale) locale=getenv("LC_CTYPE");
+    if(!locale || !*locale) locale=getenv("LANG");
+    if(!locale || !*locale || strcmp(locale,"C")==0 || strcmp(locale,"POSIX")==0) {
+        /* Only these literal originals are possible on the fallback path;
+         * getenv's pointer may be invalidated by setenv. */
+        const char *restore=all ? (*all ? (strcmp(all,"C")==0 ? "C" : "POSIX") : "") : NULL;
+        const char *hint;
+        if(utf8_locale_hint(&hint)) {
+            fprintf(stderr, "Cannot determine a UTF-8 path encoding safely.\n");
+            return 1;
+        }
+        *utf8_fallback=1;
+        if(!hint) {
+            /* Some platforms already use UTF-8 independent of libc's
+             * locale availability. Do not invent an unavailable locale. */
+            Tcl_FindExecutable(argv0);
+            return 0;
+        }
+        if(setenv("LC_ALL",hint,1)!=0) {
+            perror("Cannot initialize UTF-8 path encoding");
+            return 1;
+        }
+        Tcl_FindExecutable(argv0);
+        if((restore ? setenv("LC_ALL",restore,1) : unsetenv("LC_ALL"))!=0) {
+            perror("Cannot restore inherited locale");
+            Tcl_Finalize();
+            return 1;
+        }
+        return 0;
+    }
+#endif
+    Tcl_FindExecutable(argv0);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int headless = 0;
@@ -61,7 +148,8 @@ int main(int argc, char **argv)
         }
     }
 
-    Tcl_FindExecutable(argv[0]);
+    int utf8_fallback=0;
+    if(find_executable(argv[0],&utf8_fallback)) return 1;
     Tcl_Interp *interp = Tcl_CreateInterp();
     if (Tcl_Init(interp) != TCL_OK) {
         status = report_error(interp);
@@ -69,6 +157,11 @@ int main(int argc, char **argv)
     }
     if (!headless && Tk_Init(interp) != TCL_OK) {
         status = report_error(interp);
+        goto done;
+    }
+    if (utf8_fallback && strcmp(Tcl_GetEncodingName(NULL), "utf-8") != 0) {
+        fprintf(stderr, "C/POSIX locale requires UTF-8 filesystem encoding; use a UTF-8 locale.\n");
+        status = 1;
         goto done;
     }
     if (Tcl_Eval(interp, "namespace eval ::ide {}") != TCL_OK) {
