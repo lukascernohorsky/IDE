@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Local AI chat: optional session-only provider-reported cached/uncached input token measurements separate from context estimates, with exact stale-completion guards.
 - Project tree: exclusive new-file/folder creation in the captured directory with native identity/symlink guards, portable names and dirty-editor preservation; literal tilde names are revealed correctly.
 - Optional exact stop sequences for local chat, preserving spaces and escaped line endings, with strict UTF-8 limits and version-6 settings migration. No client-side truncation or fallback.
 - Optional JSON-object chat response format, validated by libai and displayed as literal text; no automated interpretation or execution.

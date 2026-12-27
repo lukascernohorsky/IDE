@@ -1324,3 +1324,15 @@ as non-relative by the runtime. Headless/GUI expected paths now use
 independent canonical lexical names instead of assuming Tcl 8
 normalization. Reference: https://core.tcl-lang.org/tips/doc/main/tip/602.md .
 No GUI acceptance value was relaxed.
+
+The next local AI chat candidate adds explicit session-only measured
+completion details. Default requests and the native five-element poll
+contract are preserved; a separate opt-in start and six-element poll
+publish accepted terminal counts only. Invalid/cancelled/stale replies
+expose no details. Actual isolated Ollama and llama-compatible async
+fixtures cover known, zero, absent, cache-only, malformed, HTTP rejection,
+cancel, and unchanged legacy wire. Older libai #98 compiles and rejects
+the explicit new feature before contacting an endpoint.
+Pinned dependency: libai #100 eb5f6d31c6bc32c7a03261f76a8c5b18a75080d510cfa5c1457e5761b20490f1
+tree 9639952f4380ea2743c8ae8365a3bc35c1797d096b66852e2adcb8ed9f485152.
+Hosted native GUI and platform qualification are pending.

@@ -60,3 +60,22 @@ without visible content and malformed metadata frames fail protocol checks;
 they do not add a completed assistant turn. This does not censor text
 inside an ordinary `content` field or request reasoning from the server.
 There are no additional requests or settings changes.
+
+## Measured completion details
+
+In the Local AI chat, **Report measured tokens** is a session-only
+opt-in (off by default). For compatible libai and Ollama or llama.cpp,
+it reports the latest successful selected chat completion's provider
+input/output and cached/uncached input measurements when supplied.
+Cached input is part of total input, not additional usage. Known zero
+is shown as zero; missing measurements remain not reported. The
+existing planning estimate and configured limits are unchanged.
+
+The optional llama-compatible request asks for its existing stream
+usage suffix; disabled reporting leaves previous request bodies
+unchanged. No additional HTTP request is sent. The switch is disabled
+with older SDKs. Clear, Stop, changing model/endpoint/workspace or
+generation preferences, or a failed completion discards the displayed
+measurement rather than presenting a stale result. The terminal
+completion publishes only accepted metadata, not provisional frames.
+No metrics or switch state are saved to the settings file or exported.

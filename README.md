@@ -83,7 +83,7 @@ AI-on Native Make qualification #185 pins libai PR #62's successfully tested Lin
 
 The current AI-on hosted Native Make qualification is on Linux; do not infer cross-platform AI support from no-AI CMake builds. For native make tests including AI-specific local HTTP fixtures, use `tclsh ci/run.tcl --with-libai=/path/to/installed/libai`. It also runs graphical tests where a display or Xvfb is available.
 
-The editor supports multiple UTF-8 documents, a read-only folder tree, workspace search, explicit recovery, basic native process/terminal integration, and editing, navigation and save safeguards. Mixed line endings and unsupported encodings are rejected. See [workspace](docs/workspace.md) for functionality and limits. Model configuration and requests are explicit; token estimates are not provider measurements or hard server generation limits. No implicit source access or agent execution is enabled.
+The editor supports multiple UTF-8 documents, a browsable project tree with explicit exclusive file and folder creation, workspace search, explicit recovery, basic native process/terminal integration, and editing, navigation and save safeguards. Mixed line endings and unsupported encodings are rejected. See [workspace](docs/workspace.md) for functionality and limits. Model configuration and requests are explicit; token estimates are not provider measurements or hard server generation limits. Optional [measured completion details](docs/ai-runtime-context.md#measured-completion-details) remain separate from the estimate. No implicit source access or agent execution is enabled.
 
 ## Development tracking
 

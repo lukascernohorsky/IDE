@@ -22,3 +22,11 @@ for {set i 1} {$i < [llength $many]} {incr i 2} {lset many $i {assistant y}}
 set p [::ide::ai_context::plan abc $many hi [dict replace $cfg tokens 1048576]]
 check {[llength [dict get $p messages]]==1023 && [dict get $p dropped]==2}
 check {[catch {::ide::ai_context::plan abc {{user orphan}} hi $cfg}]}
+
+check {[::ide::ai_context::completion_label {42 7 30 12}] eq {Measured usage: input 42; output 7; cached input 30 (subset); uncached input 12}}
+check {[::ide::ai_context::completion_label {42 7 0 42}] eq {Measured usage: input 42; output 7; cached input 0 (subset); uncached input 42}}
+check {[string match {*cached input not reported*uncached input not reported} [::ide::ai_context::completion_label {42 7 {} {}}]]}
+check {[string match {*input not reported*cached input 30*uncached input not reported} [::ide::ai_context::completion_label {{} 7 30 {}}]]}
+foreach bad [list {} {1 2 3} {42 7 43 0} {42 7 30 11} {42 7 -1 43} {042 7 30 12} {{} 7 0 0}] {
+    check {[::ide::ai_context::completion_label $bad] eq {Measured usage: unavailable}}
+}

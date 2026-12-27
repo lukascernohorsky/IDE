@@ -284,6 +284,43 @@ try {
     check {[.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq {} && $::ide::chat::response_format eq "text"}
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] stop_sequences] eq {}}
+    check {!$::ide::chat::completion_enabled && $::ide::chat::measured_label eq "Measured usage: off"}
+    if {[::ide::ai_async completion_supported]} {
+        .ai.completion_enabled invoke
+        check {$::ide::chat::completion_enabled}
+        foreach {provider suffix} {0 api/chat 1 v1/chat/completions} {
+            .ai.provider current $provider
+            event generate .ai.provider <<ComboboxSelected>>
+            update
+            set ::ide::chat::model abc
+            foreach {flavor expected} {warm {*input 42; output 7; cached input 30*uncached input 12} cold {*cached input 0*uncached input 42} missing {*cached input not reported*uncached input not reported}} {
+                set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/cache-$flavor/$suffix
+                .ai.clear invoke
+                prompt hi
+                wait_idle
+                check {$::ide::chat::status eq "Complete" && [string match $expected $::ide::chat::measured_label]}
+                check {[string match {Estimated input*Not measured.*} $::ide::chat::usage]}
+            }
+            .ai.clear invoke
+            check {$::ide::chat::measured_label eq "Measured usage: unavailable"}
+            set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/cache-slow/$suffix
+            prompt hi
+            set ::ide::chat::model other
+            set ::ide::chat::model abc
+            wait_idle
+            check {$::ide::chat::measured_label eq "Measured usage: unavailable"}
+            .ai.clear invoke
+            prompt hi
+            .ai.stop invoke
+            wait_idle
+            check {$::ide::chat::measured_label eq "Measured usage: unavailable"}
+        }
+        .ai.completion_enabled invoke
+        check {!$::ide::chat::completion_enabled && $::ide::chat::measured_label eq "Measured usage: off"}
+        check {![dict exists [::ide::ai_config::load [::ide::ai_config::path]] completion_enabled]}
+    } else {
+        check {[.ai.completion_enabled cget -state] eq "disabled"}
+    }
     .ai.provider current 0
     event generate .ai.provider <<ComboboxSelected>>
     update

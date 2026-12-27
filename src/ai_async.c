@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdatomic.h>
+#if defined(LIBAI_HAVE_COMPLETION_CACHE_DETAILS) && defined(LIBAI_HAVE_STOP_SEQUENCES)
+#define IDE_HAVE_COMPLETION_DETAILS 1
+#endif
 
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
@@ -38,6 +41,10 @@ typedef struct {
     size_t stop_count;
 #endif
     int use_llama;
+    int detailed;
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+    libai_completion_details details;
+#endif
     int metadata; /* 0 stream/list, 1 active runtime, 2 model metadata */
     ide_provider_message messages[MESSAGES];
     char url[4097];
@@ -94,6 +101,23 @@ static Tcl_ThreadCreateType worker(ClientData arg)
         if(libai_ollama_model_context_query(j->url,j->config.timeout_ms,
                 j->request.model,&j->cancel,&observed,&j->error)==IDE_PROVIDER_OK)
             metadata_pair(j,observed.model_limit,observed.serving_limit);
+#else
+        j->error.code=IDE_PROVIDER_INVALID;
+#endif
+    } else if(j->detailed) {
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+        /* Explicit opt-in only. Worker-owned configs and details live
+         * through completion; no alias to the legacy usage pointer. */
+        const libai_ollama_stop_config o={
+            .base={.transport=j->config,.sampling=j->sampling,.format=j->format},
+            .stop={j->stop_items,j->stop_count}};
+        const libai_llama_stop_config l={
+            .base={.transport=j->llama,.sampling=j->sampling,.format=j->format},
+            .stop={j->stop_items,j->stop_count}};
+        ide_provider_result r=j->use_llama?
+            libai_llama_execute_detailed(&l,&j->request,&j->details,receive,j):
+            libai_ollama_execute_detailed(&o,&j->request,&j->details,receive,j);
+        if(r!=IDE_PROVIDER_OK) j->error.code=r;
 #else
         j->error.code=IDE_PROVIDER_INVALID;
 #endif
@@ -225,7 +249,7 @@ static int stop_options(Tcl_Interp *i,Tcl_Obj *value,job *j)
     return libai_stop_sequences_valid((libai_stop_sequences){j->stop_items,j->stop_count})?0:-1;
 }
 #endif
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata,Tcl_Obj *sampling,Tcl_Obj *format,Tcl_Obj *stops)
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata,Tcl_Obj *sampling,Tcl_Obj *format,Tcl_Obj *stops,int detailed)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
@@ -249,6 +273,7 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     j->llama=(ide_llama_config){models?j->url:NULL,timeout,models?NULL:j->url};
     j->use_llama=use_llama;
     j->metadata=metadata;
+    j->detailed=detailed;
 #ifdef LIBAI_HAVE_SAMPLING_OPTIONS
     if(sampling && sampling_options(i,sampling,&j->sampling)) goto invalid;
 #else
@@ -307,21 +332,30 @@ bad:
     free(j);
     return TCL_ERROR;
 }
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+static Tcl_Obj *count_value(int known,size_t n)
+{
+    char bytes[3*sizeof(size_t)+1];
+    if(!known) return Tcl_NewStringObj("",0);
+    int k=snprintf(bytes,sizeof bytes,"%zu",n);
+    return Tcl_NewStringObj(bytes,k);
+}
+#endif
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported","start_format","start_llama_format","format_supported","start_stop","start_llama_stop","stop_supported",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported","start_format","start_llama_format","format_supported","start_stop","start_llama_stop","stop_supported","poll_details","completion_supported","start_details","start_llama_details",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
     if(op==0 || op==4) {
         if(objc!=6) goto usage;
-        return start(s,i,objv,0,op==4,0,NULL,NULL,NULL);
+        return start(s,i,objv,0,op==4,0,NULL,NULL,NULL,0);
     }
     if(op==3 || op==5) {
         if(objc!=4) goto usage;
-        return start(s,i,objv,1,op==5,0,NULL,NULL,NULL);
+        return start(s,i,objv,1,op==5,0,NULL,NULL,NULL,0);
     }
     if(op==12) {
         if(objc!=2) goto usage;
@@ -335,7 +369,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==10 || op==11) {
         if(objc!=7) goto usage;
 #ifdef LIBAI_HAVE_SAMPLING_OPTIONS
-        return start(s,i,objv,0,op==11,0,objv[6],NULL,NULL);
+        return start(s,i,objv,0,op==11,0,objv[6],NULL,NULL,0);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Sampling options unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -353,7 +387,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==13 || op==14) {
         if(objc!=8) goto usage;
 #ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
-        return start(s,i,objv,0,op==14,0,objv[6],objv[7],NULL);
+        return start(s,i,objv,0,op==14,0,objv[6],objv[7],NULL,0);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("JSON response format unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -371,9 +405,27 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==16 || op==17) {
         if(objc!=9) goto usage;
 #ifdef LIBAI_HAVE_STOP_SEQUENCES
-        return start(s,i,objv,0,op==17,0,objv[6],objv[7],objv[8]);
+        return start(s,i,objv,0,op==17,0,objv[6],objv[7],objv[8],0);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Stop sequences unavailable in this libai build",-1));
+        return TCL_ERROR;
+#endif
+    }
+    if(op==20) {
+        if(objc!=2) goto usage;
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
+    if(op==21 || op==22) {
+        if(objc!=9) goto usage;
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+        return start(s,i,objv,0,op==22,0,objv[6],objv[7],objv[8],1);
+#else
+        Tcl_SetObjResult(i,Tcl_NewStringObj("Measured completion details unavailable in this libai build",-1));
         return TCL_ERROR;
 #endif
     }
@@ -389,7 +441,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==6) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
-        return start(s,i,objv,0,0,1,NULL,NULL,NULL);
+        return start(s,i,objv,0,0,1,NULL,NULL,NULL,0);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Runtime context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -407,7 +459,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==8) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_MODEL_CONTEXT
-        return start(s,i,objv,0,0,2,NULL,NULL,NULL);
+        return start(s,i,objv,0,0,2,NULL,NULL,NULL,0);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Model context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -427,7 +479,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
      * includes the final bytes and the diagnostic is immutable. */
     bool done=atomic_load_explicit(&j->finished,memory_order_acquire);
     size_t end=atomic_load_explicit(&j->published,memory_order_acquire);
-    Tcl_Obj *parts[5]={
+    Tcl_Obj *parts[6]={
         Tcl_NewByteArrayObj((const unsigned char *)j->output+j->read_offset,
                             (count_t)(end-j->read_offset)),
         Tcl_NewBooleanObj(done),
@@ -436,11 +488,30 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
         Tcl_NewStringObj(done?ide_provider_result_message(j->error.code):"",-1)
     };
     j->read_offset=end;
-    Tcl_SetObjResult(i,Tcl_NewListObj(5,parts));
+    if(op==19) {
+        Tcl_Obj *detail=Tcl_NewListObj(0,NULL);
+#ifdef IDE_HAVE_COMPLETION_DETAILS
+        if(done && j->detailed && j->error.code==IDE_PROVIDER_OK &&
+                j->request.operation==IDE_PROVIDER_STREAM && !ide_cancelled(&j->cancel)) {
+            const libai_completion_details *d=&j->details;
+            size_t uncached=0;
+            int have=libai_completion_uncached_input(d,&uncached)==0;
+            Tcl_Obj *v[4]={
+                count_value((d->usage.known&LIBAI_USAGE_INPUT)!=0,d->usage.input),
+                count_value((d->usage.known&LIBAI_USAGE_OUTPUT)!=0,d->usage.output),
+                count_value(d->cached_input_known==1u,d->cached_input),
+                count_value(have,uncached)
+            };
+            for(size_t k=0;k<4;++k) Tcl_ListObjAppendElement(i,detail,v[k]);
+        }
+#endif
+        parts[5]=detail;
+    }
+    Tcl_SetObjResult(i,Tcl_NewListObj(op==19?6:5,parts));
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | start_format|start_llama_format url timeoutMs modelBytes messages sampling format | format_supported | start_stop|start_llama_stop url timeoutMs modelBytes messages sampling format stopBytesList | stop_supported | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | start_format|start_llama_format url timeoutMs modelBytes messages sampling format | format_supported | start_stop|start_llama_stop url timeoutMs modelBytes messages sampling format stopBytesList | stop_supported | start_details|start_llama_details url timeoutMs modelBytes messages sampling format stopBytesList | completion_supported | poll|poll_details | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

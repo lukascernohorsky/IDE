@@ -11,7 +11,50 @@ proc request {ch} {
     if {$end < 0 && ![eof $ch]} {return}
     if {[regexp -nocase {Content-Length: ([0-9]+)} $buffers($ch) -> n] &&
         [string length $buffers($ch)] < $end+4+$n && ![eof $ch]} {return}
-    if {[string match "GET /api/tags *" $buffers($ch)]} {
+    if {[regexp {^POST /cache-(ollama|llama)-(warm|cold|missing|cacheonly|bad|slow|legacy|reject) } $buffers($ch) -> provider flavor] ||
+        [regexp {^POST /cache-(warm|cold|missing|cacheonly|bad|slow|reject)/(api/chat|v1/chat/completions) } $buffers($ch) -> flavor endpoint]} {
+        if {[info exists endpoint]} {set provider [expr {$endpoint eq "api/chat"?"ollama":"llama"}]}
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set expected {"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}
+        set expected "\{$expected"
+        if {$provider eq "llama" && $flavor ne "legacy"} {append expected {,"stream_options":{"include_usage":true}}}
+        append expected "\}"
+        set status "200 OK"; set body {}
+        if {$payload ne $expected} {set status "400 Bad Request"} elseif {$flavor eq "reject"} {
+            set status "422 Unprocessable Entity"
+        } else {
+            set cached 30
+            if {$flavor eq "cold"} {set cached 0}
+            if {$flavor eq "bad"} {set cached 43}
+            if {$flavor eq "missing"} {set cached {}}
+            if {$provider eq "ollama"} {
+                set fields {,"eval_count":7}
+                if {$flavor ne "cacheonly"} {append fields {,"prompt_eval_count":42}}
+                if {$cached ne {}} {append fields ",\"prompt_eval_cached_count\":$cached"}
+                set first "{\"message\":{\"content\":\"o\"},\"done\":false}\n"
+                set tail [format {{"message":{"content":"k"},"done":true%s}} $fields]
+                append tail "\n"
+            } else {
+                set fields {"completion_tokens":7}
+                if {$flavor ne "cacheonly"} {append fields {,"prompt_tokens":42}}
+                if {$cached ne {}} {append fields ",\"prompt_tokens_details\":{\"cached_tokens\":$cached}"}
+                set first {data: {"choices":[{"index":0,"delta":{"content":"o"},"finish_reason":null}]}}
+                append first "\n\n"
+                set tail {data: {"choices":[{"index":0,"delta":{"content":"k"},"finish_reason":"stop"}]}}
+                append tail "\n\n" [format {data: {"choices":[],"usage":{%s}}} $fields] "\n\ndata: \[DONE\]\n\n"
+            }
+            set body "$first$tail"
+        }
+        set header "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n"
+        if {$status eq "200 OK" && $flavor eq "slow"} {
+            puts -nonewline $ch "$header$first"
+            fileevent $ch readable {}
+            unset buffers($ch)
+            after 1500 [list slow_finish $ch $tail]
+            return
+        }
+        puts -nonewline $ch "$header$body"
+    } elseif {[string match "GET /api/tags *" $buffers($ch)]} {
         set body {{"models":[{"name":"abc"}]}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[regexp {^GET (/(gui/|bad/)?api/ps) } $buffers($ch) -> path]} {

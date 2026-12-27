@@ -39,3 +39,23 @@ proc ::ide::ai_context::plan {model history prompt cfg} {
     set kept [lrange $history $first end]
     return [dict create history $kept messages [concat $kept [list [list user $prompt]]] bytes $bytes estimated $estimate reserve $reserve window $window dropped [expr {$first/2}]]
 }
+
+# Provider-reported observations are separate from planning estimates. A
+# missing field is never a measured zero, and this UI never derives counts.
+proc ::ide::ai_context::completion_label {details} {
+    if {$details eq {} || [catch {llength $details} n] || $n!=4} {return "Measured usage: unavailable"}
+    lassign $details input output cached uncached
+    foreach field $details {
+        if {$field ne {} && ![regexp {^(0|[1-9][0-9]{0,19})$} $field]} {
+            return "Measured usage: unavailable"
+        }
+    }
+    if {$input ne {} && $cached ne {} && $cached>$input} {return "Measured usage: unavailable"}
+    if {$uncached ne {} && ($input eq {} || $cached eq {} || $uncached!=$input-$cached)} {
+        return "Measured usage: unavailable"
+    }
+    set shown {}
+    foreach field $details {lappend shown [expr {$field eq {} ? "not reported" : $field}]}
+    lassign $shown input output cached uncached
+    return "Measured usage: input $input; output $output; cached input $cached (subset); uncached input $uncached"
+}

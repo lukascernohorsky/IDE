@@ -8,6 +8,10 @@ namespace eval ::ide::chat {
     variable tokens 32768
     variable reserve 4096
     variable usage {Token estimate: not calculated}
+    variable completion_enabled 0
+    variable completion_generation 0
+    variable completion_request -1
+    variable measured_label {Measured usage: off}
     variable sent_history {}
     variable loaded 0
     variable mode chat
@@ -34,7 +38,15 @@ namespace eval ::ide::chat {
 }
 # Invalidate on every workspace/configuration write, even if a selection
 # changes away and back before a worker finishes. Observations are session-only.
+proc ::ide::chat::completion_changed {args} {
+    variable completion_enabled; variable completion_generation
+    variable completion_request; variable measured_label
+    incr completion_generation
+    set completion_request -1
+    set measured_label [expr {$completion_enabled ? "Measured usage: unavailable" : "Measured usage: off"}]
+}
 proc ::ide::chat::runtime_changed {args} {
+    completion_changed
     variable runtime_generation
     variable runtime_observation
     variable model_observation
@@ -119,6 +131,9 @@ foreach field {provider endpoint model timeout context tokens reserve} {
     trace add variable ::ide::chat::$field write ::ide::chat::runtime_changed
 }
 trace add variable ::ide::files::root write ::ide::chat::runtime_changed
+foreach field {sampling response_format stop_sequences completion_enabled} {
+    trace add variable ::ide::chat::$field write ::ide::chat::completion_changed
+}
 proc ::ide::chat::append_text {value} {
     .ai.output configure -state normal
     .ai.output insert end $value
@@ -135,12 +150,14 @@ proc ::ide::chat::controls {busy} {
     }
     .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
     .ai.stop configure -state [expr {$busy ? "normal" : "disabled"}]
+    .ai.completion_enabled configure -state [expr {$busy || ![::ide::ai_async completion_supported] ? "disabled" : "normal"}]
     runtime_control
 }
 proc ::ide::chat::clear {} {
     variable active; variable history; variable session
     if {$active} {return}
     set history {}; set session {}
+    completion_changed
     variable usage {Token estimate: not calculated}
     .ai.output configure -state normal
     .ai.output delete 1.0 end
@@ -357,6 +374,8 @@ proc ::ide::chat::open {} {
     ttk::label .ai.rl -text "Reply reserve"
     ttk::entry .ai.reserve -textvariable ::ide::chat::reserve
     ttk::label .ai.usage -textvariable ::ide::chat::usage -wraplength 580
+    ttk::checkbutton .ai.completion_enabled -text "Report measured tokens (session only)" -variable ::ide::chat::completion_enabled
+    ttk::label .ai.measured_label -textvariable ::ide::chat::measured_label -wraplength 580
     ttk::button .ai.runtime -text "Refresh runtime (/api/ps)" -command ::ide::chat::refresh_runtime
     ttk::label .ai.runtime_label -textvariable ::ide::chat::runtime_label -wraplength 580
     ttk::button .ai.model_context -text "Model context (/api/show)" -command ::ide::chat::refresh_model_context
@@ -393,7 +412,9 @@ proc ::ide::chat::open {} {
     grid .ai.model_label -row 12 -column 0 -columnspan 4 -sticky ew
     grid .ai.sampling_button -row 13 -column 0 -columnspan 2 -sticky ew
     grid .ai.sampling_label -row 13 -column 2 -columnspan 2 -sticky ew
-    grid .ai.status -row 14 -column 0 -columnspan 4 -sticky ew
+    grid .ai.completion_enabled -row 14 -column 0 -columnspan 4 -sticky w
+    grid .ai.measured_label -row 15 -column 0 -columnspan 4 -sticky ew
+    grid .ai.status -row 16 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
     runtime_display
@@ -406,7 +427,12 @@ proc ::ide::chat::send {} {
     variable history; variable session; variable pending; variable reply
     variable timeout; variable context; variable mode; variable provider
     variable usage; variable sent_history
+    variable completion_enabled; variable completion_generation
+    variable completion_request; variable measured_label
     if {$active} {return}
+    if {$completion_enabled && ![::ide::ai_async completion_supported]} {
+        set status "Measured completion details unavailable in this libai build; turn reporting off"; return
+    }
     if {[catch {settings} cfg]} {set status $cfg; return}
     set preferences [dict get $cfg sampling]
     set format [dict get $cfg response_format]
@@ -437,7 +463,12 @@ proc ::ide::chat::send {} {
     set usage "Estimated input [dict get $plan estimated] + reserve [dict get $plan reserve] / [dict get $plan window] tokens; [dict get $plan dropped] old turns omitted. Not measured."
     set op [expr {$provider eq "llama" ? "start_llama" : "start"}]
     set args [list $op $endpoint $timeout $modelBytes $messages]
-    if {$stops ne {}} {
+    if {$completion_enabled} {
+        set stopBytes {}
+        foreach stop $stops {lappend stopBytes [encoding convertto utf-8 $stop]}
+        set args [lreplace $args 0 0 ${op}_details]
+        lappend args $preferences $format $stopBytes
+    } elseif {$stops ne {}} {
         set stopBytes {}
         foreach stop $stops {lappend stopBytes [encoding convertto utf-8 $stop]}
         set args [lreplace $args 0 0 ${op}_stop]
@@ -452,6 +483,8 @@ proc ::ide::chat::send {} {
     if {[catch {::ide::ai_async {*}$args} err]} {
         set status $err; return
     }
+    set completion_request [expr {$completion_enabled ? $completion_generation : -1}]
+    set measured_label [expr {$completion_enabled ? "Measured usage: waiting for completion" : "Measured usage: off"}]
     set pending $promptBytes
     set sent_history [dict get $plan history]
     set mode chat; set reply {}; set active 1; set status Generating
@@ -469,7 +502,7 @@ proc ::ide::chat::poll {} {
     variable history; variable pending; variable reply; variable mode
     variable sent_history; variable context; variable usage
     if {!$active} {return}
-    lassign [::ide::ai_async poll] bytes done code http message
+    lassign [::ide::ai_async poll_details] bytes done code http message details
     if {$mode eq "runtime"} {
         variable runtime_generation; variable runtime_request; variable runtime_observation
         append reply $bytes
@@ -546,6 +579,15 @@ proc ::ide::chat::poll {} {
     }
     if {!$done} {schedule; return}
     set active 0
+    variable completion_enabled; variable completion_generation
+    variable completion_request; variable measured_label
+    if {$completion_enabled && $completion_request==$completion_generation &&
+        $code==0 && [winfo exists .ai] && [wm state .ai] ne "withdrawn"} {
+        set measured_label [::ide::ai_context::completion_label $details]
+    } else {
+        set measured_label [expr {$completion_enabled ? "Measured usage: unavailable" : "Measured usage: off"}]
+    }
+    set completion_request -1
     if {$code == 0} {
         set history $sent_history
         lappend history [list user $pending] [list assistant [binary format a* $reply]]
@@ -576,6 +618,7 @@ proc ::ide::chat::stop {} {
     variable active; variable status
     if {$active} {
         if {$::ide::chat::mode in {runtime model_context}} {set ::ide::chat::runtime_request -1}
+        if {$::ide::chat::mode eq "chat"} {completion_changed}
         ::ide::ai_async cancel; set status Cancelling
     }
 }

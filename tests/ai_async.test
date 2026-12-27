@@ -188,6 +188,53 @@ check {$data eq "61006263" && $code==9 && $status==0}
 ::ide::ai_async models_llama $base/v1/models?secret=1 5000
 lassign [wait_job] data code status
 check {$data eq {} && $code==1 && $status==0}
+# Detailed completion is explicit; existing poll keeps its five-element ABI.
+proc wait_details {{cancel 0}} {
+    set all {}; set partial 0
+    set deadline [expr {[clock milliseconds]+8000}]
+    while {1} {
+        after 10 {set ::tick 1}
+        vwait ::tick
+        set result [::ide::ai_async poll_details]
+        check {[llength $result]==6}
+        lassign $result bytes done code status message detail
+        append all $bytes
+        if {!$done} {
+            check {$detail eq {}}
+            if {[string length $bytes]} {set partial 1; if {$cancel} {::ide::ai_async cancel}}
+        }
+        if {$done} {return [list $all $code $status $detail $partial]}
+        if {[clock milliseconds]>$deadline} {error "cache detail deadline exceeded"}
+    }
+}
+foreach {provider legacy detailed} {ollama start start_details llama start_llama start_llama_details} {
+    ::ide::ai_async $legacy $base/cache-$provider-legacy 5000 abc $messages
+    lassign [wait_details] data code status detail
+    check {$code==0 && $data eq "ok" && $detail eq {}}
+    ::ide::ai_async $legacy $base/cache-$provider-legacy 5000 abc $messages
+    set r [::ide::ai_async poll]
+    check {[llength $r]==5}
+    if {![lindex $r 1]} {wait_job}
+    if {![::ide::ai_async completion_supported]} {
+        check {[catch {::ide::ai_async $detailed $base/cache-$provider-warm 5000 abc $messages {} text {}}]}
+        check {[catch {::ide::ai_async poll}]}
+        continue
+    }
+    foreach {flavor expected} {warm {42 7 30 12} cold {42 7 0 42} missing {42 7 {} {}} cacheonly {{} 7 30 {}}} {
+        ::ide::ai_async $detailed $base/cache-$provider-$flavor 5000 abc $messages {} text {}
+        lassign [wait_details] data code status detail
+        check {$code==0 && $data eq "ok" && $detail eq $expected}
+    }
+    foreach flavor {bad reject} {
+        ::ide::ai_async $detailed $base/cache-$provider-$flavor 5000 abc $messages {} text {}
+        lassign [wait_details] data code status detail
+        check {$code!=0 && $detail eq {}}
+    }
+    ::ide::ai_async $detailed $base/cache-$provider-slow 5000 abc $messages {} text {}
+    lassign [wait_details 1] data code status detail partial
+    check {$code!=0 && $partial && $detail eq {}}
+}
+puts "PASS explicit optional async completion details, legacy ABI, errors and cancellation"
 # Interpreter teardown must cancel and join an outstanding request.
 puts "ai_async: interpreter teardown"
 flush stdout

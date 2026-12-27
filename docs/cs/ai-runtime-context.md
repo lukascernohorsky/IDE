@@ -52,3 +52,20 @@ IDE nevyžaduje od serveru žádné zdůvodnění ani nepřidává dotazy či zm
 nastavení.
 
 [English documentation](../ai-runtime-context.md)
+
+## Měřené tokeny dokončené odpovědi
+
+V okně Local AI chat je volitelný přepínač **Report measured tokens**
+(výchozí stav vypnuto, jen pro aktuální relaci). Je-li libai kompatibilní,
+zobrazí po úspěšném dokončení odpovědi skutečně nahlášené vstupní,
+výstupní, cachované a necachované tokeny. Cachované jsou podmnožinou
+vstupních, nejde o další tokeny. Známá nula se vypíše jako nula,
+chybějící údaje zůstanou nenahlášené. Odhad a nastavený limit kontextu
+se nezmění.
+
+U llama.cpp zapnutá volba přidává požadavek na údaje o využití v rámci
+stávajícího streamu, vypnutá zachovává původní zprávy. Žádné další HTTP
+požadavky se nedělají; u starého SDK je přepínač nedostupný. Clear, Stop,
+změna modelu/URL/pracovní složky/předvoleb či chyba odpovědi zneplatní
+zobrazený údaj. Údaje z neukončeného streamu se nezveřejní. Měření ani
+stav volby se neukládají do konfigurace či exportu.
