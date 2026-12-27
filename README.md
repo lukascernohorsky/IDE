@@ -23,7 +23,8 @@ Build from the checkout of the intended revision. A C17 compiler and matching Tc
 ### Optional Ollama runtime context
 
 In Local AI Chat, select an Ollama model and press **Refresh runtime
-(/api/ps)**. The configured token target and the server-reported active
+(/api/ps)** or **Model context (/api/show)**. The latter separately
+reports the architecture maximum and serving limit, if provided. The configured token target and the server-reported active
 window are separate. The IDE never guesses capacity, automatically polls
 the server, or loads a model through this action.
 [Details](docs/ai-runtime-context.md) / [česky](docs/cs/ai-runtime-context.md).

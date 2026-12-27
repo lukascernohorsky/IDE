@@ -33,6 +33,19 @@ check {$data eq {} && $code!=0 && $status==0}
 lassign [wait_job] data code status
 check {$data eq {} && $code==6 && $status==400}
 check {[catch {::ide::ai_async runtime $base/api/ps 5000 {}}]}
+check {[::ide::ai_async model_context_supported]}
+foreach {model expected} {abc {65536 8192} abc:latest {131072 0} kůň {65536 8192} unknown {0 0} serving-only {0 4096} architecture-only {16384 0}} {
+    ::ide::ai_async model_context $base/api/show 5000 [encoding convertto utf-8 $model]
+    lassign [wait_job] data code status
+    check {$code==0 && $status==0 && [binary decode hex $data] eq $expected}
+}
+::ide::ai_async model_context $base/bad/api/show 5000 abc
+lassign [wait_job] data code status
+check {$data eq {} && $code!=0 && $status==0}
+::ide::ai_async model_context $base/api/show 5000 ABC
+lassign [wait_job] data code status
+check {$data eq {} && $code==6 && $status==400}
+check {[catch {::ide::ai_async model_context $base/api/show 5000 {}}]}
 set messages {{user hi}}
 ::ide::ai_async models $base/api/tags 5000
 lassign [wait_job] data code status

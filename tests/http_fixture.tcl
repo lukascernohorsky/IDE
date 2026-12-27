@@ -24,6 +24,32 @@ proc request {ch} {
             set status "503 Unavailable"; set body {}
         }
         puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^POST (/(gui/|bad/)?api/show) } $buffers($ch) -> path]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set status "200 OK"
+        # Require the exact requested model and verbose=false. No messages,
+        # context settings or editor contents may be included in this request.
+        if {$payload eq {{"model":"abc","verbose":false}} ||
+            $payload eq [encoding convertto utf-8 [format {{"model":"%s","verbose":false}} "k\u016f\u0148"]]} {
+            set body {{"model_info":{"general.architecture":"llama","llama.context_length":65536,"other.context_length":999999},"serving_context_length":8192}}
+        } elseif {$payload eq {{"model":"abc:latest","verbose":false}}} {
+            set body {{"model_info":{"general.architecture":"llama","llama.context_length":131072}}}
+        } elseif {$payload eq {{"model":"unknown","verbose":false}}} {
+            set body {{"details":{}}}
+        } elseif {$payload eq {{"model":"serving-only","verbose":false}}} {
+            set body {{"serving_context_length":4096}}
+        } elseif {$payload eq {{"model":"architecture-only","verbose":false}}} {
+            set body {{"model_info":{"general.architecture":"llama","llama.context_length":16384}}}
+        } else {
+            set status "400 Bad Request"; set body {}
+        }
+        if {$path eq "/bad/api/show"} {
+            set body {{"model_info":{"general.architecture":"llama","llama.context_length":-1},"serving_context_length":8192}}
+        }
+        if {$path eq "/gui/api/show" && [incr ::show_requests] == 2} {
+            set status "503 Unavailable"; set body {}
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "GET /v1/models *" $buffers($ch)] ||
         [string match "GET /bad-models *" $buffers($ch)]} {
         set body {{"object":"list","data":[{"id":"abc"},{"id":"def"}]}}

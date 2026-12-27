@@ -2,6 +2,33 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Explicit Ollama model-context information (2026-12-27)
+
+Based on IDE PR #123 exact head `6a458f882f172cdcac2756c400f61f590bf0a4c1`,
+tree `9b6a0bbd3753295665440d5df308935b4ee4bb39`. The current Native Make
+dependency checkout and exact tree verification pin compatible qualified
+libai #93 `c2aeac662ea333337278c2367439033294525c8e3e2d3c844880570fc206385f`
+(tree `22e026ef1f812d72254154a374a224c9512c7555fafcef1d404ca1cdd8891fab`).
+An explicit button queries only the selected Ollama model through
+`/api/show`. Architecture maximum, serving hint, active runtime and local
+configured estimation target remain distinct. No automatic provider calls,
+model load, planning or generation changes. Exact model request bytes,
+missing/partial metadata, malformed and HTTP error responses, stale/cancelled
+responses and independent runtime observation are covered by native fixture
+and Tk assertions. Strict local GNU/BSD make AI-off/on each passed
+273/273 headless tests including opt-in large-file coverage; the actual
+headless `ci/run.tcl` entrypoints with corresponding relocated libai #93
+SDKs passed 430/430 reported Tcl cases per AI-on lane, plus local
+loopback bridge/async and configuration/context checks in build-tree and
+installed executions. Installed AI-off core144/144 and project11/11
+passed; CMake PREFIX and physically relocated CONFIG each 27/27 CTest.
+The three new URL tests passed, while the actual original #123 executable
+fails all three (three old URL cases pass). The expanded async fixture
+also passed under C locale. An older libai #92 strict AI build correctly
+reports the new capability unavailable and refuses the explicit command
+without starting a worker. Local Xvfb could not establish its Unix
+listener; exact hosted native Tk qualification is pending.
+
 ## Explicit workspace layout (2026-12-27)
 
 Based on exact fully qualified PR #122 head

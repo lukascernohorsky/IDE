@@ -23,7 +23,28 @@ future capacity. The action is unavailable with llama.cpp or older libai
 builds without runtime-context support. The IDE's AI-disabled build has no
 AI interface or libai dependency.
 
+## Model context information
+
+**Model context (/api/show)** is a separate explicit request for the
+currently selected Ollama model. It uses the same validated chat origin
+and path prefix, replacing the final `/api/chat` with `/api/show`.
+The POST contains only the exact selected model ID and `verbose:false`;
+it sends no chat messages, editor text, configured token target or reserve.
+No model is loaded and no follow-up request is automatically started.
+
+The model maximum is the architecture context limit reported by the model's
+metadata; the serving limit is the separately reported per-request hint.
+Neither is the active allocation reported by `/api/ps`, and neither is a
+token-usage measurement or a guarantee of available memory. Missing or zero
+values are displayed as **not reported**, not guessed. The local configured
+token target, generation options and context planning remain unchanged.
+A model refresh does not replace the previous runtime observation. Failure
+retains the last model observation for the unchanged selection; config or
+workspace edits, cancellation and closing the chat invalidate stale results.
+The button is unavailable for llama.cpp or libai without model-context
+support. No automatic server requests are added.
+
 The local HTTP regression fixture tests exact model identity, reported,
 unreported and unloaded states and malformed responses. Actual Tk fixture
-tests cover explicit refresh, failure retention, stale workspace/selection
-invalidation and disabled llama.cpp control. No real Ollama server is needed.
+tests cover explicit runtime and model refresh, independence of observations, failure retention, stale workspace/selection
+invalidation, cancellation and disabled llama.cpp controls. No real Ollama server is needed.

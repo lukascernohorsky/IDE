@@ -21,4 +21,22 @@ odhadu, rezerva ani parametry generování. Automatické dotazování serveru
 neprobíhá. Funkce není dostupná v llama.cpp nebo starším libai bez této
 podpory; sestavení IDE bez AI nepotřebuje libai.
 
+## Kontextové údaje modelu
+
+Tlačítko **Model context (/api/show)** je samostatný výslovný dotaz
+na vybraný model Ollama. Použije stejný ověřený server a prefix
+cesty, koncovku `/api/chat` nahradí `/api/show`. POST obsahuje
+pouze přesný identifikátor modelu a `verbose:false`, nikoli zprávy,
+text editoru, konfigurovaný limit ani rezervu. Model se nenačítá
+a žádný další dotaz se automaticky nespouští.
+
+**Model maximum** je maximální kontext architektury z metadat modelu;
+**serving limit** je samostatně hlášený limit požadavku. Ani jeden
+není aktivní alokace z `/api/ps` či měření využitých tokenů. Chybějící
+údaje se neodhadují. Konfigurovaný cíl, rezerva a parametry generování
+se nemění. Obnovení údajů modelu nepřepisuje poslední pozorování běhu.
+Při chybě zůstane poslední údaj pro nezměněný výběr; změna nastavení
+nebo pracovního prostoru, zrušení a zavření chatu zneplatní pozdní
+výsledky. Funkce není dostupná v llama.cpp nebo libai bez této podpory.
+
 [English documentation](../ai-runtime-context.md)
