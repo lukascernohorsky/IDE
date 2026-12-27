@@ -1675,6 +1675,7 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
     .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
+    .menubar.project add command -label "Build Diagnostics" -command ::ide::diagnostics_ui::open
     .menubar.project add command -label "Terminal" -command ::ide::terminal::open
     if {$::ide::ai_enabled} {
         .menubar add command -label "AI Chat" -command ::ide::chat::open

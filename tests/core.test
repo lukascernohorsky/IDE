@@ -792,6 +792,48 @@ test indent-settings-core-22 {Invalid preference has no state} -body {
     catch {::ide::document::indent_settings true 1 4}
 } -result 1
 
+test diagnostics-core-1 {GNU diagnostic plain Unicode and decimal leading zero} -body {
+    ::ide::diagnostics::parse_line "a č.c:002:04: error: bad token"
+} -result {path {a č.c} line 2 column 4 severity error message {bad token}}
+test diagnostics-core-2 {GCC no column and MSVC optional code/column} -body {
+    list [::ide::diagnostics::parse_line "foo bar.c:7: warning: warn"] \
+        [::ide::diagnostics::parse_line {C:\src\file.c(12,3): error C1234: fail}] \
+        [::ide::diagnostics::parse_line {foo.c(8): note: info}]
+} -result [list {path {foo bar.c} line 7 column {} severity warning message warn} \
+    [dict create path {C:\src\file.c} line 12 column 3 severity error message fail] \
+    {path foo.c line 8 column {} severity note message info}]
+test diagnostics-core-3 {Zero, oversized and control diagnostic lines rejected} -body {
+    list [::ide::diagnostics::parse_line {x:000: error: invalid}] \
+        [::ide::diagnostics::parse_line {x:9999999999: error: invalid}] \
+        [::ide::diagnostics::parse_line "\x1b\[31mx:1: error: ansi"] \
+        [::ide::diagnostics::parse_line "x:1: error: good\r"]
+} -result {{} {} {} {path x line 1 column {} severity error message good}}
+test diagnostics-core-4 {Live unterminated diagnostic is not yet a row} -body {
+    set raw "x.c:1: warning: w\ny.c:2: error: e"
+    list [dict get [::ide::diagnostics::parse $raw 0] count] [dict get [::ide::diagnostics::parse $raw 1] count]
+} -result {1 2}
+test diagnostics-core-5 {Bounded number of rows} -body {
+    set r [::ide::diagnostics::parse [string repeat "x.c:1: error: bad\n" 201] 1]
+    list [llength [dict get $r entries]] [dict get $r count]
+} -result {200 201}
+test diagnostics-core-6 {Chunk boundaries preserve complete compiler lines} -body {
+    set s [::ide::diagnostics::append_log {text {} dropping 0 truncated 0} "foo.c:2:"]
+    set s [::ide::diagnostics::append_log $s "4: error: bad\n"]
+    dict get [::ide::diagnostics::parse [dict get $s text] 0] entries
+} -result {{path foo.c line 2 column 4 severity error message bad}}
+test diagnostics-core-7 {Oversized line continuation is never a false diagnostic} -body {
+    set s [::ide::diagnostics::append_log {text {} dropping 0 truncated 0} [string repeat x 70] 64]
+    set s [::ide::diagnostics::append_log $s "fake.c:1: error: bad"]
+    set s [::ide::diagnostics::append_log $s "\nreal.c:2: warning: OK\n" 64]
+    list [dict get $s truncated] [dict get $s dropping] [dict get [::ide::diagnostics::parse [dict get $s text] 1] entries]
+} -result {1 0 {{path real.c line 2 column {} severity warning message OK}}}
+test diagnostics-core-8 {Literal and traversal components} -body {
+    set d [file normalize [pwd]]
+    list [::ide::diagnostics::parts $d {./foo bar/[a]*.c}] \
+        [catch {::ide::diagnostics::parts $d {../outside.c}}] \
+        [catch {::ide::diagnostics::parts $d {.GIT/config}}] \
+        [catch {::ide::diagnostics::parts $d [file join [file dirname $d] outside.c]}]
+} -result {{{foo bar} {[a]*.c}} 1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

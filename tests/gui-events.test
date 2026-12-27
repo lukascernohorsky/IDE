@@ -5465,4 +5465,77 @@ test gui-events-191 {Zoom updates opted tab stops and modifier traversal does no
     foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
 } -result {1 {} x}
 
+test gui-events-192 {Build diagnostics navigates exact line in existing dirty editor} -setup {
+    set oldTabs [.editor tabs]; set priorRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory diag-dirty]]
+    set file [file join $root x.c]
+    ::ide::document::save $file "one\ntwo\nthree" "\n" 0
+    ::ide::files::set_root $root
+    set tab [::ide::ui::open_file $file]
+    $tab.text insert end "\ndirty"
+    $tab.text edit modified 1
+    set saved [$tab.text get 1.0 end-1c]
+    ::ide::diagnostics_ui::begin $root
+    ::ide::tasks_ui::emit output "x.c:2:"
+    ::ide::tasks_ui::emit output "4: error: bad\n"
+    ::ide::tasks_ui::show
+    .buildoutput.diagnostics invoke
+} -body {
+    set t .diagnostics.rows; set id [lindex [$t children {}] 0]
+    set row [$t item $id -values]
+    $t selection set $id; focus $t; update
+    event generate $t <Return>; update
+    list $row [expr {[::ide::ui::active] eq $tab}] [$tab.text index insert] \
+        [expr {[$tab.text get 1.0 end-1c] eq $saved}] [$tab.text edit modified]
+} -cleanup {
+    catch {destroy .diagnostics}; ::ide::diagnostics_ui::begin {}
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
+    ::tcltest::removeDirectory diag-dirty
+} -result {{x.c 2 4 error bad} 1 2.0 1 1}
+test gui-events-193 {Stale diagnostics refuse navigation; refresh shows complete task lines} -setup {
+    set priorRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory diag-revision]]
+    ::ide::files::set_root $root
+    ::ide::diagnostics_ui::begin $root
+    ::ide::tasks_ui::emit output "x.c:2: warning: w\n"
+    ::ide::diagnostics_ui::open
+} -body {
+    ::ide::tasks_ui::emit output "y.c:3: error: next"
+    set stale [::ide::diagnostics_ui::activate]
+    ::ide::diagnostics_ui::refresh
+    set live [llength [.diagnostics.rows children {}]]
+    ::ide::tasks_ui::emit ended done
+    ::ide::diagnostics_ui::refresh
+    set finished [llength [.diagnostics.rows children {}]]
+    ::ide::diagnostics_ui::begin $root
+    ::ide::tasks_ui::emit output "z.c:1: note: new\n"
+    ::ide::diagnostics_ui::refresh
+    set new [.diagnostics.rows item [lindex [.diagnostics.rows children {}] 0] -values]
+    list $stale $live $finished $new
+} -cleanup {
+    catch {destroy .diagnostics}; ::ide::diagnostics_ui::begin {}
+    if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
+    ::tcltest::removeDirectory diag-revision
+} -result {0 1 2 {z.c 1 {} note new}}
+test gui-events-194 {Clearing active output drops partial diagnostic and preserves process id} -setup {
+    set priorRoot $::ide::files::root
+    set priorActive $::ide::tasks_ui::active
+    set root [file normalize [::tcltest::makeDirectory diag-clear]]
+    ::ide::files::set_root $root
+    ::ide::diagnostics_ui::begin $root
+    set ::ide::tasks_ui::active 79
+    ::ide::tasks_ui::emit output "unfinished "
+} -body {
+    ::ide::tasks_ui::clear_output
+    ::ide::tasks_ui::emit output "fake.c:2: error: fake\nreal.c:1: note: real\n"
+    ::ide::diagnostics_ui::open
+    set t .diagnostics.rows
+    list [llength [$t children {}]] [$t item [lindex [$t children {}] 0] -values] $::ide::tasks_ui::active
+} -cleanup {
+    set ::ide::tasks_ui::active $priorActive
+    catch {destroy .diagnostics}; ::ide::diagnostics_ui::begin {}
+    if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
+    ::tcltest::removeDirectory diag-clear
+} -result {1 {real.c 1 {} note real} 79}
 ::qa_finish

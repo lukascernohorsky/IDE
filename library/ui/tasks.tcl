@@ -51,16 +51,17 @@ proc ::ide::tasks_ui::open {} {
 proc ::ide::tasks_ui::panel {} {
     ttk::frame .buildoutput
     ttk::label .buildoutput.title -text "Build Output"
+    ttk::button .buildoutput.diagnostics -text Diagnostics -command ::ide::diagnostics_ui::open
     ttk::button .buildoutput.clear -text "Clear" -command ::ide::tasks_ui::clear_output
     ttk::button .buildoutput.hide -text "Hide" -command {pack forget .buildoutput}
     text .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont \
         -yscrollcommand {.buildoutput.scroll set} -xscrollcommand {.buildoutput.xscroll set}
     ttk::scrollbar .buildoutput.scroll -orient vertical -command {.buildoutput.text yview}
     ttk::scrollbar .buildoutput.xscroll -orient horizontal -command {.buildoutput.text xview}
-    grid .buildoutput.title .buildoutput.clear .buildoutput.hide -sticky ew
-    grid .buildoutput.text -row 1 -column 0 -columnspan 2 -sticky nsew
-    grid .buildoutput.scroll -row 1 -column 2 -sticky ns
-    grid .buildoutput.xscroll -row 2 -column 0 -columnspan 2 -sticky ew
+    grid .buildoutput.title .buildoutput.diagnostics .buildoutput.clear .buildoutput.hide -sticky ew
+    grid .buildoutput.text -row 1 -column 0 -columnspan 3 -sticky nsew
+    grid .buildoutput.scroll -row 1 -column 3 -sticky ns
+    grid .buildoutput.xscroll -row 2 -column 0 -columnspan 3 -sticky ew
     grid columnconfigure .buildoutput 0 -weight 1
     grid rowconfigure .buildoutput 1 -weight 1
 }
@@ -69,6 +70,7 @@ proc ::ide::tasks_ui::show {} {
 }
 proc ::ide::tasks_ui::clear_output {} {
     if {![winfo exists .buildoutput.text]} {return}
+    ::ide::diagnostics_ui::clear
     set w .buildoutput.text
     $w configure -state normal
     try {
@@ -107,6 +109,7 @@ proc ::ide::tasks_ui::save {} {
     set existing 1
 }
 proc ::ide::tasks_ui::emit {kind value} {
+    ::ide::diagnostics_ui::capture $kind $value
     variable active
     if {$kind eq "ended"} {set active 0; set value "\n$value\n"}
     if {![winfo exists .buildoutput.text]} {return}
@@ -146,4 +149,5 @@ proc ::ide::tasks_ui::launch {kind} {
     }
     set active $result
     emit output "\n--- $kind ---\n"
+    ::ide::diagnostics_ui::begin $root
 }

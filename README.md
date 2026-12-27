@@ -268,3 +268,19 @@ Makefile recipe tabs remain literal; settings are session-local and
 the default key behavior is unchanged.
 [English guide](docs/workspace.md#indentation-settings) ·
 [Český návod](docs/cs/indentation.md).
+
+### Build Diagnostics
+
+Open **Project → Build Diagnostics** or the Diagnostics button in Build
+Output to review ordinary GCC/Clang and MSVC source diagnostics from
+the latest user-run task. The read-only list recognizes complete plain
+compiler lines, keeps at most 65,536 Tcl characters of output and shows
+at most 200 matching diagnostics. Refresh while a task is running or
+after its output changes. Select **Open Source** to navigate to a
+regular file inside the captured workspace at its logical line start;
+compiler columns are displayed as hints, not assumed to be character
+offsets. Relative source paths are resolved against the task root.
+Stale workspace/rows, missing, outside, metadata, symlink-replaced or
+oversized unopened paths are refused. Existing dirty editors are reused
+without saving or changing their text. No command, AI request or save is
+performed by the diagnostic navigator.
