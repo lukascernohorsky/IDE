@@ -50,8 +50,13 @@ proc ::ide::session::load {path} {
     set c [open $path rb]
     try {set raw [read $c 65537]} finally {close $c}
     if {[string length $raw] > 65536} {error "Session file too large"}
-    set data [encoding convertfrom utf-8 $raw]
-    if {[encoding convertto utf-8 $data] ne $raw} {error "Invalid session UTF-8"}
+    # Tcl 8.6 may substitute malformed bytes; Tcl 9 may throw instead.
+    # Keep both the round-trip check and a consistent public error without
+    # exposing decoder diagnostics (which can include raw input bytes).
+    if {[catch {
+        set data [encoding convertfrom utf-8 $raw]
+        set encoded [encoding convertto utf-8 $data]
+    }] || $encoded ne $raw} {error "Invalid session UTF-8"}
     return [dict create data [validate $data] original $raw]
 }
 proc ::ide::session::create {path data} {

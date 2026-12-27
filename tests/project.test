@@ -107,6 +107,50 @@ test layout-5 {Malformed, oversized and invalid UTF-8 session files do not execu
     }
     list $results [info exists ::layoutInjected]
 } -cleanup {::tcltest::removeDirectory layout-invalid} -result {{{Invalid session data} {Session file too large} {Invalid session UTF-8}} 0}
+test layout-6 {Reject malformed UTF-8 under both strict and substitute decoders} -setup {
+    set root [::tcltest::makeDirectory layout-utf8]
+    set path [file join $root layout.idesession]
+} -body {
+    set results {}
+    foreach hex {ff fe 80 c2 e282 e228a1 f09f92 c080 f4908080 f5808080 e08080} {
+        # Embed malformed bytes inside an otherwise valid layout; accepting the
+        # substituted character would load a different filename.
+        set c [open $path wb]
+        puts -nonewline $c "version 1 files \{\{a[binary format H* $hex].txt 1.0 0\}\} active 1"
+        close $c
+        set code [catch {::ide::session::load $path} message]
+        lappend results [list $code $message]
+    }
+    set results
+} -cleanup {::tcltest::removeDirectory layout-utf8} -result [lrepeat 11 {1 {Invalid session UTF-8}}]
+test layout-7 {Decoder exceptions are normalized even on substitute-mode Tcl} -setup {
+    set root [::tcltest::makeDirectory layout-strict-decoder]
+    set path [file join $root layout.idesession]
+    set data {version 1 files {} active 0}
+    ::ide::session::create $path $data
+} -body {
+    set results {}
+    # Inject a failure only in the two conversions of this exact payload.
+    # Restore the real command even if the assertion or load throws.
+    rename ::encoding ::layout_real_encoding
+    try {
+        proc ::encoding {args} {
+            if {$args eq [list $::layoutDirection utf-8 $::data]} {
+                error {unexpected byte sequence: private decoder diagnostic}
+            }
+            tailcall ::layout_real_encoding {*}$args
+        }
+        foreach ::layoutDirection {convertfrom convertto} {
+            set code [catch {::ide::session::load $path} message]
+            lappend results [list $code $message]
+        }
+    } finally {
+        rename ::encoding {}
+        rename ::layout_real_encoding ::encoding
+        unset -nocomplain ::layoutDirection
+    }
+    lappend results [expr {[dict get [::ide::session::load $path] data] eq $data}]
+} -cleanup {::tcltest::removeDirectory layout-strict-decoder} -result {{1 {Invalid session UTF-8}} {1 {Invalid session UTF-8}} 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
