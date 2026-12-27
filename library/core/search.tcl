@@ -118,6 +118,7 @@ proc ::ide::search::scan {root needle {matchCase 1} {include {}} {exclude {}}} {
     set examined 0
     set truncated 0
     set skipped 0
+    set stop 0
     while {[llength $queue]} {
         lassign [lindex $queue 0] dir depth parts
         set queue [lrange $queue 1 end]
@@ -127,10 +128,15 @@ proc ::ide::search::scan {root needle {matchCase 1} {include {}} {exclude {}}} {
         }]} {incr skipped; continue}
         foreach name [lsort -dictionary -unique $names] {
             if {$name in {. .. .git BitKeeper SCCS}} {continue}
-            if {[incr examined] > 5000 || [llength $hits] >= 200} {
+            # Reaching a bound is not itself proof of omitted work. Stop
+            # before examining a 5001st eligible entry, or after discovering
+            # a 201st matching file (without adding it to the result list).
+            if {$examined >= 5000} {
                 set truncated 1
+                set stop 1
                 break
             }
+            incr examined
             set path [file join $dir ./$name]
             set childParts [concat $parts [list $name]]
             if {[catch {file type $path} kind]} {incr skipped; continue}
@@ -146,9 +152,16 @@ proc ::ide::search::scan {root needle {matchCase 1} {include {}} {exclude {}}} {
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
             set summary [match_summary $text $needle $matchCase]
-            if {[dict get $summary count]} {lappend hits [dict merge [dict create path $path] $summary]}
+            if {[dict get $summary count]} {
+                if {[llength $hits] >= 200} {
+                    set truncated 1
+                    set stop 1
+                    break
+                }
+                lappend hits [dict merge [dict create path $path] $summary]
+            }
         }
-        if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
+        if {$stop} {break}
     }
     return [dict create hits $hits examined $examined skipped $skipped filtered $filtered truncated $truncated]
 }

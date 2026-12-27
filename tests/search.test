@@ -273,6 +273,54 @@ test project-path-filter-4 {Actual legacy scanner reads only scoped files, retai
     ::tcltest::removeDirectory project-filter-read
 } -result [list [lsort [list "1 — 0005:1" "1 — \[x\].C:1" "1 — ~literal.c:1" "1 — src/Č.H:1"]] \
     [lsort {0005 {[x].C} ~literal.c Č.H}] 2 0 0]
+# Restored historical search-boundary coverage, adapted to the current
+# first-line/case/path-scope result API. These exercises use actual files.
+test search-boundary-1 {200 matches are complete, 201st matching file truncates, scopes still apply} -setup {
+    set root [::tcltest::makeDirectory search-boundary-hits]
+    for {set i 0} {$i < 200} {incr i} {
+        ::ide::document::save [file join $root [format "%03d.txt" $i]] "first\nCAP-MATCH" "\n" 0
+    }
+    ::ide::document::save [file join $root zz-unrelated.txt] unrelated "\n" 0
+    ::ide::document::save [file join $root zz-filtered.c] cap-match "\n" 0
+} -body {
+    set exact [::ide::search::scan $root cap-match 0 *.txt]
+    file mkdir [file join $root nested]
+    ::ide::document::save [file join $root nested extra.txt] cap-match "\n" 0
+    set extra [::ide::search::scan $root cap-match 0 *.txt]
+    set first [lindex [dict get $extra hits] 0]
+    set last [lindex [dict get $extra hits] end]
+    list [llength [dict get $exact hits]] [dict get $exact examined] [dict get $exact filtered] [dict get $exact truncated] \
+        [llength [dict get $extra hits]] [dict get $extra examined] [dict get $extra truncated] \
+        [file tail [dict get $first path]] [dict get $first first_line] [file tail [dict get $last path]]
+} -cleanup {::tcltest::removeDirectory search-boundary-hits} -result {200 202 1 0 200 204 1 000.txt 2 199.txt}
+test search-boundary-2 {Exact 5000 examined entries complete; queued 5001st entry is not examined} -setup {
+    set root [::tcltest::makeDirectory search-boundary-entries]
+    for {set i 0} {$i < 4999} {incr i} {
+        set ch [open [file join $root [format "%04d.txt" $i]] w]
+        close $ch
+    }
+    file mkdir [file join $root zz-nested] [file join $root .git]
+} -body {
+    set exact [::ide::search::scan $root marker 1 *.hit]
+    set ch [open [file join $root zz-nested extra.txt] w]; close $ch
+    set extra [::ide::search::scan $root marker 1 *.hit]
+    list [dict get $exact examined] [dict get $exact filtered] [dict get $exact truncated] \
+        [dict get $extra examined] [dict get $extra filtered] [dict get $extra truncated]
+} -cleanup {::tcltest::removeDirectory search-boundary-entries} -result {5000 4999 0 5000 4999 1}
+test search-boundary-3 {Saved numeric text and BOM/CRLF Unicode search retain actual content} -setup {
+    set root [::tcltest::makeDirectory search-boundary-bytes]
+    set numeric [file join $root numeric.txt]
+    set unicode [file join $root unicode.txt]
+    ::ide::document::save $numeric 0001 "\n" 0
+    ::ide::document::save $unicode "kůň\npes\nkůň" "\r\n" 1
+} -body {
+    set n [::ide::search::scan $root 0001]
+    set u [::ide::search::scan $root kůň]
+    set doc [::ide::search::read_file $unicode]
+    list [dict get [::ide::search::read_file $numeric] text] [llength [dict get $n hits]] \
+        [dict get $doc bom] [expr {[dict get $doc eol] eq "\r\n"}] [llength [dict get $u hits]] \
+        [dict get [lindex [dict get $u hits] 0] count]
+} -cleanup {::tcltest::removeDirectory search-boundary-bytes} -result {0001 1 1 1 1 2}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -110,7 +110,14 @@ File → Save All saves the currently open modified tabs in notebook order using
 
 File → Close All Tabs and the tab menu's Close Others / Close Tabs to the Right ask about every modified target before removing any tab. A cancelled save or discard decision leaves all target tabs open. If a target is modified after its earlier confirmation, the operation also stops so the new edits can be reviewed. Earlier successful saves remain on disk. A successful Close All leaves a new blank editor.
 
-Syntax highlights common C-family, hash-comment languages, Erlang and Makefile tokens; it is an approximation, not a grammar or language server. Files above 262144 characters are not highlighted. Search is literal and case-sensitive by default; uncheck Match case to ignore case using Tcl Unicode case conversion. Searches scan saved UTF-8 files only, skips VCS administrative directories and non-regular entries, and is limited to 1 MiB per file, 5000 examined entries, 24 levels and 200 matching files. Results show the total literal match count and the first matching line (one-based) in each saved file. Enumeration itself is synchronous. Replacement uses the last search case setting and changes one selected editor after confirmation and leaves the changes unsaved; existing dirty editors are rejected. Saving still uses document safeguards.
+Syntax highlights common C-family, hash-comment languages, Erlang and Makefile tokens; it is an approximation, not a grammar or language server. Files above 262144 characters are not highlighted. Search is literal and case-sensitive by default; uncheck Match case to ignore case using Tcl Unicode case conversion. Searches scan saved UTF-8 files only, skips VCS administrative directories and non-regular entries, and is limited to 1 MiB per file, 5000 examined entries, 24 levels and 200 matching files. Results show the total literal match count and the first matching line (one-based) in each saved file. In the saved-file
+Search and Replace dialog, reaching exactly 200 matching files or 5000
+examined entries does not by itself mean the result is limited. The flag
+is set if another match or eligible entry would exceed the respective
+cap, or directory depth is limited. Further nonmatching or filtered files
+may be examined within the entry bound to distinguish these cases.
+The examined count never exceeds 5000; skipped files remain separately
+reported. Enumeration itself is synchronous. Replacement uses the last search case setting and changes one selected editor after confirmation and leaves the changes unsaved; existing dirty editors are rejected. Saving still uses document safeguards.
 
 Recovery is explicitly enabled for a user-selected new separate file. It records editor contents every 30 seconds; up to 64 tabs / 2 MiB. It is not encrypted. Stop recovery and delete the recovery file manually when no longer needed. Restore opens detached, unsaved tabs, never silently writes original files. The check for outside modifications is optimistic, not an atomic filesystem compare-and-swap.
 

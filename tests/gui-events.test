@@ -6308,4 +6308,34 @@ test gui-events-218 {Changed settings during approval never launch; clean settin
     unset ::qa_task_path ::qa_task_data ::qa_task_bytes ::qa_task_mutate ::qa_task_errors
     ::qa_task_cleanup
 } -result {1 1 1 {{Task settings changed; review and confirm the command again}}}
+test gui-events-219 {Project search reports complete 200 rows and only limits on a further match} -setup {
+    set oldRoot $::ide::files::root
+    set oldNeedle $::ide::search_ui::needle
+    set oldCase $::ide::search_ui::matchCase
+    catch {destroy .search}
+    set root [file normalize [::tcltest::makeDirectory gui-search-boundary]]
+    for {set j 0} {$j < 200} {incr j} {
+        ::ide::document::save [file join $root [format "%03d.txt" $j]] boundary219 "\n" 0
+    }
+    ::ide::document::save [file join $root zz-unrelated.txt] unrelated "\n" 0
+    ::ide::files::set_root $root
+    ::ide::search_ui::open
+    set ::ide::search_ui::needle boundary219
+    set ::ide::search_ui::matchCase 1
+} -body {
+    .search.go invoke
+    set exact [.search.status cget -text]
+    set exactRows [.search.results size]
+    ::ide::document::save [file join $root zz-extra.txt] boundary219 "\n" 0
+    .search.go invoke
+    list $exactRows [string match {*limited 0} $exact] [.search.results size] \
+        [string match {*limited 1} [.search.status cget -text]]
+} -cleanup {
+    catch {destroy .search}
+    set ::ide::search_ui::needle $oldNeedle
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::include {}; set ::ide::search_ui::exclude {}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-search-boundary
+} -result {200 1 200 1}
 ::qa_finish

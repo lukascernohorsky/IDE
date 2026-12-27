@@ -2,6 +2,9 @@
 
 ## Unreleased (0.1.0 development)
 
+### Fixed
+- Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
+
 ### Added
 - Local AI chat: explicit Ollama runtime-context refresh via libai /api/ps, with separate configured and reported token windows, exact identity and stale-result protection.
 - Build settings: bind drafts to the displayed workspace, reload explicitly or refresh a clean draft before launch, refuse external changes to dirty drafts and recheck exact approval before starting a task.

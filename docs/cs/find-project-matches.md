@@ -51,6 +51,13 @@ jako příkazy ani jako glob souborového systému. Neodpovídající soubory
 se nečtou a nespotřebují rozpočet obsahu. Zůstávají pevné limity
 procházení, omezení symbolických odkazů a vynechání adresářů správy
 verzí. Stavový řádek odděluje filtrované soubory od chyb čtení.
+U souhrnného Search and Replace samotných přesně 200 odpovídajících
+souborů nebo 5 000 prozkoumaných položek ještě neznamená neúplný
+výsledek. Příznak Limited se nastaví, až když další odpovídající soubor
+nebo další procházená položka překročí příslušný limit, případně je
+omezena hloubka adresářů. Další neodpovídající či filtrované soubory
+se mohou zkoumat v rámci limitu; počet prozkoumaných položek nikdy
+nepřesáhne 5 000. Přeskočené soubory zůstávají vykázány samostatně.
 Změna pole zruší staré výsledky; stiskni Search nebo Return v poli.
 Změna rozsahu během potvrzení náhrady ji zruší. Nově otevřené okno
 má prázdné filtry; nastavení se neukládá na disk.

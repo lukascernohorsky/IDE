@@ -2,6 +2,39 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Saved-file search boundary fix (2026-12-27)
+
+The branch audit found two historical refs (commit `e3de0aa91bbeb921ab192620d921287ebe47507c`
+and `6167f34bf87f54943a045c594a58b57d682f5ffe`) with a missed
+search-boundary correction. On qualified PR #121 head
+`5b8a7cf4b7fb60da4fd63e02716159f484e61373`, tree
+`7ddae1b9f3b443869cacb0d76bc40b06cafe3254`, actual 200 matches plus one
+nonmatching file reported limited despite no omitted result. Entry count
+could reach 5001. Port the narrow correction while preserving current
+path scopes, case handling, first-line metadata and skipped counts. Three
+actual-file Tcl tests (including 5000/5001 entries and the historical
+numeric/BOM/CRLF checks) and a native Tk status case cover the behavior.
+The original native executable fails both boundary tests (43/45 pass);
+the byte/encoding regression passes. Strict local GNU/BSD make AI-off/on
+with relocated libai #91 each passed 264/265 headless tests (one historical
+opt-in large-file case skipped); installed AI-off/on core passed 141/141
+including that case, and installed search passed 45/45. The native AI
+config/context and actual local loopback bridge/async fixtures also passed.
+Local Xvfb could not establish a Unix listener, so hosted native Tk
+qualification is pending. The final candidate pins exact libai #92
+`92c43127ccdfa6c4a468e34a1fc37524a8cba4fa72bf3defdb2f131da0e073fe`
+(tree `5ca6dcdb19a4aef2348945982fa52812befe7b8aa3edafa7d69df97967451cd1`).
+Strict GNU/BSD make AI-on against the corresponding relocated SDKs passed
+265/265 each (large-file test included); actual `ci/run.tcl` headless
+entrypoints and installed runtime tests passed all 413 reported tcltest
+cases per lane, plus local loopback bridge/async and configuration/context
+checks. Installed search passed 45/45 each. CMake PREFIX and physically
+relocated CONFIG package each passed 27/27 CTest cases. The existing pinned
+FreeBSD 15.2 desktop workflow includes actual CMake/CTest, Xvfb full GUI
+events and installed smoke; its local release-gate model fixtures passed
+17/17, not native FreeBSD qualification. No duplicate FreeBSD workflow is
+needed. Exact hosted candidate CI remains pending.
+
 ## Ollama runtime context (2026-12-27)
 
 Based on qualified PR #120 head `92beca06f86605e39ea7bc8533dfade6f43155d3`,
