@@ -44,7 +44,7 @@ proc ::ide::diagnostics_ui::open {} {
     bind .diagnostics.rows <Return> {::ide::diagnostics_ui::activate; break}
     bind .diagnostics.rows <Double-1> {::ide::diagnostics_ui::click %x %y; break}
     bind .diagnostics <Escape> {destroy .diagnostics; break}
-    refresh; focus .diagnostics.rows; return 1
+    refresh; after idle {if {[winfo exists .diagnostics.rows]} {focus .diagnostics.rows}}; return 1
 }
 proc ::ide::diagnostics_ui::refresh {} {
     variable root; variable revision; variable shownRevision; variable log; variable complete; variable entries

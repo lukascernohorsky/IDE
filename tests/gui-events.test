@@ -5480,20 +5480,24 @@ test gui-events-192 {Build diagnostics navigates exact line in existing dirty ed
     ::ide::tasks_ui::emit output "4: error: bad\n"
     ::ide::tasks_ui::show
     .buildoutput.diagnostics invoke
+    update
 } -body {
     set t .diagnostics.rows; set id [lindex [$t children {}] 0]
     set row [$t item $id -values]
-    $t selection set $id; focus -force $t; update
+    $t focus $id; $t selection set $id; focus -force $t; update
     if {[focus] ne $t} {error "Diagnostic Return test requires actual list focus"}
     event generate $t <Return>; update
-    list $row [expr {[::ide::ui::active] eq $tab}] [$tab.text index insert] \
+    set keyboard [$tab.text index insert]
+    $tab.text mark set insert 1.0
+    .diagnostics.open invoke; update
+    list $row [expr {[::ide::ui::active] eq $tab}] $keyboard [$tab.text index insert] \
         [expr {[$tab.text get 1.0 end-1c] eq $saved}] [$tab.text edit modified]
 } -cleanup {
     catch {destroy .diagnostics}; ::ide::diagnostics_ui::begin {}
     foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
     if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
     ::tcltest::removeDirectory diag-dirty
-} -result {{x.c 2 4 error bad} 1 2.0 1 1}
+} -result {{x.c 2 4 error bad} 1 2.0 2.0 1 1}
 test gui-events-193 {Stale diagnostics refuse navigation; refresh shows complete task lines} -setup {
     set priorRoot $::ide::files::root
     set root [file normalize [::tcltest::makeDirectory diag-revision]]
