@@ -321,6 +321,29 @@ test search-boundary-3 {Saved numeric text and BOM/CRLF Unicode search retain ac
         [dict get $doc bom] [expr {[dict get $doc eol] eq "\r\n"}] [llength [dict get $u hits]] \
         [dict get [lindex [dict get $u hits] 0] count]
 } -cleanup {::tcltest::removeDirectory search-boundary-bytes} -result {0001 1 1 1 1 2}
+test project-result-filter-1 {Filter literal fields without glob or cross-field interpretation} -body {
+    set rows {{r1 {src/Č.H} {Live editor (modified)} 1:3 {mark [x]}} {r2 0005 {Saved file} 10:1 {other *?}} {r3 5 {Saved file} 2:1 literal}}
+    lmap query [list {} č.h modified 0005 {[x]} {*?} {x*} {file 10} 10:1] {
+        ::ide::search::filter_result_rows $rows $query
+    }
+} -result {{r1 r2 r3} r1 r1 r2 r1 r2 {} {} r2}
+test project-result-filter-2 {Reject malformed or oversized filter, preserve exact max and order} -body {
+    set rows [lmap n [lrepeat 500 x] {list $n path source 1:1 excerpt}]
+    set invalid {}
+    foreach q [list [string repeat x 257] "x\ny" "x\x00y"] {
+        lappend invalid [catch {::ide::search::filter_result_rows $rows $q}]
+    }
+    list $invalid [llength [::ide::search::filter_result_rows $rows {}]] \
+        [catch {::ide::search::filter_result_rows [concat $rows [list {extra p s 1:1 e}]] {}}] \
+        [::ide::search::filter_result_rows {{r p s 1:1 e}} [string repeat x 256]]
+} -result {{1 1 1} 500 1 {}}
+test project-result-step-1 {Navigate visible identities in order, wrap, handle absent and empty selection} -body {
+    set ids {r1 r3 r7}
+    list [::ide::search::step_result $ids r1 1] [::ide::search::step_result $ids r1 -1] \
+        [::ide::search::step_result $ids r7 1] [::ide::search::step_result $ids r2 1] \
+        [::ide::search::step_result $ids {} -1] [::ide::search::step_result {} r1 1] \
+        [::ide::search::step_result r3 r3 1] [catch {::ide::search::step_result $ids r1 0}]
+} -result {r3 r7 r1 r1 r7 {} r3 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

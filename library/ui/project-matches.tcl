@@ -9,14 +9,24 @@ namespace eval ::ide::project_matches {
     variable identities {}
     variable lastTab {}
     variable creating 0
+    variable resultFilter {}
+    variable resultRows {}
+    variable visible {}
+    variable scanStatus {}
 }
 proc ::ide::project_matches::clear {{message {}}} {
     variable snapshots {}
-    variable identities {}
+    variable identities
     variable lastTab {}
+    variable resultRows {}
+    variable visible {}
+    variable scanStatus {}
+    set all [dict keys $identities]
+    set identities {}
     if {![winfo exists .projectmatches.rows]} {return}
-    .projectmatches.rows delete [.projectmatches.rows children {}]
-    .projectmatches.jump state disabled
+    # Detached filter rows are still owned by this tree; release every row.
+    if {[llength $all]} {.projectmatches.rows delete $all}
+    foreach action {jump previous next} {.projectmatches.$action state disabled}
     if {$message ne {}} {.projectmatches.status configure -text $message}
 }
 proc ::ide::project_matches::changed {args} {
@@ -31,12 +41,16 @@ proc ::ide::project_matches::destroyed {w} {
     variable snapshots {}
     variable identities {}
     variable lastTab {}
+    variable resultRows {}
+    variable visible {}
+    variable scanStatus {}
 }
 proc ::ide::project_matches::open {} {
     variable include
     variable exclude
     variable root
     variable query
+    variable resultFilter
     if {[winfo exists .projectmatches]} {
         raise .projectmatches
         focus .projectmatches.query
@@ -50,6 +64,7 @@ proc ::ide::project_matches::open {} {
     set query {}
     set include {}
     set exclude {}
+    set resultFilter {}
     toplevel .projectmatches
     wm title .projectmatches "Find Matches in Project"
     wm transient .projectmatches .
@@ -71,6 +86,10 @@ proc ::ide::project_matches::open {} {
     ttk::scrollbar .projectmatches.y -orient vertical -command {.projectmatches.rows yview}
     ttk::scrollbar .projectmatches.x -orient horizontal -command {.projectmatches.rows xview}
     ttk::label .projectmatches.status -text "Opened editors use their live text instead of disk."
+    ttk::label .projectmatches.filterLabel -text "Filter listed results"
+    ttk::entry .projectmatches.filter -textvariable ::ide::project_matches::resultFilter -exportselection 0
+    ttk::button .projectmatches.previous -text "Previous Match" -command {::ide::project_matches::step -1}
+    ttk::button .projectmatches.next -text "Next Match" -command {::ide::project_matches::step 1}
     ttk::button .projectmatches.jump -text "Go to Selected Match" -command ::ide::project_matches::activate
     ttk::button .projectmatches.clear -text "Clear Results" -command {::ide::project_matches::clear "Results cleared."}
     ttk::button .projectmatches.close -text Close -command ::ide::project_matches::dismiss
@@ -86,15 +105,19 @@ proc ::ide::project_matches::open {} {
     grid .projectmatches.include -row 3 -column 1 -columnspan 2 -sticky ew -padx 4
     grid .projectmatches.excludeLabel -row 4 -column 0 -sticky w -padx 8
     grid .projectmatches.exclude -row 4 -column 1 -columnspan 2 -sticky ew -padx 4
-    grid .projectmatches.rows -row 5 -column 0 -columnspan 3 -sticky nsew
-    grid .projectmatches.y -row 5 -column 3 -sticky ns
-    grid .projectmatches.x -row 6 -column 0 -columnspan 3 -sticky ew
-    grid .projectmatches.status -row 7 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
-    grid .projectmatches.jump .projectmatches.clear .projectmatches.close -row 8 -sticky ew -padx 4 -pady 4
-    grid rowconfigure .projectmatches 5 -weight 1
+    grid .projectmatches.filterLabel -row 5 -column 0 -sticky w -padx 8
+    grid .projectmatches.filter -row 5 -column 1 -columnspan 2 -sticky ew -padx 4
+    grid .projectmatches.rows -row 6 -column 0 -columnspan 3 -sticky nsew
+    grid .projectmatches.y -row 6 -column 3 -sticky ns
+    grid .projectmatches.x -row 7 -column 0 -columnspan 3 -sticky ew
+    grid .projectmatches.status -row 8 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
+    grid .projectmatches.previous .projectmatches.jump .projectmatches.next -row 9 -sticky ew -padx 4 -pady 4
+    grid .projectmatches.clear .projectmatches.close -row 10 -sticky ew -padx 4 -pady 4
+    grid rowconfigure .projectmatches 6 -weight 1
     foreach column {0 1 2} {grid columnconfigure .projectmatches $column -weight 1}
     bind .projectmatches.query <Return> {::ide::project_matches::scan; break}
     foreach field {include exclude} {bind .projectmatches.$field <Return> {::ide::project_matches::scan; break}}
+    bind .projectmatches.filter <Return> {::ide::project_matches::activate; break}
     bind .projectmatches.rows <Return> {::ide::project_matches::activate; break}
     bind .projectmatches.rows <Double-1> {::ide::project_matches::click %x %y; break}
     bind .projectmatches <Escape> {::ide::project_matches::dismiss; break}
@@ -124,7 +147,11 @@ proc ::ide::project_matches::scan {} {
     variable matchCase
     variable snapshots
     variable identities
+    variable resultFilter
+    variable resultRows
+    variable scanStatus
     clear
+    set resultFilter {}
     if {![winfo exists .projectmatches]} {return 0}
     if {$root ne $::ide::files::root} {
         .projectmatches.status configure -text "Project folder changed; reopen Find Matches."
@@ -203,9 +230,11 @@ proc ::ide::project_matches::scan {} {
                 foreach range $ranges {
                     lassign $range found finish
                     lassign [split $found .] line column
-                    set item [$tree insert {} end -text [::ide::editors_ui::show_text $display] \
-                        -values [list $label "$line:[expr {$column+1}]" [::ide::find_results::preview $w $found]]]
+                    set displayPath [::ide::editors_ui::show_text $display]
+                    set values [list $label "$line:[expr {$column+1}]" [::ide::find_results::preview $w $found]]
+                    set item [$tree insert {} end -text $displayPath -values $values]
                     dict set identities $item [list $path $found $finish]
+                    lappend resultRows [list $item $displayPath {*}$values]
                     incr count
                 }
             }
@@ -219,15 +248,58 @@ proc ::ide::project_matches::scan {} {
     if {$skipped} {append status "; $skipped skipped"}
     if {$limited} {append status "; search limits reached"}
     if {$count} {append status ". Refresh after changes."}
-    .projectmatches.status configure -text $status
+    set scanStatus $status
+    filter_results
     if {!$count} {focus .projectmatches.query; return 0}
-    .projectmatches.jump state !disabled
     set first [lindex [$tree children {}] 0]
-    $tree selection set $first
-    $tree focus $first
     update idletasks
     if {[winfo ismapped $tree] && [dict exists $identities $first]} {focus $tree}
     return $count
+}
+proc ::ide::project_matches::filter_results {args} {
+    variable resultRows
+    variable resultFilter
+    variable visible
+    variable scanStatus
+    if {![winfo exists .projectmatches.rows] || $scanStatus eq {}} {return 0}
+    set tree .projectmatches.rows
+    set selected [lindex [$tree selection] 0]
+    # Retain exact row IDs, even when detached. Do not rescan or rebuild the
+    # snapshot, and never let a hidden result remain actionable.
+    if {[$tree selection] ne {}} {$tree selection remove [$tree selection]}
+    $tree focus {}
+    foreach id [$tree children {}] {$tree detach $id}
+    set visible {}
+    foreach action {jump previous next} {.projectmatches.$action state disabled}
+    if {[catch {::ide::search::filter_result_rows $resultRows $resultFilter} filtered]} {
+        .projectmatches.status configure -text $filtered
+        return 0
+    }
+    set visible $filtered
+    foreach id $visible {$tree move $id {} end}
+    if {[llength $visible]} {
+        if {$selected ni $visible} {set selected [lindex $visible 0]}
+        $tree selection set $selected
+        $tree focus $selected
+        $tree see $selected
+        foreach action {jump previous next} {.projectmatches.$action state !disabled}
+    }
+    set status $scanStatus
+    if {$resultFilter ne {}} {append status " Showing [llength $visible] of [llength $resultRows] listed matches."}
+    .projectmatches.status configure -text $status
+    return [llength $visible]
+}
+trace add variable ::ide::project_matches::resultFilter write ::ide::project_matches::filter_results
+proc ::ide::project_matches::step {direction} {
+    variable visible
+    if {![winfo exists .projectmatches.rows]} {return 0}
+    set tree .projectmatches.rows
+    set target [::ide::search::step_result $visible [lindex [$tree selection] 0] $direction]
+    if {$target eq {}} {return 0}
+    $tree selection set $target
+    $tree focus $target
+    $tree see $target
+    return [activate]
 }
 proc ::ide::project_matches::click {x y} {
     set tree .projectmatches.rows
@@ -251,10 +323,11 @@ proc ::ide::project_matches::activate {} {
     variable identities
     variable lastTab
     variable creating
+    variable visible
     if {![winfo exists .projectmatches]} {return 0}
     set tree .projectmatches.rows
     set item [lindex [$tree selection] 0]
-    if {![dict exists $identities $item]} {return 0}
+    if {$item ni $visible || ![dict exists $identities $item]} {return 0}
     lassign [dict get $identities $item] path found finish
     if {![dict exists $snapshots $path] || $root ne $::ide::files::root} {return [stale]}
     set snapshot [dict get $snapshots $path]
@@ -312,7 +385,12 @@ proc ::ide::project_matches::activate {} {
     $w mark set insert $finish
     $w see $found
     ::ide::ui::update_status
-    .projectmatches.status configure -text "Match selected in [::ide::editors_ui::show_text [::ide::ui::label $tab]]. Refresh after changes."
+    variable scanStatus
+    variable resultFilter
+    variable resultRows
+    set notice "Match selected in [::ide::editors_ui::show_text [::ide::ui::label $tab]]. $scanStatus"
+    if {$resultFilter ne {}} {append notice " Showing [llength $visible] of [llength $resultRows] listed matches."}
+    .projectmatches.status configure -text $notice
     ::ide::navigation_ui::record $navigationBefore
     return 1
 }

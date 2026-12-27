@@ -6438,4 +6438,83 @@ test gui-events-221 {Workspace layout or project changed during confirmation nev
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory gui-layout-stale
 } -result {0 0 1 {{Layout or project changed; open layout again} {Layout or project changed; open layout again}}}
+test gui-events-222 {Project result filter keeps row identities, performs no read, steps only visible matches} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-filter-listed]]
+    set a [file join $root a.c]
+    set b [file join $root b.txt]
+    ::ide::document::save $a disk "\n" 0
+    ::ide::document::save $b "find222 disk" "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $a]
+    $live.text insert end-1c " find222 first\nfind222 second"
+    ::ide::project_matches::open
+    set ::ide::project_matches::query find222
+    set ::ide::project_matches::matchCase 1
+    .projectmatches.search invoke
+    set ::qa_list_reads 0
+    rename ::ide::search::read_file ::qa_list_read
+    proc ::ide::search::read_file {args} {incr ::qa_list_reads; tailcall ::qa_list_read {*}$args}
+} -body {
+    set tree .projectmatches.rows
+    set all [$tree children {}]
+    set ids $::ide::project_matches::identities
+    .projectmatches.filter insert 0 {MODIFIED}
+    set visible [$tree children {}]
+    set summary [string match {*Showing 2 of 3 listed matches*} [.projectmatches.status cget -text]]
+    set go [.projectmatches.jump invoke]
+    set first [$live.text index sel.first]
+    set next [.projectmatches.next invoke]
+    set second [$live.text index sel.first]
+    set wrapped [.projectmatches.next invoke]
+    set again [$live.text index sel.first]
+    set prev [.projectmatches.previous invoke]
+    set last [$live.text index sel.first]
+    .projectmatches.filter delete 0 end
+    list [llength $all] [expr {$visible eq [lrange $all 0 1]}] $summary $go $first $next $second $wrapped $again $prev $last \
+        [expr {[$tree children {}] eq $all && $ids eq $::ide::project_matches::identities}] \
+        $::qa_list_reads [$live.text edit modified] [expr {[::ide::ui::find_path $b] eq {}}] \
+        [dict get [::ide::document::read $a] text]
+} -cleanup {
+    rename ::ide::search::read_file {}; rename ::qa_list_read ::ide::search::read_file; unset ::qa_list_reads
+    ::ide::project_matches::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory project-filter-listed
+} -result {3 1 1 1 1.5 1 2.0 1 1.5 1 2.0 1 0 1 1 disk}
+test gui-events-223 {Hidden results cannot jump, stale saved match rejected and detached rows released} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory project-filter-stale]]
+    set a [file join $root a.c]; set b [file join $root b.txt]
+    ::ide::document::save $a "find223 old" "\n" 0
+    ::ide::document::save $b "find223 other" "\n" 0
+    ::ide::files::set_root $root
+    ::ide::project_matches::open
+    set ::ide::project_matches::query find223
+    .projectmatches.search invoke
+} -body {
+    set tree .projectmatches.rows
+    set all [$tree children {}]
+    .projectmatches.filter insert 0 absent
+    set empty [llength [$tree children {}]]
+    set disabled [.projectmatches.jump instate disabled]
+    set nojump [::ide::project_matches::activate]
+    set nostep [::ide::project_matches::step 1]
+    .projectmatches.filter delete 0 end
+    .projectmatches.filter insert 0 a.c
+    ::ide::document::save $a "find223 NEW" "\n" 0
+    set stale [.projectmatches.next invoke]
+    set released [expr {$::ide::project_matches::identities eq {} && $::ide::project_matches::snapshots eq {}}]
+    set deleted [lmap id $all {$tree exists $id}]
+    list $empty $disabled $nojump $nostep $stale $released $deleted [expr {[.editor tabs] eq $oldTabs}]
+} -cleanup {
+    ::ide::project_matches::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory project-filter-stale
+} -result {0 1 0 0 0 1 {0 0} 1}
 ::qa_finish

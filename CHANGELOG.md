@@ -7,6 +7,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Project match review: filter the already-listed path/source/position/excerpt and cycle through visible exact matches without rescanning or altering documents.
 - Local AI chat: explicit Ollama model-context information via libai /api/show, independent of runtime allocation and configured token target, with stale-result rejection.
 - Workspace: explicit metadata-only layout save and restore of project-relative named tabs, cursor, pins and active selection, preserving existing editors and unsaved content.
 - Local AI chat: explicit Ollama runtime-context refresh via libai /api/ps, with separate configured and reported token windows, exact identity and stale-result protection.

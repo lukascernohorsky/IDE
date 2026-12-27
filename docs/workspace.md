@@ -410,6 +410,17 @@ The keyboard focus stays in the results list for repeated navigation, and
 Escape/Close returns to the editor. Search/query changes invalidate results.
 No replacement, save, document edit or Undo record is created.
 
+**Filter listed results** narrows the existing snapshot by a literal,
+case-insensitive substring in the displayed path, source, position or
+excerpt (up to 256 single-line characters). It does not search beyond
+those shortened excerpts or cause any file read. Clear the field to
+restore the original result order; the status retains the scan limits
+and displays how many listed matches are visible. **Previous Match** and
+**Next Match** wrap through only visible rows and jump using the same
+exact stale-source check. Filtering alone never opens an editor. A fresh
+Search clears the result filter; changing search scope or clearing the
+results discards both visible and hidden rows.
+
 ## Compare with Saved Snapshot
 
 File → Compare with Saved Snapshot opens a separate, read-only view

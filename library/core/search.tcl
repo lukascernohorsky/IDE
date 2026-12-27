@@ -289,3 +289,33 @@ proc ::ide::search::project_match_budget {seen source size total rows} {
     }
     return scan
 }
+
+# Filter only already-reviewed display rows; terms are literal and do not
+# affect the actual search or grant any new access to files.
+proc ::ide::search::filter_result_rows {rows query} {
+    if {[llength $rows] > 500 || [string length $query] > 256 ||
+        [regexp {[\x00\r\n]} $query]} {
+        error "Enter a single-line result filter (up to 256 characters)."
+    }
+    set query [string tolower $query]
+    set visible {}
+    foreach row $rows {
+        if {[llength $row] != 5} {error "Invalid result row"}
+        lassign $row id path source position excerpt
+        foreach field [list $path $source $position $excerpt] {
+            if {$query eq {} || [string first $query [string tolower $field]] >= 0} {
+                lappend visible $id
+                break
+            }
+        }
+    }
+    return $visible
+}
+proc ::ide::search::step_result {visible selected direction} {
+    if {$direction ni {-1 1} || [llength $visible] > 500} {error "Invalid result navigation"}
+    set count [llength $visible]
+    if {!$count} {return {}}
+    set i [lsearch -exact $visible $selected]
+    if {$i < 0} {return [lindex $visible [expr {$direction == 1 ? 0 : $count-1}]]}
+    return [lindex $visible [expr {($i+$direction+$count)%$count}]]
+}

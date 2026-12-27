@@ -31,6 +31,16 @@ a soubory se neukládají. Fokus zůstává v seznamu pro další přechody;
 Escape nebo Close jej vrátí do editoru. Změna dotazu vymaže výsledky.
 Žádný text se nenahrazuje, neupravuje ani nevytváří záznamy Undo.
 
+Pole **Filter listed results** zužuje již zobrazené výsledky doslovným
+podřetězcem v cestě, zdroji, pozici či výňatku bez rozlišení velikosti
+písmen (nejvýše 256 znaků na jednom řádku). Nečte soubory ani nehledá
+mimo zkrácené výňatky. Vymazáním pole se obnoví původní pořadí; stav
+zachová limity hledání a zobrazí počet viditelných výskytů. **Previous
+Match** a **Next Match** cyklicky přecházejí mezi viditelnými řádky se
+stejnou kontrolou aktuálnosti zdroje. Samotné filtrování neotevírá karty.
+Nové Search filtr vymaže; změna rozsahu nebo vymazání výsledků uvolní
+viditelné i skryté řádky.
+
 ## Kódování názvů souborů na Unixu
 
 V základním prostředí C/POSIX nebo bez nastaveného jazykového prostředí

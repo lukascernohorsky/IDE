@@ -1128,3 +1128,25 @@ The original #118 runtime failed exactly four new search tests and
 passed older cases. The local Xvfb could not establish a Unix listener;
 native GUI qualification remains pending. EN/CZ scope instructions
 are updated; no new runtime dependency or main promotion.
+
+### Filter and navigate listed project matches (candidate after PR #123)
+
+The preceding exact candidate `7d344d59e9c9eb74cd43a68f08467c36947b38be`
+passed all 12 hosted jobs: [Build and test (5/5)](https://github.com/lukascernohorsky/IDE/actions/runs/52099070038), [Native Make (5/5)](https://github.com/lukascernohorsky/IDE/actions/runs/52099070081), [macOS (1/1)](https://github.com/lukascernohorsky/IDE/actions/runs/52099069971) and [Smoke (1/1)](https://github.com/lukascernohorsky/IDE/actions/runs/52099070070). The hosted synthetic checkout `773ce4f610d7c68d89d85f8f739d4962f95bdaff` had identical tree `9b8b29f8e9a7d34cc9684e9684981db155e01c68`. Native FreeBSD 15.2 passed; on macOS Tcl 9.1 the project tests passed 13/13 and GUI 221/221, and Windows GUI passed 220/221 with one historical Unix-only skip.
+The project match review now supports bounded literal post-search filtering
+of displayed path, source, position and excerpt, without rereading files or
+changing the reviewed search scope. Previous/Next wrap through visible
+row identities and reuse the exact stale-source check; hidden rows cannot
+jump and all hidden rows are released on invalidation. EN/CZ instructions
+explain the distinction between scanning and filtering. Native GUI regressions
+exercise dirty live navigation, wrap, no-read filtering, and stale saved
+matches. Three pure Tcl regressions verified literal filtering, bounds and
+navigation order; the original executable passes 45/48 (all three new tests
+fail) while the new executable passes 48/48. Linux Tcl 8.6.16 strict GNU and
+BSD Make AI-enabled/disabled against the exact libai #93 relocated SDK
+passed 278/278 each (including opt-in large tests). All four installed
+project search runs passed 48/48 under C locale. Both actual native
+`ci/run.tcl` entrypoints passed 435/435 headless cases and local AI fixtures;
+CMake PREFIX and relocated CONFIG passed 27/27 each, AI-off 9/9. The local Xvfb could not
+establish a Unix listener, so new actual Tk test execution awaits hosted
+qualification. This follow-up has not yet been qualified by hosted CI.
