@@ -291,3 +291,11 @@ a ready-for-review pull request starts the applicable checks. Explicit
 branches allow one targeted qualification run when needed. macOS PR tests
 are limited to source, build and test changes. Main-branch and manual
 qualification remain available.
+
+### Document Outline
+
+Navigate → Document Outline lists bounded lexical Markdown headings,
+Tcl procedure candidates and conventional C/C++ function definitions
+in the current live editor. Filter the list and navigate by logical
+line without opening, evaluating or saving source files. Refresh
+after text or editor changes. [Workspace guide](docs/workspace.md#document-outline) · [Český návod](docs/cs/outline.md).

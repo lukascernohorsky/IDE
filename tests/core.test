@@ -842,6 +842,37 @@ test disk-review-core-6 {Binary translation alone preserves exact octets and gro
     set probe [::ide::disk_review::probe $path 7]
     list [dict get $probe status] [binary encode hex [dict get $probe bytes]] [dict get $probe charge]
 } -cleanup {file delete -- $path} -result {read 000d0aff807f 7}
+test outline-core-1 {Markdown headings exclude fenced snippets and retain actual line numbers} -body {
+    set text "# First\n\x60\x60\x60c\n# hidden\n\x60\x60\x60\n## Čau ###\n####### invalid\n# #"
+    dict get [::ide::outline::scan $text markdown] rows
+} -result {{1 H1 First} {5 H2 Čau}}
+test outline-core-2 {Tilde fence requires matching marker and adequate close length} -body {
+    dict get [::ide::outline::scan "# one\n~~~~tcl\n\x60\x60\x60\n# hidden\n~~~\n# hidden too\n~~~~~\n### two" markdown] rows
+} -result {{1 H1 one} {8 H3 two}}
+test outline-core-3 {Literal Tcl declarations never evaluate source} -body {
+    set text "# proc hidden \{\nproc ::ns::abc \{x\} \{\}\n    proc x \{\} \{\}\nproc \[error BAD\] \{\} \{\}"
+    dict get [::ide::outline::scan $text tcl] rows
+} -result {{2 proc ::ns::abc} {3 proc x}}
+test outline-core-4 {C lexical outline recognizes multiline definitions but not prototypes or comments} -body {
+    set text "int no(int);\n/* int fake(void) \{ \} */\nstatic int\nfoo(int x)\n\{ return x; \}\nint bar(void) \{return 0;\}"
+    dict get [::ide::outline::scan $text c] rows
+} -result {{4 function foo} {6 function bar}}
+test outline-core-5 {C pointer parameters and raw quoted, continued directive shielding} -body {
+    set text [join [list [format {#define D %c} 92] {int fake(void) {}} {const char *r=R"x(int fake2() {})x";} {struct X {int n;};} {static int *real(int (*cb)(int)) { return 0; }} {int next(void) { return 1; }}] \n]
+    dict get [::ide::outline::scan $text c] rows
+} -result {{5 function real} {6 function next}}
+test outline-core-6 {Bounded scan returns actual count and first 500 rows; long text rejects} -body {
+    set found [::ide::outline::scan [string repeat "# Heading\n" 501] markdown]
+    list [dict get $found count] [llength [dict get $found rows]] [catch {::ide::outline::scan [string repeat x 262145] c}] [catch {::ide::outline::scan x c 0}]
+} -result {501 500 1 1}
+test outline-core-7 {Literal case-insensitive Unicode filter and invalid queries} -body {
+    set rows {{1 H1 Čau} {2 proc {literal [x]}} {3 function Foo}}
+    list [::ide::outline::filter $rows čAU] [::ide::outline::filter $rows {[x]}]         [catch {::ide::outline::filter $rows "a\nb"}] [catch {::ide::outline::filter $rows [string repeat x 1025]}]
+} -result {{{1 H1 Čau}} {{2 proc {literal [x]}}} 1 1}
+test outline-core-8 {Extension selection and title cap} -body {
+    set r [::ide::outline::scan "# [string repeat A 241]" markdown]
+    list [::ide::outline::mode FILE.CPP] [::ide::outline::mode script.tk] [::ide::outline::mode README.MD]          [::ide::outline::mode readme] [string length [lindex [lindex [dict get $r rows] 0] 2]]
+} -result {c tcl markdown none 240}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

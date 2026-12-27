@@ -383,3 +383,25 @@ lexical shielding for ordinary comments, strings, character literals
 and raw strings (not a parser, not macro/preprocessor semantics).
 Other and unnamed files use literal textual matching, not
 language-specific comments, template or regex interpretation.
+
+## Document Outline
+
+Navigate → Document Outline is a bounded, lexical view of the current
+named editor, including unsaved edits. Supported extensions are
+Markdown (`.md`, `.markdown`: ATX headings outside fenced code),
+Tcl/Tk (`.tcl`, `.tk`: literal `proc` candidates with braced argument
+lists), and C/C++ (conventional top-level function definitions, ignoring
+comments, strings and prototypes). It does not evaluate Tcl, C macros
+or conditional compilation and is not a full language parser; advanced
+C++ templates/namespaces or Tcl multiline literal declarations may be
+omitted or mistaken for a declaration. It never reads other files,
+writes source, executes code or contacts a provider.
+
+Scan is limited to 262,144 characters; at most the first 500 detected
+entries are shown, each title capped at 240 characters. Filter the
+indexed results by a literal case-insensitive query and use Go, Return
+or double-click to navigate to a logical line. A tab switch, changed
+live text, Save As, reload or close requires refresh before a stale
+row can be used. The existing navigation history records a successful
+jump. Close or Escape releases the snapshot and does not change the
+document, selection or save state.

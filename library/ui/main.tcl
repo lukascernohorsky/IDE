@@ -201,6 +201,7 @@ proc ::ide::ui::bookmark_toggle_at {tab index} {
         $w mark gravity $mark right
     }
     ::ide::bookmarks_ui::invalidate $tab 1
+    ::ide::outline_ui::invalidate $tab
     schedule_gutter $tab
     update_status
     return 1
@@ -1301,6 +1302,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     ::ide::compare_ui::source_changed $tab
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::outline_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     $tab.text edit modified 0
     modified $tab
@@ -1363,6 +1365,7 @@ proc ::ide::ui::reload {} {
     ::ide::compare_ui::source_changed $tab
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::outline_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     modified $tab
     update_status
@@ -1388,6 +1391,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     ::ide::compare_ui::source_changed $tab 1
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
+    ::ide::outline_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     cancel_gutter $tab
     ::ide::indentation_ui::forget $tab
@@ -1668,6 +1672,7 @@ proc ::ide::ui::start {} {
     .menubar.navigate.bookmarks add separator
     .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
     .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
+    .menubar.navigate add command -label "Document Outline" -command ::ide::outline_ui::open
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new

@@ -5543,4 +5543,106 @@ test gui-events-194 {Clearing active output drops partial diagnostic and preserv
     if {$priorRoot ne {} && [file isdirectory $priorRoot]} {::ide::files::set_root $priorRoot}
     ::tcltest::removeDirectory diag-clear
 } -result {1 {real.c 1 {} note real} 79}
+proc ::qa_outline_rows {} {
+    set rows {}
+    foreach id [.outline.rows children {}] {lappend rows [.outline.rows item $id -values]}
+    return $rows
+}
+test gui-events-195 {Outline menu uses live dirty Markdown, literal filter and actual Return navigation} -setup {
+    set oldTabs [.editor tabs]
+    set path [file join [::tcltest::temporaryDirectory] outline-one.md]
+    set text "# First\n\x60\x60\x60c\n# hidden\n\x60\x60\x60\n## Čau"
+    set tab [::ide::ui::create $path [dict create text $text original {} eol "\n" bom 0]]
+    $tab.text edit modified 1
+    $tab.text mark set insert 1.0
+    ::ide::navigation_ui::clear
+    .menubar.navigate invoke "Document Outline"
+    update
+} -body {
+    set all [::qa_outline_rows]
+    .outline.query insert 0 čAU
+    set filtered [::qa_outline_rows]
+    focus -force .outline.rows; update
+    if {[focus] ne ".outline.rows"} {error "Outline Return test requires actual list focus"}
+    event generate .outline.rows <Return>; update
+    set pos [$tab.text index insert]
+    set back [::ide::navigation_ui::move back]
+    list $all $filtered $pos $back [$tab.text index insert] \
+        [expr {[$tab.text get 1.0 end-1c] eq $text}] [$tab.text edit modified]
+} -cleanup {
+    ::ide::outline_ui::dismiss; ::ide::navigation_ui::clear
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+} -result {{{1 H1 First} {5 H2 Čau}} {{5 H2 Čau}} 5.0 1 1.0 1 1}
+test gui-events-196 {Stale text, tab change and closed document do not navigate until refresh} -setup {
+    set oldTabs [.editor tabs]
+    set root [::tcltest::temporaryDirectory]
+    set ctext "int no(int);\n/* int fake(void) \{ \} */\nstatic int\nfoo(int x)\n\{ return x; \}\nint bar(void) \{return 0;\}"
+    set c [::ide::ui::create [file join $root outline-two.c] [dict create text $ctext original {} eol "\n" bom 0]]
+    $c.text mark set insert 1.0
+    ::ide::outline_ui::open
+} -body {
+    set before [::qa_outline_rows]
+    $c.text insert 1.0 "\n"
+    set pos [$c.text index insert]
+    set stale [::ide::outline_ui::activate]
+    set unchanged [expr {[$c.text index insert] eq $pos}]
+    ::ide::outline_ui::refresh
+    set moved [::qa_outline_rows]
+    .outline.go invoke
+    set jump [$c.text index insert]
+    set tcltext "# proc hidden \{\nproc ::ns::abc \{x\} \{\}\n    proc x \{\} \{\}"
+    set t [::ide::ui::create [file join $root outline-two.tcl] [dict create text $tcltext original {} eol "\n" bom 0]]
+    set switched [::ide::outline_ui::activate]
+    ::ide::outline_ui::refresh
+    set procs [::qa_outline_rows]
+    .outline.query insert 0 {[abc]}
+    set empty [llength [::qa_outline_rows]]
+    $t.text edit modified 0; ::ide::ui::close $t
+    list $before $stale $unchanged $moved $jump $switched $procs $empty [::ide::outline_ui::activate]
+} -cleanup {
+    ::ide::outline_ui::dismiss; ::ide::navigation_ui::clear
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+} -result {{{4 function foo} {6 function bar}} 0 1 {{5 function foo} {7 function bar}} 5.0 0 {{2 proc ::ns::abc} {3 proc x}} 0 0}
+test gui-events-197 {Outline caps rows and refuses oversized documents, releasing snapshot on destruction} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create [file join [::tcltest::temporaryDirectory] outline-bound.md] \
+        [dict create text [string repeat "# Heading\n" 501] original {} eol "\n" bom 0]]
+    ::ide::outline_ui::open
+} -body {
+    set capped [llength [::qa_outline_rows]]
+    set status [.outline.status cget -text]
+    $tab.text insert end [string repeat x 262145]
+    set refused [::ide::outline_ui::refresh]
+    set rows [llength [::qa_outline_rows]]
+    set cleared [expr {$::ide::outline_ui::snapshot eq {}}]
+    destroy .outline
+    list $capped [string match {*501 detected*} $status] $refused $rows $cleared \
+        [expr {$::ide::outline_ui::tab eq {} && $::ide::outline_ui::result eq {}}]
+} -cleanup {
+    ::ide::outline_ui::dismiss
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+} -result {500 1 0 0 1 1}
+test gui-events-198 {Save As changes document identity and refresh recomputes mode} -setup {
+    set oldTabs [.editor tabs]
+    set root [::tcltest::makeDirectory outline-saveas]
+    set saved [file join $root script.tcl]
+    set tab [::ide::ui::create [file join $root doc.md] \
+        [dict create text "# Heading\nproc actual \{\} \{\}" original {} eol "\n" bom 0]]
+    set ::qa_outline_save $saved
+    rename ::tk_getSaveFile ::qa_outline_savefile
+    proc ::tk_getSaveFile {args} {return $::qa_outline_save}
+    ::ide::outline_ui::open
+} -body {
+    set initial [::qa_outline_rows]
+    set ok [::ide::ui::save 1 $tab]
+    set stale [::ide::outline_ui::activate]
+    ::ide::outline_ui::refresh
+    list $initial $ok $stale [::qa_outline_rows] [file isfile $saved]
+} -cleanup {
+    ::ide::outline_ui::dismiss
+    rename ::tk_getSaveFile {}; rename ::qa_outline_savefile ::tk_getSaveFile
+    unset ::qa_outline_save
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+    ::tcltest::removeDirectory outline-saveas
+} -result {{{1 H1 Heading}} 1 0 {{2 proc actual}} 1}
 ::qa_finish
