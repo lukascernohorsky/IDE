@@ -300,3 +300,4 @@ in the current live editor. Filter the list and navigate by logical
 line without opening, evaluating or saving source files. Refresh
 after text or editor changes. [Workspace guide](docs/workspace.md#document-outline) · [Český návod](docs/cs/outline.md).
 Document Statistics (View menu) reports bounded live-buffer and selection counts without saving. [Guide](docs/workspace.md#document-statistics) · [Česky](docs/cs/document-statistics.md).
+Review Whitespace locates individual spaces, mixed indentation and long-line findings in the live buffer. [Guide](docs/workspace.md#review-whitespace) · [Česky](docs/cs/whitespace-review.md).

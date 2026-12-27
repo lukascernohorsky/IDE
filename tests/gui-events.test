@@ -5684,4 +5684,82 @@ test gui-events-200 {Refresh after switching editors and rejecting oversized liv
     if {[winfo exists .documentstats]} {destroy .documentstats}
     foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
 } -result {{{0 {}} {0 {}} {1 {}} {1 {}} {0 {}} {0 {}} {0 {}} {No {}}} 0 0 1}
+proc ::qa_whitespace_rows {} {
+    set rows {}
+    foreach r [.whitespace.rows children {}] {lappend rows [.whitespace.rows item $r -values]}
+    return $rows
+}
+test gui-events-201 {View menu reviews live text and real Return jumps to logical column without modifying text} -setup {
+    set oldTabs [.editor tabs]
+    set text " \tx  \nabc\n[string repeat č 101]"
+    set tab [::ide::ui::create {} [dict create text $text original {} eol "\n" bom 0]]
+    $tab.text edit modified 1
+    $tab.text mark set insert 2.0
+    ::ide::navigation_ui::clear
+    set ::ide::whitespace_ui::kind all; set ::ide::whitespace_ui::limit 100
+    .menubar.view invoke "Review Whitespace"
+    update
+} -body {
+    set all [::qa_whitespace_rows]
+    focus -force .whitespace.rows; update
+    if {[focus] ne ".whitespace.rows"} {error "Review Return requires real focus"}
+    event generate .whitespace.rows <Return>; update
+    set jumped [$tab.text index insert]
+    set back [::ide::navigation_ui::move back]
+    list $all $jumped $back [$tab.text index insert] [$tab.text edit modified] \
+        [expr {[$tab.text get 1.0 end-1c] eq $text}]
+} -cleanup {
+    if {[winfo exists .whitespace]} {destroy .whitespace}
+    ::ide::navigation_ui::clear
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+} -result {{{1 4 trailing {Trailing space/tab}} {1 1 mixed {Mixed leading space/tab}} {3 101 long {101 characters (limit 100)}}} 1.3 1 2.0 1 1}
+test gui-events-202 {Stale text, tab and close refuse navigation; actual filter and threshold update} -setup {
+    set oldTabs [.editor tabs]
+    set text " abc \n[string repeat x 101]"
+    set tab [::ide::ui::create {} [dict create text $text original {} eol "\n" bom 0]]
+    set ::ide::whitespace_ui::kind all; set ::ide::whitespace_ui::limit 100
+    ::ide::whitespace_ui::open
+} -body {
+    $tab.text insert 1.0 "\n"
+    set pos [$tab.text index insert]
+    set stale [::ide::whitespace_ui::activate]
+    set unchanged [expr {[$tab.text index insert] eq $pos}]
+    .whitespace.kind current 3
+    event generate .whitespace.kind <<ComboboxSelected>>
+    set long [::qa_whitespace_rows]
+    .whitespace.limit current 2
+    event generate .whitespace.limit <<ComboboxSelected>>
+    set empty [llength [::qa_whitespace_rows]]
+    .whitespace.limit current 0
+    event generate .whitespace.limit <<ComboboxSelected>>
+    set eighty [::qa_whitespace_rows]
+    set other [::ide::ui::create {} [dict create text "x " original {} eol "\n" bom 0]]
+    set switched [::ide::whitespace_ui::activate]
+    .whitespace.kind current 0
+    event generate .whitespace.kind <<ComboboxSelected>>
+    set next [::qa_whitespace_rows]
+    $other.text edit modified 0; ::ide::ui::close $other
+    list $stale $unchanged $long $empty $eighty $switched $next [::ide::whitespace_ui::activate]
+} -cleanup {
+    if {[winfo exists .whitespace]} {destroy .whitespace}
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+} -result {0 1 {{3 101 long {101 characters (limit 100)}}} 0 {{3 81 long {101 characters (limit 80)}}} 0 {{1 2 trailing {Trailing space/tab}}} 0}
+test gui-events-203 {Oversized live buffer clears findings; destroy releases snapshot} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create {} [dict create text [string repeat "x \n" 501] original {} eol "\n" bom 0]]
+    set ::ide::whitespace_ui::kind all; set ::ide::whitespace_ui::limit 100
+    ::ide::whitespace_ui::open
+} -body {
+    set capped [llength [::qa_whitespace_rows]]
+    set status [.whitespace.status cget -text]
+    $tab.text insert end [string repeat x 262145]
+    set refused [::ide::whitespace_ui::refresh]
+    set rows [llength [::qa_whitespace_rows]]
+    destroy .whitespace
+    list $capped [string match {*501 findings*} $status] $refused $rows \
+        [expr {$::ide::whitespace_ui::tab eq {} && $::ide::whitespace_ui::snapshot eq {} && $::ide::whitespace_ui::rows eq {}}]
+} -cleanup {
+    if {[winfo exists .whitespace]} {destroy .whitespace}
+    foreach v [.editor tabs] {if {$v ni $oldTabs} {$v.text edit modified 0; ::ide::ui::close $v}}
+} -result {500 1 0 0 1}
 ::qa_finish

@@ -890,6 +890,27 @@ test document-stats-4 {Exact cap allowed, oversize refused} -body {
     list [dict get [::ide::view::document_statistics [string repeat x 262144]] characters] \
         [catch {::ide::view::document_statistics [string repeat x 262145]}]
 } -result {262144 1}
+test whitespace-review-1 {Exact trailing and mixed positions, Unicode logical long column} -body {
+    set text " \tx  \nabc\n[string repeat č 81]"
+    ::ide::view::whitespace_review $text 80 all
+} -result {rows {{1 4 trailing {Trailing space/tab}} {1 1 mixed {Mixed leading space/tab}} {3 81 long {81 characters (limit 80)}}} count 3}
+test whitespace-review-2 {Independent filters, whitespace-only lines, no final phantom finding} -body {
+    set text "abc\t\n \t\n[string repeat x 100]\n"
+    list [::ide::view::whitespace_review $text 100 trailing] \
+        [::ide::view::whitespace_review $text 100 mixed] [::ide::view::whitespace_review $text 100 long]
+} -result {{rows {{1 4 trailing {Trailing space/tab}} {2 1 trailing {Trailing space/tab}}} count 2} {rows {{2 1 mixed {Mixed leading space/tab}}} count 1} {rows {} count 0}}
+test whitespace-review-3 {Cap exact finding inventory and filter before truncation} -body {
+    set text "[string repeat "x \n" 501] \tx"
+    set all [::ide::view::whitespace_review $text 100 all]
+    set mixed [::ide::view::whitespace_review $text 100 mixed]
+    list [dict get $all count] [llength [dict get $all rows]] [lindex [dict get $all rows] end] $mixed
+} -result {502 500 {500 2 trailing {Trailing space/tab}} {rows {{502 1 mixed {Mixed leading space/tab}}} count 1}}
+test whitespace-review-4 {Empty and bounds without false positives or invalid limits} -body {
+    list [::ide::view::whitespace_review {} 80 all] \
+        [dict get [::ide::view::whitespace_review [string repeat x 262144] 160 all] count] \
+        [catch {::ide::view::whitespace_review [string repeat x 262145] 160 all}] \
+        [catch {::ide::view::whitespace_review abc 0 all}] [catch {::ide::view::whitespace_review abc 80 invalid}]
+} -result {{rows {} count 0} 1 1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

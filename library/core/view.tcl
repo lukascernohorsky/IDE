@@ -259,3 +259,32 @@ proc ::ide::view::document_statistics {text} {
         lines [llength $rows] blank $blank trailing $trailing longest $longest \
         words [regexp -all {\S+} $text] final_newline [string match "*\n" $text]]
 }
+
+# Individual whitespace findings in logical character coordinates. This is
+# a lexical review, not a syntax checker: mixed indentation and line length
+# may be intentional. The returned list is capped without hiding the count.
+proc ::ide::view::whitespace_review {text limit kind} {
+    if {[string length $text] > 262144} {error "Review is limited to 262,144 characters."}
+    if {$limit ni {80 100 120 160}} {error "Unsupported line length."}
+    if {$kind ni {all trailing mixed long}} {error "Unsupported finding filter."}
+    set rows {}; set count 0; set line 0
+    foreach row [split $text "\n"] {
+        incr line
+        set found {}
+        if {$kind in {all trailing} && [regexp -indices {[ \t]+$} $row trailing]} {
+            lappend found [list $line [expr {[lindex $trailing 0]+1}] trailing "Trailing space/tab"]
+        }
+        if {$kind in {all mixed} && [regexp {^[ \t]+} $row leading] &&
+            [string first " " $leading] >= 0 && [string first "\t" $leading] >= 0} {
+            lappend found [list $line 1 mixed "Mixed leading space/tab"]
+        }
+        if {$kind in {all long} && [string length $row] > $limit} {
+            lappend found [list $line [expr {$limit+1}] long "[string length $row] characters (limit $limit)"]
+        }
+        foreach finding $found {
+            incr count
+            if {[llength $rows] < 500} {lappend rows $finding}
+        }
+    }
+    return [dict create rows $rows count $count]
+}

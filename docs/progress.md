@@ -846,3 +846,31 @@ and tree
 `729f93a6055c64781d61553803d96827a495a60cb66682d8ba2b3eba50d02403`.
 Fresh GNU/BSD AI-on runs passed 242/243 each (existing large opt-in skip);
 the 100 MiB core run passed 129/129.
+
+### Live whitespace review (candidate after PR #115)
+
+The new View → Review Whitespace navigator follows the qualified
+statistics candidate `3661508d099054b64dfa685400b946089ea77b6e`.
+Actual lexical findings report exact one-based line and logical column
+for trailing space/tab, mixed leading space/tab and lines beyond the
+selected character limit; filters apply before the 500-row cap and
+the true count is shown. Exact live-text and current-editor identity
+checks precede navigation. The action never changes text, undo or
+disk state. Four pure Tcl tests plus three native Tk event tests
+(201–203) cover filter/limit changes, real Return, Back, stale
+identity, bounds and snapshot release.
+
+Local GNU/BSD Make AI-off and AI-on against the qualified libai #85
+relocated SDK each passed 246/247 headless tests (one historical 100 MiB
+opt-in skip); separately, the complete core and installed-runtime
+core each passed 133/133 with the 100 MiB test enabled. Native Tk
+execution remains pending hosted GUI qualification (the local Xvfb
+cannot open a Unix socket). No provider calls, new runtime dependencies
+or main-branch change.
+
+The final AI-on candidate is pinned to libai #86 commit
+`838c184b9a736936c246e39b6f694aa7b635650c7569300d3b2dead74bfe0e83`
+and tree
+`737e977151cfbfc96b7ab028654bc1c9e9d2f74cd5305aef4f6ce25a47a61740`.
+Fresh GNU/BSD AI-on runs passed 246/247 each (existing large opt-in skip);
+the 100 MiB core run passed 133/133.

@@ -421,3 +421,20 @@ Refresh Current Editor explicitly recomputes after edits, tab or selection
 changes. A 262,144-character limit prevents large-document scans.
 No files, clipboard, undo history, editor text or AI services are changed.
 See the [Czech guide](cs/document-statistics.md).
+
+## Review whitespace
+
+Choose **View → Review Whitespace** to locate individual trailing
+spaces/tabs, mixed leading spaces and tabs, or lines exceeding the
+selected 80/100/120/160 logical-character limit. The current live editor,
+including unsaved text, is the source. These are lexical findings and
+may be intentional (for example Makefile indentation); they are not
+syntax errors. Filter by finding type before the result limit so that
+later findings of interest are still reachable. At most 500 matching
+findings are shown (the total is reported); documents over 262,144
+characters are refused. Tabs count as one character, not visual cells.
+Go, Return or a double click navigates to the precise logical position;
+Navigation Back restores the previous position. Changed text, saved
+identity, switched or closed tabs require refresh before navigation.
+No files, clipboard, undo history, editor text or AI services are changed.
+See the [Czech guide](cs/whitespace-review.md).

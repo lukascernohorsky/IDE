@@ -202,6 +202,7 @@ proc ::ide::ui::bookmark_toggle_at {tab index} {
     }
     ::ide::bookmarks_ui::invalidate $tab 1
     ::ide::outline_ui::invalidate $tab
+    ::ide::whitespace_ui::invalidate $tab
     schedule_gutter $tab
     update_status
     return 1
@@ -1303,6 +1304,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::outline_ui::invalidate $tab
+    ::ide::whitespace_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     $tab.text edit modified 0
     modified $tab
@@ -1366,6 +1368,7 @@ proc ::ide::ui::reload {} {
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::outline_ui::invalidate $tab
+    ::ide::whitespace_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     modified $tab
     update_status
@@ -1392,6 +1395,7 @@ proc ::ide::ui::forget_approved_tab {tab} {
     ::ide::disk_review_ui::source_changed $tab
     ::ide::bookmarks_ui::invalidate $tab
     ::ide::outline_ui::invalidate $tab
+    ::ide::whitespace_ui::invalidate $tab
     ::ide::open_replace::source_changed $tab
     cancel_gutter $tab
     ::ide::indentation_ui::forget $tab
@@ -1690,6 +1694,7 @@ proc ::ide::ui::start {} {
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
     .menubar.view add checkbutton -label "Line Numbers" -variable ::ide::ui::lineNumbers -command ::ide::ui::apply_line_numbers
     .menubar.view add command -label "Document Statistics" -command ::ide::ui::document_statistics
+    .menubar.view add command -label "Review Whitespace" -command ::ide::whitespace_ui::open
     .menubar.view add separator
     .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
     .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
