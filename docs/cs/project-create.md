@@ -30,3 +30,14 @@ Nejde o celosystémový bezpečnostní sandbox: jiný privilegovaný proces
 může po operaci změnit jmenný prostor. Pokud se cíl následně změní, IDE
 jej neotevře do nového editoru. Chyby souborového systému se zobrazí
 v dialogu, nikoli jako nepravdivý úspěch.
+
+## Filtrování projektového stromu
+
+Nad stromem zadejte doslovnou část názvu souboru a stiskněte Filter
+nebo Enter. Velikost písmen se nerozlišuje, mezery a interpunkce
+zůstávají doslovné. Adresáře zůstávají viditelné; filtrované jsou pouze
+soubory v otevřených složkách. Po otevření další složky se použije
+aktuální filtr. Clear nebo Escape v poli filtru obnoví celý seznam;
+změna projektu filtr vynuluje. Reveal skrytého souboru filtr zruší.
+Před vytvořením souboru či složky, včetně již otevřeného dialogu,
+filtr nejprve zrušte. Filtrování nemění soubory ani nečte jejich obsah.

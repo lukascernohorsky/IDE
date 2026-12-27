@@ -14,6 +14,19 @@ explicitly instead of risking a lossy filename conversion.
 
 The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree browses existing files and supports explicit exclusive creation of new files and folders. Project files and task data are created exclusively, not silently overwritten.
 
+## Filter the project tree
+
+Enter a literal file-name fragment above the tree and select **Filter**
+(or press Enter). Matching ignores case, not spaces or punctuation.
+Directories remain visible; only immediate files within open directories
+are filtered. Opening a directory applies the current filter, and existing
+open-folder identities are retained. The filter is session-local and resets
+when the shown project folder changes. Clear (or Escape in the filter
+entry) restores all file names. Reveal in Project Tree clears a filter
+that would hide the requested file. Clear the filter before New File or
+New Folder, including before applying an already open creation dialog.
+The filter never changes files or reads their contents.
+
 ## Create files and folders from the project tree
 
 Use **New File** or **New Folder** above the project tree (also under

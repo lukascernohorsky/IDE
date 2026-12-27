@@ -128,3 +128,5 @@
 - The 25 December candidate through PR #73 passed all 12 hosted jobs across six desktop platforms, including native Tk GUI tests 75/75 on macOS and Linux Native Make AI-on/off. PR #74 passed 127/127 headless tests locally in both configurations; its new native GUI tests remain pending. No full release has been made. See [current verification](docs/progress.md#current-candidate-verification-2026-12-25).
 - Mixed line endings and non-UTF-8 encodings are rejected; hard-link aliases are not detected by document tabs.
 - Android/ChromeOS remain unverified, standalone Windows packaging is not qualified, and actual provider acceptance and non-Linux AI-on qualification are pending. Optional libai chat exists; VCS and agent integration are planned. See [progress](docs/progress.md).
+
+- Project tree: explicit literal filename filtering preserves directory navigation and blocks creation while filtered.

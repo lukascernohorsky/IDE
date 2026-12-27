@@ -6690,4 +6690,88 @@ test gui-project-create-3 {Selected file uses parent; reject an externally creat
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory gui-create-race
 } -result {1 0 existing 0 1 1 {saved dirty}}
+
+test gui-project-filter-1 {Filter applies to literal file names and expanded directories without losing folder identities} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set root [file normalize [::tcltest::makeDirectory gui-project-filter]]
+    set nested [file join $root folder]
+    set closed [file join $root closed]
+    file mkdir $nested $closed
+    foreach path [list [file join $root Keep.C] [file join $root hidden.txt] \
+        [file join $root {literal[x].txt}] [file join $nested deeper.c] \
+        [file join $nested excluded.txt] [file join $closed dormant.txt]] {
+        ::ide::document::save $path original "\n" 0
+    }
+    ::ide::files::set_root $root
+    set tree .files.tree
+    set rootItem [lindex [$tree children {}] 0]
+    set folderItem [::ide::files::find_child $rootItem $nested]
+    set closedItem [::ide::files::find_child $rootItem $closed]
+    ::ide::files::activate $folderItem
+    ::ide::files::activate $closedItem
+    $tree item $closedItem -open 0
+    set dirty [::ide::ui::open_file [file join $root hidden.txt]]
+    $dirty.text insert end-1c { dirty}
+} -body {
+    .files.filter.term insert 0 .c
+    set applied [.files.filter.apply invoke]
+    set visible [expr {[::ide::files::find_child $rootItem [file join $root Keep.C]] ne {} &&
+        [::ide::files::find_child $rootItem [file join $root hidden.txt]] eq {} &&
+        [::ide::files::find_child $folderItem [file join $nested deeper.c]] ne {} &&
+        [::ide::files::find_child $folderItem [file join $nested excluded.txt]] eq {}}]
+    set stable [expr {[::ide::files::find_child $rootItem $nested] eq $folderItem && [$tree item $folderItem -open] &&
+        [::ide::files::find_child $rootItem $closed] eq $closedItem && ![$tree item $closedItem -open]}]
+    ::ide::files::activate $closedItem
+    set reloaded [expr {[::ide::files::find_child $closedItem [file join $closed dormant.txt]] eq {}}]
+    ::ide::document::save [file join $nested New.C] new "\n" 0
+    ::ide::files::reconcile $rootItem
+    set added [expr {[::ide::files::find_child $folderItem [file join $nested New.C]] ne {}}]
+    set ::ide::files::filter_draft [string repeat x 257]
+    set invalid [.files.filter.apply invoke]
+    set retained [expr {$::ide::files::filter_term eq ".c"}]
+    set refused [::ide::files::creation_open file]
+    set revealed [::ide::files::reveal [file join $root hidden.txt]]
+    set cleared [expr {$revealed ne {} && $::ide::files::filter_term eq {} &&
+        [dict get $::ide::files::paths $revealed] eq [file join $root hidden.txt]}]
+    set ::ide::files::filter_draft {[x]}
+    .files.filter.apply invoke
+    set literal [expr {[::ide::files::find_child $rootItem [file join $root {literal[x].txt}]] ne {} &&
+        [::ide::files::find_child $rootItem [file join $root Keep.C]] eq {}}]
+    .files.filter.clear invoke
+    set restored [expr {[::ide::files::find_child $rootItem [file join $root Keep.C]] ne {} &&
+        [::ide::files::find_child $rootItem $nested] eq $folderItem}]
+    list $applied $visible $stable $reloaded $added $invalid $retained $refused $cleared $literal $restored \
+        [$dirty.text edit modified] [$dirty.text get 1.0 end-1c]
+} -cleanup {
+    if {[winfo exists .filecreate]} {destroy .filecreate}
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-project-filter
+} -result {1 1 1 1 1 0 1 0 1 1 1 1 {original dirty}}
+
+test gui-project-filter-2 {Filter blocks already open creation dialog without retargeting and resets on root change} -setup {
+    set oldRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory gui-filter-create]]
+    set other [file normalize [::tcltest::makeDirectory gui-filter-other]]
+    ::ide::files::set_root $root
+    set rootItem [lindex [.files.tree children {}] 0]
+    .files.tree selection set $rootItem
+    ::ide::files::creation_open directory
+    .filecreate.name insert 0 pending
+} -body {
+    set ::ide::files::filter_draft match
+    .files.filter.apply invoke
+    set denied [.filecreate.apply invoke]
+    set untouched [expr {![file exists [file join $root pending]]}]
+    ::ide::files::set_root $other
+    set reset [expr {$::ide::files::filter_term eq {} && $::ide::files::filter_draft eq {}}]
+    set stale [.filecreate.apply invoke]
+    list $denied $untouched $reset $stale [expr {![file exists [file join $other pending]]}]
+} -cleanup {
+    if {[winfo exists .filecreate]} {destroy .filecreate}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-filter-create
+    ::tcltest::removeDirectory gui-filter-other
+} -result {0 1 1 0 1}
 ::qa_finish

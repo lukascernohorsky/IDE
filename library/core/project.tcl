@@ -122,3 +122,13 @@ proc ::ide::project::creation_apply {snapshot name kind} {
         [dict get $snapshot identity] $name $kind
     return $target
 }
+
+# Literal, case-insensitive file-name filtering, not glob/regex matching.
+proc ::ide::project::tree_filter_valid {term} {
+    return [expr {[string length $term]<=256 && [string first "\n" $term]<0 &&
+        [string first "\r" $term]<0 && [string first "\u0000" $term]<0}]
+}
+proc ::ide::project::tree_filter_visible {term name kind} {
+    if {$kind eq "directory"} {return 1}
+    return [expr {$kind eq "file" && ($term eq {} || [string first [string tolower $term] [string tolower $name]]>=0)}]
+}

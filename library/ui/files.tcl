@@ -5,10 +5,15 @@ namespace eval ::ide::files {
     variable root {}
     variable root_epoch 0
     variable creation {}
+    variable filter_draft {}
+    variable filter_term {}
 }
 proc ::ide::files::root_changed {args} {
     variable root_epoch
     incr root_epoch
+    variable filter_draft {}
+    variable filter_term {}
+    if {[llength [info commands winfo]] && [winfo exists .files.filter.status]} {.files.filter.status configure -text {}}
 }
 trace add variable ::ide::files::root write ::ide::files::root_changed
 
@@ -24,8 +29,19 @@ proc ::ide::files::start {} {
     pack .files.actions.file .files.actions.folder -side left -fill x -expand 1
     grid .files.choose -columnspan 2 -sticky ew
     grid .files.actions -columnspan 2 -sticky ew
+    ttk::frame .files.filter
+    ttk::entry .files.filter.term -width 10 -textvariable ::ide::files::filter_draft
+    ttk::button .files.filter.apply -text Filter -command ::ide::files::apply_filter
+    ttk::button .files.filter.clear -text Clear -command ::ide::files::clear_filter
+    ttk::label .files.filter.status -text {} -wraplength 200
+    grid .files.filter.term .files.filter.apply .files.filter.clear -sticky ew
+    grid .files.filter.status -row 1 -column 0 -columnspan 3 -sticky w
+    grid columnconfigure .files.filter 0 -weight 1
+    grid .files.filter -columnspan 2 -sticky ew
+    bind .files.filter.term <Return> {::ide::files::apply_filter; break}
+    bind .files.filter.term <Escape> {::ide::files::clear_filter; break}
     grid .files.tree .files.scroll -sticky nsew
-    grid rowconfigure .files 2 -weight 1
+    grid rowconfigure .files 3 -weight 1
     grid columnconfigure .files 0 -weight 1
     after 1000 ::ide::files::poll
     bind .files.tree <<TreeviewOpen>> ::ide::files::expand
@@ -33,6 +49,30 @@ proc ::ide::files::start {} {
     bind .files.tree <Return> {::ide::files::activate [%W focus]; break}
 }
 
+# Only file names are filtered. Keep folders visible and enumerate just
+# their open children, never read file contents or search closed subtrees.
+proc ::ide::files::file_visible {name kind} {
+    variable filter_term
+    return [::ide::project::tree_filter_visible $filter_term $name $kind]
+}
+proc ::ide::files::filter_refresh {} {
+    foreach item [.files.tree children {}] {reconcile $item}
+}
+proc ::ide::files::apply_filter {} {
+    variable filter_draft; variable filter_term
+    if {![::ide::project::tree_filter_valid $filter_draft]} {
+        .files.filter.status configure -text "Use one line, up to 256 characters"
+        return 0
+    }
+    set filter_term $filter_draft
+    .files.filter.status configure -text [expr {$filter_term eq {} ? {} : "File filter active"}]
+    filter_refresh
+    return 1
+}
+proc ::ide::files::clear_filter {} {
+    variable filter_draft {}
+    return [apply_filter]
+}
 proc ::ide::files::choose {} {
     set path [tk_chooseDirectory -mustexist 1]
     if {$path ne {} && [set_root $path]} {
@@ -83,7 +123,12 @@ proc ::ide::files::populate {item} {
     set path [dict get $paths $item]
     # A dummy child marks an unloaded directory; never recursively enumerate.
     set children [$tree children $item]
-    if {[llength $children] && [dict exists $paths [lindex $children 0]]} {return}
+    if {[llength $children] && [dict exists $paths [lindex $children 0]]} {
+        # Existing children of a formerly collapsed directory may reflect
+        # an earlier filter. Reconcile this directory on explicit opening.
+        reconcile $item 1
+        return
+    }
     foreach child $children {$tree delete $child}
     if {[catch {
         if {[file type $path] ne "directory"} {error "Directory no longer available"}
@@ -100,7 +145,7 @@ proc ::ide::files::populate {item} {
         if {[catch {file type $full} kind]} {continue}
         if {$kind eq "directory"} {
             lappend dirs [list $name $full $kind]
-        } elseif {$kind eq "file"} {
+        } elseif {$kind eq "file" && [file_visible $name $kind]} {
             lappend files [list $name $full $kind]
         }
     }
@@ -131,6 +176,7 @@ proc ::ide::files::reveal {path {wanted file}} {
     set tree .files.tree
     set item [lindex [$tree children {}] 0]
     if {$item eq {} || ![dict exists $paths $item] || [dict get $paths $item] ne $root} {return {}}
+    if {$wanted eq "file" && ![file_visible [tail_label $path] file]} {clear_filter}
     foreach part $parts {
         if {[string first "./~" $part]==0} {set part [string range $part 2 end]}
         if {[dict get $kinds $item] ne "directory"} {return {}}
@@ -187,11 +233,11 @@ proc ::ide::files::forget {item} {
     if {[dict exists $kinds $item]} {dict unset kinds $item}
     .files.tree delete $item
 }
-proc ::ide::files::reconcile {item} {
+proc ::ide::files::reconcile {item {opening 0}} {
     variable paths
     variable kinds
     set tree .files.tree
-    if {![dict exists $paths $item] || [dict get $kinds $item] ne "directory" || ![$tree item $item -open]} {return}
+    if {![dict exists $paths $item] || [dict get $kinds $item] ne "directory" || (!$opening && ![$tree item $item -open])} {return}
     set path [dict get $paths $item]
     if {[catch {
         if {[file type $path] ne "directory"} {error "Directory unavailable"}
@@ -203,7 +249,7 @@ proc ::ide::files::reconcile {item} {
     foreach name [lsort -dictionary -unique $names] {
         if {$name in {. ..}} {continue}
         set full [::ide::project::literal_child $path $name]
-        if {[catch {file type $full} kind] || $kind ni {directory file}} {continue}
+        if {[catch {file type $full} kind] || $kind ni {directory file} || ![file_visible $name $kind]} {continue}
         dict set wanted $full $kind
         if {$kind eq "directory"} {lappend dirs $full} else {lappend files $full}
     }
@@ -245,7 +291,11 @@ proc ::ide::files::creation_parent {} {
     return $parent
 }
 proc ::ide::files::creation_open {kind} {
-    variable root; variable root_epoch; variable creation
+    variable root; variable root_epoch; variable creation; variable filter_term
+    if {$filter_term ne {}} {
+        .files.filter.status configure -text "Clear filter before creating"
+        return 0
+    }
     if {[winfo exists .filecreate]} {raise .filecreate; return 1}
     if {$kind ni {file directory}} {error "Invalid creation kind"}
     if {[catch {::ide::project::creation_prepare $root [creation_parent]} snapshot]} {
@@ -276,8 +326,12 @@ proc ::ide::files::creation_open {kind} {
     return 1
 }
 proc ::ide::files::creation_commit {} {
-    variable root; variable root_epoch; variable creation
+    variable root; variable root_epoch; variable creation; variable filter_term
     if {![winfo exists .filecreate]} {return 0}
+    if {$filter_term ne {}} {
+        .filecreate.status configure -text "Clear the project filter before creating."
+        return 0
+    }
     set snapshot [dict get $creation snapshot]
     if {$root ne [dict get $snapshot root] || $root_epoch != [dict get $creation epoch]} {
         .filecreate.status configure -text "Project folder changed; close and reopen this dialog."

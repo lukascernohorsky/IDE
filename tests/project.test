@@ -278,6 +278,23 @@ test project-create-7 {Tree and creation identities are canonical for normal and
         [::ide::project::relative_components $root $actual] \
         [expr {[file size $actual]==0 && [file size $tildeActual]==0}]
 } -cleanup {::tcltest::removeDirectory creation-canonical} -result {1 1 1 1 1 {0005 normal.txt} 1}
+
+test project-tree-filter-1 {Filter is literal, case insensitive and leaves directories visible} -body {
+    list [::ide::project::tree_filter_visible ".C" main.c file] \
+        [::ide::project::tree_filter_visible {[x]} {pre[x].txt} file] \
+        [::ide::project::tree_filter_visible {[x]} prex.txt file] \
+        [::ide::project::tree_filter_visible anything docs directory] \
+        [::ide::project::tree_filter_visible {} normal file] \
+        [::ide::project::tree_filter_visible {} normal link]
+} -result {1 1 0 1 1 0}
+test project-tree-filter-2 {Single-line filter length and invalid controls} -body {
+    list [::ide::project::tree_filter_valid {}] \
+        [::ide::project::tree_filter_valid [string repeat x 256]] \
+        [::ide::project::tree_filter_valid [string repeat x 257]] \
+        [::ide::project::tree_filter_valid "a\nb"] \
+        [::ide::project::tree_filter_valid "a\rb"] \
+        [::ide::project::tree_filter_valid "a\u0000b"]
+} -result {1 1 0 0 0 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

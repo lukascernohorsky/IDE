@@ -1336,3 +1336,39 @@ the explicit new feature before contacting an endpoint.
 Pinned dependency: libai #100 eb5f6d31c6bc32c7a03261f76a8c5b18a75080d510cfa5c1457e5761b20490f1
 tree 9639952f4380ea2743c8ae8365a3bc35c1797d096b66852e2adcb8ed9f485152.
 Hosted native GUI and platform qualification are pending.
+
+### Hosted #130 qualification
+
+The exact #130 candidate `8651bef954a5581aea5abaaf8536f664a81e41ad`
+was checked out as synthetic merge `4793b15a76d5ce7d6c972e2c35a71a69a3b21fa1`
+with identical tree `5687792405f556ed4a434e4cfa00bb8812f2bba7`.
+[Native Make 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52136560806),
+[Build and test 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52136560812),
+[Smoke 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52136560742)
+and [macOS 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52136560688)
+passed. Actual native Tcl/Tk 9.1 on macOS, Linux and BSD GUI 228/228;
+Windows GUI 227/228 (one planned Unix-only skip), project tests 20/20
+except Windows 18/20 (two planned skips). FreeBSD kernel and userland
+were both 15.2-RELEASE. Both AI-on lanes checked the exact libai #100
+commit/tree and ran actual isolated async and AI GUI fixtures. CMake
+PREFIX/CONFIG passed 27/27 each. The coordinated libai #100 (3/3),
+Agent #111 (4/4) and IDE #130 (12/12) stack passed 19/19. No main
+or stable promotion is implied.
+
+### Project tree literal filename filter
+
+The next candidate keeps a session-only explicit filter for file names,
+with separate draft and applied terms, preserves visible directory identities
+and never enumerates closed subtrees solely for filtering. Reopening an
+already loaded directory reconciles its current visible children. Explicit
+Reveal clears an incompatible filter; creation is refused while filtering,
+including a previously captured dialog. The native workflow pins libai #101
+`bbe65ecc5509514dd8f66634f580af190bccd1d6e0e806b4a199b5c317a9faf0`, tree `bb40a32b5603cc606136a6f53806159eaf8440e754d74da839c662e3c3397427`.
+Local and hosted qualification of this new candidate are separate from #130.
+
+Local project tests passed 22/22 in all four strict GNU/BSD Make
+AI-on/off lanes. The existing native headless suites and explicit local AI
+async and bridge fixtures passed. CMake OFF/PREFIX/CONFIG passed 9/27/27.
+The installed SDK was physically relocated. Actual Tk GUI tests for the
+filter (including reopening collapsed folders and creation refusal) remain
+pending hosted qualification; the local graphical environment was unavailable.
