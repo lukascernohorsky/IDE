@@ -5562,17 +5562,20 @@ test gui-events-195 {Outline menu uses live dirty Markdown, literal filter and a
     set all [::qa_outline_rows]
     .outline.query insert 0 čAU
     set filtered [::qa_outline_rows]
+    .outline.query delete 0 end
+    set cleared [::qa_outline_rows]
+    .outline.query insert 0 čAU
     focus -force .outline.rows; update
     if {[focus] ne ".outline.rows"} {error "Outline Return test requires actual list focus"}
     event generate .outline.rows <Return>; update
     set pos [$tab.text index insert]
     set back [::ide::navigation_ui::move back]
-    list $all $filtered $pos $back [$tab.text index insert] \
+    list $all $filtered $cleared $pos $back [$tab.text index insert] \
         [expr {[$tab.text get 1.0 end-1c] eq $text}] [$tab.text edit modified]
 } -cleanup {
     ::ide::outline_ui::dismiss; ::ide::navigation_ui::clear
     foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
-} -result {{{1 H1 First} {5 H2 Čau}} {{5 H2 Čau}} 5.0 1 1.0 1 1}
+} -result {{{1 H1 First} {5 H2 Čau}} {{5 H2 Čau}} {{1 H1 First} {5 H2 Čau}} 5.0 1 1.0 1 1}
 test gui-events-196 {Stale text, tab change and closed document do not navigate until refresh} -setup {
     set oldTabs [.editor tabs]
     set root [::tcltest::temporaryDirectory]

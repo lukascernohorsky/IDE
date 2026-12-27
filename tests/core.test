@@ -873,6 +873,10 @@ test outline-core-8 {Extension selection and title cap} -body {
     set r [::ide::outline::scan "# [string repeat A 241]" markdown]
     list [::ide::outline::mode FILE.CPP] [::ide::outline::mode script.tk] [::ide::outline::mode README.MD]          [::ide::outline::mode readme] [string length [lindex [lindex [dict get $r rows] 0] 2]]
 } -result {c tcl markdown none 240}
+test outline-core-9 {Empty query preserves all rows in order, even after prior filtering} -body {
+    set rows {{1 H1 First} {5 H2 Second}}
+    list [::ide::outline::filter $rows Second] [::ide::outline::filter $rows {}] [::ide::outline::filter {} {}]
+} -result {{{5 H2 Second}} {{1 H1 First} {5 H2 Second}} {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

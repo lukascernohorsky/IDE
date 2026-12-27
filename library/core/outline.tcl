@@ -93,6 +93,8 @@ proc ::ide::outline::scan {text mode {limit 500}} {
 }
 proc ::ide::outline::filter {rows query} {
     if {[string length $query]>1024 || [regexp {[\x00\r\n]} $query]} {error "Enter a single-line filter (up to 1024 characters)."}
+    # Tcl string first returns -1 for an empty needle; empty filter must show all rows.
+    if {$query eq {}} {return $rows}
     set query [string tolower $query]; set result {}
     foreach row $rows {if {[string first $query [string tolower [join $row { }]]] >= 0} {lappend result $row}}
     return $result
