@@ -2,6 +2,35 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Explicit workspace layout (2026-12-27)
+
+Based on exact fully qualified PR #122 head
+`bb706bc6697f2c16489700a518bffa1e296b285d`, tree
+`6c64a7b78a67634a00b3acfd9f5b8c58c0822415`. The exact candidate passed
+all 12 hosted jobs: [Build #267](https://github.com/lukascernohorsky/IDE/actions/runs/52092260482),
+[Native #238](https://github.com/lukascernohorsky/IDE/actions/runs/52092260446),
+[macOS #249](https://github.com/lukascernohorsky/IDE/actions/runs/52092260445)
+and [Smoke #91](https://github.com/lukascernohorsky/IDE/actions/runs/52092260463).
+This is candidate qualification, not main or release promotion.
+
+Explicit Project menu commands save and reopen a bounded, versioned data-only
+layout containing relative named paths and cursor/pin/active metadata only.
+No editor text, absolute project path or hidden runtime state is stored;
+existing dirty editors are reused without edits or caret/pin changes. Layout
+creation is exclusive; restore confirms current project and exact layout
+bytes, checks path components before reading, and accounts for actual read
+bytes, including skipped malformed/oversize files. Five pure actual-file
+regressions and two native Tk cases (220–221) cover schema, collision,
+budgets, symlinks, metadata-only restoration and stale confirmation.
+Strict local GNU/BSD make AI-off/on each passed 273/273 headless tests
+including opt-in large-file coverage; all four actual C-locale project
+runs passed 11/11. Installed AI-off/on core passed 144/144 and project
+11/11 each. The actual original #122 executable fails all five new
+project tests while retaining six previous passes. Native AI config/context
+and actual local loopback bridge/async passed with unchanged exact
+libai #92. Local Xvfb could not establish a Unix listener, so native
+hosted Tk qualification for this further draft is pending.
+
 ## Unix C/POSIX filename encoding (2026-12-27)
 
 Exact PR #122 head `f42ad0715d10d91e5204f0296179a0d4089ec5a1`, tree

@@ -6338,4 +6338,104 @@ test gui-events-219 {Project search reports complete 200 rows and only limits on
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory gui-search-boundary
 } -result {200 1 200 1}
+test gui-events-220 {Workspace layout menu saves metadata and restores new tabs without altering dirty existing tabs} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory gui-layout]]
+    file mkdir [file join $root src]
+    set a [file join $root src a.txt]
+    set b [file join $root b.txt]
+    set c [file join $root c.txt]
+    foreach path [list $a $b $c] {::ide::document::save $path "first\nsecond\nthird" "\n" 0}
+    ::ide::files::set_root $root
+    set tabA [::ide::ui::open_file $a]
+    set tabB [::ide::ui::open_file $b]
+    set tabC [::ide::ui::open_file $c]
+    ::ide::ui::tab_pin_toggle $tabA
+    $tabA.text mark set insert 2.2
+    $tabB.text insert end PRIVATE-DIRTY-220
+    $tabB.text mark set insert 2.3
+    .editor select $tabA
+    ::ide::ui::selected
+    set ::qa_layout_file [file join $root session.idesession]
+    rename ::tk_getSaveFile ::qa_layout_save
+    rename ::tk_getOpenFile ::qa_layout_open
+    rename ::tk_messageBox ::qa_layout_message
+    proc ::tk_getSaveFile {args} {return $::qa_layout_file}
+    proc ::tk_getOpenFile {args} {return $::qa_layout_file}
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {return yes}
+        error "Unexpected layout modal: $args"
+    }
+} -body {
+    .menubar.project invoke "Save Workspace Layout"
+    set snapshot [::ide::session::load $::qa_layout_file]
+    set metadataOnly [expr {[string first PRIVATE-DIRTY-220 [dict get $snapshot original]] < 0}]
+    set data [dict get $snapshot data]
+    set active [lindex $data 5]
+    ::ide::ui::close $tabA
+    ::ide::ui::close $tabC
+    file delete $c
+    $tabB.text mark set insert 1.1
+    set before [$tabB.text get 1.0 end-1c]
+    .menubar.project invoke "Open Workspace Layout"
+    set reopened [::ide::ui::find_path $a]
+    list $metadataOnly [llength [lindex $data 3]] $active \
+        [expr {$reopened ne {} && $reopened ne $tabA}] [$reopened.text index insert] \
+        [::ide::ui::tab_is_pinned $reopened] [expr {[::ide::ui::active] eq $reopened}] \
+        [expr {[$tabB.text get 1.0 end-1c] eq $before}] [$tabB.text edit modified] \
+        [$tabB.text index insert] [expr {[::ide::ui::find_path $c] eq {}}] \
+        [string match {*1 opened; 1 reused; 1 skipped} [.status cget -text]]
+} -cleanup {
+    rename ::tk_getSaveFile {}; rename ::qa_layout_save ::tk_getSaveFile
+    rename ::tk_getOpenFile {}; rename ::qa_layout_open ::tk_getOpenFile
+    rename ::tk_messageBox {}; rename ::qa_layout_message ::tk_messageBox
+    unset ::qa_layout_file
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-layout
+} -result {1 3 1 1 2.2 1 1 1 1 1.1 1 1}
+test gui-events-221 {Workspace layout or project changed during confirmation never opens any file} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set root [file normalize [::tcltest::makeDirectory gui-layout-stale]]
+    ::ide::document::save [file join $root a.txt] safe "\n" 0
+    set ::qa_layout_file [file join $root session.idesession]
+    ::ide::session::create $::qa_layout_file {version 1 files {{a.txt 1.0 0}} active 1}
+    ::ide::files::set_root $root
+    set ::qa_layout_errors {}
+    set ::qa_layout_mode file
+    set ::qa_layout_other [file join $root other]
+    file mkdir $::qa_layout_other
+    rename ::tk_messageBox ::qa_layout_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {
+            if {$::qa_layout_mode eq "file"} {
+                set c [open $::qa_layout_file a]; puts $c {}; close $c
+            } else {
+                ::ide::files::set_root $::qa_layout_other
+            }
+            return yes
+        }
+        lappend ::qa_layout_errors [dict get $args -message]
+        return ok
+    }
+} -body {
+    set fileChanged [::ide::session_ui::restore $::qa_layout_file]
+    set ::qa_layout_mode root
+    set rootChanged [::ide::session_ui::restore $::qa_layout_file]
+    list $fileChanged $rootChanged [expr {[.editor tabs] eq $oldTabs}] $::qa_layout_errors
+} -cleanup {
+    rename ::tk_messageBox {}; rename ::qa_layout_message ::tk_messageBox
+    unset ::qa_layout_errors ::qa_layout_file ::qa_layout_mode ::qa_layout_other
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-layout-stale
+} -result {0 0 1 {{Layout or project changed; open layout again} {Layout or project changed; open layout again}}}
 ::qa_finish

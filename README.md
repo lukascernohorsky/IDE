@@ -6,7 +6,7 @@ Independent, offline-first, cross-platform integrated development environment wr
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 development, not a released or production-ready IDE. The [25 December coordinated candidate](https://github.com/lukascernohorsky/IDE/commit/2a219b3430b0faa8e5e1f415244f6f3bdcc4140b) (through PR #73) passed all 12 hosted jobs: [Build #251](https://github.com/lukascernohorsky/IDE/actions/runs/51755767474), [Native Make #183](https://github.com/lukascernohorsky/IDE/actions/runs/51755767480), [macOS #232](https://github.com/lukascernohorsky/IDE/actions/runs/51755767520) and [smoke #75](https://github.com/lukascernohorsky/IDE/actions/runs/51755767524). The no-AI desktop builds cover Debian, FreeBSD, NetBSD, OpenBSD, Windows and macOS; Native Make also runs AI-enabled Linux make/bmake tests against separately installed libai. The later draft stack through [PR #86](https://github.com/lukascernohorsky/IDE/pull/86), with the coordinated libai #58 update, passed 139/139 local headless tests and 46/46 installed-runtime core tests in each configuration; all four local AI fixtures also passed in both build-tree and installed execution. Its new graphical tests and cross-platform qualification are pending desktop CI. This evidence is for candidate revisions, not a release or a claim that main contains all drafts. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md).
+**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #122 candidate](https://github.com/lukascernohorsky/IDE/commit/bb706bc6697f2c16489700a518bffa1e296b285d) passed all 12 hosted jobs: [Build #267](https://github.com/lukascernohorsky/IDE/actions/runs/52092260482), [Native #238](https://github.com/lukascernohorsky/IDE/actions/runs/52092260446), [macOS #249](https://github.com/lukascernohorsky/IDE/actions/runs/52092260445) and [Smoke #91](https://github.com/lukascernohorsky/IDE/actions/runs/52092260463). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new workspace layout draft awaits its own hosted qualification.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
@@ -277,6 +277,14 @@ Makefile recipe tabs remain literal; settings are session-local and
 the default key behavior is unchanged.
 [English guide](docs/workspace.md#indentation-settings) ·
 [Český návod](docs/cs/indentation.md).
+
+### Workspace layout
+
+Project → Save/Open Workspace Layout explicitly saves and restores a
+project-relative list of named files, cursor positions, pins and active
+selection; no document text is stored or overwritten, and existing dirty
+editors are retained. [Details](docs/workspace.md#workspace-layout-metadata-only) /
+[česky](docs/cs/workspace-layout.md).
 
 ### Build Settings
 

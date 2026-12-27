@@ -36,6 +36,77 @@ try {
             [::ide::project::relative_components $root relative.txt]
     } -result {{} {} {} {}}
 } finally {file delete -force -- $tmp}
+test layout-1 {Metadata-only literal Unicode/numeric paths, exclusive save and exact load} -setup {
+    set root [::tcltest::makeDirectory layout-metadata]
+    set path [file join $root layout.idesession]
+    set data [list version 1 files [list [list [list 0005 {Č [literal].txt}] 12.3 1] \
+        [list [list ~literal.c] 1.0 0]] active 2]
+} -body {
+    ::ide::session::create $path $data
+    set loaded [::ide::session::load $path]
+    set denied [catch {::ide::session::create $path {version 1 files {} active 0}}]
+    list [expr {[dict get $loaded data] eq $data}] $denied \
+        [expr {[::ide::session::load $path] eq $loaded}] [string match {*literal*} [dict get $loaded data]]
+} -cleanup {::tcltest::removeDirectory layout-metadata} -result {1 1 1 1}
+test layout-2 {Strict schema rejects traversal, VCS paths, duplicate names, cursor and active bounds} -body {
+    set invalid {}
+    foreach parts [list {} {.. a.txt} {src ../a.txt} {.GIT config} {BitKeeper file} [list "x\x00"] [list x/y] [lrepeat 26 x]] {
+        set code [catch {::ide::session::validate [list version 1 files [list [list $parts 1.0 0]] active 1]} message]
+        lappend invalid [expr {$code && $message eq "Invalid session path"}]
+    }
+    foreach data [list {version 2 files {} active 0} {version 1 files {} active 1} \
+        {version 1 files {{a.txt 01.0 0}} active 1} {version 1 files {{a.txt 1.0 2}} active 1} \
+        {version 1 files {{a.txt 1.0 1} {a.txt 2.0 0}} active 1} \
+        [list version 1 files [lrepeat 65 {a.txt 1.0 0}] active 1] \
+        {version 1 files {} active 0 script {set injected 1}}] {
+        set code [catch {::ide::session::validate $data} message]
+        lappend invalid [expr {$code && ($message eq "Duplicate session file" || [string match "Invalid session*" $message])}]
+    }
+    set invalid
+} -result [lrepeat 15 1]
+test layout-3 {Project-relative real files and bounded bytes, read invalid text consumes budget} -setup {
+    set root [file normalize [::tcltest::makeDirectory layout-budget]]
+    file mkdir [file join $root 0005]
+    set good [file normalize [file join $root 0005 ./~name.txt]]
+    ::ide::document::save $good abc "\n" 0
+    set bad [file join $root invalid.dat]
+    set c [open $bad wb]; puts -nonewline $c "a\x00b"; close $c
+} -body {
+    set parts [::ide::session::parts_for $root $good]
+    set budget 10
+    set doc [::ide::session::read_document $root $parts budget]
+    set first $budget
+    set invalid [catch {::ide::session::read_document $root {invalid.dat} budget}]
+    set second $budget
+    set budget 2
+    set oversized [catch {::ide::session::read_document $root $parts budget}]
+    list $parts [dict get $doc text] $first $invalid $second $oversized $budget \
+        [catch {::ide::session::parts_for $root "${root}-other/a.txt"}]
+} -cleanup {::tcltest::removeDirectory layout-budget} -result {{0005 ~name.txt} abc 7 1 4 1 0 1}
+test layout-4 {Actual symlink to file and intermediate directory rejected} -constraints unix -setup {
+    set root [file normalize [::tcltest::makeDirectory layout-links]]
+    file mkdir [file join $root dir]
+    ::ide::document::save [file join $root dir a.txt] safe "\n" 0
+    file link -symbolic [file join $root filelink] [file join $root dir a.txt]
+    file link -symbolic [file join $root dirlink] [file join $root dir]
+} -body {
+    list [file tail [::ide::session::resolve $root {dir a.txt}]] \
+        [catch {::ide::session::resolve $root filelink}] \
+        [catch {::ide::session::resolve $root {dirlink a.txt}}]
+} -cleanup {::tcltest::removeDirectory layout-links} -result {a.txt 1 1}
+test layout-5 {Malformed, oversized and invalid UTF-8 session files do not execute data} -setup {
+    set root [::tcltest::makeDirectory layout-invalid]
+    set path [file join $root layout.idesession]
+    unset -nocomplain ::layoutInjected
+} -body {
+    set results {}
+    foreach bytes [list {set ::layoutInjected 1} [string repeat x 65537] [binary format H* ff]] {
+        set c [open $path wb]; puts -nonewline $c $bytes; close $c
+        catch {::ide::session::load $path} message
+        lappend results $message
+    }
+    list $results [info exists ::layoutInjected]
+} -cleanup {::tcltest::removeDirectory layout-invalid} -result {{{Invalid session data} {Session file too large} {Invalid session UTF-8}} 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

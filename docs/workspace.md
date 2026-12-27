@@ -14,6 +14,40 @@ explicitly instead of risking a lossy filename conversion.
 
 The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree is read-only. Project files and task data are created exclusively, not silently overwritten.
 
+## Workspace layout (metadata only)
+
+**Project → Save Workspace Layout** creates a new, explicit `.idesession`
+file. It records the current project's named regular files in tab order,
+logical cursor positions, pin flags and active selection. It never writes
+editor text, unsaved edits, clipboard, history or absolute project paths.
+Unnamed, outside-project, unavailable or nonregular tabs are skipped. The
+status reports the saved count and skipped count. An existing layout or
+source file is never overwritten; choose a fresh filename. Use explicit
+Recovery, not a layout, to retain unsaved document contents.
+
+**Project → Open Workspace Layout** reads and validates the data-only
+manifest, then asks before opening its files in the *currently selected
+project folder*. Relative components allow a project to be relocated.
+Traversal, VCS administrative folders and symlink components are rejected.
+Choose the intended project before opening a layout. Changed layout bytes
+or a changed workspace during confirmation invalidate approval. Existing
+open editors, including dirty buffers, retain their content, cursor and
+pin state. New tabs use current saved bytes, clamp stored positions to the
+current text, and restore their pin flags; the active saved entry is selected
+if available, otherwise the previous active editor is retained. No tabs
+are closed or source files written. The status reports opened, reused and
+skipped counts.
+
+The manifest is versioned Tcl list *data*, never evaluated. It supports
+64 named files, up to 25 path components and 4096 UTF-8 bytes per path,
+64 KiB total metadata and bounded decimal cursor indices. Restore permits
+at most 1 MiB per file and 8 MiB total actual reads including excess-byte
+checks. Missing, invalid, oversized or inaccessible files are skipped.
+Filesystem rechecks are optimistic, not an atomic sandbox; concurrent
+external filesystem changes are not locked. The operation is synchronous
+and explicit; no automatic restore or filesystem polling is added.
+
+
 Navigate → Go to Line (Ctrl+G, or Command+G on macOS) moves the cursor to a specified logical line and optional column in the current editor. A blank column moves to the start of the line, as before. Both values are one-based decimal; leading zeroes are harmless. The column uses Tk's logical text position (matching the status bar), not wrapped display rows, tab expansion or visual cells. The position immediately after the final character is valid. Invalid or out-of-range values are reported in the dialog without changing the document, and switching tabs prevents pending navigation from acting on a different document.
 
 Edit → Find in Current Document (Ctrl+F, or Command+F on macOS) searches the active editor's current text, including unsaved edits, rather than files on disk. Enter a literal single-line term (up to 1024 characters), optionally turn off Match case, then use Next/Previous or Return/Shift+Return. The search starts from the insertion cursor or the appropriate edge of the current selection and wraps once at the document boundary. It selects a match, moves the cursor, and reports when it wrapped; an empty/invalid term or no match does not change the editor. The dialog is bound to the document it was opened for: reopen it after switching tabs. Searching does not edit content, alter save state or create undo entries. This is separate from project search, which scans saved files.

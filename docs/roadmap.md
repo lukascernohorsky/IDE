@@ -5,7 +5,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 | Target | Scope | Status | Issues |
 | --- | --- | --- | --- |
 | 0.1 | Foundation: C/Tcl/Tk, editor prototype, CI; FreeBSD, Linux, Windows, macOS, Android native APK and ChromeOS feasibility | In progress; Debian, macOS, FreeBSD and Windows core/GUI tests passed; NetBSD core/GUI tests passed; OpenBSD core/GUI tests passed | [#1](https://github.com/lukascernohorsky/IDE/issues/1), [#2](https://github.com/lukascernohorsky/IDE/issues/2), [#3](https://github.com/lukascernohorsky/IDE/issues/3) |
-| 0.2 | Workspace, file tree, tabs, document model, search, syntax, safe process abstraction | In progress; C01–C10 integrated with native process management and basic PTY/ConPTY, desktop candidate through #73 verified across 12 hosted jobs; later #74 graphical tests pending | [#4](https://github.com/lukascernohorsky/IDE/issues/4) |
+| 0.2 | Workspace, file tree, tabs, document model, search, syntax, safe process abstraction | In progress; C01–C10 integrated with native process management and basic PTY/ConPTY, exact desktop candidate #122 verified across 12 hosted jobs; metadata-only layout follow-up pending hosted qualification | [#4](https://github.com/lukascernohorsky/IDE/issues/4) |
 | 0.3 | HTTP/JSON, Ollama and llama.cpp streaming chat; BitKeeper primary and Git alternative, capability-aware status/diff/history/commit/merge | In progress; local AI chat and provider selection implemented through optional standalone libai; candidate Linux Native Make AI-on fixtures verified. Actual provider acceptance, non-Linux AI-on qualification and VCS integration outstanding | [#5](https://github.com/lukascernohorsky/IDE/issues/5), [#6](https://github.com/lukascernohorsky/IDE/issues/6) |
 | 0.4 | Cloud adapters, agent permission gateway, patch review, bounded internal agent, ACP/Codex/Claude/Vibe/Goose and MCP | Planned | [#7](https://github.com/lukascernohorsky/IDE/issues/7) |
 | 0.5 | SSH/SFTP remote workspace, build/test tasks, terminal, remote agents, LSP and DAP | Planned | [#8](https://github.com/lukascernohorsky/IDE/issues/8) |
@@ -14,7 +14,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 
 ## Release gates
 
-Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. FreeBSD test qualification requires 15.2-RELEASE or newer RELEASE (kernel and userland), never an older or STABLE/CURRENT guest; the first real 15.2 run is pending. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
+Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. FreeBSD test qualification requires 15.2-RELEASE or newer RELEASE (kernel and userland), never an older or STABLE/CURRENT guest; the exact PR #122 candidate passed native FreeBSD 15.2 testing; later candidates require their own qualification. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
 
 - 0.1: actual tested desktop foundation with Tcl/Tk 8.6 and 9.x, early Android/ChromeOS feasibility evidence; document unsupported platforms.
 - 0.2: reliable multi-document project editing; regression tests for safe saving and process boundaries.
