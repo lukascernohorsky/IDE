@@ -1100,6 +1100,76 @@ test revert-saved-core-4 {Exhaustive short exact line splices reconstruct only e
     set n
 } -result 280
 rename qa_revert_offset {}
+test project-symbols-core-1 {Real saved files, exact live overlay, ignored extensions and VCS metadata} -setup {
+    set root [file normalize [::tcltest::makeDirectory symbols-index]]
+    file mkdir [file join $root .git]
+    set livePath [file join $root b.tcl]
+    ::ide::document::save [file join $root a.c] {int saved_fn(void) {return 1;}} "\n" 0
+    ::ide::document::save $livePath {proc disk_name {} {}} "\n" 0
+    ::ide::document::save [file join $root c.md] "# Čau\n```\n# hidden\n```" "\n" 0
+    ::ide::document::save [file join $root ignored.txt] "# ignored" "\n" 0
+    ::ide::document::save [file join $root .git hidden.c] {int secret(void) {return 0;}} "\n" 0
+    set ::qaSymbolLive [dict create $livePath [dict create tab t1 text "# comment\nproc live_name {} {}"]]
+    proc ::qa_symbol_live {path limit} {if {[dict exists $::qaSymbolLive $path]} {return [dict get $::qaSymbolLive $path]}; return {}}
+    set ::qaSymbolReads {}
+    rename ::ide::search::read_file ::qa_symbol_read
+    proc ::ide::search::read_file {path args} {lappend ::qaSymbolReads [file tail $path]; tailcall ::qa_symbol_read $path {*}$args}
+} -body {
+    set r [::ide::outline::project_scan $root ::qa_symbol_live]
+    set rows [dict get $r rows]
+    list [lmap row $rows {lrange $row 1 end}] [dict get $r scanned] [dict get $r truncated] $::qaSymbolReads \
+        [lmap row [::ide::outline::project_filter $rows čAU] {lindex $row end}] \
+        [lmap row [::ide::outline::project_filter $rows b.TCL] {lindex $row end}] \
+        [::ide::outline::project_filter $rows {*}] [catch {::ide::outline::project_filter $rows [string repeat x 257]}]
+} -cleanup {
+    rename ::ide::search::read_file {}; rename ::qa_symbol_read ::ide::search::read_file
+    rename ::qa_symbol_live {}; unset ::qaSymbolLive ::qaSymbolReads
+    ::tcltest::removeDirectory symbols-index
+} -result {{{a.c saved 1 function saved_fn} {b.tcl live 2 proc live_name} {c.md saved 1 H1 Čau}} 3 0 {a.c c.md} Čau live_name {} 1}
+test project-symbols-core-2 {Exact source revalidation treats changed saved bytes, live identity/text and missing paths as stale} -setup {
+    set root [file normalize [::tcltest::makeDirectory symbols-stale]]
+    set path [file join $root a.tcl]
+    ::ide::document::save $path {proc good {} {}} "\r\n" 1
+    set r [::ide::outline::project_scan $root]
+    set saved [dict get $r snapshots $path]
+    set live [dict create source live parts a.tcl tab t1 text {proc unsaved {} {}}]
+} -body {
+    set current [::ide::outline::project_current $root $path $saved {}]
+    set reuse [::ide::outline::project_current $root $path $saved [dict create tab t2 text {proc good {} {}}]]
+    set bad [catch {::ide::outline::project_current $root $path $saved [dict create tab t2 text dirty]}]
+    set goodLive [::ide::outline::project_current $root $path $live [dict create tab t1 text {proc unsaved {} {}}]]
+    set errors {}
+    foreach observation [list {} [dict create tab t2 text {proc unsaved {} {}}] [dict create tab t1 text changed]] {
+        lappend errors [catch {::ide::outline::project_current $root $path $live $observation}]
+    }
+    ::ide::document::save $path {proc good {} {}} "\n" 0
+    lappend errors [catch {::ide::outline::project_current $root $path $saved {}}]
+    file delete $path
+    lappend errors [catch {::ide::outline::project_current $root $path $live [dict create tab t1 text {proc unsaved {} {}}]}]
+    list [dict get $current bom] [expr {$reuse eq $current}] $bad $goodLive $errors
+} -cleanup {::tcltest::removeDirectory symbols-stale} -result {1 1 1 {} {1 1 1 1 1}}
+test project-symbols-core-3 {Real attempted-file and symbol count bounds report incomplete index} -setup {
+    set root [file normalize [::tcltest::makeDirectory symbols-limits]]
+    for {set n 0} {$n < 101} {incr n} {::ide::document::save [file join $root [format %03d.md $n]] "# Head$n" "\n" 0}
+} -body {
+    set r [::ide::outline::project_scan $root]
+    ::ide::document::save [file join $root 000.md] [string repeat "# Head\n" 501] "\n" 0
+    set s [::ide::outline::project_scan $root]
+    list [dict get $r attempted] [llength [dict get $r rows]] [dict get $r truncated] \
+        [dict get $s attempted] [llength [dict get $s rows]] [dict get $s truncated]
+} -cleanup {::tcltest::removeDirectory symbols-limits} -result {100 100 1 1 500 1}
+test project-symbols-core-4 {Actual oversized, invalid UTF-8 and combined saved read cap} -setup {
+    set root [file normalize [::tcltest::makeDirectory symbols-byte-budget]]
+    set c [open [file join $root 000.md] wb]; puts -nonewline $c [binary format H* ff]; close $c
+    ::ide::document::save [file join $root 001.md] [string repeat x 262145] "\n" 0
+    for {set n 2} {$n < 12} {incr n} {
+        ::ide::document::save [file join $root [format %03d.md $n]] "# H\n[string repeat x 262140]" "\n" 0
+    }
+} -body {
+    set r [::ide::outline::project_scan $root]
+    list [dict get $r scanned] [dict get $r skipped] [dict get $r truncated] \
+        [expr {[dict get $r charged] == 2+7*262145}] [llength [dict get $r rows]]
+} -cleanup {::tcltest::removeDirectory symbols-byte-budget} -result {7 5 1 1 7}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

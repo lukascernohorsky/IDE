@@ -6,7 +6,7 @@ Independent, offline-first, cross-platform integrated development environment wr
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #123 candidate](https://github.com/lukascernohorsky/IDE/commit/7d344d59e9c9eb74cd43a68f08467c36947b38be) passed all 12 hosted jobs: [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/52099070038), [Native Make](https://github.com/lukascernohorsky/IDE/actions/runs/52099070081), [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/52099069971) and [Smoke](https://github.com/lukascernohorsky/IDE/actions/runs/52099070070). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new listed-project-result filter and navigation draft awaits its own hosted qualification.
+**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #124 candidate](https://github.com/lukascernohorsky/IDE/commit/17566a6fc28a8ff2d718179cb89d77bda8d5aa28) passed all 12 hosted jobs: [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/52102170057), [Native Make](https://github.com/lukascernohorsky/IDE/actions/runs/52102170219), [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/52102170048) and [Smoke](https://github.com/lukascernohorsky/IDE/actions/runs/52102170135). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new Project Symbols draft awaits its own hosted qualification.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
@@ -326,6 +326,10 @@ Tcl procedure candidates and conventional C/C++ function definitions
 in the current live editor. Filter the list and navigate by logical
 line without opening, evaluating or saving source files. Refresh
 after text or editor changes. [Workspace guide](docs/workspace.md#document-outline) · [Český návod](docs/cs/outline.md).
+
+Navigate → Project Symbols searches bounded lexical definitions in named
+live editors and saved project files, filters without rereading and verifies
+exact source before jumping. [English guide](docs/workspace.md#project-symbols) · [Český návod](docs/cs/project-symbols.md).
 Document Statistics (View menu) reports bounded live-buffer and selection counts without saving. [Guide](docs/workspace.md#document-statistics) · [Česky](docs/cs/document-statistics.md).
 Review Whitespace locates individual spaces, mixed indentation and long-line findings in the live buffer. [Guide](docs/workspace.md#review-whitespace) · [Česky](docs/cs/whitespace-review.md).
 Next/Previous Saved Change (Navigate, F4/Shift+F4) cycles through current saved-snapshot change regions without a dialog or disk access. [Guide](docs/workspace.md#move-between-saved-changes-directly) · [Česky](docs/cs/compare-saved.md#přímý-přechod-mezi-změnami).

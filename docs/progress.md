@@ -1175,3 +1175,46 @@ All six new async cases passed with #94 (both success replies yield only
 `alphabeta`, both metadata-only and both bad-type replies are rejected).
 The local Xvfb could not establish a Unix listener, so no local native
 Tk runtime result is claimed.
+
+### Project Symbols (candidate after PR #124)
+
+Exact preceding candidate `17566a6fc28a8ff2d718179cb89d77bda8d5aa28`
+passed all 12 hosted jobs: [Build and test 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52102170057), [Native Make 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52102170219), [macOS 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52102170048), [Smoke 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52102170135). The synthetic checkout `52dbf15d9aa74062628741332550fe8b822e5930` had identical tree `a371b9f943ed363baf1fd5fb3fc928a396c5ecbb`. GUI passed 223/223 on Linux, BSD and macOS, 222/223 on Windows (historical Unix-only skip); the preceding libai94/Agent105/IDE stack passed all 19 jobs. The new Navigate → Project Symbols
+picker indexes bounded lexical declarations using the existing C/C++, Tcl
+and Markdown outline scanner and Quick Open name resolver. It prefers
+named open buffers over saved files, independently of modified state. It
+filters the bounded index without I/O, refuses stale paths, changed saved
+bytes, changed live content or identity, and opens an exact verified saved
+snapshot only if a matching editor is not already open. No source code is
+evaluated, edited or written. Limits are explicit, not semantic language
+server indexing. EN/CZ instructions document restrictions and behavior.
+
+Four new standard Tcl tests passed, including actual eligible file reads,
+UTF-8 and dirty overlay, exact original-byte and live identity guards, and
+file/row/combined-read boundaries. The previous exact binary passes
+144/148 core tests; the four new regressions fail only there. Linux Tcl
+8.6.16 strict GNU/BSD AI-on/off each passed 282/282 with opt-in large tests
+and exact libai #94 SDKs. All four installed core runs under C locale
+passed 148/148. Both actual native entrypoints passed 443/443 reported
+headless cases and native AI fixtures. CMake PREFIX and physically
+relocated CONFIG passed 27/27 each, AI-off 9/9. Local Xvfb could not
+establish a listener, so real Tk GUI cases 224–225 await hosted runs.
+This follow-up is not yet hosted-qualified.
+
+### Compatibility with additive libai sampling interface
+
+The Project Symbols implementation is unchanged. The native AI-on workflow
+pins libai #95 commit `3f4244af030407a28aeaaeecf024483486de83424d1a54d34fe62a6f37fcb19d`,
+tree `ac2cf2ec3d587ddc41926ca7def27d278587794e7720a64fdccaf656508ec618`.
+The optional SDK introduces opt-in sampling fields; IDE does not expose or set them
+in this candidate. Its existing context and reserve fields remain local
+planning settings. No new runtime request, fallback or server-default
+mutation is introduced. Existing synchronous and asynchronous HTTP
+fixtures check exact default JSON request bodies (no sampling fields) for
+both providers, including typed response metadata and model/runtime queries.
+Against the exact #95 relocated SDKs, Linux Tcl 8.6.16 strict GNU/BSD
+AI-on/off passed 282/282 each. C-locale async and synchronous fixtures
+passed on both AI-on builds. The actual native entrypoints passed 443/443
+reported headless cases plus loopback checks. CMake PREFIX and physically
+relocated CONFIG passed 27/27 each, AI-off 9/9. Native GUI and hosted
+qualification remain pending; no actual external provider was contacted.

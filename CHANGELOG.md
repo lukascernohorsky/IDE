@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Workspace: Project Symbols indexes bounded lexical C/C++ functions, Tcl procedures and Markdown headings from saved files or dirty live editors, with literal filtering, exact stale-source navigation and no writes.
 - Project match review: filter the already-listed path/source/position/excerpt and cycle through visible exact matches without rescanning or altering documents.
 - Local AI chat: explicit Ollama model-context information via libai /api/show, independent of runtime allocation and configured token target, with stale-result rejection.
 - Workspace: explicit metadata-only layout save and restore of project-relative named tabs, cursor, pins and active selection, preserving existing editors and unsaved content.

@@ -547,6 +547,42 @@ row can be used. The existing navigation history records a successful
 jump. Close or Escape releases the snapshot and does not change the
 document, selection or save state.
 
+## Project Symbols
+
+**Navigate → Project Symbols** builds an explicit lexical symbol index for
+regular files in the selected project folder. It reuses Document Outline's
+C/C++ function, Tcl/Tk procedure and Markdown heading recognizers. Each
+row shows the symbol, relative file path, logical line, kind and whether
+it came from saved bytes or a live editor. A named open editor is read
+in preference to its file, including unsaved edits. Unnamed, outside-root,
+unsupported-extension and VCS administrative files are not included.
+Symbolic links are not followed. No source is evaluated or compiled; this
+is not an LSP, parser, reference index or general C++ symbol database.
+
+Type a literal case-insensitive substring in the filter (up to 256
+single-line characters) to narrow the already indexed symbol names, kinds,
+relative paths or sources. Filtering does not read files. Select a row
+and press Go, Return or double-click to jump; the picker closes after a
+successful jump and Navigation Back returns to the previous live position.
+Before jumping, the IDE re-resolves the original path and verifies exact
+saved bytes or the same live tab and complete reviewed text. A newly
+opened editor is reused only when its text still equals the verified saved
+snapshot. A stale selection clears the index; Refresh Project Symbols
+rescans the chosen folder. Reopen the picker after changing the project.
+Neither scanning nor navigating writes files, saves or discards edits.
+
+The index considers at most 5,000 directory entries, depth 24, and
+100 eligible source-file attempts and a combined budget of 2,097,152 units:
+saved bytes (including a one-byte growth sentinel per attempted read)
+plus live characters. Each file is limited to 262,144 bytes or live
+characters, and the index retains at most 500 symbols. Invalid text,
+unavailable or oversized files are skipped; the status reports scanned,
+skipped and limit counts. The index is explicit and synchronous, not
+background polling, and uses optimistic filesystem rechecks rather than
+race-free confinement. The lexical recognizers have the same limits as
+Document Outline; unusual C++ definitions, generated source, complex Tcl
+syntax and headings outside supported conventions may not be recognized.
+
 ## Document statistics
 
 Choose **View → Document Statistics** for a read-only snapshot of the

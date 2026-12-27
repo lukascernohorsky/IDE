@@ -99,3 +99,94 @@ proc ::ide::outline::filter {rows query} {
     foreach row $rows {if {[string first $query [string tolower [join $row { }]]] >= 0} {lappend result $row}}
     return $result
 }
+
+# Bounded lexical project index. Existing live editors take precedence;
+# liveReader receives the path and remaining character allowance and returns
+# either an exact {tab ... text ...} snapshot or {} for an unopened file.
+# The callback must check its size before copying widget text.
+proc ::ide::outline::project_scan {root {liveReader {}}} {
+    set index [::ide::quickopen::scan $root]
+    set skipped [dict get $index skipped]
+    set limited [dict get $index truncated]
+    set rows {}; set snapshots {}; set attempts 0; set scanned 0; set total 0
+    foreach entry [dict get $index paths] {
+        lassign $entry display parts
+        set mode [mode [lindex $parts end]]
+        if {$mode eq "none"} {continue}
+        if {$attempts >= 100 || [llength $rows] >= 500 || $total >= 2097152} {
+            set limited 1; break
+        }
+        incr attempts
+        if {[catch {::ide::quickopen::resolve $root $parts} path]} {incr skipped; continue}
+        set remaining [expr {2097152-$total}]
+        set snapshot {}
+        if {$liveReader ne {}} {
+            if {[catch {{*}$liveReader $path [expr {min(262144,$remaining)}]} snapshot]} {
+                incr skipped; set limited 1; continue
+            }
+        }
+        if {$snapshot ne {}} {
+            set text [dict get $snapshot text]
+            set size [string length $text]
+            if {$size > 262144 || $size > $remaining} {incr skipped; set limited 1; continue}
+            incr total $size
+            dict set snapshot source live
+        } else {
+            if {[catch {file size $path} size]} {incr skipped; continue}
+            if {$size > 262144 || $size+1 > $remaining} {incr skipped; set limited 1; continue}
+            # Charge the entire bounded attempted read plus growth sentinel,
+            # even if decoding or a concurrent size change fails.
+            incr total [expr {$size+1}]
+            if {[catch {::ide::search::read_file $path $size} doc] ||
+                [string length [dict get $doc original]] != $size} {incr skipped; continue}
+            set text [dict get $doc text]
+            set snapshot [dict create source saved doc $doc]
+        }
+        if {[catch {scan $text $mode [expr {500-[llength $rows]}]} result]} {incr skipped; continue}
+        incr scanned
+        set entries [dict get $result rows]
+        if {[llength $entries]} {
+            dict set snapshot parts $parts
+            dict set snapshots $path $snapshot
+            foreach row $entries {
+                lassign $row line kind name
+                lappend rows [list $path $display [dict get $snapshot source] $line $kind $name]
+            }
+        }
+        if {[dict get $result count] > [llength $entries]} {set limited 1; break}
+    }
+    return [dict create rows $rows snapshots $snapshots scanned $scanned attempted $attempts \
+        charged $total skipped $skipped truncated $limited]
+}
+proc ::ide::outline::project_filter {rows query} {
+    if {[llength $rows] > 500 || [string length $query] > 256 || [regexp {[\x00\r\n]} $query]} {
+        error "Enter a single-line symbol filter (up to 256 characters)."
+    }
+    set term [string tolower $query]
+    set visible {}
+    foreach row $rows {
+        lassign $row path display source line kind name
+        foreach field [list $display $source $kind $name] {
+            if {$term eq {} || [string first $term [string tolower $field]] >= 0} {
+                lappend visible $row; break
+            }
+        }
+    }
+    return $visible
+}
+# Always resolve the original components. A saved result is reopened only
+# from the identical bounded bytes reviewed by the index; a live result is
+# valid only while the same editor identity and exact text survive.
+proc ::ide::outline::project_current {root path snapshot live} {
+    if {[::ide::quickopen::resolve $root [dict get $snapshot parts]] ne $path} {error "Symbol source changed"}
+    if {[dict get $snapshot source] eq "live"} {
+        if {$live eq {} || [dict get $live tab] ne [dict get $snapshot tab] ||
+            [dict get $live text] ne [dict get $snapshot text]} {error "Live symbol source changed"}
+        return {}
+    }
+    set old [dict get $snapshot doc]
+    set doc [::ide::search::read_file $path [string length [dict get $old original]]]
+    if {[dict get $doc original] ne [dict get $old original] ||
+        ($live ne {} && [dict get $live text] ne [dict get $doc text])} {error "Saved symbol source changed"}
+    return $doc
+}

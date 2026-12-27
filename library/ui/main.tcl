@@ -1687,6 +1687,7 @@ proc ::ide::ui::start {} {
     .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
     .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
     .menubar.navigate add command -label "Document Outline" -command ::ide::outline_ui::open
+    .menubar.navigate add command -label "Project Symbols" -command ::ide::project_symbols::open
     .menubar.navigate add command -label "Next Saved Change" -accelerator F4 -command {::ide::compare_ui::jump_saved next}
     .menubar.navigate add command -label "Previous Saved Change" -accelerator Shift+F4 -command {::ide::compare_ui::jump_saved previous}
     menu .menubar.project -tearoff 0

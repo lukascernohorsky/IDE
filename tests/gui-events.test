@@ -6517,4 +6517,67 @@ test gui-events-223 {Hidden results cannot jump, stale saved match rejected and 
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory project-filter-stale
 } -result {0 1 0 0 0 1 {0 0} 1}
+test gui-events-224 {Project Symbols menu jumps to dirty overlay and verified unopened declaration without saving} -setup {
+    set oldTabs [.editor tabs]; set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory gui-project-symbols]]
+    set a [file join $root a.c]; set b [file join $root b.tcl]
+    ::ide::document::save $a "\nint saved_fn(void) {return 0;}" "\n" 0
+    ::ide::document::save $b {proc disk_name {} {}} "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $b]
+    $live.text delete 1.0 end; $live.text insert 1.0 "# changed\nproc dirty_name {} {}"
+    .menubar.navigate invoke "Project Symbols"
+} -body {
+    set tree .projectsymbols.rows
+    set all [llength [$tree children {}]]
+    .projectsymbols.query insert end dirty_name
+    set filtered [llength [$tree children {}]]
+    set jump [.projectsymbols.go invoke]
+    set first [list [expr {[::ide::ui::active] eq $live}] [$live.text index insert] [$live.text edit modified]]
+    .menubar.navigate invoke "Project Symbols"
+    .projectsymbols.query insert end saved_fn
+    set opened [.projectsymbols.go invoke]
+    set tab [::ide::ui::find_path $a]
+    list $all $filtered $jump $first $opened [expr {[::ide::ui::active] eq $tab}] [$tab.text index insert] \
+        [$tab.text edit modified] [dict get [::ide::document::read $b] text]
+} -cleanup {
+    ::ide::project_symbols::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-project-symbols
+} -result {2 1 1 {1 2.0 1} 1 1 2.0 0 {proc disk_name {} {}}}
+test gui-events-225 {Project symbol filter does not reread; stale live and saved sources refuse navigation} -setup {
+    set oldTabs [.editor tabs]; set oldRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory gui-symbol-stale]]
+    set a [file join $root a.tcl]; set b [file join $root b.tcl]
+    ::ide::document::save $a {proc saved_name {} {}} "\n" 0
+    ::ide::document::save $b {proc live_name {} {}} "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $b]
+    ::ide::project_symbols::open
+    set ::qaSymbolReads 0
+    rename ::ide::search::read_file ::qa_symbol_read
+    proc ::ide::search::read_file {args} {incr ::qaSymbolReads; tailcall ::qa_symbol_read {*}$args}
+} -body {
+    .projectsymbols.query insert end live_name
+    set noRead $::qaSymbolReads
+    $live.text insert end-1c "\n# changed"
+    set rejected [.projectsymbols.go invoke]
+    set released [expr {$::ide::project_symbols::snapshot eq {} && [.projectsymbols.go instate disabled]}]
+    .projectsymbols.query delete 0 end
+    .projectsymbols.refresh invoke
+    .projectsymbols.query insert end saved_name
+    ::ide::document::save $a "# changed\nproc saved_name {} {}" "\n" 0
+    set stale [.projectsymbols.go invoke]
+    set noOpen [expr {[::ide::ui::find_path $a] eq {}}]
+    list $noRead $rejected $released $stale $noOpen [$live.text edit modified] [$live.text get 1.0 end-1c]
+} -cleanup {
+    rename ::ide::search::read_file {}; rename ::qa_symbol_read ::ide::search::read_file; unset ::qaSymbolReads
+    ::ide::project_symbols::dismiss
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-symbol-stale
+} -result [list 0 0 1 0 1 1 "proc live_name {} {}\n# changed"]
 ::qa_finish
