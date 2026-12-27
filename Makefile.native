@@ -2,14 +2,14 @@
 # Generated Makefile includes these native rules.
 CFLAGS = -O2 -Wall -Wextra -Wpedantic
 DESTDIR =
-SOURCES = src/main.c src/fs_create.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
+SOURCES = src/main.c src/fs_create.c src/designer_json.c src/json.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
 
 all: native-build/ide$(EXE_SUFFIX)
 	cp -R library native-build/
 
 native-build/ide$(EXE_SUFFIX): $(SOURCES) src/*.h Makefile.config Makefile.native configure.tcl
 	mkdir -p native-build
-	$(CC) $(CFLAGS) -std=c17 -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide$(EXE_SUFFIX) $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
+	$(CC) $(CFLAGS) -std=c17 -Dide_json_parse=ide_designer_json_parse -DIDE_VERSION='"0.1.0"' $(PLATFORM_CFLAGS) $(AI_CFLAGS) $(TCLTK_CFLAGS) $(SOURCES) -o native-build/ide$(EXE_SUFFIX) $(TCLTK_LIBS) $(AI_LIBS) $(PLATFORM_LIBS)
 
 native-build/pty_windows.exe: tests/pty_windows.c
 	mkdir -p native-build

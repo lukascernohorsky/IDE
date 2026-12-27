@@ -1,4 +1,4 @@
-# Visual interface designer (model foundation, visual editor planned)
+# Visual interface designer (model and persistence, visual editor planned)
 
 ## Scope and architecture
 Add an IDE-native designer written in Tcl/Tk with C services where needed. A shared, versioned and non-executable JSON document (.ideui) describes a typed widget tree, stable IDs, layout constraints, properties, events, resources and target capabilities. Target adapters provide widget catalog, validation, layout, preview and deterministic code export. Target-specific metadata must round-trip; no implicit lossy conversion between GUI, TUI and web. Keep runtime dependencies of generated applications independent of IDE.
@@ -35,6 +35,41 @@ Milestone 0.6; prototypes may be developed earlier once editor/workspace foundat
 
 `library/core/designer.tcl` is loaded by the actual IDE in both native headless and GUI modes. It defines a version-1 internal model with a target (`gui`, `tui`, `web`), stable ASCII identifiers, an ordered rooted tree, typed simple properties/layout, callback identifiers, resources and literal target metadata. The initial palettes are limited to explicitly listed types and containers. The root and each parent are validated, duplicate or unknown fields are rejected before Tcl dictionary normalization, sibling order is deterministic, and missing/orphan/cyclic/over-depth nodes are refused. GUI siblings cannot mix explicit geometry managers. Maximum 512 nodes, depth 64, 1 MiB document and 4096-byte literal values; no NUL. Metadata is never interpreted as an expression, resource path or command.
 
-Pure operations `new`, `add`, `move`, `remove`, `set_field`, `normalize`, `validate`, `serialize_internal` and `parse_internal` return new values. The previous value is retained on an invalid edit. Internal Tcl list roundtrip is literal data only, tested with Unicode, brackets, dollar signs and braces. **This internal representation is not the final `.ideui` file format.** No opening or saving `.ideui`, JSON parser, render, preview, export, drag/drop, visual inspector or undo stack is implemented by this step. A bounded schema-aware non-evaluating JSON persistence layer is the next shared model step. Full adapter catalogs, target-specific layout semantics, GUI editor and undo follow separately.
+Pure operations `new`, `add`, `move`, `remove`, `set_field`, `normalize`, `validate`, `serialize_internal` and `parse_internal` return new values. The previous value is retained on an invalid edit. Internal Tcl list roundtrip is literal data only, tested with Unicode, brackets, dollar signs and braces. The internal Tcl representation remains separate from the JSON file format. The persistence layer below implements explicit save and load; render, preview, export, drag/drop, visual inspector and undo are not implemented. Full adapter catalogs, target-specific layout semantics, GUI editor and undo follow separately.
 
-Headless Make, CMake and installed executable run `tests/designer.test`; this proves the current data operations but not JSON persistence, native GUI or generated application behavior. No new runtime dependency.
+Headless Make, CMake and installed executable run `tests/designer.test`; this proves current data operations and explicit persistence, not native GUI or generated application behavior. No new runtime dependency.
+
+## Version-1 .ideui persistence (second #10 step)
+
+The native IDE now provides `::ide::designer::serialize_json`,
+`parse_json`, `load_file` and `save_file`. These are explicit model
+APIs, not an automatic editor or preview. The UTF-8 JSON object has
+numeric version 1, target/root strings, an ordered nodes array, resource
+and metadata objects. Each node has a stable ID, type, parent (JSON null
+only for the root), properties, layout, events and metadata. Boolean
+properties use JSON true/false, integer properties and layout dimensions
+use JSON numbers, and textual values, resource references and callback
+identifiers remain strings. Serialization is deterministic, with one
+widget per line and stable object field order. Unknown or duplicate keys
+(including escaped equivalent keys) and incorrect JSON types are refused
+before normalization.
+
+The existing bounded C JSON parser is built into the IDE under a distinct
+private symbol, including AI-disabled builds. It validates raw UTF-8 and
+syntax, then returns typed literal data to Tcl. Bounds are 1 MiB UTF-8,
+65,536 tokens, 32 JSON nesting levels, 512 model nodes and 64 tree levels.
+The serializer enforces the same byte and token budgets; values remain
+subject to the existing model limits. File writes use a complete temporary
+sibling followed by a rename, after model validation. Opening a document
+does not evaluate callbacks, execute code, or load resources. There is no
+new runtime dependency.
+
+The 26 designer regressions cover actual JSON roundtrips across GUI/TUI/web,
+Unicode and escaped characters (including supplementary code points),
+typed data, stable serialization, bounds, duplicate fields and explicit
+file save/reopen with preservation of the old file after an invalid edit.
+Local GNU/BSD Make AI on/off and installed executable pass; strict CMake
+AI-off 10/10 and AI-on 28/28 against the exact external libai candidate
+also pass. These are headless/local results, not native GUI or export
+qualification. The visual canvas, inspectors, undo/redo and target
+adapters remain next steps.

@@ -14,7 +14,7 @@ FreeBSD test qualification now requires **15.2-RELEASE or a newer RELEASE**, inc
 
 ## Planned visual interface designer
 
-A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). The internal declarative model foundation is implemented; JSON persistence, visual editing and target generation remain planned.
+A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). The declarative model and explicit JSON persistence are implemented; visual editing and target generation remain planned.
 
 ## Build
 

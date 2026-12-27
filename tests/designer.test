@@ -114,6 +114,89 @@ test designer-17 {Reject a second root and unreachable cycle} -body {
     list [catch {::ide::designer::normalize [dict replace $m nodes [concat $nodes [list $other]]]}] \
         [catch {::ide::designer::normalize [dict replace $m nodes [list [lindex $nodes 0] $n [lindex $nodes 2] $a]]}]
 } -result {1 1}
+test designer-json-1 {Canonical JSON for all targets and native typed parser} -body {
+    lmap t {gui tui web} {
+        set m [::ide::designer::new $t]
+        set j [::ide::designer::serialize_json $m]
+        list [expr {[::ide::designer::parse_json $j] eq $m}] \
+            [expr {[::ide::designer::serialize_json [::ide::designer::parse_json $j]] eq $j}]
+    }
+} -result {{1 1} {1 1} {1 1}}
+test designer-json-2 {Unicode, quotes, backslash, controls and literal metadata roundtrip} -body {
+    set smile [encoding convertfrom utf-8 [binary format H* f09f9982]]
+    set literal "Příliš žluťoučký $smile \"q\" \\ \t\r\n\x01"
+    set m [::designerTest::gui]
+    set m [::ide::designer::set_field $m label properties text $literal]
+    set m [::ide::designer::set_field $m label metadata custom.literal {a $var [literal] {braces}}]
+    set j [::ide::designer::serialize_json $m]
+    set n [::ide::designer::parse_json $j]
+    list [expr {$n eq $m}] [expr {[string first {\u0001} $j]>=0}] \
+        [expr {[string first $smile $j]>=0}]
+} -result {1 1 1}
+test designer-json-3 {JSON schema keeps booleans, integers, strings and null distinct} -body {
+    set m [::designerTest::gui]
+    set m [::ide::designer::set_field $m label properties width 20]
+    set j [::ide::designer::serialize_json $m]
+    list [expr {[string first {"enabled":true} $j]>=0}] \
+        [expr {[string first {"width":20} $j]>=0}] \
+        [catch {::ide::designer::parse_json [string map [list {"enabled":true} {"enabled":1}] $j]}] \
+        [catch {::ide::designer::parse_json [string map [list {"width":20} {"width":"20"}] $j]}] \
+        [catch {::ide::designer::parse_json [string map [list {"parent":null} {"parent":""}] $j]}]
+} -result {1 1 1 1 1}
+test designer-json-4 {Escaped duplicate field and malformed JSON rejected} -body {
+    set j [::ide::designer::serialize_json [::designerTest::gui]]
+    list [catch {::ide::designer::parse_json [string map [list {"version":1} {"version":1,"\u0076ersion":1}] $j]}] \
+        [catch {::ide::designer::parse_json [string map [list {"version":1} {"version":"1"}] $j]}] \
+        [catch {::ide::designer::parse_json [string map [list {"resources":{}} {"resources":[]}] $j]}] \
+        [catch {::ide::designer::parse_json [string trimright $j "\}\n"]}] \
+        [catch {::ide::designer::parse_json "$j true"}]
+} -result {1 1 1 1 1}
+test designer-json-5 {Escaped supplementary Unicode parsed from ordinary JSON} -body {
+    set j [::ide::designer::serialize_json [::designerTest::gui]]
+    set j [string map [list {"text":"Hello"} {"text":"\ud83d\ude42"}] $j]
+    set m [::ide::designer::parse_json $j]
+    binary encode hex [encoding convertto utf-8 [dict get [lindex [dict get $m nodes] 2] properties text]]
+} -result f09f9982
+test designer-json-6 {Strict UTF-8 bytes and bounded input} -body {
+    set bad [binary format H* 22c08022]
+    list [catch {::ide::designer::parse_bytes $bad}] \
+        [catch {::ide::designer::parse_json [string repeat x 1048577]}]
+} -result {1 1}
+test designer-json-7 {Explicit file save and reopen and invalid model preserves existing bytes} -setup {
+    set c [file tempfile tmp]; close $c; file delete -- $tmp; file mkdir $tmp
+    set path [file join $tmp sample.ideui]
+} -body {
+    set m [::designerTest::gui]
+    ::ide::designer::save_file $path $m
+    set c [open $path rb]; set before [read $c]; close $c
+    set invalid [dict replace $m version 7]
+    set rc [catch {::ide::designer::save_file $path $invalid}]
+    set c [open $path rb]; set after [read $c]; close $c
+    list [expr {[::ide::designer::load_file $path] eq $m}] $rc [expr {$before eq $after}] \
+        [expr {[llength [glob -nocomplain -directory $tmp .ideui-save-*]]==0}]
+} -cleanup {file delete -force -- $tmp} -result {1 1 1 1}
+test designer-json-8 {Sibling and map ordering preserved by deterministic serialization} -body {
+    set m [::designerTest::gui]
+    set a [::ide::designer::set_field $m label metadata z 1]
+    set a [::ide::designer::set_field $a label metadata a 2]
+    set b [::ide::designer::set_field $m label metadata a 2]
+    set b [::ide::designer::set_field $b label metadata z 1]
+    set saved [::ide::designer::parse_json [::ide::designer::serialize_json $a]]
+    list [expr {[::ide::designer::serialize_json $a] eq [::ide::designer::serialize_json $b]}] \
+        [::designerTest::ids $saved]
+} -result {1 {root panel label action}}
+test designer-json-9 {File serializer and parser share a bounded token budget} -body {
+    set m [::ide::designer::new gui]
+    set metadata {}
+    for {set j 0} {$j < 170} {incr j} {dict set metadata k$j v}
+    set nodes [dict get $m nodes]
+    for {set i 0} {$i < 200} {incr i} {
+        lappend nodes [dict create id node$i type label parent root properties {} layout {} events {} metadata $metadata]
+    }
+    set m [dict replace $m nodes $nodes]
+    ::ide::designer::validate $m
+    catch {::ide::designer::serialize_json $m}
+} -result 1
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

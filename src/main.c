@@ -15,6 +15,7 @@
 #endif
 int ide_process_register(Tcl_Interp *);
 int ide_fs_create_register(Tcl_Interp *);
+int ide_designer_json_register(Tcl_Interp *);
 
 #if TCL_MAJOR_VERSION < 8 || (TCL_MAJOR_VERSION == 8 && TCL_MINOR_VERSION < 6)
 #error "IDE requires Tcl 8.6 or newer"
@@ -172,6 +173,7 @@ int main(int argc, char **argv)
     Tcl_CreateObjCommand(interp, "::ide::version", version_command, NULL, NULL);
     if (ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
     if (ide_fs_create_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
+    if (ide_designer_json_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
 #ifdef IDE_ENABLE_AI
     if (ide_http_init()!=0) { status=1; goto done; }
     http_ready=1;

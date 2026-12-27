@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-# Internal, non-executable form data. This is not the eventual .ideui JSON.
+# Internal, non-executable form data and explicit .ideui JSON codec.
 namespace eval ::ide::designer {
     variable maxBytes 1048576
+    variable maxTokens 65536
     variable maxNodes 512
     variable maxDepth 64
     variable catalogs [dict create \
@@ -180,4 +181,163 @@ proc ::ide::designer::remove {model id} {
         if {[dict exists $deleted $current] || [dict exists $deleted [dict get $n parent]]} {dict set deleted $current 1} else {lappend kept $n}
     }
     dict set model nodes $kept; return [normalize $model]
+}
+
+# Version-1 JSON persistence. Object fields are decoded as literal data and
+# checked against the exact schema before the internal model is normalized.
+proc ::ide::designer::json_fields {ast {allowed {}} {required {}}} {
+    lassign $ast kind raw
+    if {$kind ne "object"} {fail "expected JSON object"}
+    set values {}
+    foreach {key item} $raw {
+        lappend values [encoding convertfrom utf-8 $key] $item
+    }
+    return [pairs $values $allowed $required]
+}
+proc ::ide::designer::json_scalar {ast expected} {
+    lassign $ast kind value
+    if {$kind ne $expected} {fail "expected JSON $expected"}
+    if {$kind eq "string"} {return [encoding convertfrom utf-8 $value]}
+    return $value
+}
+proc ::ide::designer::json_map {ast schema target {kind string}} {
+    set data [json_fields $ast [dict keys $schema]]
+    set result {}
+    foreach key [dict keys $data] {
+        set t $kind
+        if {$schema ne {}} {set t [dict get $schema $key]}
+        switch -- $t {
+            bool {set expected boolean}
+            uint - positive {set expected number}
+            default {set expected string}
+        }
+        dict set result $key [typed $t [json_scalar [dict get $data $key] $expected] $target]
+    }
+    return $result
+}
+proc ::ide::designer::parse_bytes {bytes} {
+    variable maxBytes; variable maxNodes; variable properties; variable layoutFields; variable roots
+    if {[string length $bytes] > $maxBytes} {fail "JSON document limit"}
+    set fields {version target root nodes resources metadata}
+    set data [json_fields [::ide::designer_json_data $bytes] $fields $fields]
+    set version [json_scalar [dict get $data version] number]
+    set target [json_scalar [dict get $data target] string]
+    if {$version ne "1" || ![dict exists $roots $target]} {fail "unknown JSON version or target"}
+    set root [json_scalar [dict get $data root] string]
+    lassign [dict get $data nodes] kind rawNodes
+    if {$kind ne "array" || [llength $rawNodes] > $maxNodes} {fail "JSON node array limit"}
+    set nodes {}
+    set nf {id type parent properties layout events metadata}
+    foreach raw $rawNodes {
+        set n [json_fields $raw $nf $nf]
+        set parent [dict get $n parent]
+        if {[lindex $parent 0] eq "null"} {set parent {}} else {set parent [json_scalar $parent string]; if {$parent eq {}} {fail "empty JSON parent"}}
+        lappend nodes [dict create id [json_scalar [dict get $n id] string] \
+            type [json_scalar [dict get $n type] string] parent $parent \
+            properties [json_map [dict get $n properties] $properties $target] \
+            layout [json_map [dict get $n layout] $layoutFields $target] \
+            events [json_map [dict get $n events] {} $target identifier] \
+            metadata [json_map [dict get $n metadata] {} $target]]
+    }
+    return [normalize [dict create version $version target $target root $root nodes $nodes \
+        resources [json_map [dict get $data resources] {} $target] \
+        metadata [json_map [dict get $data metadata] {} $target]]]
+}
+proc ::ide::designer::parse_json {text} {
+    return [parse_bytes [encoding convertto utf-8 $text]]
+}
+proc ::ide::designer::json_quote {value} {
+    set out {"}
+    foreach ch [split $value {}] {
+        scan $ch %c code
+        switch -- $code {
+            34 {append out {\"}}
+            92 {append out {\\}}
+            8 {append out {\b}}
+            12 {append out {\f}}
+            10 {append out {\n}}
+            13 {append out {\r}}
+            9 {append out {\t}}
+            default {
+                if {$code < 32} {append out [format {\u%04x} $code]} else {append out $ch}
+            }
+        }
+    }
+    append out {"}
+    return $out
+}
+proc ::ide::designer::json_object {fields} {
+    set parts {}
+    foreach {key encoded} $fields {lappend parts "[json_quote $key]:$encoded"}
+    return "\{[join $parts ,]\}"
+}
+proc ::ide::designer::encode_map {data schema {kind string}} {
+    set fields {}
+    foreach key [dict keys $data] {
+        set t $kind
+        if {$schema ne {}} {set t [dict get $schema $key]}
+        set value [dict get $data $key]
+        switch -- $t {
+            bool {set encoded [expr {$value ? "true" : "false"}]}
+            uint - positive {set encoded $value}
+            default {set encoded [json_quote $value]}
+        }
+        lappend fields $key $encoded
+    }
+    return [json_object $fields]
+}
+proc ::ide::designer::serialize_json {model} {
+    variable maxBytes; variable maxTokens; variable properties; variable layoutFields
+    set m [normalize $model]; set nodes {}
+    set tokens [expr {13 + 2*([dict size [dict get $m resources]]+[dict size [dict get $m metadata]])}]
+    foreach n [dict get $m nodes] {
+        incr tokens 15
+        foreach field {properties layout events metadata} {incr tokens [expr {2*[dict size [dict get $n $field]]}]}
+        if {$tokens > $maxTokens} {fail "JSON token limit"}
+        set parent [dict get $n parent]
+        if {$parent eq {}} {set parent null} else {set parent [json_quote $parent]}
+        lappend nodes [json_object [list id [json_quote [dict get $n id]] \
+            type [json_quote [dict get $n type]] parent $parent \
+            properties [encode_map [dict get $n properties] $properties] \
+            layout [encode_map [dict get $n layout] $layoutFields] \
+            events [encode_map [dict get $n events] {} identifier] \
+            metadata [encode_map [dict get $n metadata] {}]]]
+    }
+    set fields [list version 1 target [json_quote [dict get $m target]] \
+        root [json_quote [dict get $m root]] nodes "\[\n    [join $nodes ",\n    "]\n  \]" \
+        resources [encode_map [dict get $m resources] {}] \
+        metadata [encode_map [dict get $m metadata] {}]]
+    set lines {}
+    foreach {key encoded} $fields {lappend lines "  [json_quote $key]:$encoded"}
+    set result "\{\n[join $lines ,\n]\n\}\n"
+    if {[string length [encoding convertto utf-8 $result]] > $maxBytes} {fail "JSON document limit"}
+    return $result
+}
+# Explicit file APIs only. The visual editor is not connected yet.
+# Normalize paths before Tcl open (which has a pipeline syntax).
+proc ::ide::designer::load_file {path} {
+    variable maxBytes
+    set path [file normalize $path]
+    if {[file extension $path] ne ".ideui" || ![file isfile $path]} {fail "expected .ideui file"}
+    set c [open $path rb]
+    try {
+        set bytes [read $c [expr {$maxBytes+1}]]
+    } finally {close $c}
+    return [parse_bytes $bytes]
+}
+proc ::ide::designer::save_file {path model} {
+    set bytes [encoding convertto utf-8 [serialize_json $model]]
+    set path [file normalize $path]
+    if {[file extension $path] ne ".ideui" || [file isdirectory $path]} {fail "expected .ideui file"}
+    set c [file tempfile tmp [file join [file dirname $path] .ideui-save-XXXXXX]]
+    try {
+        fconfigure $c -translation binary -encoding binary
+        puts -nonewline $c $bytes
+        close $c; set c {}
+        file rename -force -- $tmp $path
+    } finally {
+        if {$c ne {}} {catch {close $c}}
+        if {[file exists $tmp]} {file delete -- $tmp}
+    }
+    return $path
 }
