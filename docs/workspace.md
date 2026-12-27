@@ -114,7 +114,18 @@ Syntax highlights common C-family, hash-comment languages, Erlang and Makefile t
 
 Recovery is explicitly enabled for a user-selected new separate file. It records editor contents every 30 seconds; up to 64 tabs / 2 MiB. It is not encrypted. Stop recovery and delete the recovery file manually when no longer needed. Restore opens detached, unsaved tabs, never silently writes original files. The check for outside modifications is optimistic, not an atomic filesystem compare-and-swap.
 
-Task configuration (`.idetasks`) is a data-only Tcl list: `version 1 build {/absolute/tool arg} run {}`. Load and save are explicit; running a task requires explicit confirmation. No shell is added, Tcl pipeline/redirection tokens are rejected, and the executable must be an absolute path (native .exe on Windows). Child processes run with the user's permissions; this is not an agent permission boundary or a sandbox.
+Task configuration (`.idetasks`) is a data-only Tcl list: `version 1 build {/absolute/tool arg} run {}`. Open Project → Build Settings to edit the argument lists. The dialog displays
+its bound workspace. Reload explicitly reads current settings for the selected
+workspace; Close or Reload asks before discarding a changed draft. A clean
+draft automatically picks up changed saved settings before a task starts.
+A dirty draft is not silently replaced when the file or workspace changes;
+Save refuses an externally changed file and Reload lets you review it.
+A task command still needs explicit confirmation of its exact argument list
+and working directory, including an unsaved draft. If the file, draft,
+workspace or active task changes during confirmation, launch is refused;
+review and confirm again. Missing configuration may suggest a plain make
+command; invalid configuration does not silently fall back. These checks are
+optimistic, not atomic filesystem locking. No shell is added, Tcl pipeline/redirection tokens are rejected, and the executable must be an absolute path (native .exe on Windows). Child processes run with the user's permissions; this is not an agent permission boundary or a sandbox.
 
 ## Native process and terminal support
 

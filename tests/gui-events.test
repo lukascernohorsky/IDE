@@ -6185,4 +6185,127 @@ test gui-events-215 {Legacy project search scopes saved files and rejects filter
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory project-filter-replace
 } -result {a.c 1 filter215 0 0 b.txt changed 1 filter215 2}
+# The task configuration fixtures preserve the previous project and panel state.
+proc ::qa_task_setup {} {
+    catch {destroy .tasks}
+    set ::qa_task_saved [list $::ide::files::root $::ide::tasks_ui::root \
+        $::ide::tasks_ui::baseline $::ide::tasks_ui::build $::ide::tasks_ui::run]
+    set ::ide::tasks_ui::root {}
+    set ::ide::tasks_ui::baseline {}
+    set ::ide::tasks_ui::build {}; set ::ide::tasks_ui::run {}
+    set dir [file normalize [::tcltest::makeDirectory tasks-gui]]
+    ::ide::files::set_root $dir
+    return $dir
+}
+proc ::qa_task_cleanup {} {
+    catch {destroy .tasks}
+    lassign $::qa_task_saved ::ide::files::root ::ide::tasks_ui::root \
+        ::ide::tasks_ui::baseline ::ide::tasks_ui::build ::ide::tasks_ui::run
+    unset ::qa_task_saved
+    ::ide::files::refresh
+    ::tcltest::removeDirectory tasks-gui
+}
+test gui-events-216 {Reload refuses to discard edits unless approved and save rejects modified disk} -setup {
+    set dir [::qa_task_setup]
+    set path [file join $dir .idetasks]
+    set bytes [::ide::tasks::save $path {version 1 build {/tool 0005} run {}}]
+    ::ide::tasks_ui::open
+    set ::ide::tasks_ui::build {/tool draft}
+    ::ide::tasks::save $path {version 1 build {/tool 0010} run {}} $bytes 1
+    set ::qa_task_answer no
+    set ::qa_task_errors {}
+    rename ::tk_messageBox ::qa_task_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {return $::qa_task_answer}
+        lappend ::qa_task_errors [dict get $args -message]
+        return ok
+    }
+} -body {
+    .tasks.save invoke
+    .tasks.reload invoke
+    set kept [.tasks.build get]
+    set saved [dict get [::ide::tasks::load $path] data build]
+    set ::qa_task_answer yes
+    .tasks.reload invoke
+    set loaded [.tasks.build get]
+    .tasks.build delete 0 end
+    .tasks.build insert 0 {/tool 0020}
+    .tasks.save invoke
+    set final [dict get [::ide::tasks::load $path] data build]
+    list $kept $saved $loaded $final [::ide::tasks_ui::dirty] $::qa_task_errors
+} -cleanup {
+    rename ::tk_messageBox {}; rename ::qa_task_message ::tk_messageBox
+    unset ::qa_task_answer ::qa_task_errors
+    ::qa_task_cleanup
+} -result {{/tool draft} {/tool 0010} {/tool 0010} {/tool 0020} 0 {{Task file changed; reload settings before saving}}}
+test gui-events-217 {Open settings remain bound to their original workspace until Reload} -setup {
+    set dir [::qa_task_setup]
+    set other [file join $dir other]; file mkdir $other
+    ::ide::tasks::save [file join $dir .idetasks] {version 1 build {/tool old} run {}}
+    ::ide::tasks::save [file join $other .idetasks] {version 1 build {/tool new} run {}}
+    ::ide::tasks_ui::open
+    set ::ide::tasks_ui::build {/tool draft}
+    ::ide::files::set_root $other
+    set ::qa_task_answer no
+    rename ::tk_messageBox ::qa_task_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {return $::qa_task_answer}
+        return ok
+    }
+} -body {
+    .tasks.save invoke
+    .tasks.reload invoke
+    set first [list [expr {$::ide::tasks_ui::root eq $dir}] [.tasks.build get]]
+    set ::qa_task_answer yes
+    .tasks.reload invoke
+    set second [list [expr {$::ide::tasks_ui::root eq $other}] [.tasks.build get]]
+    list $first $second [dict get [::ide::tasks::load [file join $dir .idetasks]] data build] \
+        [dict get [::ide::tasks::load [file join $other .idetasks]] data build]
+} -cleanup {
+    rename ::tk_messageBox {}; rename ::qa_task_message ::tk_messageBox
+    unset ::qa_task_answer
+    ::qa_task_cleanup
+} -result {{1 {/tool draft}} {1 {/tool new}} {/tool old} {/tool new}}
+test gui-events-218 {Changed settings during approval never launch; clean settings reload and launch actual fixture} -setup {
+    set dir [::qa_task_setup]
+    set path [file join $dir .idetasks]
+    set fixture [file join $dir fixture.tcl]
+    set c [open $fixture w]; puts $c {puts "task-gui-218"; flush stdout}; close $c
+    set argv [list [info nameofexecutable] --headless --script $fixture]
+    set data [list version 1 build $argv run {}]
+    set bytes [::ide::tasks::save $path $data]
+    ::ide::tasks_ui::prepare
+    set ::qa_task_path $path
+    set ::qa_task_data $data
+    set ::qa_task_bytes $bytes
+    set ::qa_task_mutate 1
+    set ::qa_task_errors {}
+    rename ::tk_messageBox ::qa_task_message
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {
+            if {$::qa_task_mutate} {
+                set ::qa_task_mutate 0
+                # Byte-only change still invalidates approval; no altered command runs.
+                set c [open $::qa_task_path a]; puts $c {}; close $c
+            }
+            return yes
+        }
+        lappend ::qa_task_errors [dict get $args -message]
+        return ok
+    }
+} -body {
+    ::ide::tasks_ui::clear_output
+    .toolbar.build invoke
+    set blocked [expr {!$::ide::tasks_ui::active && [string first task-gui-218 [.buildoutput.text get 1.0 end]] < 0}]
+    .toolbar.build invoke
+    set deadline [expr {[clock milliseconds]+8000}]
+    while {$::ide::tasks_ui::active && [clock milliseconds] < $deadline} {update; after 10}
+    list $blocked [expr {!$::ide::tasks_ui::active}] \
+        [expr {[string first task-gui-218 [.buildoutput.text get 1.0 end]] >= 0}] $::qa_task_errors
+} -cleanup {
+    if {$::ide::tasks_ui::active} {::ide::process::stop $::ide::tasks_ui::active}
+    rename ::tk_messageBox {}; rename ::qa_task_message ::tk_messageBox
+    unset ::qa_task_path ::qa_task_data ::qa_task_bytes ::qa_task_mutate ::qa_task_errors
+    ::qa_task_cleanup
+} -result {1 1 1 {{Task settings changed; review and confirm the command again}}}
 ::qa_finish

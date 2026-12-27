@@ -40,6 +40,42 @@ try {
         list [catch {::ide::tasks::save $tmp $bad [dict get $old original] 1}] [expr {[::ide::tasks::load $tmp] eq $old}]
     } -result {1 1}
 } finally {file delete -force -- $tmp}
+test tasks-snapshot-1 {Missing, newly created, edited and deleted configurations differ} -setup {
+    set root [::tcltest::makeDirectory tasks-snapshot]
+    set path [file join $root .idetasks]
+} -body {
+    set missing [::ide::tasks::snapshot $root]
+    set data {version 1 build {/tool 0005} run {}}
+    set bytes [::ide::tasks::save $path $data]
+    set saved [::ide::tasks::snapshot $root]
+    ::ide::tasks::save $path {version 1 build {/tool 0010} run {}} $bytes 1
+    set changed [::ide::tasks::snapshot $root]
+    file delete $path
+    list [dict get $missing existing] [dict get $saved existing] \
+        [dict get $saved data build] [dict get $changed data build] \
+        [expr {$saved ne $changed}] [expr {$missing eq [::ide::tasks::snapshot $root]}]
+} -cleanup {::tcltest::removeDirectory tasks-snapshot} -result {0 1 {/tool 0005} {/tool 0010} 1 1}
+test tasks-snapshot-2 {Invalid and nonregular config never silently become absent} -setup {
+    set root [::tcltest::makeDirectory tasks-invalid]
+    set path [file join $root .idetasks]
+} -body {
+    set c [open $path w]; puts $c invalid; close $c
+    catch {::ide::tasks::snapshot $root} malformed
+    file delete $path
+    file mkdir $path
+    catch {::ide::tasks::snapshot $root} nonregular
+    list $malformed $nonregular
+} -cleanup {::tcltest::removeDirectory tasks-invalid} -result {{Invalid task configuration} {Invalid task file}}
+test tasks-snapshot-3 {Byte identity detects reformatting without semantic change} -setup {
+    set root [::tcltest::makeDirectory tasks-format]
+    set path [file join $root .idetasks]
+} -body {
+    ::ide::tasks::save $path {version 1 build {/tool} run {}}
+    set before [::ide::tasks::snapshot $root]
+    set c [open $path a]; puts $c {}; close $c
+    set after [::ide::tasks::snapshot $root]
+    list [expr {[dict get $before data] eq [dict get $after data]}] [expr {$before ne $after}]
+} -cleanup {::tcltest::removeDirectory tasks-format} -result {1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

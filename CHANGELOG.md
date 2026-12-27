@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Added
+- Build settings: bind drafts to the displayed workspace, reload explicitly or refresh a clean draft before launch, refuse external changes to dirty drafts and recheck exact approval before starting a task.
 - Project search: optional bounded include/exclude filename or relative-path patterns in both saved-file and individual live/saved match dialogs, with stale scope invalidation and filtering before content reads.
 - Editor: Revert one exact selected saved-snapshot change after confirmation, preserving other unsaved regions with one Undo and no disk action.
 - Editor: Direct Next/Previous Saved Change navigation (F4/Shift+F4) recomputes bounded saved-snapshot differences, wraps and clamps EOF deletions, with Navigation Back and no edits or disk reads.

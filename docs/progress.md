@@ -2,6 +2,24 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Task settings lifecycle (2026-12-26)
+
+Based on qualified PR #119 head `74d3fd9f8185bff25ca5a631da87ebfb868e23a7`,
+tree `1839aaa3f047c62e6ff8a638b7332855d2468c7f`. Build settings now
+compare the bounded exact disk snapshot before saving or running, preserve
+dirty drafts and visibly bind the dialog to its workspace. Reload and Close
+confirm discarding draft edits. A changed snapshot or command during
+confirmation prevents launch. No shell, automatic task execution or AI
+permission change is added. Filesystem checks remain optimistic.
+Three new pure Tcl cases and three real Tk cases cover source lifecycle,
+dirty drafts, workspace selection, and approval invalidation followed by
+an actual local fixture launch. Strict local GNU/BSD make, AI-disabled and AI-enabled builds each passed
+261/262 headless cases (one opt-in large-file case skipped); the opt-in core
+suite passed 141/141, as did installed core, with installed tasks 10/10.
+The original executable passes seven existing task cases and rejects all
+three new snapshot cases. Local Xvfb could not open its Unix listener;
+hosted graphical qualification is pending.
+
 ## Find Matches in Project (2026-12-26)
 
 The previous [PR #103](https://github.com/lukascernohorsky/IDE/pull/103)

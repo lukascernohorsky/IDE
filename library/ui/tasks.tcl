@@ -3,50 +3,95 @@ namespace eval ::ide::tasks_ui {
     variable build {}
     variable run {}
     variable root {}
-    variable original {}
-    variable existing 0
+    variable baseline {}
     variable active 0
+    variable confirming 0
 }
-proc ::ide::tasks_ui::prepare {} {
+proc ::ide::tasks_ui::draft {} {
+    return [list version 1 build $::ide::tasks_ui::build run $::ide::tasks_ui::run]
+}
+proc ::ide::tasks_ui::dirty {} {
+    variable baseline
+    if {$baseline eq {}} {return 0}
+    set data [dict get $baseline data]
+    expr {$::ide::tasks_ui::build ne [dict get $data build] ||
+          $::ide::tasks_ui::run ne [dict get $data run]}
+}
+proc ::ide::tasks_ui::adopt {workspace snapshot} {
     variable root
     variable build
     variable run
-    variable existing
-    variable original
+    variable baseline
+    set root $workspace
+    set baseline $snapshot
+    set build [dict get $snapshot data build]
+    set run [dict get $snapshot data run]
+}
+proc ::ide::tasks_ui::prepare {} {
+    variable root
     variable active
-    if {$::ide::files::root eq {}} {error "Open a folder first"}
-    if {$root eq $::ide::files::root} {return}
-    if {$active} {error "Stop the active task first"}
-    set root $::ide::files::root
-    set build {}; set run {}; set existing 0; set original {}
-    if {[file exists [file join $root .idetasks]]} {
-        if {[catch {load} message options]} {
-            set root {}
-            return -options $options $message
-        }
-    } else {
-        foreach name {Makefile makefile GNUmakefile} {
-            if {[file isfile [file join $root $name]]} {
-                set exe [auto_execok make]
-                if {[llength $exe]==1 && [file pathtype [lindex $exe 0]] eq "absolute"} {set build $exe}
-                break
-            }
-        }
-    }
+    variable baseline
+    set workspace $::ide::files::root
+    if {$workspace eq {}} {error "Open a folder first"}
+    if {$active && $workspace ne $root} {error "Stop the active task first"}
+    if {$root ne $workspace && [dirty]} {error "Review or discard the previous workspace task draft first"}
+    if {$root ne $workspace && [winfo exists .tasks]} {error "Reload task settings for the selected workspace first"}
+    set snapshot [::ide::tasks::snapshot $workspace]
+    if {$workspace eq $root && $snapshot eq $baseline} {return}
+    if {[dirty]} {error "Task file changed; reload settings before continuing"}
+    adopt $workspace $snapshot
 }
 proc ::ide::tasks_ui::open {} {
-    if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
     if {[winfo exists .tasks]} {raise .tasks; return}
+    if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
     toplevel .tasks
     wm title .tasks "Project build settings"
     wm transient .tasks .
+    ttk::label .tasks.workspace -textvariable ::ide::tasks_ui::root -wraplength 500
     ttk::label .tasks.buildlabel -text "Build command (Tcl argument list)"
     ttk::entry .tasks.build -textvariable ::ide::tasks_ui::build -width 65
     ttk::label .tasks.runlabel -text "Run command (Tcl argument list)"
     ttk::entry .tasks.run -textvariable ::ide::tasks_ui::run
     ttk::button .tasks.save -text Save -command ::ide::tasks_ui::save
-    ttk::button .tasks.close -text Close -command {destroy .tasks}
-    foreach w {buildlabel build runlabel run save close} {pack .tasks.$w -fill x -padx 8 -pady 3}
+    ttk::button .tasks.reload -text Reload -command ::ide::tasks_ui::reload
+    ttk::button .tasks.close -text Close -command ::ide::tasks_ui::close
+    wm protocol .tasks WM_DELETE_WINDOW ::ide::tasks_ui::close
+    foreach w {workspace buildlabel build runlabel run save reload close} {pack .tasks.$w -fill x -padx 8 -pady 3}
+}
+proc ::ide::tasks_ui::reload {} {
+    variable active
+    variable root
+    variable baseline
+    if {$active} {
+        tk_messageBox -parent .tasks -icon error -message "Stop the active task first"
+        return 0
+    }
+    set workspace $::ide::files::root
+    set before [draft]
+    set oldRoot $root
+    set oldBaseline $baseline
+    if {[dirty] &&
+        [tk_messageBox -parent .tasks -type yesno -icon warning -message "Discard unsaved task settings and reload?"] ne "yes"} {return 0}
+    if {$workspace ne $::ide::files::root || $oldRoot ne $root || $before ne [draft] || $baseline ne $oldBaseline || $active} {return 0}
+    if {[catch {::ide::tasks::snapshot $workspace} snapshot]} {
+        tk_messageBox -parent .tasks -icon error -message $snapshot
+        return 0
+    }
+    adopt $workspace $snapshot
+    return 1
+}
+proc ::ide::tasks_ui::close {} {
+    variable baseline
+    variable root
+    if {[dirty]} {
+        set before [draft]
+        set oldRoot $root
+        set snapshot $baseline
+        if {[tk_messageBox -parent .tasks -type yesno -icon warning -message "Discard unsaved task settings?"] ne "yes"} {return}
+        if {$before ne [draft] || $oldRoot ne $root || $snapshot ne $baseline} {return}
+        adopt $root $baseline
+    }
+    destroy .tasks
 }
 proc ::ide::tasks_ui::panel {} {
     ttk::frame .buildoutput
@@ -84,29 +129,20 @@ proc ::ide::tasks_ui::path {} {
     if {$root ne $::ide::files::root} {error "Workspace changed; reopen task dialog"}
     return [file join $root .idetasks]
 }
-proc ::ide::tasks_ui::load {} {
-    variable build
-    variable run
-    variable original
-    variable existing
-    set result [::ide::tasks::load [path]]
-    set data [dict get $result data]
-    set build [dict get $data build]
-    set run [dict get $data run]
-    set original [dict get $result original]
-    set existing 1
-}
 proc ::ide::tasks_ui::save {} {
-    variable build
-    variable run
-    variable original
-    variable existing
-    if {[catch {::ide::tasks::save [path] [list version 1 build $build run $run] $original $existing} result]} {
+    variable baseline
+    variable root
+    if {[catch {
+        set path [path]
+        if {[::ide::tasks::snapshot $root] ne $baseline} {error "Task file changed; reload settings before saving"}
+        set data [::ide::tasks::validate [draft]]
+        set bytes [::ide::tasks::save $path $data [dict get $baseline original] [dict get $baseline existing]]
+        set baseline [dict create data $data original $bytes existing 1]
+    } result]} {
         tk_messageBox -parent . -icon error -message $result
-        return
+        return 0
     }
-    set original $result
-    set existing 1
+    return 1
 }
 proc ::ide::tasks_ui::emit {kind value} {
     ::ide::diagnostics_ui::capture $kind $value
@@ -126,7 +162,9 @@ proc ::ide::tasks_ui::launch {kind} {
     variable active
     variable build
     variable run
-    if {$active} {return}
+    variable baseline
+    variable confirming
+    if {$active || $confirming} {return}
     if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
     set command [expr {$kind eq "run" ? $run : $build}]
     if {$kind eq "clean"} {
@@ -142,8 +180,22 @@ proc ::ide::tasks_ui::launch {kind} {
         return
     }
     if {[catch {path; ::ide::process::validate $command} message]} {tk_messageBox -parent . -icon error -message $message; return}
-    if {[tk_messageBox -parent . -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"] ne "yes"} {return}
-    if {[catch {path; ::ide::process::start $command $root ::ide::tasks_ui::emit} result]} {
+    set approvedRoot $root
+    set approvedDraft [draft]
+    set approvedBaseline $baseline
+    set confirming 1
+    try {
+        set answer [tk_messageBox -parent . -type yesno -icon warning -message "Run this command with your user permissions in $root?\n$command"]
+    } finally {set confirming 0}
+    if {$answer ne "yes"} {return}
+    if {[catch {
+        path
+        if {$active || $root ne $approvedRoot || [draft] ne $approvedDraft ||
+            $baseline ne $approvedBaseline || [::ide::tasks::snapshot $approvedRoot] ne $approvedBaseline} {
+            error "Task settings changed; review and confirm the command again"
+        }
+        ::ide::process::start $command $approvedRoot ::ide::tasks_ui::emit
+    } result]} {
         tk_messageBox -parent . -icon error -message $result
         return
     }

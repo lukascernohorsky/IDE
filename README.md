@@ -270,6 +270,13 @@ the default key behavior is unchanged.
 [English guide](docs/workspace.md#indentation-settings) ·
 [Český návod](docs/cs/indentation.md).
 
+### Build Settings
+
+Project → Build Settings displays the bound workspace and supports explicit
+Reload, discard confirmation and stale-file protection. Build, Run and Clean
+recheck the approved command, draft, workspace and disk snapshot before
+launch. See [workspace](docs/workspace.md) / [česky](docs/cs/build-settings.md).
+
 ### Build Diagnostics
 
 Open **Project → Build Diagnostics** or the Diagnostics button in Build

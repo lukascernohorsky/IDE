@@ -20,7 +20,7 @@ proc ::ide::tasks::validate {data} {
 }
 proc ::ide::tasks::load {path} {
     if {[file type $path] ne "file" || [file size $path] > 16384} {error "Invalid task file"}
-    set doc [::ide::search::read_file $path]
+    set doc [::ide::search::read_file $path 16384]
     return [dict create data [validate [dict get $doc text]] original [dict get $doc original]]
 }
 proc ::ide::tasks::save {path data {original {}} {existing 0}} {
@@ -30,4 +30,25 @@ proc ::ide::tasks::save {path data {original {}} {existing 0}} {
     set bytes [encoding convertto utf-8 $data]
     try {fconfigure $c -translation binary; puts -nonewline $c $bytes} finally {close $c}
     return $bytes
+}
+# Capture exact saved bytes, or the effective default for a missing file.
+# A broken link is not a missing configuration; do not silently use make.
+proc ::ide::tasks::snapshot {root} {
+    if {$root eq {} || ![file isdirectory $root]} {error "Open a folder first"}
+    set path [file join $root .idetasks]
+    if {[catch {file lstat $path stat} message options]} {
+        if {[lrange [dict get $options -errorcode] 0 1] ne {POSIX ENOENT}} {
+            return -options $options $message
+        }
+        set build {}
+        foreach name {Makefile makefile GNUmakefile} {
+            if {[file isfile [file join $root $name]]} {
+                set exe [auto_execok make]
+                if {[llength $exe] == 1 && [file pathtype [lindex $exe 0]] eq "absolute"} {set build $exe}
+                break
+            }
+        }
+        return [dict create existing 0 original {} data [dict create version 1 build $build run {}]]
+    }
+    return [dict merge [load $path] [dict create existing 1]]
 }
