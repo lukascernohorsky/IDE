@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Optional exact stop sequences for local chat, preserving spaces and escaped line endings, with strict UTF-8 limits and version-6 settings migration. No client-side truncation or fallback.
 - Optional JSON-object chat response format, validated by libai and displayed as literal text; no automated interpretation or execution.
 - Local AI chat: optional explicit temperature, top-p, top-k and seed preferences with strict fixed-point validation, Apply/Cancel/Reset, v4 settings migration and unchanged server defaults when omitted.
 - Workspace: Project Symbols indexes bounded lexical C/C++ functions, Tcl procedures and Markdown headings from saved files or dirty live editors, with literal filtering, exact stale-source navigation and no writes.

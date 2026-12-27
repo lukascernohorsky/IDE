@@ -57,6 +57,43 @@ proc request {ch} {
             set body {{"data":[{"id":"abc"},{"id":"bad\u0000name"}]}}
         }
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^POST /(stop-(ollama|llama)-(all|empty|combined|reject|badjson)|stops/(api/chat|v1/chat/completions)) } $buffers($ch) -> path]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set llama [expr {[string match stop-llama-* $path] || $path eq "stops/v1/chat/completions"}]
+        set expected {"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}
+        set expected "\{$expected"
+        set fields {}
+        if {[string match *-combined $path] || [string match stops/* $path] || [string match *-badjson $path]} {
+            set fields {"temperature":0.000,"seed":0,}
+            set json 1
+        } else {set json 0}
+        if {![string match *-empty $path]} {
+            append fields {"stop":[" END ","\u000d\u000a\u0009","a\\b\"","STOP_UNICODE"]}
+        }
+        set fields [string map [list STOP_UNICODE "k\u016f\u0148"] $fields]
+        if {$fields ne {}} {
+            if {$llama} {append expected ",$fields"} else {append expected ",\"options\":\{$fields\}"}
+        }
+        if {$json} {
+            if {$llama} {append expected {,"response_format":{"type":"json_object"}}} else {append expected {,"format":"json"}}
+        }
+        append expected "\}"
+        set status "200 OK"; set body {}
+        if {$payload ne [encoding convertto utf-8 $expected]} {set status "400 Bad Request"} elseif {[string match *-reject $path]} {
+            set status "422 Unprocessable Entity"
+        } else {
+            set content {prefix END suffix}
+            if {$json} {set content {{\"answer\":\"prefix END suffix\"}}}
+            if {[string match *-badjson $path]} {set content {[]}}
+            if {$llama} {
+                set body [format {data: {"choices":[{"index":0,"delta":{"content":"%s"},"finish_reason":"stop"}]}} $content]
+                append body "\n\ndata: \[DONE\]\n\n"
+            } else {
+                set body [format {{"message":{"content":"%s"},"done":true}} $content]
+                append body "\n"
+            }
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[regexp {^POST /(format-(ollama|llama)-(object|combined|text|invalid|duplicate|reject)|format(-bad)?/(api/chat|v1/chat/completions)) } $buffers($ch) -> path]} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set llama [expr {[string match format-llama-* $path] || [string match */v1/chat/completions $path]}]
@@ -113,7 +150,7 @@ proc request {ch} {
             set body "$part\n"
         }
         puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
-    } elseif {[regexp {^POST /(metadata-(ollama|llama)-(ok|only|bad)|gui/v1/chat/completions) } $buffers($ch) -> path]} {
+    } elseif {[regexp {^POST /(metadata-(ollama|llama)-(ok|only|bad|empty-tools|nonempty-tools|tool-finish)|gui/v1/chat/completions) } $buffers($ch) -> path]} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set status "200 OK"
         set body {}
@@ -131,6 +168,15 @@ proc request {ch} {
                 if {[string match *-only $path]} {
                     set visible {{"choices":[{"index":0,"delta":{"reasoning_content":"PRIVATE_METADATA_MIXED"},"finish_reason":null}]}}
                     set finish {{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}}
+                }
+                if {[string match *-empty-tools $path]} {
+                    set metadata {{"choices":[{"index":0,"delta":{},"finish_reason":null}]}}
+                    set visible {{"choices":[{"index":0,"delta":{"tool_calls":[],"content":"alpha"},"finish_reason":null}]}}
+                    set finish {{"choices":[{"index":0,"delta":{"tool_calls":[],"content":"beta"},"finish_reason":"stop"}]}}
+                } elseif {[string match *-nonempty-tools $path]} {
+                    set metadata {{"choices":[{"index":0,"delta":{"tool_calls":[{}],"content":"UNSUPPORTED_VISIBLE"},"finish_reason":null}]}}
+                } elseif {[string match *-tool-finish $path]} {
+                    set metadata {{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}}
                 }
                 set body "data: $metadata\n\ndata: $visible\n\ndata: $finish\n\ndata: \[DONE\]\n\n"
             } else {

@@ -1256,3 +1256,24 @@ The next exact dependency pin is libai #97 commit
 tree `d23d7bd259c060d37551de365247be3ec1b6674205641939aa7241818f981365`.
 The IDE does not enable its stop-list feature; existing sampling and
 response-format requests retain the same explicit wire behavior.
+
+The local stop-preferences candidate extends version 6 settings, retaining
+sampling and response-format choices on migration from versions 1–5. Four
+optional escaped UTF-8 fields preserve exact bytes including spaces, tab,
+CR and LF. Both the Tcl configuration and native async bridge reject invalid
+values, and the worker owns its copied stop bytes. The exact libai #97
+stop constructors are used only for an explicitly nonempty list, alongside
+sampling and optional JSON object mode. Returned text is not truncated
+client-side. Older libai builds reject explicit stops before contact.
+
+This candidate pins libai #98 commit
+`ef92a23206902402c04edfbcee57bdcee0682d3831a5c7b7ac1ea1e890d44b55`,
+tree `1a13cb4468694fd57541082214542b5ff508dade3e2032ba4567f90a68cb6571`.
+The previous #127 coordinated stack completed all 19 hosted jobs,
+including the final macOS result. The current stop-preferences candidate
+does not enable additional libai features.
+
+The downstream llama JSON regression now follows the #98 decoder contract:
+an empty tool-call list is a no-op, not an actual call; nonempty calls and
+tool-call completion reasons are still rejected. The older SDK rejection
+case remains covered. No tool execution or new editor feature is enabled.

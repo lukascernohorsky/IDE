@@ -15,17 +15,17 @@ try {
     foreach bad [list [dict replace $d endpoint http://user:password@localhost/api/chat] \
         [dict replace $d endpoint https://localhost/api/chat?secret=1] \
         [dict replace $d model "bad\u0000name"] [dict replace $d timeout 0] \
-        [dict replace $d context 1048577] [dict replace $d version 6] \
+        [dict replace $d context 1048577] [dict replace $d version 7] \
         [dict replace $d tokens 0] [dict replace $d reserve 32768] \
         [lreplace $d 0 1 model duplicate]] {
         check {[catch {::ide::ai_config::save $path $bad}]}
         check {[::ide::ai_config::load $path] eq $d}
     }
-    set legacy [dict remove [dict replace $d version 1] provider tokens reserve sampling response_format]
-    set v2 [dict remove [dict replace $d version 2] tokens reserve sampling response_format]
+    set legacy [dict remove [dict replace $d version 1] provider tokens reserve sampling response_format stop_sequences]
+    set v2 [dict remove [dict replace $d version 2] tokens reserve sampling response_format stop_sequences]
     check {[::ide::ai_config::validate $v2] eq $d}
     check {[::ide::ai_config::validate $legacy] eq $d}
-    set v3 [dict remove [dict replace $d version 3] sampling response_format]
+    set v3 [dict remove [dict replace $d version 3] sampling response_format stop_sequences]
     check {[::ide::ai_config::validate $v3] eq $d}
     set llama [dict replace $d provider llama endpoint http://localhost:8080/proxy/v1/chat/completions]
     ::ide::ai_config::save $path $llama
@@ -86,7 +86,7 @@ package require tcltest 2
     set c [file tempfile samplingPath]; close $c; file delete $samplingPath
 } -body {
     set cfg [::ide::ai_config::defaults]
-    set old [dict remove [dict replace $cfg version 3] sampling response_format]
+    set old [dict remove [dict replace $cfg version 3] sampling response_format stop_sequences]
     set c [open $samplingPath wb]; puts -nonewline $c $old; close $c
     set migrated [::ide::ai_config::load $samplingPath]
     set selected [dict replace $cfg sampling {seed 0 temperature_milli 1234}]
@@ -101,7 +101,7 @@ package require tcltest 2
     set ch [file tempfile formatPath]; close $ch; file delete $formatPath
 } -body {
     set cfg [dict replace [::ide::ai_config::defaults] sampling {seed 0}]
-    set old [dict remove [dict replace $cfg version 4] response_format]
+    set old [dict remove [dict replace $cfg version 4] response_format stop_sequences]
     set migrated [::ide::ai_config::validate $old]
     set selected [dict replace $cfg response_format json_object]
     ::ide::ai_config::save $formatPath $selected
@@ -111,6 +111,36 @@ package require tcltest 2
     }
     list [expr {$migrated eq $cfg}] [expr {[::ide::ai_config::load $formatPath] eq $selected}] $rejected
 } -cleanup {file delete -force $formatPath} -result {1 1 {1 1 1 1 1 1}}
+::tcltest::test ai-stops-1 {Exact whitespace and escape roundtrip, multibyte and astral UTF-8 byte limit} -body {
+    set astral [encoding convertfrom utf-8 [binary decode hex f09f9880]]
+    set terms [list {  END  } "\r\n\t" {a\b} "kůň$astral"]
+    set decoded {}
+    foreach item $terms {lappend decoded [::ide::ai_config::stop_decode [::ide::ai_config::stop_encode $item]]}
+    list [expr {$decoded eq $terms}] \
+        [expr {[::ide::ai_config::stop_sequences $terms] eq $terms}] \
+        [expr {[::ide::ai_config::stop_sequences [list [string repeat $astral 64]]] ne {}}] \
+        [catch {::ide::ai_config::stop_sequences [list [string repeat $astral 65]]}]
+} -result {1 1 1 1}
+::tcltest::test ai-stops-2 {Reject malformed escapes, duplicate bytes, forbidden controls and bounds} -body {
+    set rejected {}
+    foreach stops [list [list {}] {a a} {a b c d e} [list "\x00"] [list "\x01"] [list "\x7f"] [list "\ud800"] [list [string repeat a 257]]] {
+        lappend rejected [catch {::ide::ai_config::stop_sequences $stops}]
+    }
+    foreach field [list "\\" {abc\u1234} {\x00}] {
+        lappend rejected [catch {::ide::ai_config::stop_decode $field}]
+    }
+    list $rejected [::ide::ai_config::stop_sequences [list a { a }]]
+} -result {{1 1 1 1 1 1 1 1 1 1 1} {a { a }}}
+::tcltest::test ai-stops-3 {v5 migration preserves format and sampling, v6 persists stops exactly; invalid save is atomic} -setup {
+    set ch [file tempfile stopPath]; close $ch; file delete $stopPath
+} -body {
+    set cfg [dict replace [::ide::ai_config::defaults] sampling {seed 0} response_format json_object]
+    set old [dict remove [dict replace $cfg version 5] stop_sequences]
+    set selected [dict replace $cfg stop_sequences [list {  end  } "\r\n" {a\b} kůň]]
+    ::ide::ai_config::save $stopPath $selected
+    set rejected [catch {::ide::ai_config::save $stopPath [dict replace $selected stop_sequences {duplicate duplicate}]}]
+    list [expr {[::ide::ai_config::validate $old] eq $cfg}] $rejected [expr {[::ide::ai_config::load $stopPath] eq $selected}]
+} -cleanup {file delete -force $stopPath} -result {1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed AI context URL tests failed"}

@@ -2,7 +2,7 @@
 # Versioned data-only Tcl list. Never source or eval a settings file.
 namespace eval ::ide::ai_config {}
 proc ::ide::ai_config::defaults {} {
-    return {version 5 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096 sampling {} response_format text}
+    return {version 6 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096 sampling {} response_format text stop_sequences {}}
 }
 proc ::ide::ai_config::path {} {
     if {$::tcl_platform(platform) eq "windows" &&
@@ -47,11 +47,53 @@ proc ::ide::ai_config::response_format {value} {
     if {$value ni {text json_object}} {error "Invalid response format"}
     return $value
 }
+# Match canonical UTF-8 bytes, including astral characters on Tcl 8.6;
+# exclude overlong forms, surrogates, NUL and non-permitted ASCII controls.
+proc ::ide::ai_config::stop_sequences {value} {
+    if {[llength $value] > 4} {error "At most four stop sequences"}
+    set seen {}; set result {}
+    foreach item $value {
+        if {[catch {encoding convertto utf-8 $item} bytes] || [string length $bytes] < 1 || [string length $bytes] > 256} {
+            error "Stop sequences must contain 1–256 UTF-8 bytes each"
+        }
+        set hex [binary encode hex $bytes]
+        if {![regexp {^(09|0a|0d|[2-6][0-9a-f]|7[0-9a-e]|(c[2-f]|d[0-f])[89ab][0-9a-f]|e0[ab][0-9a-f][89ab][0-9a-f]|e([1-9abcef][89ab]|d[89])[0-9a-f][89ab][0-9a-f]|f(0[9ab]|[1-3][89ab]|48)[0-9a-f]([89ab][0-9a-f]){2})+$} $hex]} {
+            error "Invalid UTF-8 or control character in stop sequence"
+        }
+        if {[dict exists $seen $hex]} {error "Duplicate stop sequence"}
+        dict set seen $hex 1
+        lappend result $item
+    }
+    return $result
+}
+# Entry fields use a deliberately tiny escaped syntax, not Tcl substitution,
+# so a literal backslash, tab, LF or CR round-trips exactly.
+proc ::ide::ai_config::stop_encode {value} {
+    return [string map [list "\\" "\\\\" "\t" "\\t" "\n" "\\n" "\r" "\\r"] $value]
+}
+proc ::ide::ai_config::stop_decode {value} {
+    set result {}
+    set n [string length $value]
+    if {$n > 512} {error "Stop sequence field too long"}
+    for {set i 0} {$i < $n} {incr i} {
+        set c [string index $value $i]
+        if {$c ne "\\"} {append result $c; continue}
+        if {[incr i] >= $n} {error "Incomplete stop escape"}
+        switch -- [string index $value $i] {
+            n {append result "\n"}
+            r {append result "\r"}
+            t {append result "\t"}
+            "\\" {append result "\\"}
+            default {error "Unknown stop escape: use backslash, n, r or t"}
+        }
+    }
+    return $result
+}
 proc ::ide::ai_config::validate {value} {
-    if {[llength $value] ni {10 12 16 18 20}} {error "Invalid AI settings"}
+    if {[llength $value] ni {10 12 16 18 20 22}} {error "Invalid AI settings"}
     set d {}
     foreach {k v} $value {
-        if {$k ni {version provider endpoint model timeout context tokens reserve sampling response_format} || [dict exists $d $k]} {
+        if {$k ni {version provider endpoint model timeout context tokens reserve sampling response_format stop_sequences} || [dict exists $d $k]} {
             error "Invalid AI settings key"
         }
         dict set d $k $v
@@ -76,11 +118,18 @@ proc ::ide::ai_config::validate {value} {
         dict set d response_format text
         set version 5
     }
-    if {$version ne "5" || [dict size $d] != 10 || ![dict exists $d sampling] || ![dict exists $d response_format]} {
+    if {$version eq "5" && [dict size $d] == 10 && [dict exists $d sampling] &&
+        [dict exists $d response_format] && ![dict exists $d stop_sequences]} {
+        dict set d stop_sequences {}
+        set version 6
+    }
+    if {$version ne "6" || [dict size $d] != 11 || ![dict exists $d sampling] ||
+        ![dict exists $d response_format] || ![dict exists $d stop_sequences]} {
         error "Unsupported AI settings version"
     }
     set sampling [sampling [dict get $d sampling]]
     set format [response_format [dict get $d response_format]]
+    set stops [stop_sequences [dict get $d stop_sequences]]
     set provider [dict get $d provider]
     if {$provider ni {ollama llama}} {error "Unsupported AI provider"}
     set suffix [expr {$provider eq "ollama" ? "/api/chat" : "/v1/chat/completions"}]
@@ -104,7 +153,7 @@ proc ::ide::ai_config::validate {value} {
         }
     }
     if {[dict get $d reserve] >= [dict get $d tokens]} {error "Response reserve must be smaller than context window"}
-    return [list version 5 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve] sampling $sampling response_format $format]
+    return [list version 6 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve] sampling $sampling response_format $format stop_sequences $stops]
 }
 proc ::ide::ai_config::tags_url {settings} {
     set cfg [validate $settings]

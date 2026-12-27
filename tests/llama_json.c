@@ -21,13 +21,26 @@ int main(void)
     CHECK(!parse("{\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}",1));
     CHECK(reply.finished && reply.truncated);
     CHECK(!parse("{\"error\":{\"message\":\"secret\"}}",0) && reply.remote_error);
+    /* The pinned libai #98 accepts an empty tool list on an otherwise
+     * valid text/terminal frame; it is not an executable call. The old
+     * #97 SDK's known compatibility test explicitly selects rejection.
+     * Do not auto-detect by accepting either result in the pinned lane. */
+    const char *empty_tools="{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[],\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}";
+#ifdef IDE_TEST_LEGACY_EMPTY_TOOLS
+    CHECK(parse(empty_tools,1)!=0);
+#else
+    CHECK(!parse(empty_tools,1));
+    CHECK(reply.has_content && reply.finished && reply.content_len==2 && !memcmp(content,"ok",2));
+    CHECK(!parse("{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[]},\"finish_reason\":\"stop\"}]}",1));
+    CHECK(!reply.has_content && reply.finished && !reply.remote_error);
+#endif
     const char *bad[]={
         "{}","{\"choices\":[]}","{\"choices\":[{},{}]}",
         "{\"error\":{},\"choices\":[]}",
         "{\"choices\":[{\"index\":1,\"delta\":{},\"finish_reason\":\"stop\"}]}",
         "{\"choices\":[{\"index\":0,\"delta\":{\"content\":7},\"finish_reason\":null}]}",
         "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"x\",\"\\u0063ontent\":\"y\"},\"finish_reason\":null}]}",
-        "{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[]},\"finish_reason\":\"stop\"}]}",
+        "{\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{}]},\"finish_reason\":\"stop\"}]}",
         "{\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
         "{\"choices\":[{\"index\":0,\"delta\":{\"role\":\"user\"},\"finish_reason\":null}]}",
         "{\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\\ud800\"},\"finish_reason\":null}]}"

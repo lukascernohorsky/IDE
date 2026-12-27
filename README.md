@@ -22,8 +22,8 @@ Build from the checkout of the intended revision. A C17 compiler and matching Tc
 
 ### Optional chat model preferences
 
-**Model preferences…** provides explicit temperature, top-p, top-k, seed and optional JSON object response format
-settings. Blank sampling fields preserve server defaults; text is the default response format. Apply changes the next
+**Model preferences…** provides explicit temperature, top-p, top-k, seed, optional JSON object response format and up to four exact stop sequences
+settings. Blank sampling and stop fields preserve server defaults; text is the default response format. Apply changes the next
 Send, and Save settings persists locally. No automatic request or fallback.
 [English guide](docs/ai-sampling.md) · [Český návod](docs/cs/ai-sampling.md).
 

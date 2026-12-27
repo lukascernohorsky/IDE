@@ -71,6 +71,13 @@ foreach {provider command} {ollama start llama start_llama} {
         check {$data eq $expected && $code==$statusCode && $status==0}
     }
 }
+# The pinned completion-compatible SDK accepts empty tool lists but no
+# executable calls. Only actual assistant text may reach the async output.
+foreach {kind expected codeExpected} {empty-tools 616c70686162657461 0 nonempty-tools {} 8 tool-finish {} 8} {
+    ::ide::ai_async start_llama $base/metadata-llama-$kind 5000 abc $messages
+    lassign [wait_job] data code status
+    check {$data eq $expected && $code==$codeExpected && $status==0}
+}
 # Optional sampling: actual wire fixtures demand exact fields and no other
 # generation options. Explicit empty preferences must retain server defaults.
 check {[::ide::ai_async sampling_supported]}
@@ -111,6 +118,35 @@ foreach {provider command} {ollama start_format llama start_llama_format} {
     }
     foreach bad [list JSON_OBJECT json {} "json_object\x00extra" {text json_object}] {
         check {[catch {::ide::ai_async $command $base/format-$provider-object 5000 abc $messages {} $bad}]}
+        check {[catch {::ide::ai_async poll}]}
+    }
+}
+# Stop sequences are exact UTF-8 byte arrays, not Tcl list/eval commands.
+# The fixture intentionally returns the stop text inside the response to
+# prove the IDE does not truncate client-side.
+check {[::ide::ai_async stop_supported]}
+set stops {}
+foreach stop [list { END } "\r\n\t" {a\b"} kůň] {lappend stops [encoding convertto utf-8 $stop]}
+foreach {provider command} {ollama start_stop llama start_llama_stop} {
+    foreach {kind fields format codeExpected statusExpected} {
+        all {} text 0 0
+        empty {} text 0 0
+        combined {temperature_milli 0 seed 0} json_object 0 0
+        reject {} text 6 422
+        badjson {temperature_milli 0 seed 0} json_object 8 0
+    } {
+        set values [expr {$kind eq "empty" ? {} : $stops}]
+        ::ide::ai_async $command $base/stop-$provider-$kind 5000 abc $messages $fields $format $values
+        lassign [wait_job] data code status
+        check {$code==$codeExpected && $status==$statusExpected}
+        set expected {prefix END suffix}
+        if {$format eq "json_object"} {set expected {{"answer":"prefix END suffix"}}}
+        check {[binary decode hex $data] eq [expr {$code ? "" : $expected}]}
+    }
+    foreach bad [list [list {}] {a a} {a b c d e} [list [string repeat x 257]] \
+        [list [binary decode hex 00]] [list [binary decode hex 01]] [list [binary decode hex 7f]] \
+        [list [binary decode hex c080]] [list [binary decode hex eda080]] [list [binary decode hex f4908080]]] {
+        check {[catch {::ide::ai_async $command $base/stop-$provider-all 5000 abc $messages {} text $bad}]}
         check {[catch {::ide::ai_async poll}]}
     }
 }

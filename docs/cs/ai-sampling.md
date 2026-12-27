@@ -25,9 +25,9 @@ automaticky nepřepíná poskytovatele.
 **Apply** ověří a nastaví návrh pro následující výslovné odeslání; **Cancel**
 ponechá předchozí hodnoty. **Reset** vymaže pole návrhu; Apply pak vrátí
 výchozí hodnoty serveru. Samostatné **Save settings** uloží použité
-hodnoty do místního datového souboru verze 5. Starší verze 1–3 se načtou
+hodnoty do místního datového souboru verze 6. Starší verze 1–3 se načtou
 s prázdnými parametry; verze 4 zachová vzorkování a nastaví text.
-Starší IDE bez podpory verze 5 nový formát nepřečte. Přepnutí poskytovatele výslovně zvolené společné hodnoty
+Starší IDE bez podpory verze 6 nový formát nepřečte. Přepnutí poskytovatele výslovně zvolené společné hodnoty
 nemění: před odesláním zkontroluj zobrazené nastavení.
 
 Při změně nastavení chatu, modelu, pracovního prostoru nebo probíhajícím
@@ -55,8 +55,8 @@ Testy nekontaktují žádný externí server.
 Stejné okno nabízí **text** (výchozí) nebo **json_object**. Druhá volba
 výslovně žádá Ollama o `format: "json"` nebo llama.cpp o
 `response_format: {"type":"json_object"}`, případně společně se vzorkováním.
-Apply, Cancel, Reset a Save fungují stejně místně; Reset vybere text. Verze 5
-ukládá formát, verze 1–4 migrují na text. Server může požadavek odmítnout,
+Apply, Cancel, Reset a Save fungují stejně místně; Reset vybere text. Verze 5–6
+ukládají formát, verze 1–4 migrují na text. Server může požadavek odmítnout,
 IDE neopakuje požadavek v jiném režimu. Libai ověří úplný objekt JSON před
 zveřejněním bajtů (nejvýše 1 MiB, omezená hloubka, 1024 tokenů parseru, žádné
 duplicitní klíče). Chybný nebo neúplný objekt selže bez zobrazení částečného
@@ -68,3 +68,29 @@ Starší libai neumí požadovat objekt JSON. Pokud je neprázdná volba JSON
 uložena, Send ji odmítne, dokud není výslovně použit text. Prostý chat
 a podporované vzorkování zůstávají dostupné. Seznam modelů a kontextové
 dotazy se nemění.
+
+## Ukončovací sekvence (Stop)
+
+V Model preferences lze vyplnit až čtyři pole Stop v zobrazeném pořadí.
+Každá neprázdná hodnota musí mít 1–256 bajtů UTF-8. Prázdná pole se
+vynechají; všechna prázdná pole neposílají prázdné pole JSON ani nemění
+výchozí hodnoty serveru. Mezery na začátku i konci se zachovají.
+Zadej `\n` pro LF, `\r` pro CR, `\t` pro tabulátor a `\\` pro doslovné
+zpětné lomítko. Jen tyto čtyři escape sekvence se nahrazují; závorky,
+dolar i uvozovky zůstávají doslovné. Jiné řídicí znaky ASCII, NUL, DEL,
+neplatné UTF-8, duplicitní a příliš dlouhé sekvence se odmítnou.
+
+Apply nastaví další výslovný Send, Cancel ponechá původní hodnoty,
+Reset vymaže návrh a Save settings uloží použité hodnoty do verze 6.
+Verze 1–5 migrují na vynechaný seznam beze změny vzorkování či formátu.
+Přepnutí poskytovatele volbu zachová. Pracovní vlákno zkopíruje ověřené
+bajty a odešle je společně s vybraným vzorkováním/formátem: Ollama v
+`options.stop`, llama.cpp jako vrchní `stop`. IDE nezkracuje vrácený text,
+neodhaduje sekvence, neopakuje požadavek bez nich ani nekontaktuje server
+jen kvůli nastavení. Server může volbu odmítnout nebo ignorovat; neúplný
+objekt v režimu JSON objektu stále selže.
+
+Starší libai nemá Stop API. Uložený neprázdný seznam blokuje Send, dokud
+nejsou všechna pole Stop vymazána a změna použita. Text a ostatní
+podporované volby jsou nezávislé. Sekvence se ukládají do místního
+datového souboru, nevkládej do nich důvěrné hodnoty.

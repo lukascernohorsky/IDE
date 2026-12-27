@@ -233,6 +233,57 @@ try {
     check {[.ai.sampling.actions.apply invoke] && $::ide::chat::response_format eq "text" && $::ide::chat::sampling eq {}}
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] response_format] eq "text"}
+    # Four exact stop strings: invalid escapes/duplicates are rejected,
+    # cancellation retains the prior configuration, save/reset are explicit.
+    check {[::ide::ai_async stop_supported] && $::ide::chat::stop_sequences eq {}}
+    .ai.sampling_button invoke
+    .ai.sampling.stop1 insert 0 {\q}
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq {}}
+    .ai.sampling.stop1 delete 0 end
+    .ai.sampling.stop1 insert 0 { END }
+    .ai.sampling.stop2 insert 0 { END }
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq {}}
+    .ai.sampling.actions.cancel invoke
+    check {$::ide::chat::stop_sequences eq {}}
+    .ai.sampling_button invoke
+    .ai.sampling.stop1 insert 0 { END }
+    set ::ide::chat::model other
+    set ::ide::chat::model abc
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq {}}
+    .ai.sampling.actions.cancel invoke
+    .ai.sampling_button invoke
+    .ai.sampling.response_format current 1
+    .ai.sampling.temperature_milli insert 0 0
+    .ai.sampling.seed insert 0 0
+    set stops [list { END } "\r\n\t" {a\b"} kůň]
+    set index 0
+    foreach stop $stops {.ai.sampling.stop[incr index] insert 0 [::ide::ai_config::stop_encode $stop]}
+    check {[.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq $stops}
+    .ai.save invoke
+    set saved [::ide::ai_config::load [::ide::ai_config::path]]
+    check {[dict get $saved stop_sequences] eq $stops}
+    .ai.sampling_button invoke
+    check {[.ai.sampling.stop2 get] eq {\r\n\t}}
+    .ai.sampling.actions.cancel invoke
+    set json {{"answer":"prefix END suffix"}}
+    foreach {provider suffix} {0 api/chat 1 v1/chat/completions} {
+        .ai.provider current $provider
+        event generate .ai.provider <<ComboboxSelected>>
+        update
+        set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/stops/$suffix
+        set ::ide::chat::model abc
+        .ai.clear invoke
+        check {$::ide::chat::stop_sequences eq $stops}
+        prompt hi
+        wait_idle
+        check {$::ide::chat::status eq "Complete" && [lindex [lindex $::ide::chat::history end] 1] eq $json}
+        check {[string first $json [.ai.output get 1.0 end]] >= 0}
+    }
+    .ai.sampling_button invoke
+    .ai.sampling.actions.reset invoke
+    check {[.ai.sampling.actions.apply invoke] && $::ide::chat::stop_sequences eq {} && $::ide::chat::response_format eq "text"}
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] stop_sequences] eq {}}
     .ai.provider current 0
     event generate .ai.provider <<ComboboxSelected>>
     update
