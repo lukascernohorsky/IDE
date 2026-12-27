@@ -238,6 +238,7 @@ endif()
 
 if(BUILD_TESTING)
   add_test(NAME workspace COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/workspace.test")
+  add_test(NAME designer COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/designer.test")
 endif()
 
 target_sources(ide PRIVATE src/process_bridge.c)

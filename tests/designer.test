@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::*
+namespace eval ::designerTest {
+    proc ids {m} {lmap n [dict get $m nodes] {dict get $n id}}
+    proc gui {} {
+        set m [::ide::designer::new gui]
+        set m [::ide::designer::add $m panel frame root]
+        set m [::ide::designer::add $m label label panel {text Hello}]
+        return [::ide::designer::add $m action button panel {enabled 1 text Run}]
+    }
+}
+set ::designer_unexpected 0
+test designer-1 {Create all three target roots} -body {
+    lmap t {gui tui web} {dict get [lindex [dict get [::ide::designer::new $t] nodes] 0] type}
+} -result {window screen document}
+test designer-2 {Stable sibling ordering and absolute IDs} -body {
+    set m [::designerTest::gui]
+    set m [::ide::designer::add $m first entry panel {} 0]
+    ::designerTest::ids [::ide::designer::move $m action panel 1]
+} -result {root panel first action label}
+test designer-3 {Reparent subtree, preserving children} -body {
+    set m [::designerTest::gui]
+    set m [::ide::designer::add $m outer frame root]
+    set m [::ide::designer::move $m panel outer]
+    list [::designerTest::ids $m] [dict get [lindex [dict get $m nodes] 2] parent]
+} -result {{root outer panel label action} outer}
+test designer-4 {Remove entire subtree} -body {
+    ::designerTest::ids [::ide::designer::remove [::designerTest::gui] panel]
+} -result root
+test designer-5 {Literal Unicode, dollar, brackets and braces roundtrip without evaluation} -body {
+    set m [::designerTest::gui]
+    set literal {Příliš žluťoučký “quote” $var [set ::designer_unexpected 99] {brace}}
+    set m [::ide::designer::set_field $m label properties text $literal]
+    set m [::ide::designer::set_field $m label metadata custom.literal $literal]
+    set n [::ide::designer::parse_internal [::ide::designer::serialize_internal $m]]
+    set label [lindex [dict get $n nodes] 2]
+    list [expr {$n eq $m}] [expr {[dict get $label properties text] eq $literal}] [expr {[dict get $label metadata custom.literal] eq $literal}] $::designer_unexpected
+} -result {1 1 1 0}
+test designer-6 {Reject duplicate top-level keys, no dict collapse} -body {
+    catch {::ide::designer::normalize [concat [::designerTest::gui] {version 1}]}
+} -result 1
+test designer-7 {Reject duplicate nested field} -body {
+    set m [::designerTest::gui]; set ns [dict get $m nodes]; set n [lindex $ns 2]
+    dict set n properties {text hi text bye}; dict set m nodes [lreplace $ns 2 2 $n]
+    catch {::ide::designer::normalize $m}
+} -result 1
+test designer-8 {Reject unknown versions, widget type, field and invalid target} -body {
+    set m [::designerTest::gui]; list \
+        [catch {::ide::designer::normalize [dict replace $m version 2]}] \
+        [catch {::ide::designer::add $m alien document root}] \
+        [catch {::ide::designer::normalize [concat $m {unknown value}]}] \
+        [catch {::ide::designer::new invalid}]
+} -result {1 1 1 1}
+test designer-9 {Reject invalid parents and duplicate ID} -body {
+    set m [::designerTest::gui]; list \
+        [catch {::ide::designer::add $m alien label absent}] \
+        [catch {::ide::designer::add $m child label label}] \
+        [catch {::ide::designer::add $m label label root}]
+} -result {1 1 1}
+test designer-10 {Reject cycles, root movement and removal atomically} -body {
+    set m [::designerTest::gui]; set saved $m
+    list [catch {::ide::designer::move $m panel panel}] \
+        [catch {::ide::designer::move $m panel label}] \
+        [catch {::ide::designer::move $m root panel}] \
+        [catch {::ide::designer::remove $m root}] [expr {$m eq $saved}]
+} -result {1 1 1 1 1}
+test designer-11 {Reject typed property and layout values} -body {
+    set m [::designerTest::gui]; list \
+        [catch {::ide::designer::set_field $m label properties enabled yes}] \
+        [catch {::ide::designer::set_field $m label properties width -1}] \
+        [catch {::ide::designer::set_field $m label layout rowspan 0}] \
+        [catch {::ide::designer::set_field $m label layout manager flex}] \
+        [catch {::ide::designer::set_field $m label properties missing x}] \
+        [catch {::ide::designer::set_field $m label events onClick {puts hi}}]
+} -result {1 1 1 1 1 1}
+test designer-12 {Mixed different managers in shared native GUI container} -body {
+    set m [::ide::designer::set_field [::designerTest::gui] label layout manager grid]
+    catch {::ide::designer::set_field $m action layout manager pack}
+} -result 1
+test designer-13 {Deterministic properties and metadata order} -body {
+    set m [::designerTest::gui]; set a [::ide::designer::set_field $m label metadata z 1]; set a [::ide::designer::set_field $a label metadata a 2]
+    set b [::ide::designer::set_field $m label metadata a 2]; set b [::ide::designer::set_field $b label metadata z 1]
+    expr {[::ide::designer::serialize_internal $a] eq [::ide::designer::serialize_internal $b]}
+} -result 1
+test designer-14 {Reject exceeded field/node and graph depth limits} -body {
+    set m [::designerTest::gui]; set ns [dict get $m nodes]
+    set many $ns; for {set i 0} {$i < 512} {incr i} {lappend many [dict create id x$i type label parent root properties {} layout {} events {} metadata {}]}
+    set deep [list [lindex $ns 0]]; set p root
+    for {set i 0} {$i < 66} {incr i} {set id n$i; lappend deep [dict create id $id type frame parent $p properties {} layout {} events {} metadata {}]; set p $id}
+    list [catch {::ide::designer::set_field $m label properties text [string repeat x 4097]}] \
+        [catch {::ide::designer::normalize [dict replace $m nodes $many]}] \
+        [catch {::ide::designer::normalize [dict replace $m nodes $deep]}]
+} -result {1 1 1}
+test designer-15 {Reject malformed list, unknown layout field, NUL, out-of-range sibling} -body {
+    set m [::designerTest::gui]; list \
+        [catch {::ide::designer::parse_internal "\{"}] \
+        [catch {::ide::designer::set_field $m label layout bogus 0}] \
+        [catch {::ide::designer::set_field $m label properties text "bad\x00value"}] \
+        [catch {::ide::designer::move $m label panel 99}]
+} -result {1 1 1 1}
+test designer-16 {Target-specific metadata, resources and target-specific types retained} -body {
+    set m [::ide::designer::new web page]; set m [::ide::designer::add $m content main page]
+    set m [dict replace $m resources {icon {images/logo.svg}} metadata {web.breakpoint phone}]
+    set m [::ide::designer::set_field $m content metadata web.role main]
+    set n [::ide::designer::parse_internal [::ide::designer::serialize_internal $m]]
+    list [dict get $n metadata web.breakpoint] [dict get $n resources icon] [dict get [lindex [dict get $n nodes] 1] metadata web.role]
+} -result {phone images/logo.svg main}
+test designer-17 {Reject a second root and unreachable cycle} -body {
+    set m [::designerTest::gui]; set nodes [dict get $m nodes]
+    set other [dict replace [lindex $nodes 0] id other]
+    set n [dict replace [lindex $nodes 1] parent action]
+    set a [dict replace [lindex $nodes 3] type frame parent panel]
+    list [catch {::ide::designer::normalize [dict replace $m nodes [concat $nodes [list $other]]]}] \
+        [catch {::ide::designer::normalize [dict replace $m nodes [list [lindex $nodes 0] $n [lindex $nodes 2] $a]]}]
+} -result {1 1}
+set failed $::tcltest::numTests(Failed)
+cleanupTests
+if {$failed} {exit 1}

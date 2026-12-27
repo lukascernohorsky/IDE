@@ -25,6 +25,7 @@ check: all
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/tasks.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/terminal.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/workspace.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/designer.test
 
 install: all
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/ide"

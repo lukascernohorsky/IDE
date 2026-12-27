@@ -1,4 +1,4 @@
-# Visual interface designer (planned)
+# Visual interface designer (model foundation, visual editor planned)
 
 ## Scope and architecture
 Add an IDE-native designer written in Tcl/Tk with C services where needed. A shared, versioned and non-executable JSON document (.ideui) describes a typed widget tree, stable IDs, layout constraints, properties, events, resources and target capabilities. Target adapters provide widget catalog, validation, layout, preview and deterministic code export. Target-specific metadata must round-trip; no implicit lossy conversion between GUI, TUI and web. Keep runtime dependencies of generated applications independent of IDE.
@@ -29,4 +29,12 @@ Semantic HTML5 palette: structural elements (header, nav, main, section, article
 2. #11 Tk/ttk adapter, actual preview, standalone Tcl output with layout/resize and escaping tests.
 3. #12 ncursesw adapter, cell-based preview and PTY-tested C export.
 4. #13 web adapter, semantic responsive layout, standalone HTML/CSS/JS export, real browser preview at several widths, accessibility and escaping tests.
-Milestone 0.6; prototypes may be developed earlier once editor/workspace foundation is stable. All three are required before the milestone is complete. Test on supported platforms, including touch-friendly editing on Android/ChromeOS where feasible; desktop mouse is primary and keyboard alternatives required. No implementation is claimed by this document.
+Milestone 0.6; prototypes may be developed earlier once editor/workspace foundation is stable. All three are required before the milestone is complete. Test on supported platforms, including touch-friendly editing on Android/ChromeOS where feasible; desktop mouse is primary and keyboard alternatives required. The internal model foundation below is implemented; the full visual editor and all three adapters remain planned.
+
+## Internal model foundation (first #10 step)
+
+`library/core/designer.tcl` is loaded by the actual IDE in both native headless and GUI modes. It defines a version-1 internal model with a target (`gui`, `tui`, `web`), stable ASCII identifiers, an ordered rooted tree, typed simple properties/layout, callback identifiers, resources and literal target metadata. The initial palettes are limited to explicitly listed types and containers. The root and each parent are validated, duplicate or unknown fields are rejected before Tcl dictionary normalization, sibling order is deterministic, and missing/orphan/cyclic/over-depth nodes are refused. GUI siblings cannot mix explicit geometry managers. Maximum 512 nodes, depth 64, 1 MiB document and 4096-byte literal values; no NUL. Metadata is never interpreted as an expression, resource path or command.
+
+Pure operations `new`, `add`, `move`, `remove`, `set_field`, `normalize`, `validate`, `serialize_internal` and `parse_internal` return new values. The previous value is retained on an invalid edit. Internal Tcl list roundtrip is literal data only, tested with Unicode, brackets, dollar signs and braces. **This internal representation is not the final `.ideui` file format.** No opening or saving `.ideui`, JSON parser, render, preview, export, drag/drop, visual inspector or undo stack is implemented by this step. A bounded schema-aware non-evaluating JSON persistence layer is the next shared model step. Full adapter catalogs, target-specific layout semantics, GUI editor and undo follow separately.
+
+Headless Make, CMake and installed executable run `tests/designer.test`; this proves the current data operations but not JSON persistence, native GUI or generated application behavior. No new runtime dependency.

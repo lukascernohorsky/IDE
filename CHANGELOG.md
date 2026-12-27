@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: internal bounded declarative GUI/TUI/web model, literal deterministic data, validated pure edit operations and headless tests; JSON persistence and actual render/export remain planned.
 - Workspace: literal project-tree filename filtering preserves folders and does not search closed subtrees.
 - Workspace: Close Saved Unpinned Tabs closes only named, unmodified tabs matching their remembered saved text; dirty, pinned and unnamed tabs are retained without prompts or disk writes.
 - Local AI chat: optional session-only provider-reported cached/uncached input token measurements separate from context estimates, with exact stale-completion guards.

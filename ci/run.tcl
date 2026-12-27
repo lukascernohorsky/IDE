@@ -73,6 +73,7 @@ if {$stage ne {}} {
     if {![file isfile $exe]} {error "Missing installed artifact"}
     run $exe --version
     run $exe --headless --script tests/core.test
+    run $exe --headless --script tests/designer.test
     if {$libai ne {}} {
         foreach test {ai_config ai_context} {
             run $exe --headless --script tests/$test.test

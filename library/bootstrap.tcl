@@ -18,6 +18,7 @@ source -encoding utf-8 [file join $::ide::library core recovery.tcl]
 source -encoding utf-8 [file join $::ide::library core process.tcl]
 source -encoding utf-8 [file join $::ide::library core screen.tcl]
 source -encoding utf-8 [file join $::ide::library core tasks.tcl]
+source -encoding utf-8 [file join $::ide::library core designer.tcl]
 if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui main.tcl]
     source -encoding utf-8 [file join $::ide::library ui indentation.tcl]
