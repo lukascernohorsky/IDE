@@ -3,7 +3,14 @@ namespace eval ::ide::files {
     variable paths {}
     variable kinds {}
     variable root {}
+    variable root_epoch 0
+    variable creation {}
 }
+proc ::ide::files::root_changed {args} {
+    variable root_epoch
+    incr root_epoch
+}
+trace add variable ::ide::files::root write ::ide::files::root_changed
 
 proc ::ide::files::start {} {
     ttk::frame .files
@@ -11,9 +18,14 @@ proc ::ide::files::start {} {
     ttk::treeview .files.tree -show tree -selectmode browse \
         -yscrollcommand {.files.scroll set}
     ttk::scrollbar .files.scroll -orient vertical -command {.files.tree yview}
+    ttk::frame .files.actions
+    ttk::button .files.actions.file -text "New File" -command {::ide::files::creation_open file}
+    ttk::button .files.actions.folder -text "New Folder" -command {::ide::files::creation_open directory}
+    pack .files.actions.file .files.actions.folder -side left -fill x -expand 1
     grid .files.choose -columnspan 2 -sticky ew
+    grid .files.actions -columnspan 2 -sticky ew
     grid .files.tree .files.scroll -sticky nsew
-    grid rowconfigure .files 1 -weight 1
+    grid rowconfigure .files 2 -weight 1
     grid columnconfigure .files 0 -weight 1
     after 1000 ::ide::files::poll
     bind .files.tree <<TreeviewOpen>> ::ide::files::expand
@@ -43,6 +55,11 @@ proc ::ide::files::set_root {path} {
     return 1
 }
 
+proc ::ide::files::tail_label {path} {
+    set label [file tail $path]
+    if {[string first "./~" $label]==0} {set label [string range $label 2 end]}
+    return $label
+}
 proc ::ide::files::refresh {} {
     variable root
     variable paths {}
@@ -50,7 +67,7 @@ proc ::ide::files::refresh {} {
     set tree .files.tree
     foreach item [$tree children {}] {$tree delete $item}
     if {$root eq {}} {return}
-    set label [file tail $root]
+    set label [tail_label $root]
     if {$label eq {}} {set label $root}
     set item [$tree insert {} end -text $label -open 1]
     dict set paths $item $root
@@ -79,7 +96,7 @@ proc ::ide::files::populate {item} {
     set files {}
     foreach name [lsort -dictionary -unique $names] {
         if {$name in {. ..}} {continue}
-        set full [file join $path $name]
+        set full [file join $path ./$name]
         if {[catch {file type $full} kind]} {continue}
         if {$kind eq "directory"} {
             lappend dirs [list $name $full $kind]
@@ -105,18 +122,19 @@ proc ::ide::files::find_child {item path} {
 }
 # Expand only the path leading to an open file. If an already-loaded
 # parent is missing a new child, reconcile that parent before giving up.
-proc ::ide::files::reveal {path} {
+proc ::ide::files::reveal {path {wanted file}} {
     variable root
     variable paths
     variable kinds
     set parts [::ide::project::relative_components $root $path]
-    if {$parts eq {} || [catch {file type $path} kind] || $kind ne "file"} {return {}}
+    if {$parts eq {} || [catch {file type $path} kind] || $kind ne $wanted} {return {}}
     set tree .files.tree
     set item [lindex [$tree children {}] 0]
     if {$item eq {} || ![dict exists $paths $item] || [dict get $paths $item] ne $root} {return {}}
     foreach part $parts {
+        if {[string first "./~" $part]==0} {set part [string range $part 2 end]}
         if {[dict get $kinds $item] ne "directory"} {return {}}
-        set target [file join [dict get $paths $item] $part]
+        set target [file join [dict get $paths $item] ./$part]
         populate $item
         $tree item $item -open 1
         set child [find_child $item $target]
@@ -127,7 +145,7 @@ proc ::ide::files::reveal {path} {
         if {$child eq {}} {return {}}
         set item $child
     }
-    if {[dict get $kinds $item] ne "file"} {return {}}
+    if {[dict get $kinds $item] ne $wanted} {return {}}
     $tree selection set $item
     $tree focus $item
     $tree see $item
@@ -184,7 +202,7 @@ proc ::ide::files::reconcile {item} {
     set files {}
     foreach name [lsort -dictionary -unique $names] {
         if {$name in {. ..}} {continue}
-        set full [file join $path $name]
+        set full [file join $path ./$name]
         if {[catch {file type $full} kind] || $kind ni {directory file}} {continue}
         dict set wanted $full $kind
         if {$kind eq "directory"} {lappend dirs $full} else {lappend files $full}
@@ -204,7 +222,7 @@ proc ::ide::files::reconcile {item} {
             set child [dict get $existing $full]
             if {[$tree index $child] != $index} {$tree move $child $item $index}
         } else {
-            set child [$tree insert $item $index -text [file tail $full]]
+            set child [$tree insert $item $index -text [tail_label $full]]
             dict set paths $child $full
             dict set kinds $child $kind
             if {$kind eq "directory"} {$tree insert $child end -text "Loading..."}
@@ -212,4 +230,97 @@ proc ::ide::files::reconcile {item} {
         incr index
         if {$kind eq "directory"} {reconcile $child}
     }
+}
+
+# Capture a visible directory, not the current tree selection at Apply time.
+# An open file selection uses its parent; no selection means the shown root.
+proc ::ide::files::creation_parent {} {
+    variable root; variable paths; variable kinds
+    if {$root eq {}} {error "Open a project folder first"}
+    set item [lindex [.files.tree selection] 0]
+    if {$item eq {}} {return $root}
+    if {![dict exists $paths $item] || ![dict exists $kinds $item]} {error "Select a loaded project directory or file"}
+    set parent [dict get $paths $item]
+    if {[dict get $kinds $item] eq "file"} {set parent [file dirname $parent]}
+    return $parent
+}
+proc ::ide::files::creation_open {kind} {
+    variable root; variable root_epoch; variable creation
+    if {[winfo exists .filecreate]} {raise .filecreate; return 1}
+    if {$kind ni {file directory}} {error "Invalid creation kind"}
+    if {[catch {::ide::project::creation_prepare $root [creation_parent]} snapshot]} {
+        tk_messageBox -icon error -message $snapshot
+        return 0
+    }
+    set creation [dict create snapshot $snapshot epoch $root_epoch kind $kind]
+    toplevel .filecreate
+    wm title .filecreate [expr {$kind eq "file" ? "New Project File" : "New Project Folder"}]
+    wm transient .filecreate .
+    ttk::label .filecreate.parent -text "Destination: [dict get $snapshot parent]" -wraplength 440
+    ttk::label .filecreate.label -text "Name (one portable component)"
+    ttk::entry .filecreate.name
+    ttk::label .filecreate.status -text {} -wraplength 440
+    ttk::button .filecreate.apply -text Create -command ::ide::files::creation_commit
+    ttk::button .filecreate.cancel -text Cancel -command {destroy .filecreate}
+    grid .filecreate.parent -row 0 -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
+    grid .filecreate.label -row 1 -column 0 -columnspan 2 -sticky w -padx 8
+    grid .filecreate.name -row 2 -column 0 -columnspan 2 -sticky ew -padx 8
+    grid .filecreate.status -row 3 -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
+    grid .filecreate.apply .filecreate.cancel -row 4 -sticky ew -padx 8 -pady 4
+    grid columnconfigure .filecreate 0 -weight 1
+    grid columnconfigure .filecreate 1 -weight 1
+    bind .filecreate.name <Return> {::ide::files::creation_commit; break}
+    bind .filecreate <Escape> {destroy .filecreate; break}
+    ::ide::appearance::paint .filecreate
+    focus .filecreate.name
+    return 1
+}
+proc ::ide::files::creation_commit {} {
+    variable root; variable root_epoch; variable creation
+    if {![winfo exists .filecreate]} {return 0}
+    set snapshot [dict get $creation snapshot]
+    if {$root ne [dict get $snapshot root] || $root_epoch != [dict get $creation epoch]} {
+        .filecreate.status configure -text "Project folder changed; close and reopen this dialog."
+        return 0
+    }
+    set name [.filecreate.name get]
+    set kind [dict get $creation kind]
+    if {[catch {
+        set path [::ide::project::creation_path $snapshot $name]
+        # An editor may still refer to an externally removed file. Refuse
+        # exact and conservative case-alias conflicts, never retarget it.
+        dict for {tab doc} $::ide::ui::documents {
+            set existing [dict get $doc path]
+            if {$existing ne {} && [string equal -nocase $existing $path]} {
+                error "A document with this name is already open"
+            }
+        }
+        ::ide::project::creation_apply $snapshot $name $kind
+    } message]} {
+        .filecreate.status configure -text $message
+        return 0
+    }
+    # Do not open a newly observed path when the parent was moved or
+    # the just-created entry was replaced after native creation completed.
+    if {[catch {
+        set now [::ide::project::creation_prepare $root [dict get $snapshot parent]]
+        if {[dict get $now identity] ne [dict get $snapshot identity] ||
+            [file type $path] ne $kind || ($kind eq "file" && [file size $path]!=0)} {
+            error "Destination changed"
+        }
+    }]} {
+        .filecreate.apply configure -state disabled
+        .filecreate.status configure -text "Created, but destination changed afterwards. Close this dialog and inspect the project tree."
+        return 1
+    }
+    destroy .filecreate
+    # The exclusive operation created an empty file. Do not reread a
+    # possibly swapped path into another document or modify any open tab.
+    if {$kind eq "file"} {
+        ::ide::recent_ui::forget $path
+        set tab [::ide::ui::create $path]
+    }
+    reveal $path $kind
+    if {$kind eq "file"} {focus $tab.text}
+    return 1
 }

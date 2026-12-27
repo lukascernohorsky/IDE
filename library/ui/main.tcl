@@ -1694,6 +1694,8 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new
     .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
+    .menubar.project add command -label "New File in Tree Directory" -command {::ide::files::creation_open file}
+    .menubar.project add command -label "New Folder in Tree Directory" -command {::ide::files::creation_open directory}
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Save Workspace Layout" -command ::ide::session_ui::save
     .menubar.project add command -label "Open Workspace Layout" -command ::ide::session_ui::restore

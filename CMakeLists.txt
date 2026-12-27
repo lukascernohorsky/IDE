@@ -14,7 +14,7 @@ find_package(TCL REQUIRED)
 if(NOT TK_LIBRARY OR NOT TK_INCLUDE_PATH)
   message(FATAL_ERROR "Tk development headers and library are required")
 endif()
-add_executable(ide src/main.c)
+add_executable(ide src/main.c src/fs_create.c)
 target_include_directories(ide PRIVATE "${TCL_INCLUDE_PATH}" "${TK_INCLUDE_PATH}")
 # X11-based Tk exposes Xlib types in tk.h. On BSD the X11 headers
 # are commonly outside the compiler's default include search path.

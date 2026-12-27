@@ -58,3 +58,60 @@ proc ::ide::project::clear {} {
     variable current
     set current {}
 }
+
+# Project creation uses a single portable filename component. Existing paths
+# are never guessed from display labels, and Windows device/ADS names are
+# rejected on every platform so a new project remains portable.
+proc ::ide::project::creation_name {name} {
+    if {$name in {{} . ..} || [regexp {[\x00-\x1f\x7f<>:"/\\|?*]} $name] ||
+        [string index $name end] in {. { }} ||
+        [catch {encoding convertto utf-8 $name} bytes] || [string length $bytes]>255} {
+        error "Enter a single portable name (1–255 UTF-8 bytes)"
+    }
+    # Windows resolves reserved names even with an extension or spaces
+    # before the first dot; include the superscript COM/LPT digits.
+    set stem [string trimright [lindex [split $name .] 0] { }]
+    if {[regexp -nocase {^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])$} $stem]} {
+        error "Reserved Windows device name"
+    }
+    if {[creation_metadata $name]} {error "Version-control metadata is not a creation target"}
+    return $name
+}
+proc ::ide::project::creation_metadata {name} {
+    return [expr {[string tolower $name] in {.git bitkeeper sccs}}]
+}
+proc ::ide::project::creation_prepare {root parent} {
+    if {$root eq {} || [file pathtype $root] ne "absolute" ||
+        [file pathtype $parent] ne "absolute" || [file normalize $root] ne $root} {
+        error "Select a project folder first"
+    }
+    if {$parent eq $root} {
+        set parts {}
+    } else {
+        set parts [relative_components $root $parent]
+        if {$parts eq {}} {error "Destination is outside the project folder"}
+    }
+    set checked {}
+    foreach part $parts {
+        # Tcl file split protects a literal leading tilde with ./.
+        if {[string first "./~" $part]==0} {set part [string range $part 2 end]}
+        if {$part in {{} . ..} || [regexp {[\x00-\x1f\x7f/\\:]} $part] || [creation_metadata $part]} {
+            error "Invalid project directory component"
+        }
+        lappend checked $part
+    }
+    set token [::ide::fs_create prepare $root $checked]
+    return [dict create root $root parent $parent parts $checked identity $token]
+}
+proc ::ide::project::creation_path {snapshot name} {
+    set name [creation_name $name]
+    # ./ prevents a leading literal tilde from resetting Tcl's join root.
+    return [file join [dict get $snapshot parent] ./$name]
+}
+proc ::ide::project::creation_apply {snapshot name kind} {
+    set target [creation_path $snapshot $name]
+    if {$kind ni {file directory}} {error "Invalid creation kind"}
+    ::ide::fs_create create [dict get $snapshot root] [dict get $snapshot parts] \
+        [dict get $snapshot identity] $name $kind
+    return $target
+}

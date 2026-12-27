@@ -2,7 +2,7 @@
 # Generated Makefile includes these native rules.
 CFLAGS = -O2 -Wall -Wextra -Wpedantic
 DESTDIR =
-SOURCES = src/main.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
+SOURCES = src/main.c src/fs_create.c src/process_bridge.c $(PLATFORM_SOURCES) $(AI_SOURCES)
 
 all: native-build/ide$(EXE_SUFFIX)
 	cp -R library native-build/

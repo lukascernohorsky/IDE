@@ -1277,3 +1277,26 @@ The downstream llama JSON regression now follows the #98 decoder contract:
 an empty tool-call list is a no-op, not an actual call; nonempty calls and
 tool-call completion reasons are still rejected. The older SDK rejection
 case remains covered. No tool execution or new editor feature is enabled.
+
+The next local project-tree milestone adds explicit, exclusive creation of
+one empty file or folder in a captured project directory. Native root and
+parent identities are rechecked and POSIX descendant traversal uses
+directory-relative no-follow opens; Windows keeps checked non-reparse
+directory handles without delete sharing through exclusive creation.
+The modeless dialog never retargets on selection or root changes, refuses
+open-document aliases, and preserves existing tabs. Newly created files
+open as empty snapshots; tree reconciliation preserves expanded siblings.
+The existing tree's direct glob-tail join mishandled a literal leading
+tilde; use a literal join and label instead. No deletion, rename, recursive
+creation or automatic project write is introduced.
+
+Final local project-creation qualification against libai #99
+`13c9603881bc8a38f4ff8dec6aec9caa6b44363acc05dc2d244f08b784eff4d3`
+(tree `7796f4ec70cfcdc3a0c3bf42d41f0c6c23b4cde29f85b0897964ce19e1a42025`):
+strict GNU/BSD Make AI-off and AI-on builds and installed project tests
+passed (19/19 project tests per lane, including independent process
+contention); both native headless entry points and relocated SDK checks
+passed. CMake OFF/PREFIX/CONFIG passed 9/27/27 tests. Native GUI and
+Windows filesystem paths require hosted platform qualification; the
+local headless Linux environment did not run native Tk events.
+The new libai cache-details interface is not consumed by IDE yet.

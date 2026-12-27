@@ -288,6 +288,12 @@ the default key behavior is unchanged.
 [English guide](docs/workspace.md#indentation-settings) ·
 [Český návod](docs/cs/indentation.md).
 
+### Project-tree creation
+
+Use **New File** or **New Folder** above the tree to create one empty entry
+in the captured directory without overwriting existing files or changing
+other open editors. [English guide](docs/workspace.md#create-files-and-folders-from-the-project-tree) · [Český návod](docs/cs/project-create.md).
+
 ### Workspace layout
 
 Project → Save/Open Workspace Layout explicitly saves and restores a

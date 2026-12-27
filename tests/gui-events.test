@@ -6580,4 +6580,114 @@ test gui-events-225 {Project symbol filter does not reread; stale live and saved
     set ::ide::files::root $oldRoot; ::ide::files::refresh
     ::tcltest::removeDirectory gui-symbol-stale
 } -result [list 0 0 1 0 1 1 "proc live_name {} {}\n# changed"]
+test gui-project-create-1 {Project tree creates a folder and literal file, preserves dirty editor, reveals and opens exact new path} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set root [file normalize [::tcltest::makeDirectory gui-create-file]]
+    set original [file join $root existing.txt]
+    ::ide::document::save $original saved "\n" 0
+    ::ide::files::set_root $root
+    set dirty [::ide::ui::open_file $original]
+    $dirty.text insert end-1c { dirty}
+    set tree .files.tree
+    set rootItem [lindex [$tree children {}] 0]
+    $tree selection set $rootItem
+} -body {
+    .files.actions.folder invoke
+    .filecreate.name insert 0 {Nested folder}
+    set madeDir [.filecreate.apply invoke]
+    set folder [file join $root {Nested folder}]
+    set selected [lindex [$tree selection] 0]
+    set dirSelected [expr {[dict get $::ide::files::paths $selected] eq $folder}]
+    .files.actions.file invoke
+    .filecreate.name insert 0 {~literal [name].txt}
+    set madeFile [.filecreate.apply invoke]
+    # The complete literal name is a single component regardless of Tcl
+    # list metacharacters or leading tilde.
+    set path [file join $folder {./~literal [name].txt}]
+    set active [::ide::ui::active]
+    set fileNode [lindex [$tree selection] 0]
+    list $madeDir $dirSelected $madeFile [file size $path] \
+        [expr {[dict get $::ide::ui::documents $active path] eq $path}] \
+        [expr {[dict get $::ide::files::paths $fileNode] eq $path}] \
+        [$dirty.text edit modified] [$dirty.text get 1.0 end-1c] \
+        [dict get [::ide::document::read $original] text]
+} -cleanup {
+    if {[winfo exists .filecreate]} {destroy .filecreate}
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-create-file
+} -result {1 1 1 0 1 1 1 {saved dirty} saved}
+test gui-project-create-2 {Dialog stays bound to its root epoch and native parent identity; cancellation and stale Apply do not write} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set root [file normalize [::tcltest::makeDirectory gui-create-stale]]
+    set other [file normalize [::tcltest::makeDirectory gui-create-other]]
+    set parent [file join $root src]
+    file mkdir $parent
+    ::ide::files::set_root $root
+    set tree .files.tree
+    set rootItem [lindex [$tree children {}] 0]
+    set parentItem [::ide::files::find_child $rootItem $parent]
+    $tree selection set $parentItem
+} -body {
+    .files.actions.file invoke
+    .filecreate.name insert 0 canceled.txt
+    .filecreate.cancel invoke
+    set canceled [expr {![file exists [file join $parent canceled.txt]]}]
+    .files.actions.file invoke
+    .filecreate.name insert 0 stale.txt
+    ::ide::files::set_root $other
+    ::ide::files::set_root $root
+    set staleRoot [.filecreate.apply invoke]
+    set noRoot [expr {![file exists [file join $parent stale.txt]] && ![file exists [file join $other stale.txt]]}]
+    .filecreate.cancel invoke
+    set rootItem [lindex [$tree children {}] 0]
+    $tree selection set [::ide::files::find_child $rootItem $parent]
+    .files.actions.file invoke
+    .filecreate.name insert 0 stale-parent.txt
+    file rename $parent [file join $root old-src]
+    file mkdir $parent
+    set staleParent [.filecreate.apply invoke]
+    set noParent [expr {![file exists [file join $parent stale-parent.txt]] &&
+        ![file exists [file join $root old-src stale-parent.txt]]}]
+    list $canceled $staleRoot $noRoot $staleParent $noParent
+} -cleanup {
+    if {[winfo exists .filecreate]} {destroy .filecreate}
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-create-stale
+    ::tcltest::removeDirectory gui-create-other
+} -result {1 0 1 0 1}
+test gui-project-create-3 {Selected file uses parent; reject an externally created destination and stale dirty editor path} -setup {
+    set oldRoot $::ide::files::root
+    set oldTabs [.editor tabs]
+    set root [file normalize [::tcltest::makeDirectory gui-create-race]]
+    set parent [file join $root src]; file mkdir $parent
+    set existing [file join $parent existing.txt]
+    ::ide::document::save $existing saved "\n" 0
+    ::ide::files::set_root $root
+    set dirty [::ide::ui::open_file $existing]
+    $dirty.text insert end-1c { dirty}
+    ::ide::files::reveal $existing
+} -body {
+    .files.actions.file invoke
+    set captured [dict get $::ide::files::creation snapshot parent]
+    .filecreate.name insert 0 raced.txt
+    set raced [file join $parent raced.txt]
+    ::ide::document::save $raced existing "\n" 0
+    set denied [.filecreate.apply invoke]
+    set untouched [dict get [::ide::document::read $raced] text]
+    .filecreate.name delete 0 end
+    .filecreate.name insert 0 existing.txt
+    file delete $existing
+    set openDenied [.filecreate.apply invoke]
+    list [expr {$captured eq $parent}] $denied $untouched $openDenied \
+        [expr {![file exists $existing]}] [$dirty.text edit modified] [$dirty.text get 1.0 end-1c]
+} -cleanup {
+    if {[winfo exists .filecreate]} {destroy .filecreate}
+    foreach t [.editor tabs] {if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}}
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory gui-create-race
+} -result {1 0 existing 0 1 1 {saved dirty}}
 ::qa_finish

@@ -12,7 +12,43 @@ non-UTF-8 filesystem bytes are not guaranteed to be representable. If the
 portable locale cannot initialize UTF-8 path encoding, startup fails
 explicitly instead of risking a lossy filename conversion.
 
-The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree is read-only. Project files and task data are created exclusively, not silently overwritten.
+The project format is a versioned Tcl list, never a script: `version 1 name {Example}`. Project root is the directory containing the chosen project file; switching and closing projects do not discard open editors. The folder tree browses existing files and supports explicit exclusive creation of new files and folders. Project files and task data are created exclusively, not silently overwritten.
+
+## Create files and folders from the project tree
+
+Use **New File** or **New Folder** above the project tree (also under
+Project). Select a directory or a file whose parent should receive the new
+entry; without a selection the shown folder is used. The dialog displays
+the captured destination and accepts a single filename component. Cancel
+does nothing. Create makes one empty regular file or directory; it never
+overwrites an entry, creates intermediate directories, moves or deletes
+anything. The new file opens as an empty editor and the new entry is
+revealed in the existing tree without rebuilding other expanded paths.
+Other tabs, including dirty buffers, are untouched.
+
+Names preserve initial spaces, Unicode and literal brackets, and a leading
+tilde is literal. For portability, reject separators, control characters,
+Windows device names and ADS syntax, trailing dot/space, VCS administrative
+names/directories and names exceeding 255 UTF-8 bytes. Actual filesystem
+restrictions may be stricter. An open editor whose path matches the proposed
+name even under case-folding also blocks creation, including an editor
+whose saved file was externally removed.
+
+Changing the shown folder, even away and back, invalidates the dialog.
+Native parent/root identities are captured and rechecked immediately before
+creation. On POSIX, the native operation opens every selected descendant
+relative to a directory descriptor with no symlink following and uses
+exclusive file creation or mkdirat. On Windows, checked non-reparse-point
+directory handles are kept open without delete sharing through exclusive
+CreateFile/CreateDirectory. An entry created by another process after the
+dialog opened cannot be overwritten. These are local filesystem operations,
+not a system-wide security sandbox; the original approved directory identity
+is guarded, but another privileged process can still mutate the namespace
+after creation. If the destination subsequently changes, IDE does not open
+the changed file as a new editor. Filesystem failures are reported in the
+dialog and never treated as successful creation.
+
+[Český návod](cs/project-create.md).
 
 ## Workspace layout (metadata only)
 

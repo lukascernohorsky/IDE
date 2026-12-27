@@ -151,6 +151,115 @@ test layout-7 {Decoder exceptions are normalized even on substitute-mode Tcl} -s
     }
     lappend results [expr {[dict get [::ide::session::load $path] data] eq $data}]
 } -cleanup {::tcltest::removeDirectory layout-strict-decoder} -result {{1 {Invalid session UTF-8}} {1 {Invalid session UTF-8}} 1}
+test project-create-1 {Create exactly one empty file and folder, never overwrite, literal name and editing save} -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-file]]
+    file mkdir [file join $root 0005]
+    set parent [file join $root 0005]
+} -body {
+    set snapshot [::ide::project::creation_prepare $root $parent]
+    set file [::ide::project::creation_apply $snapshot {Č [literal].txt} file]
+    set folder [::ide::project::creation_apply $snapshot {new folder} directory]
+    set empty [file size $file]
+    ::ide::document::save $file data "\n" 0 {} 1
+    set fileDenied [catch {::ide::project::creation_apply $snapshot {Č [literal].txt} file}]
+    set folderDenied [catch {::ide::project::creation_apply $snapshot {new folder} directory}]
+    set tilde [::ide::project::creation_apply $snapshot {~literal.txt} file]
+    ::ide::document::save $tilde tilde "\n" 0 {} 1
+    list $empty $fileDenied $folderDenied [dict get [::ide::document::read $file] text] \
+        [file isdirectory $folder] [dict get [::ide::document::read $tilde] text] \
+        [expr {$tilde eq [file join $parent ./~literal.txt]}]
+} -cleanup {::tcltest::removeDirectory creation-file} -result {0 1 1 data 1 tilde 1}
+test project-create-2 {Portable new names reject traversal, devices, ADS, separators and metadata} -body {
+    set rejected {}
+    foreach bad [list {} . .. {x/y} {x\y} {x:stream} {x?} {x*} {x|} {x"} {a<} {a>} \
+        {a.} {a } {CON} {nul.txt} {COM¹.txt} {LPT9 .txt} {CONOUT$.txt} .git BitKeeper SCCS \
+        "a\x00b" "a\n" [string repeat x 256]] {
+        lappend rejected [catch {::ide::project::creation_name $bad}]
+    }
+    list $rejected [::ide::project::creation_name 0005] [::ide::project::creation_name {~ Č [literal].txt}]
+} -result [list [lrepeat 25 1] 0005 {~ Č [literal].txt}]
+test project-create-3 {Replaced parent identity and new existing destination are rejected without touching data} -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-stale]]
+    set parent [file join $root src]
+    file mkdir $parent
+} -body {
+    set snapshot [::ide::project::creation_prepare $root $parent]
+    file rename $parent [file join $root original]
+    file mkdir $parent
+    set stale [catch {::ide::project::creation_apply $snapshot impossible.txt file}]
+    set none [expr {![file exists [file join $parent impossible.txt]] && ![file exists [file join $root original impossible.txt]]}]
+    set current [::ide::project::creation_prepare $root $parent]
+    set raced [file join $parent race.txt]
+    ::ide::document::save $raced existing "\n" 0
+    file mkdir [file join $parent raced-dir]
+    set fileDenied [catch {::ide::project::creation_apply $current race.txt file}]
+    set dirDenied [catch {::ide::project::creation_apply $current raced-dir directory}]
+    list $stale $none $fileDenied $dirDenied [dict get [::ide::document::read $raced] text]
+} -cleanup {::tcltest::removeDirectory creation-stale} -result {1 1 1 1 existing}
+test project-create-4 {Refuse outside paths, metadata paths and non-directory parent} -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-guard]]
+    file mkdir [file join $root .git]
+    ::ide::document::save [file join $root file] original "\n" 0
+} -body {
+    list [catch {::ide::project::creation_prepare $root [file dirname $root]}] \
+        [catch {::ide::project::creation_prepare $root [file join $root .git]}] \
+        [catch {::ide::project::creation_prepare $root [file join $root file]}] \
+        [catch {::ide::project::creation_prepare $root [file join $root ..]}] \
+        [catch {::ide::fs_create prepare $root {..}}]
+} -cleanup {::tcltest::removeDirectory creation-guard} -result {1 1 1 1 1}
+test project-create-5 {Symlink intermediates and final names cannot redirect creation} -constraints unix -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-link]]
+    set outside [file normalize [::tcltest::makeDirectory creation-outside]]
+    set parent [file join $root src]
+    file mkdir $parent
+} -body {
+    set snapshot [::ide::project::creation_prepare $root $parent]
+    file rename $parent [file join $root original]
+    file link -symbolic $parent $outside
+    set stale [catch {::ide::project::creation_apply $snapshot outside.txt file}]
+    set linked [catch {::ide::project::creation_prepare $root $parent}]
+    set fresh [::ide::project::creation_prepare $root $root]
+    ::ide::document::save [file join $outside missing.txt] original "\n" 0
+    file link -symbolic [file join $root link.txt] [file join $outside missing.txt]
+    file delete [file join $outside missing.txt]
+    set finalFile [catch {::ide::project::creation_apply $fresh link.txt file}]
+    set finalDir [catch {::ide::project::creation_apply $fresh src directory}]
+    list $stale $linked $finalFile $finalDir [glob -nocomplain -tails -directory $outside -- *]
+} -cleanup {::tcltest::removeDirectory creation-link; ::tcltest::removeDirectory creation-outside} -result {1 1 1 1 {}}
+test project-create-6 {Two actual IDE processes contend for the same file and folder; exactly one succeeds} -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-race]]
+    set snapshot [::ide::project::creation_prepare $root $root]
+    set script [file join $root contend.tcl]
+    set gate [file join $root gate]
+} -body {
+    set outcomes {}
+    foreach {kind leaf} {file target.txt directory target-dir} {
+        set ch [open $script w]; fconfigure $ch -encoding utf-8
+        puts $ch [list set snapshot $snapshot]
+        puts $ch [list set gate $gate]
+        puts $ch [list set kind $kind]
+        puts $ch [list set leaf $leaf]
+        puts $ch {
+            set deadline [expr {[clock milliseconds]+5000}]
+            while {![file exists $gate]} {
+                if {[clock milliseconds]>$deadline} {error "Contender deadline"}
+                after 5
+            }
+            puts [catch {::ide::project::creation_apply $snapshot $leaf $kind}]
+        }
+        close $ch
+        set command [list | [info nameofexecutable] --headless --script $script]
+        set first [open $command r]
+        set second [open $command r]
+        set ch [open $gate {WRONLY CREAT EXCL}]; close $ch
+        set a [string trim [read $first]]; close $first
+        set b [string trim [read $second]]; close $second
+        file delete $gate
+        lappend outcomes [lsort [list $a $b]] [file type [file join $root $leaf]]
+    }
+    lappend outcomes [file size [file join $root target.txt]]
+    set outcomes
+} -cleanup {::tcltest::removeDirectory creation-race} -result {{0 1} file {0 1} directory 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
