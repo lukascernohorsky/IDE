@@ -3,6 +3,12 @@
  * destination. The dialog supplies a native root/parent identity snapshot.
  * POSIX opens descendants relative to a stable directory fd. Windows pins
  * each checked directory handle without FILE_SHARE_DELETE through creation. */
+/* Darwin's strict POSIX namespace hides its O_NOFOLLOW declaration.
+ * Request the documented Darwin extension namespace before system headers;
+ * never provide a zero-valued fallback for this required guard. */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE 1
+#endif
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif

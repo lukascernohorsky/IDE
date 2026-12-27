@@ -260,6 +260,24 @@ test project-create-6 {Two actual IDE processes contend for the same file and fo
     lappend outcomes [file size [file join $root target.txt]]
     set outcomes
 } -cleanup {::tcltest::removeDirectory creation-race} -result {{0 1} file {0 1} directory 0}
+test project-create-7 {Tree and creation identities are canonical for normal and leading-tilde names} -setup {
+    set root [file normalize [::tcltest::makeDirectory creation-canonical]]
+    set parent [file join $root 0005]
+    file mkdir $parent
+} -body {
+    set child [::ide::project::literal_child $root 0005]
+    set folder [::ide::project::literal_child $child {Nested folder}]
+    set tilde [::ide::project::literal_child $folder {~literal [name].txt}]
+    set snapshot [::ide::project::creation_prepare $root $child]
+    set actual [::ide::project::creation_apply $snapshot normal.txt file]
+    set tildeActual [::ide::project::creation_apply $snapshot {~literal [name].txt} file]
+    list [expr {$child eq $parent}] [expr {$folder eq [file join $parent {Nested folder}]}] \
+        [expr {$tilde eq [file join $parent {Nested folder} {./~literal [name].txt}]}] \
+        [expr {$actual eq [file join $parent normal.txt]}] \
+        [expr {$tildeActual eq [file join $parent {./~literal [name].txt}]}] \
+        [::ide::project::relative_components $root $actual] \
+        [expr {[file size $actual]==0 && [file size $tildeActual]==0}]
+} -cleanup {::tcltest::removeDirectory creation-canonical} -result {1 1 1 1 1 {0005 normal.txt} 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

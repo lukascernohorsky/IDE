@@ -1300,3 +1300,18 @@ passed. CMake OFF/PREFIX/CONFIG passed 9/27/27 tests. Native GUI and
 Windows filesystem paths require hosted platform qualification; the
 local headless Linux environment did not run native Tk events.
 The new libai cache-details interface is not consumed by IDE yet.
+
+Hosted #129 exposed a shared Tk tree identity regression. Unconditional
+./ protection in Tcl file join retained a literal dot component for ordinary
+names (but not leading-tilde names), making tree lookup, reveal and captured
+directory selection inconsistent. Use a single literal-child helper that
+adds ./ only for a leading tilde. Existing GUI assertions remain unchanged;
+project-create-7 additionally checks canonical ordinary and tilde paths
+and actual exclusive creation. Native cross-platform requalification pending.
+
+The actual macOS #129 runner also failed both CMake and native Make
+because strict POSIX feature selection hides Darwin's O_NOFOLLOW
+declaration. Enable _DARWIN_C_SOURCE locally in the native source before
+headers, preserving every no-follow check. Apple header reference:
+https://github.com/apple/darwin-xnu/blob/main/bsd/sys/fcntl.h .
+Native macOS compilation must be verified by the next hosted run.

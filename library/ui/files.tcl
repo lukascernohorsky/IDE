@@ -96,7 +96,7 @@ proc ::ide::files::populate {item} {
     set files {}
     foreach name [lsort -dictionary -unique $names] {
         if {$name in {. ..}} {continue}
-        set full [file join $path ./$name]
+        set full [::ide::project::literal_child $path $name]
         if {[catch {file type $full} kind]} {continue}
         if {$kind eq "directory"} {
             lappend dirs [list $name $full $kind]
@@ -134,7 +134,7 @@ proc ::ide::files::reveal {path {wanted file}} {
     foreach part $parts {
         if {[string first "./~" $part]==0} {set part [string range $part 2 end]}
         if {[dict get $kinds $item] ne "directory"} {return {}}
-        set target [file join [dict get $paths $item] ./$part]
+        set target [::ide::project::literal_child [dict get $paths $item] $part]
         populate $item
         $tree item $item -open 1
         set child [find_child $item $target]
@@ -202,7 +202,7 @@ proc ::ide::files::reconcile {item} {
     set files {}
     foreach name [lsort -dictionary -unique $names] {
         if {$name in {. ..}} {continue}
-        set full [file join $path ./$name]
+        set full [::ide::project::literal_child $path $name]
         if {[catch {file type $full} kind] || $kind ni {directory file}} {continue}
         dict set wanted $full $kind
         if {$kind eq "directory"} {lappend dirs $full} else {lappend files $full}

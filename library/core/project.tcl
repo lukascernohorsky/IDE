@@ -103,10 +103,16 @@ proc ::ide::project::creation_prepare {root parent} {
     set token [::ide::fs_create prepare $root $checked]
     return [dict create root $root parent $parent parts $checked identity $token]
 }
+# Only a leading tilde needs Tcl's ./ protection. For ordinary leaves
+# file join preserves a literal ./ component, violating the tree's normalized
+# absolute identity. Do not normalize the child: it might be a symlink.
+proc ::ide::project::literal_child {parent name} {
+    if {[string index $name 0] eq "~"} {set name ./$name}
+    return [file join $parent $name]
+}
 proc ::ide::project::creation_path {snapshot name} {
     set name [creation_name $name]
-    # ./ prevents a leading literal tilde from resetting Tcl's join root.
-    return [file join [dict get $snapshot parent] ./$name]
+    return [literal_child [dict get $snapshot parent] $name]
 }
 proc ::ide::project::creation_apply {snapshot name kind} {
     set target [creation_path $snapshot $name]
