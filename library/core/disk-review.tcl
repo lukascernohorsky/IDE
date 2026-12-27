@@ -43,7 +43,9 @@ proc ::ide::disk_review::probe {path remaining} {
             set ch [open $path rb]
         }
         try {
-            fconfigure $ch -translation binary -encoding binary
+            # Binary translation also selects binary channel encoding; Tcl 9
+            # no longer accepts the old explicit "-encoding binary" alias.
+            fconfigure $ch -translation binary
             set bytes [read $ch $charge]
         } finally {close $ch}
     }]} {return [dict create status unavailable charge $charge]}

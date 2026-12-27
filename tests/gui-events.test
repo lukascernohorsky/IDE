@@ -5483,7 +5483,8 @@ test gui-events-192 {Build diagnostics navigates exact line in existing dirty ed
 } -body {
     set t .diagnostics.rows; set id [lindex [$t children {}] 0]
     set row [$t item $id -values]
-    $t selection set $id; focus $t; update
+    $t selection set $id; focus -force $t; update
+    if {[focus] ne $t} {error "Diagnostic Return test requires actual list focus"}
     event generate $t <Return>; update
     list $row [expr {[::ide::ui::active] eq $tab}] [$tab.text index insert] \
         [expr {[$tab.text get 1.0 end-1c] eq $saved}] [$tab.text edit modified]

@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'tests/ide-native-qualification-*']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,6 +12,7 @@ permissions:
   contents: read
 jobs:
   native:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     strategy:
@@ -95,6 +97,7 @@ jobs:
           path: native-ci.log
           if-no-files-found: warn
   native-windows:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     timeout-minutes: 30
     runs-on: windows-latest
     steps:

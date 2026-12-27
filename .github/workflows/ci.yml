@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   debian:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 15
@@ -37,6 +39,7 @@ jobs:
           /tmp/ide-install/bin/ide --headless --script tests/core.test
           xvfb-run -a /tmp/ide-install/bin/ide --script tests/gui-smoke.tcl
   freebsd:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -86,6 +89,7 @@ jobs:
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
             "$prefix/bin/ide" --script tests/gui-smoke.tcl
   windows:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-2025
     timeout-minutes: 25
     defaults:
@@ -127,6 +131,7 @@ jobs:
           "$prefix/bin/ide.exe" --headless --script tests/core.test
           "$prefix/bin/ide.exe" --script tests/gui-smoke.tcl
   netbsd:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -212,6 +217,7 @@ jobs:
             IDE_TEST_TCL_MAJOR=8 "$prefix/bin/ide" --headless --script tests/core.test
             "$prefix/bin/ide" --script tests/gui-smoke.tcl
   openbsd:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

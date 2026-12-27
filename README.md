@@ -284,3 +284,10 @@ Stale workspace/rows, missing, outside, metadata, symlink-replaced or
 oversized unopened paths are refused. Existing dirty editors are reused
 without saving or changing their text. No command, AI request or save is
 performed by the diagnostic navigator.
+
+Draft pull requests do not start platform or macOS build jobs automatically;
+a ready-for-review pull request starts the applicable checks. Explicit
+`tests/ide-native-qualification-*` and `tests/ide-macos-qualification-*`
+branches allow one targeted qualification run when needed. macOS PR tests
+are limited to source, build and test changes. Main-branch and manual
+qualification remain available.

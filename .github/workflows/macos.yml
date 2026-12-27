@@ -3,8 +3,18 @@ on:
   # Topic branches are tested by pull_request, not also by push.
   # Stable refs inherit the already tested tree; ad-hoc branch runs are manual.
   push:
-    branches: [main]
+    branches: [main, 'tests/ide-macos-qualification-*']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - src/**
+      - library/**
+      - tests/**
+      - ci/**
+      - configure.tcl
+      - Makefile*
+      - CMakeLists.txt
+      - .github/workflows/macos.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   macos:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-latest
     timeout-minutes: 40
     steps:

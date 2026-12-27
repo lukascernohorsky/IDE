@@ -834,6 +834,14 @@ test diagnostics-core-8 {Literal and traversal components} -body {
         [catch {::ide::diagnostics::parts $d {.GIT/config}}] \
         [catch {::ide::diagnostics::parts $d [file join [file dirname $d] outside.c]}]
 } -result {{{foo bar} {[a]*.c}} 1 1 1}
+test disk-review-core-6 {Binary translation alone preserves exact octets and growth charge} -setup {
+    set channel [open $path wb]
+    puts -nonewline $channel [binary format H* 000d0aff807f]
+    close $channel
+} -body {
+    set probe [::ide::disk_review::probe $path 7]
+    list [dict get $probe status] [binary encode hex [dict get $probe bytes]] [dict get $probe charge]
+} -cleanup {file delete -- $path} -result {read 000d0aff807f 7}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
