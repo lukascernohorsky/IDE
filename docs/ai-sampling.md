@@ -1,0 +1,52 @@
+# Optional chat sampling preferences
+
+[Česky](cs/ai-sampling.md) · [README](../README.md)
+
+In Local AI Chat choose **Sampling options…**. Temperature, top-p,
+top-k and seed are independent optional preferences. Blank fields leave
+that setting entirely absent from the request (the selected local server
+retains its default). All fields are blank by default; zero is a value,
+not the same as a blank field.
+
+| Field | Accepted decimal integer | Example |
+| --- | --- | --- |
+| Temperature ×1000 | 0–2000 | `700` means 0.700 |
+| Top-p ×1000 | 0–1000 | `875` means 0.875 |
+| Top-k | 1–2147483647 | `40` |
+| Seed | 0–2147483647 | `0` is an explicit seed |
+
+Use decimal digits only, without leading zeros (except `0`), signs,
+whitespace, exponents or decimal points. The fixed-point representation
+avoids locale-dependent conversion. A seed is a request, not a guarantee
+of determinism; a server or model can reject or interpret preferences
+differently. The IDE does not infer remote support, retry without settings,
+or switch providers automatically.
+
+**Apply** validates and sets the draft for subsequent explicit Send actions;
+**Cancel** leaves the previous preferences unchanged. **Reset** clears all
+draft fields; use Apply to return to server defaults. The separate
+**Save settings** control persists the applied values locally in version 4
+of the data-only settings file. Versions 1–3 are accepted with all sampling
+fields omitted; an older IDE without the version-4 reader cannot use that
+new file format. Switching providers does not silently change the explicitly
+chosen common preferences: review the displayed values before sending.
+
+If the chat configuration, model or workspace changes, or a request is active
+when Apply is invoked, the pending draft is refused; close and reopen
+it to review the intended settings. No Apply, Reset, Save, open, migration
+or capability check contacts a provider. The settings only affect the
+explicit chat request; model listing, model and runtime-context refresh,
+local configured token target, reserve and context planning are unaffected.
+For builds with older libai that lack this API, saved nonempty preferences
+block sending rather than being silently dropped; Reset and Apply in the
+dialog clears them, and ordinary default chat remains available. Builds
+without AI have no chat/sampling interface or dependency.
+
+The native bridge validates these integer limits again, copies the option
+values into its worker-owned request, and only selects the sampling provider
+when at least one option is explicitly set. Deterministic isolated HTTP
+fixtures check exact Ollama `options` and llama.cpp top-level sampling
+fields, absent defaults, invalid values before a worker starts, and server
+rejection without fallback. Native Tk fixtures exercise invalid/cancelled/
+stale drafts, explicit save/reset and both providers' ordinary visible
+assistant responses. No external provider is contacted by these tests.

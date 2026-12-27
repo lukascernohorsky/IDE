@@ -24,6 +24,11 @@ namespace eval ::ide::chat {
     variable runtime_label {Runtime context: not checked}
     variable model_observation {}
     variable model_label {Model context: not checked}
+    variable sampling {}
+    variable sampling_label {Sampling: server defaults}
+    variable sampling_draft
+    variable sampling_generation -1
+    variable sampling_notice {}
 }
 # Invalidate on every workspace/configuration write, even if a selection
 # changes away and back before a worker finishes. Observations are session-only.
@@ -123,7 +128,7 @@ proc ::ide::chat::append_text {value} {
     .ai.output see end
 }
 proc ::ide::chat::controls {busy} {
-    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.tokens .ai.reserve .ai.save .ai.refresh} {
+    foreach w {.ai.endpoint .ai.model .ai.send .ai.clear .ai.prompt .ai.timeout .ai.context .ai.tokens .ai.reserve .ai.save .ai.refresh .ai.sampling_button} {
         $w configure -state [expr {$busy ? "disabled" : "normal"}]
     }
     .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
@@ -141,8 +146,8 @@ proc ::ide::chat::clear {} {
 }
 proc ::ide::chat::settings {} {
     variable endpoint; variable model; variable timeout; variable context; variable provider
-    variable tokens; variable reserve
-    return [::ide::ai_config::validate [list version 3 provider $provider endpoint $endpoint model $model timeout $timeout context $context tokens $tokens reserve $reserve]]
+    variable tokens; variable reserve; variable sampling
+    return [::ide::ai_config::validate [list version 4 provider $provider endpoint $endpoint model $model timeout $timeout context $context tokens $tokens reserve $reserve sampling $sampling]]
 }
 proc ::ide::chat::load_settings {} {
     variable loaded; variable status
@@ -152,10 +157,11 @@ proc ::ide::chat::load_settings {} {
         set status "Invalid saved AI settings; defaults retained"
         return
     }
-    foreach k {provider endpoint model timeout context tokens reserve} {
+    foreach k {provider endpoint model timeout context tokens reserve sampling} {
         variable $k
         set $k [dict get $cfg $k]
     }
+    sampling_display
 }
 proc ::ide::chat::save_settings {} {
     variable active; variable status
@@ -185,6 +191,86 @@ proc ::ide::chat::provider_changed {} {
     .ai.model configure -values {}
     set endpoint [expr {$provider eq "llama" ? "http://127.0.0.1:8080/v1/chat/completions" : "http://127.0.0.1:11434/api/chat"}]
     set status "Provider changed; review endpoint and select model"
+}
+# Sampling preferences are opt-in, independent from context estimates.
+# Blank fields mean omitted; the dialog never contacts a provider.
+proc ::ide::chat::sampling_display {} {
+    variable sampling; variable sampling_label
+    if {![::ide::ai_async sampling_supported]} {
+        set sampling_label "Sampling: unavailable in this libai build"
+        if {$sampling ne {}} {append sampling_label "; clear saved options before sending"}
+    } elseif {$sampling eq {}} {
+        set sampling_label "Sampling: server defaults"
+    } else {
+        set labels {}
+        foreach {key name} {temperature_milli {temp ×1000} top_p_milli {top-p ×1000} top_k top-k seed seed} {
+            if {[dict exists $sampling $key]} {lappend labels "$name=[dict get $sampling $key]"}
+        }
+        set sampling_label "Sampling: [join $labels {, }]"
+    }
+}
+proc ::ide::chat::sampling_reset {} {
+    variable sampling_draft
+    foreach key {temperature_milli top_p_milli top_k seed} {set sampling_draft($key) {}}
+}
+proc ::ide::chat::sampling_apply {} {
+    variable active; variable sampling; variable sampling_generation; variable runtime_generation
+    variable sampling_draft; variable sampling_notice
+    if {![winfo exists .ai.sampling]} {return 0}
+    if {$active || $sampling_generation != $runtime_generation} {
+        set sampling_notice "Chat configuration changed or request active; close and reopen sampling settings."
+        return 0
+    }
+    set selected {}
+    foreach key {temperature_milli top_p_milli top_k seed} {
+        if {$sampling_draft($key) ne {}} {lappend selected $key $sampling_draft($key)}
+    }
+    if {[catch {::ide::ai_config::sampling $selected} valid]} {set sampling_notice $valid; return 0}
+    if {$valid ne {} && ![::ide::ai_async sampling_supported]} {
+        set sampling_notice "Sampling unavailable in this libai build; clear fields to use server defaults."
+        return 0
+    }
+    set sampling $valid
+    sampling_display
+    destroy .ai.sampling
+    return 1
+}
+proc ::ide::chat::sampling_open {} {
+    variable active; variable sampling; variable sampling_draft; variable sampling_notice
+    variable sampling_generation; variable runtime_generation
+    if {$active || ![winfo exists .ai]} {return 0}
+    if {[winfo exists .ai.sampling]} {raise .ai.sampling; return 1}
+    sampling_reset
+    foreach {key value} $sampling {set sampling_draft($key) $value}
+    set sampling_generation $runtime_generation
+    set supported [::ide::ai_async sampling_supported]
+    set sampling_notice [expr {$supported ? "Blank fields leave server defaults unchanged." : "This libai build cannot send sampling options. Reset and Apply to clear stored values."}]
+    toplevel .ai.sampling
+    wm title .ai.sampling "Sampling preferences"
+    wm transient .ai.sampling .ai
+    ttk::label .ai.sampling.help -text "Explicit request options; temperature and top-p use thousandths." -wraplength 420
+    grid .ai.sampling.help -row 0 -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
+    set row 1
+    foreach {key label} {temperature_milli {Temperature ×1000 (0–2000)} top_p_milli {Top-p ×1000 (0–1000)} top_k {Top-k (1–2147483647)} seed {Seed (0–2147483647)}} {
+        ttk::label .ai.sampling.l$key -text $label
+        ttk::entry .ai.sampling.$key -textvariable ::ide::chat::sampling_draft($key) -state [expr {$supported ? "normal" : "disabled"}]
+        grid .ai.sampling.l$key -row $row -column 0 -sticky w -padx 8 -pady 3
+        grid .ai.sampling.$key -row $row -column 1 -sticky ew -padx 8
+        incr row
+    }
+    ttk::label .ai.sampling.notice -textvariable ::ide::chat::sampling_notice -wraplength 420
+    grid .ai.sampling.notice -row $row -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
+    ttk::frame .ai.sampling.actions
+    ttk::button .ai.sampling.actions.reset -text Reset -command ::ide::chat::sampling_reset
+    ttk::button .ai.sampling.actions.apply -text Apply -command ::ide::chat::sampling_apply
+    ttk::button .ai.sampling.actions.cancel -text Cancel -command {destroy .ai.sampling}
+    pack .ai.sampling.actions.reset .ai.sampling.actions.apply .ai.sampling.actions.cancel -side left -padx 4
+    grid .ai.sampling.actions -row [incr row] -column 0 -columnspan 2 -sticky e -padx 8 -pady 5
+    grid columnconfigure .ai.sampling 1 -weight 1
+    bind .ai.sampling <Escape> {destroy .ai.sampling; break}
+    ::ide::appearance::paint .ai.sampling
+    if {$supported} {focus .ai.sampling.temperature_milli}
+    return 1
 }
 proc ::ide::chat::open {} {
     load_settings
@@ -221,6 +307,8 @@ proc ::ide::chat::open {} {
     ttk::label .ai.runtime_label -textvariable ::ide::chat::runtime_label -wraplength 580
     ttk::button .ai.model_context -text "Model context (/api/show)" -command ::ide::chat::refresh_model_context
     ttk::label .ai.model_label -textvariable ::ide::chat::model_label -wraplength 580
+    ttk::button .ai.sampling_button -text "Sampling options…" -command ::ide::chat::sampling_open
+    ttk::label .ai.sampling_label -textvariable ::ide::chat::sampling_label -wraplength 390
     ttk::label .ai.status -textvariable ::ide::chat::status -wraplength 580
     grid .ai.el -row 0 -column 0 -sticky w
     grid .ai.endpoint -row 0 -column 1 -columnspan 3 -sticky ew
@@ -249,11 +337,14 @@ proc ::ide::chat::open {} {
     grid .ai.model_context -row 10 -column 2 -columnspan 2 -sticky ew
     grid .ai.runtime_label -row 11 -column 0 -columnspan 4 -sticky ew
     grid .ai.model_label -row 12 -column 0 -columnspan 4 -sticky ew
-    grid .ai.status -row 13 -column 0 -columnspan 4 -sticky ew
+    grid .ai.sampling_button -row 13 -column 0 -columnspan 2 -sticky ew
+    grid .ai.sampling_label -row 13 -column 2 -columnspan 2 -sticky ew
+    grid .ai.status -row 14 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
     runtime_display
     model_display
+    sampling_display
     controls 0
 }
 proc ::ide::chat::send {} {
@@ -263,6 +354,10 @@ proc ::ide::chat::send {} {
     variable usage; variable sent_history
     if {$active} {return}
     if {[catch {settings} cfg]} {set status $cfg; return}
+    set preferences [dict get $cfg sampling]
+    if {$preferences ne {} && ![::ide::ai_async sampling_supported]} {
+        set status "Sampling unavailable in this libai build; clear options before sending"; return
+    }
     set prompt [.ai.prompt get 1.0 end-1c]
     if {[string trim $prompt] eq {} || [string trim $model] eq {}} {
         set status "Enter a model and message"; return
@@ -279,7 +374,12 @@ proc ::ide::chat::send {} {
     set messages [dict get $plan messages]
     set usage "Estimated input [dict get $plan estimated] + reserve [dict get $plan reserve] / [dict get $plan window] tokens; [dict get $plan dropped] old turns omitted. Not measured."
     set op [expr {$provider eq "llama" ? "start_llama" : "start"}]
-    if {[catch {::ide::ai_async $op $endpoint $timeout $modelBytes $messages} err]} {
+    set args [list $op $endpoint $timeout $modelBytes $messages]
+    if {$preferences ne {}} {
+        set args [lreplace $args 0 0 ${op}_sampling]
+        lappend args $preferences
+    }
+    if {[catch {::ide::ai_async {*}$args} err]} {
         set status $err; return
     }
     set pending $promptBytes
@@ -412,6 +512,7 @@ proc ::ide::chat::stop {} {
 proc ::ide::chat::close {} {
     variable active; variable history; variable session
     runtime_changed
+    if {[winfo exists .ai.sampling]} {destroy .ai.sampling}
     if {$active} {stop; wm withdraw .ai} else {
         destroy .ai
         set history {}; set session {}

@@ -1218,3 +1218,24 @@ passed on both AI-on builds. The actual native entrypoints passed 443/443
 reported headless cases plus loopback checks. CMake PREFIX and physically
 relocated CONFIG passed 27/27 each, AI-off 9/9. Native GUI and hosted
 qualification remain pending; no actual external provider was contacted.
+
+### Explicit optional chat sampling preferences (candidate after PR #125)
+
+The preceding exact candidate `bbcbe09a941a36207f79193e31595af38a4f548e`
+passed all 12 hosted jobs: [Build and test 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52107423253), [Native Make 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52107423254), [macOS 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52107423408), [Smoke 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52107423269). The synthetic checkout `723b5661134213d0adaf9e7c8cb286326a061285` has identical tree `cc74e7cdf76a40806065ef676d7343aeb1013795`. GUI passed 225/225 on Linux/BSD/macOS and 224/225 on Windows (historical Unix-only skip); FreeBSD 15.2 kernel/userland and native CMake gates passed.
+
+The new optional sampling settings use a version-4 data-only settings file,
+with migration from versions 1–3 to unchanged server defaults. Native Tk
+Apply/Cancel/Reset supports explicit portable temperature/top-p in integer
+thousandths and integer top-k/seed. Stale or invalid drafts and active
+requests cannot apply changes; Save settings remains explicit. The C worker
+copies and validates settings again using libai #95's optional API; existing
+plain paths are unchanged and unsupported older builds fail explicitly
+before a worker starts if enabled fields are requested. No automatic request,
+provider fallback or context/generation default mutation was added.
+
+The sampling candidate uses the exact libai #96 dependency
+commit `224717638c91c903a0eb6b85038e722139bb503510608d2d4331de6836224da7`,
+tree `d4a2560646597bc24580d1124bc49a67f7999e63ae82a873beb37d8e1cc9746f`.
+The optional structured-response API is not enabled by IDE; explicit sampling
+and default plain-text chat behavior remain unchanged.

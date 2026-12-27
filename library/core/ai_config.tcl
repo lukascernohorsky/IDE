@@ -2,7 +2,7 @@
 # Versioned data-only Tcl list. Never source or eval a settings file.
 namespace eval ::ide::ai_config {}
 proc ::ide::ai_config::defaults {} {
-    return {version 3 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096}
+    return {version 4 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096 sampling {}}
 }
 proc ::ide::ai_config::path {} {
     if {$::tcl_platform(platform) eq "windows" &&
@@ -18,11 +18,36 @@ proc ::ide::ai_config::path {} {
     }
     return [file join ~ .config ide ai-settings-v1]
 }
+# Canonical exact decimal integers, never Tcl numeric coercion (octal,
+# hexadecimal, exponents or locale-dependent decimal separators).
+proc ::ide::ai_config::sampling {value} {
+    if {[llength $value] > 8 || [llength $value] % 2} {error "Invalid sampling settings"}
+    set found {}
+    foreach {key v} $value {
+        if {$key ni {temperature_milli top_p_milli top_k seed} || [dict exists $found $key]} {error "Invalid sampling setting"}
+        set min 0
+        switch -- $key {
+            temperature_milli {set max 2000}
+            top_p_milli {set max 1000}
+            top_k {set min 1; set max 2147483647}
+            seed {set max 2147483647}
+        }
+        if {![regexp {^(0|[1-9][0-9]{0,9})$} $v] || $v < $min || $v > $max} {
+            error "Invalid sampling $key: enter a decimal integer from $min to $max"
+        }
+        dict set found $key $v
+    }
+    set ordered {}
+    foreach key {temperature_milli top_p_milli top_k seed} {
+        if {[dict exists $found $key]} {dict set ordered $key [dict get $found $key]}
+    }
+    return $ordered
+}
 proc ::ide::ai_config::validate {value} {
-    if {[llength $value] ni {10 12 16}} {error "Invalid AI settings"}
+    if {[llength $value] ni {10 12 16 18}} {error "Invalid AI settings"}
     set d {}
     foreach {k v} $value {
-        if {$k ni {version provider endpoint model timeout context tokens reserve} || [dict exists $d $k]} {
+        if {$k ni {version provider endpoint model timeout context tokens reserve sampling} || [dict exists $d $k]} {
             error "Invalid AI settings key"
         }
         dict set d $k $v
@@ -37,9 +62,16 @@ proc ::ide::ai_config::validate {value} {
         ![dict exists $d tokens] && ![dict exists $d reserve]} {
         dict set d tokens 32768
         dict set d reserve 4096
-    } elseif {$version ne "3" || [dict size $d] != 8} {
+        set version 3
+    }
+    if {$version eq "3" && [dict size $d] == 8 && ![dict exists $d sampling]} {
+        dict set d sampling {}
+        set version 4
+    }
+    if {$version ne "4" || [dict size $d] != 9 || ![dict exists $d sampling]} {
         error "Unsupported AI settings version"
     }
+    set sampling [sampling [dict get $d sampling]]
     set provider [dict get $d provider]
     if {$provider ni {ollama llama}} {error "Unsupported AI provider"}
     set suffix [expr {$provider eq "ollama" ? "/api/chat" : "/v1/chat/completions"}]
@@ -63,7 +95,7 @@ proc ::ide::ai_config::validate {value} {
         }
     }
     if {[dict get $d reserve] >= [dict get $d tokens]} {error "Response reserve must be smaller than context window"}
-    return [list version 3 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve]]
+    return [list version 4 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve] sampling $sampling]
 }
 proc ::ide::ai_config::tags_url {settings} {
     set cfg [validate $settings]

@@ -6,7 +6,7 @@ Independent, offline-first, cross-platform integrated development environment wr
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #124 candidate](https://github.com/lukascernohorsky/IDE/commit/17566a6fc28a8ff2d718179cb89d77bda8d5aa28) passed all 12 hosted jobs: [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/52102170057), [Native Make](https://github.com/lukascernohorsky/IDE/actions/runs/52102170219), [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/52102170048) and [Smoke](https://github.com/lukascernohorsky/IDE/actions/runs/52102170135). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new Project Symbols draft awaits its own hosted qualification.
+**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #125 candidate](https://github.com/lukascernohorsky/IDE/commit/bbcbe09a941a36207f79193e31595af38a4f548e) passed all 12 hosted jobs: [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/52107423253), [Native Make](https://github.com/lukascernohorsky/IDE/actions/runs/52107423254), [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/52107423408) and [Smoke](https://github.com/lukascernohorsky/IDE/actions/runs/52107423269). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, VCS and agent integration remain unverified or planned. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new optional chat sampling preferences draft awaits its own hosted qualification.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
@@ -19,6 +19,13 @@ A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/
 ## Build
 
 Build from the checkout of the intended revision. A C17 compiler and matching Tcl/Tk 8.6 or 9.x development headers/libraries are required. The core editor does not require libai, an agent or libcurl. CMake (3.20+) and Native Make are alternative build methods.
+
+### Optional chat sampling preferences
+
+**Sampling options…** provides explicit temperature, top-p, top-k and seed
+settings. Blank fields preserve server defaults; Apply changes the next
+Send, and Save settings persists locally. No automatic request or fallback.
+[English guide](docs/ai-sampling.md) · [Český návod](docs/cs/ai-sampling.md).
 
 ### Optional Ollama runtime context
 

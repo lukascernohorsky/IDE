@@ -145,11 +145,49 @@ try {
     check {$::ide::chat::history eq {{user hi} {assistant alphabeta}}}
     check {[string first alphabeta [.ai.output get 1.0 end]] >= 0}
     check {[string first PRIVATE_METADATA [.ai.output get 1.0 end]] < 0}
+    # Explicit UI sampling draft: invalid, cancelled and stale edits are
+    # not applied, approved values survive Save and provider switching.
+    check {$::ide::chat::sampling eq {} && [::ide::ai_async sampling_supported]}
+    .ai.clear invoke
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/sampling/v1/chat/completions
+    .ai.sampling_button invoke
+    .ai.sampling.top_k insert 0 0
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::sampling eq {}}
+    .ai.sampling.actions.cancel invoke
+    check {![winfo exists .ai.sampling] && $::ide::chat::sampling eq {}}
+    .ai.sampling_button invoke
+    .ai.sampling.seed insert 0 7
+    set ::ide::chat::model other
+    set ::ide::chat::model abc
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::sampling eq {}}
+    .ai.sampling.actions.cancel invoke
+    .ai.sampling_button invoke
+    foreach {key value} {temperature_milli 0 top_p_milli 875 top_k 40 seed 0} {
+        .ai.sampling.$key insert 0 $value
+    }
+    check {[.ai.sampling.actions.apply invoke] && ![winfo exists .ai.sampling]}
+    set selected {temperature_milli 0 top_p_milli 875 top_k 40 seed 0}
+    check {$::ide::chat::sampling eq $selected && !$::ide::chat::active}
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] sampling] eq $selected}
+    prompt hi
+    wait_idle
+    check {$::ide::chat::status eq "Complete" && $::ide::chat::history eq {{user hi} {assistant sampled}}}
     .ai.provider current 0
     event generate .ai.provider <<ComboboxSelected>>
     update
-    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/sampling/api/chat
     set ::ide::chat::model abc
+    check {$::ide::chat::sampling eq $selected}
+    prompt hi
+    wait_idle
+    check {$::ide::chat::status eq "Complete" && $::ide::chat::history eq {{user hi} {assistant sampled}}}
+    .ai.sampling_button invoke
+    .ai.sampling.actions.reset invoke
+    check {[.ai.sampling.actions.apply invoke] && $::ide::chat::sampling eq {}}
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] sampling] eq {}}
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
     .ai.clear invoke
     check {$::ide::chat::history eq {}}
     set ::ide::chat::context 1

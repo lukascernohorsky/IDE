@@ -57,6 +57,32 @@ proc request {ch} {
             set body {{"data":[{"id":"abc"},{"id":"bad\u0000name"}]}}
         }
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^POST /(sample-(ollama|llama)-(all|empty|partial|reject)|sampling/(api/chat|v1/chat/completions)) } $buffers($ch) -> path]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set llama [expr {[string match sample-llama-* $path] || $path eq "sampling/v1/chat/completions"}]
+        set expected {"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}
+        set expected "\{$expected"
+        set fields {}
+        if {[string match *-partial $path]} {
+            set fields {"temperature":2.000,"seed":2147483647}
+        } elseif {![string match *-empty $path]} {
+            set fields {"temperature":0.000,"top_p":0.875,"top_k":40,"seed":0}
+        }
+        if {$fields ne {}} {
+            if {$llama} {append expected ",$fields"} else {append expected ",\"options\":\{$fields\}"}
+        }
+        append expected "\}"
+        set status "200 OK"; set body {}
+        if {$payload ne $expected} {set status "400 Bad Request"} elseif {[string match *-reject $path]} {
+            set status "422 Unprocessable Entity"
+        } elseif {$llama} {
+            set part {{"choices":[{"index":0,"delta":{"content":"sampled"},"finish_reason":"stop"}]}}
+            set body "data: $part\n\ndata: \[DONE\]\n\n"
+        } else {
+            set part {{"message":{"content":"sampled"},"done":true}}
+            set body "$part\n"
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[regexp {^POST /(metadata-(ollama|llama)-(ok|only|bad)|gui/v1/chat/completions) } $buffers($ch) -> path]} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set status "200 OK"

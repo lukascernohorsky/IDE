@@ -26,6 +26,9 @@ typedef struct {
     ide_provider_request request;
     ide_ollama_config config;
     ide_llama_config llama;
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+    libai_sampling_options sampling;
+#endif
     int use_llama;
     int metadata; /* 0 stream/list, 1 active runtime, 2 model metadata */
     ide_provider_message messages[MESSAGES];
@@ -87,7 +90,16 @@ static Tcl_ThreadCreateType worker(ClientData arg)
         j->error.code=IDE_PROVIDER_INVALID;
 #endif
     } else {
-        ide_provider p=j->use_llama?ide_llama_provider(&j->llama):ide_ollama_provider(&j->config);
+        ide_provider p;
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+        /* Worker-owned borrowed configurations live through execution;
+         * zero generation flags preserve all other server defaults. */
+        libai_ollama_sampling_config ollama={.transport=j->config,.sampling=j->sampling};
+        libai_llama_sampling_config llama={.transport=j->llama,.sampling=j->sampling};
+        if(j->sampling.enabled) p=j->use_llama?libai_llama_provider_sampling(&llama):libai_ollama_provider_sampling(&ollama);
+        else
+#endif
+        p=j->use_llama?ide_llama_provider(&j->llama):ide_ollama_provider(&j->config);
         (void)ide_provider_execute(&p,&j->request,receive,j);
     }
     atomic_store_explicit(&j->finished,true,memory_order_release);
@@ -136,7 +148,43 @@ static int copy_bytes(Tcl_Obj *obj,job *j,size_t *used,ide_provider_text *out)
     *used+=(size_t)n;
     return 0;
 }
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata)
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+static int sampling_options(Tcl_Interp *i,Tcl_Obj *value,libai_sampling_options *out)
+{
+    count_t n;
+    Tcl_Obj **items;
+    if(Tcl_ListObjGetElements(i,value,&n,&items)!=TCL_OK || n<0 || n>8 || n%2) return -1;
+    static const char *const keys[]={"temperature_milli","top_p_milli","top_k","seed",NULL};
+    const unsigned flags[]={LIBAI_SAMPLING_TEMPERATURE,LIBAI_SAMPLING_TOP_P,LIBAI_SAMPLING_TOP_K,LIBAI_SAMPLING_SEED};
+    const unsigned limits[]={2000,1000,INT_MAX,INT_MAX};
+    for(count_t k=0;k<n;k+=2) {
+        int field;
+        count_t len,key_len;
+        const char *text=Tcl_GetStringFromObj(items[k+1],&len);
+        const char *key=Tcl_GetStringFromObj(items[k],&key_len);
+        if(Tcl_GetIndexFromObj(i,items[k],keys,"sampling field",TCL_EXACT,&field)!=TCL_OK ||
+            (size_t)key_len!=strlen(keys[field]) || memcmp(key,keys[field],(size_t)key_len) ||
+            (out->enabled & flags[field]) || len<=0 || len>10 || (len>1 && text[0]=='0')) return -1;
+        unsigned number=0;
+        for(count_t j=0;j<len;++j) {
+            if(text[j]<'0' || text[j]>'9') return -1;
+            unsigned digit=(unsigned)(text[j]-'0');
+            if(number>(limits[field]-digit)/10) return -1;
+            number=number*10+digit;
+        }
+        out->enabled|=flags[field];
+        switch(field) {
+            case 0: out->temperature_milli=number; break;
+            case 1: out->top_p_milli=number; break;
+            case 2: out->top_k=number; break;
+            case 3: out->seed=number; break;
+            default: return -1;
+        }
+    }
+    return libai_sampling_options_valid(*out)?0:-1;
+}
+#endif
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata,Tcl_Obj *sampling)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
@@ -160,6 +208,11 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     j->llama=(ide_llama_config){models?j->url:NULL,timeout,models?NULL:j->url};
     j->use_llama=use_llama;
     j->metadata=metadata;
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+    if(sampling && sampling_options(i,sampling,&j->sampling)) goto invalid;
+#else
+    if(sampling) goto invalid;
+#endif
     ide_cancel_init(&j->cancel);
     atomic_init(&j->published,0);
     atomic_init(&j->finished,false);
@@ -200,18 +253,36 @@ bad:
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
     if(op==0 || op==4) {
         if(objc!=6) goto usage;
-        return start(s,i,objv,0,op==4,0);
+        return start(s,i,objv,0,op==4,0,NULL);
     }
     if(op==3 || op==5) {
         if(objc!=4) goto usage;
-        return start(s,i,objv,1,op==5,0);
+        return start(s,i,objv,1,op==5,0,NULL);
+    }
+    if(op==12) {
+        if(objc!=2) goto usage;
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
+    if(op==10 || op==11) {
+        if(objc!=7) goto usage;
+#ifdef LIBAI_HAVE_SAMPLING_OPTIONS
+        return start(s,i,objv,0,op==11,0,objv[6]);
+#else
+        Tcl_SetObjResult(i,Tcl_NewStringObj("Sampling options unavailable in this libai build",-1));
+        return TCL_ERROR;
+#endif
     }
     if(op==7) {
         if(objc!=2) goto usage;
@@ -225,7 +296,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==6) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
-        return start(s,i,objv,0,0,1);
+        return start(s,i,objv,0,0,1,NULL);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Runtime context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -243,7 +314,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==8) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_MODEL_CONTEXT
-        return start(s,i,objv,0,0,2);
+        return start(s,i,objv,0,0,2,NULL);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Model context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -276,7 +347,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | poll | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

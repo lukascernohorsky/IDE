@@ -71,6 +71,27 @@ foreach {provider command} {ollama start llama start_llama} {
         check {$data eq $expected && $code==$statusCode && $status==0}
     }
 }
+# Optional sampling: actual wire fixtures demand exact fields and no other
+# generation options. Explicit empty preferences must retain server defaults.
+check {[::ide::ai_async sampling_supported]}
+foreach {provider command} {ollama start_sampling llama start_llama_sampling} {
+    foreach {kind fields expectedCode expectedStatus} {
+        all {temperature_milli 0 top_p_milli 875 top_k 40 seed 0} 0 0
+        empty {} 0 0
+        partial {seed 2147483647 temperature_milli 2000} 0 0
+        reject {temperature_milli 0 top_p_milli 875 top_k 40 seed 0} 6 422
+    } {
+        ::ide::ai_async $command $base/sample-$provider-$kind 5000 abc $messages $fields
+        lassign [wait_job] data code status
+        check {$code==$expectedCode && $status==$expectedStatus}
+        check {$data eq [expr {$code ? "" : "73616d706c6564"}]}
+    }
+    foreach fields [list {temperature_milli 2001} {top_p_milli 1001} {top_k 0} {seed 2147483648} \
+        {seed 01} {seed 0x1} {seed -1} {seed 0 seed 1} {seed 1.0} {unknown 1} [list "seed\x00extra" 1] {seed}] {
+        check {[catch {::ide::ai_async $command $base/sample-$provider-all 5000 abc $messages $fields}]}
+        check {[catch {::ide::ai_async poll}]}
+    }
+}
 set events [::ide::ai models_llama $base/v1/models 5000]
 check {$events eq {{model abc} {model def}}}
 # Repeated successful completions exercise the native join path, including

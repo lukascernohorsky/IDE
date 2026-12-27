@@ -15,16 +15,18 @@ try {
     foreach bad [list [dict replace $d endpoint http://user:password@localhost/api/chat] \
         [dict replace $d endpoint https://localhost/api/chat?secret=1] \
         [dict replace $d model "bad\u0000name"] [dict replace $d timeout 0] \
-        [dict replace $d context 1048577] [dict replace $d version 4] \
+        [dict replace $d context 1048577] [dict replace $d version 5] \
         [dict replace $d tokens 0] [dict replace $d reserve 32768] \
         [lreplace $d 0 1 model duplicate]] {
         check {[catch {::ide::ai_config::save $path $bad}]}
         check {[::ide::ai_config::load $path] eq $d}
     }
-    set legacy [dict remove [dict replace $d version 1] provider tokens reserve]
-    set v2 [dict remove [dict replace $d version 2] tokens reserve]
+    set legacy [dict remove [dict replace $d version 1] provider tokens reserve sampling]
+    set v2 [dict remove [dict replace $d version 2] tokens reserve sampling]
     check {[::ide::ai_config::validate $v2] eq $d}
     check {[::ide::ai_config::validate $legacy] eq $d}
+    set v3 [dict remove [dict replace $d version 3] sampling]
+    check {[::ide::ai_config::validate $v3] eq $d}
     set llama [dict replace $d provider llama endpoint http://localhost:8080/proxy/v1/chat/completions]
     ::ide::ai_config::save $path $llama
     check {[::ide::ai_config::load $path] eq $llama}
@@ -66,6 +68,35 @@ package require tcltest 2
     catch {::ide::ai_config::model_context_url [dict replace $cfg endpoint http://localhost/api/chat?secret=1]} b
     list $a $b
 } -result {{Model context refresh is only available for Ollama} {Enter a valid HTTP(S) URL ending in /api/chat}}
+::tcltest::test ai-sampling-1 {Canonical optional exact fixed point including zero and omitted defaults} -body {
+    list [::ide::ai_config::sampling {}] \
+        [::ide::ai_config::sampling {seed 0 top_k 2147483647 top_p_milli 875 temperature_milli 0}] \
+        [::ide::ai_config::sampling {top_p_milli 0 temperature_milli 2000}]
+} -result {{} {temperature_milli 0 top_p_milli 875 top_k 2147483647 seed 0} {temperature_milli 2000 top_p_milli 0}}
+::tcltest::test ai-sampling-2 {Strict bounds and literal key/number syntax} -body {
+    set rejected {}
+    foreach values [list {temperature_milli 2001} {top_p_milli 1001} {top_k 0} {seed 2147483648} \
+        {seed -1} {temperature_milli 0.5} {top_k 01} {top_k 0x10} {seed 1e1} {seed { 1}} \
+        {seed 0 seed 1} {unknown 1} [list "seed\x00extra" 1] {seed} {seed 99999999999}] {
+        lappend rejected [catch {::ide::ai_config::sampling $values}]
+    }
+    set rejected
+} -result [lrepeat 15 1]
+::tcltest::test ai-sampling-3 {Saved data schema migrates old files and preserves exact optional values} -setup {
+    set c [file tempfile samplingPath]; close $c; file delete $samplingPath
+} -body {
+    set cfg [::ide::ai_config::defaults]
+    set old [dict remove [dict replace $cfg version 3] sampling]
+    set c [open $samplingPath wb]; puts -nonewline $c $old; close $c
+    set migrated [::ide::ai_config::load $samplingPath]
+    set selected [dict replace $cfg sampling {seed 0 temperature_milli 1234}]
+    ::ide::ai_config::save $samplingPath $selected
+    set saved [::ide::ai_config::load $samplingPath]
+    set invalid [catch {::ide::ai_config::save $samplingPath [dict replace $selected sampling {seed 01}]}]
+    list [expr {$migrated eq $cfg}] [dict get $saved sampling] $invalid \
+        [expr {[::ide::ai_config::load $samplingPath] eq $saved}] \
+        [catch {::ide::ai_config::validate [dict replace $selected version 3]}]
+} -cleanup {file delete -force $samplingPath} -result {1 {temperature_milli 1234 seed 0} 1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed AI context URL tests failed"}
