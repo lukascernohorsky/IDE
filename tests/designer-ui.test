@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+::tcltest::configure -verbose {start pass error}
+# Never allow an unexpected modal dialog to hang unattended CI.
+rename ::tk_messageBox ::qa_real_messageBox
+proc ::tk_messageBox {args} {
+    puts stderr "Unexpected modal dialog: $args"
+    error "Unexpected modal dialog in GUI test"
+}
+proc ::bgerror {message} {
+    puts stderr "GUI background error: $message"
+    exit 1
+}
+after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
+
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+proc ::qa_finish {} {finishGuiTests}
+test gui-events-designer-1 {File menu starts a design and real controls edit literal properties with undo/redo} -body {
+    .menubar.file.newform invoke GUI
+    update
+    set ::ide::designer_ui::widgetId panel
+    set ::ide::designer_ui::widgetType frame
+    set ::ide::designer_ui::parentId root
+    .designer.body.right.add.add invoke
+    update
+    set ::ide::designer_ui::widgetId caption
+    set ::ide::designer_ui::widgetType label
+    set ::ide::designer_ui::parentId panel
+    .designer.body.right.add.add invoke
+    update
+    set ::ide::designer_ui::key text
+    set ::ide::designer_ui::value {Žluťoučký [set ::qa_designer_ran 1]}
+    set ::qa_designer_ran 0
+    .designer.body.right.inspect.apply invoke
+    update
+    set model [dict get $::ide::designer_ui::state model]
+    set tree .designer.body.left.tree
+    set nested [$tree parent caption]
+    .designer.body.right.inspect.remove invoke
+    update
+    set removed [expr {![dict exists [lindex [dict get $::ide::designer_ui::state model nodes] 2] properties text]}]
+    .designer.tools.undo invoke
+    update
+    .designer.tools.undo invoke
+    update
+    set undone [dict get $::ide::designer_ui::state model]
+    .designer.tools.redo invoke
+    update
+    list $nested [expr {$model ne $undone}] [expr {$model eq [dict get $::ide::designer_ui::state model]}] \
+        $::qa_designer_ran [$tree exists caption] $removed
+} -cleanup {
+    catch {destroy .designer}
+    unset -nocomplain ::qa_designer_ran
+} -result {panel 1 1 0 1 1}
+test gui-events-designer-2 {Save, reopen, reject stale overwrite and protect dirty close using real controls} -setup {
+    set dir [::tcltest::makeDirectory designer-ui]
+    set ::qa_form_path [file join $dir form.ideui]
+    rename ::tk_getSaveFile ::qa_form_old_save
+    rename ::tk_getOpenFile ::qa_form_old_open
+    rename ::tk_messageBox ::qa_form_old_msg
+    proc ::tk_getSaveFile {args} {return $::qa_form_path}
+    proc ::tk_getOpenFile {args} {return $::qa_form_path}
+    proc ::tk_messageBox {args} {return no}
+} -body {
+    .menubar.file.newform invoke TUI
+    update
+    set ::ide::designer_ui::widgetId panel
+    set ::ide::designer_ui::widgetType panel
+    .designer.body.right.add.add invoke
+    update
+    .designer.tools.save invoke
+    set saved [::ide::designer_editor::dirty $::ide::designer_ui::state]
+    .designer.tools.close invoke
+    set closed [expr {![winfo exists .designer]}]
+    .menubar.file invoke "Open Form"
+    update
+    set tree .designer.body.left.tree
+    set reopened [$tree exists panel]
+    $tree selection set panel
+    update
+    set ::ide::designer_ui::value changed
+    .designer.body.right.inspect.apply invoke
+    update
+    set c [open $::qa_form_path ab]; puts -nonewline $c " "; close $c
+    set before [::ide::designer_editor::read_bytes $::qa_form_path]
+    .designer.tools.save invoke
+    .designer.tools.close invoke
+    list $saved $closed $reopened [winfo exists .designer] \
+         [expr {[::ide::designer_editor::read_bytes $::qa_form_path] eq $before}] \
+         [::ide::designer_editor::dirty $::ide::designer_ui::state]
+} -cleanup {
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_form_old_save ::tk_getSaveFile
+    rename ::tk_getOpenFile {}; rename ::qa_form_old_open ::tk_getOpenFile
+    rename ::tk_messageBox {}; rename ::qa_form_old_msg ::tk_messageBox
+    unset -nocomplain ::qa_form_path
+    ::tcltest::removeDirectory designer-ui
+} -result {0 1 1 1 1 1}
+::qa_finish

@@ -12,9 +12,9 @@ Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini),
 
 FreeBSD test qualification now requires **15.2-RELEASE or a newer RELEASE**, including patch levels, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The existing CI guest is configured for 15.2; its first real run is pending. Earlier 15.1 results above are historical evidence only, not qualification at the new minimum.
 
-## Planned visual interface designer
+## Visual interface designer
 
-A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). The declarative model and explicit JSON persistence are implemented; visual editing and target generation remain planned.
+A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). The declarative model, JSON persistence and a hierarchy/property editor are implemented. The drag-and-drop canvas, live target previews and code generation remain planned.
 
 ## Build
 

@@ -25,3 +25,22 @@ Lokálně prošlo 26 kontrol návrháře v GNU/BSD Make s AI i bez AI
 a v nainstalovaném IDE. Přísný CMake: 10/10 bez AI, 28/28 s AI.
 Nejde o hotový vizuální editor nebo test skutečného náhledu; další jsou
 plátno, inspektory, undo/redo a výstupní adaptéry.
+
+## Interaktivní strom a inspektor (třetí část #10)
+
+V nabídce **File → New Form → GUI, TUI nebo Web** založíte návrh;
+**File → Open Form** otevře existující `.ideui`. Samostatné okno Tk
+zobrazuje strom stabilních identifikátorů a typů. Vyberte rodiče,
+zadejte typ, jedinečný identifikátor a případně pořadí sourozence;
+tlačítka umožňují přidání, přesun a odstranění podstromu.
+Inspektor upravuje vlastnosti, rozvržení, události a metadata doslovně
+a změnu uloží do modelu až **Apply**, položku odstraní **Remove field**. Neplatná úprava nemění model
+ani historii. Zavření, nahrazení návrhu či ukončení IDE s neuloženými
+změnami vyžaduje potvrzení.
+
+Undo/Redo uchovávají nejvýše 32 validovaných stavů. Save kontroluje
+přesné původní bajty a neuloží změnu do externě upraveného nebo
+odstraněného souboru; Save As vyžaduje nový název. Zápis připraví
+dočasný soubor před přejmenováním. Otevření návrhu nespouští žádný
+kód ani nenačítá zdroje. Plátno drag & drop, skutečné náhledy a výstup
+pro jednotlivé cíle zatím nejsou hotové.

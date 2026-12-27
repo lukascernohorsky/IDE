@@ -165,6 +165,14 @@ proc ::ide::designer::set_field {model id field key value} {
     set i [find $nodes $id]; set item [lindex $nodes $i]; dict set item $field $key $value
     dict set model nodes [lreplace $nodes $i $i $item]; return [normalize $model]
 }
+proc ::ide::designer::unset_field {model id field key} {
+    if {$field ni {properties layout events metadata}} {fail "not an editable field"}
+    identifier $key; set model [normalize $model]; set nodes [dict get $model nodes]
+    set i [find $nodes $id]; set item [lindex $nodes $i]
+    dict unset item $field $key
+    dict set model nodes [lreplace $nodes $i $i $item]
+    return [normalize $model]
+}
 proc ::ide::designer::move {model id parent {rank end}} {
     set model [normalize $model]; if {$id eq [dict get $model root]} {fail "cannot move root"}
     set nodes [dict get $model nodes]; set i [find $nodes $id]; set item [lindex $nodes $i]

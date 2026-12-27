@@ -55,6 +55,7 @@ if {$guiRunner eq "skip" && $requireGui} {error "GUI test qualification requires
 if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
     run {*}$guiRunner $binary --script tests/gui-events.test
+    run {*}$guiRunner $binary --script tests/designer-ui.test
     if {$libai ne {}} {
         run {*}$guiRunner [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl
     }

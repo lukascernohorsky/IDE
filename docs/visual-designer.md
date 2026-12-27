@@ -1,4 +1,4 @@
-# Visual interface designer (model and persistence, visual editor planned)
+# Visual interface designer (hierarchy editor and persistence, visual canvas planned)
 
 ## Scope and architecture
 Add an IDE-native designer written in Tcl/Tk with C services where needed. A shared, versioned and non-executable JSON document (.ideui) describes a typed widget tree, stable IDs, layout constraints, properties, events, resources and target capabilities. Target adapters provide widget catalog, validation, layout, preview and deterministic code export. Target-specific metadata must round-trip; no implicit lossy conversion between GUI, TUI and web. Keep runtime dependencies of generated applications independent of IDE.
@@ -73,3 +73,28 @@ AI-off 10/10 and AI-on 28/28 against the exact external libai candidate
 also pass. These are headless/local results, not native GUI or export
 qualification. The visual canvas, inspectors, undo/redo and target
 adapters remain next steps.
+
+## Interactive hierarchy and inspector (third #10 step)
+
+Open **File → New Form → GUI, TUI or Web**, or **File → Open Form**
+for a version-1 `.ideui`. A separate Tk window displays stable widget
+IDs and types in a hierarchy. Select an item or enter a parent ID, then
+choose a type, enter a unique ID and optional sibling rank, and use
+**Add child**, **Move selected** or **Remove selected**. The inspector
+lists the selected field group (properties, layout, events or metadata).
+Enter a key and value and explicitly press **Apply** (or **Remove field**); invalid edits
+leave the model and history unchanged. Closing or replacing a modified
+form, or quitting the IDE, requires confirmation.
+
+Undo and redo retain up to 32 validated snapshots; new edits after undo
+discard redo history. Save writes a complete temporary sibling and
+checks the exact bytes originally read before replacing the current file.
+Save As requires a new filename; a changed or removed original cannot
+be silently replaced. Literal model data is never executed or rendered
+as target code. These are hierarchy and property editing tools, not
+drag-and-drop rendering, actual target preview, or code export.
+
+The headless editor regressions cover history, literal model edits,
+saved state, external changes and new-file preservation. Native Tk
+regressions exercise real menus and controls, save/reopen and dirty
+closure. Full target preview and adapter export remain separate work.

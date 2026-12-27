@@ -517,7 +517,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | BitKeeper and Git | Planned | #6 |
 | AI agent modes, ACP, MCP, cloud adapters | Planned | #7 |
 | SSH/SFTP, build/terminal, LSP/DAP | Planned | #8 |
-| Visual GUI, TUI and web designer | Internal model foundation; visual editing and JSON planned | #10–#13; specification in [visual-designer.md](visual-designer.md) |
+| Visual GUI, TUI and web designer | Model, JSON and hierarchy/inspector editor; target previews pending | #10–#13; specification in [visual-designer.md](visual-designer.md) |
 | Mobile UX, packaging, WebPreview | Planned | #9 |
 
 ## Historical next action (2026-12-13)
@@ -1417,3 +1417,11 @@ tabs and the no-prompt recheck. No hosted CI or main promotion was done.
 The preceding saved-tab-cleanup candidate #132 (`30c116aa789919d4b097b5ec5b613ef1436ea5a2`, tree `f1a2d5d1db975ed8038a2479cf79ca6f8c051e25`) completed 11/12 hosted jobs: Build 52152720880 5/5, Native 52152720829 5/5 and smoke 52152720765 1/1. macOS run 52152720797 job 161267170348 was cancelled while queued (no logs), not a code failure or a qualified macOS build. Native Linux/BSD GUI 231/231, Windows 230/231 (existing planned skip); project 22/22 Linux/BSD, 20/22 Windows (planned skips). FreeBSD kernel/userland 15.2-RELEASE, exact libai #101 in the AI builds, GNU CMake PREFIX/CONFIG 27/27. No main promotion.
 
 The new #10 first step is the data model only (`library/core/designer.tcl`). Its 17 headless cases pass on real IDE with strict GNU/BSD Make AI-on/off using the existing relocated exact libai #101, installed executable, and CMake AI-off (10/10) and AI-on PREFIX (28/28). Internal canonical Tcl lists remain data, never evaluated; the specified JSON `.ideui` persistence and GUI/adapter output remain unimplemented. See [visual designer](visual-designer.md) and [Czech documentation](cs/visual-designer.md). No native GUI changes or new runtime dependencies; hosted qualification pending.
+
+### Designer hierarchy editor candidate (third #10 step)
+The implementation adds the native File menu, shared hierarchy and
+typed-property inspector, bounded undo/redo, and explicit file-save
+workflow with saved-byte comparison and dirty-close handling. No target
+preview or generated application has been qualified. Headless editor
+tests extend the designer suite from 26 to 32; native Tk menu and control
+tests are also included. Native graphical qualification requires CI.

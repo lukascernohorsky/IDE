@@ -197,6 +197,84 @@ test designer-json-9 {File serializer and parser share a bounded token budget} -
     ::ide::designer::validate $m
     catch {::ide::designer::serialize_json $m}
 } -result 1
+test designer-editor-1 {History is immutable, bounded and canonical; branching clears redo} -body {
+    set s [::ide::designer_editor::new gui]
+    set before $s
+    for {set i 0} {$i < 40} {incr i} {
+        set m [::ide::designer::set_field [dict get $s model] root properties text "text$i"]
+        set s [::ide::designer_editor::commit $s $m]
+    }
+    set n [llength [dict get $s undo]]
+    set old [::ide::designer_editor::step $s undo]
+    set again [::ide::designer_editor::step $old redo]
+    set branch [::ide::designer_editor::commit $old [::ide::designer::set_field [dict get $old model] root properties text branch]]
+    list $n [expr {[dict get $again model] eq [dict get $s model]}] [llength [dict get $branch redo]] \
+        [expr {$before eq [::ide::designer_editor::new gui]}]
+} -result {32 1 0 1}
+test designer-editor-2 {Invalid candidate and no-op do not mutate history} -body {
+    set s [::ide::designer_editor::new gui]
+    set m [dict get $s model]
+    list [catch {::ide::designer_editor::commit $s [dict replace $m version 7]}] \
+        [expr {[::ide::designer_editor::commit $s $m] eq $s}] \
+        [llength [dict get $s undo]] [::ide::designer_editor::dirty $s]
+} -result {1 1 0 1}
+test designer-editor-3 {Saved checkpoint and literal roundtrip, undo toggles dirty state} -setup {
+    set dir [::tcltest::makeDirectory designer-editor-save]
+    set path [file join $dir form.ideui]
+} -body {
+    set s [::ide::designer_editor::new gui]
+    set s [::ide::designer_editor::save $s $path]
+    set literal {Žluťoučký [set ::designer_unexpected 77] $x}
+    set m [::ide::designer::add [dict get $s model] button button root [list text $literal]]
+    set s [::ide::designer_editor::commit $s $m]
+    set dirty [::ide::designer_editor::dirty $s]
+    set s [::ide::designer_editor::save $s $path]
+    set saved [::ide::designer_editor::open $path]
+    set undo [::ide::designer_editor::step $s undo]
+    set redo [::ide::designer_editor::step $undo redo]
+    list $dirty [::ide::designer_editor::dirty $s] [expr {[dict get $saved model] eq $m}] \
+        [::ide::designer_editor::dirty $undo] [::ide::designer_editor::dirty $redo] $::designer_unexpected
+} -cleanup {::tcltest::removeDirectory designer-editor-save} -result {1 0 1 1 0 0}
+test designer-editor-4 {External changed bytes block save, Save As never overwrites} -setup {
+    set dir [::tcltest::makeDirectory designer-editor-stale]
+    set path [file join $dir form.ideui]
+    set other [file join $dir other.ideui]
+} -body {
+    set s [::ide::designer_editor::save [::ide::designer_editor::new gui] $path]
+    set c [open $path ab]; puts -nonewline $c " "; close $c
+    set snapshot [::ide::designer_editor::read_bytes $path]
+    set m [::ide::designer::add [dict get $s model] button button root]
+    set s [::ide::designer_editor::commit $s $m]
+    set rejected [catch {::ide::designer_editor::save $s $path}]
+    set s2 [::ide::designer_editor::save $s $other]
+    set refused [catch {::ide::designer_editor::save [::ide::designer_editor::new web] $other}]
+    list $rejected [expr {[::ide::designer_editor::read_bytes $path] eq $snapshot}] \
+        [::ide::designer_editor::dirty $s] [::ide::designer_editor::dirty $s2] $refused \
+        [expr {[dict get [::ide::designer_editor::open $other] model] eq $m}]
+} -cleanup {::tcltest::removeDirectory designer-editor-stale} -result {1 1 1 0 1 1}
+test designer-editor-5 {Directory destination and missing source cannot be silently replaced} -setup {
+    set dir [::tcltest::makeDirectory designer-editor-destination]
+    set path [file join $dir form.ideui]
+    set another [file join $dir folder.ideui]
+    file mkdir $another
+} -body {
+    set s [::ide::designer_editor::save [::ide::designer_editor::new tui] $path]
+    file delete -- $path
+    list [catch {::ide::designer_editor::save $s $path}] \
+        [catch {::ide::designer_editor::save $s $another}] [file isdirectory $another] \
+        [file exists $path] [glob -nocomplain -directory $another * .*ideui*]
+} -cleanup {::tcltest::removeDirectory designer-editor-destination} -result {1 1 1 0 {}}
+test designer-editor-6 {Remove optional property, preserving unrelated fields and undo history} -body {
+    set s [::ide::designer_editor::new gui]
+    set m [::ide::designer::add [dict get $s model] caption label root {text hello enabled 1}]
+    set s [::ide::designer_editor::commit $s $m]
+    set removed [::ide::designer::unset_field $m caption properties text]
+    set s [::ide::designer_editor::commit $s $removed]
+    set props [dict get [lindex [dict get $removed nodes] 1] properties]
+    list [dict exists $props text] [dict get $props enabled] \
+        [expr {[dict get [::ide::designer_editor::step $s undo] model] eq $m}] \
+        [catch {::ide::designer::unset_field $m caption invalid text}]
+} -result {0 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

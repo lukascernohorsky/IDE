@@ -1501,6 +1501,7 @@ proc ::ide::ui::quit {} {
         return 0
     }
     # Do not destroy any tab until every dirty document has been considered.
+    if {![::ide::designer_ui::may_close]} {return 0}
     foreach tab [.editor tabs] {
         if {![may_discard $tab]} {return 0}
     }
@@ -1623,6 +1624,12 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
     .menubar.file add command -label Open -command ::ide::ui::open_file
+    menu .menubar.file.newform -tearoff 0
+    .menubar.file add cascade -label "New Form" -menu .menubar.file.newform
+    foreach {target label} {gui GUI tui TUI web Web} {
+        .menubar.file.newform add command -label $label -command [list ::ide::designer_ui::new $target]
+    }
+    .menubar.file add command -label "Open Form" -command ::ide::designer_ui::open
     .menubar.file add command -label "Open Folder" -command ::ide::files::choose
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
