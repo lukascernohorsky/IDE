@@ -27,3 +27,14 @@ check {[catch {::ide::ai models $base/api/tags?secret=1 5000} msg opts]}
 check {[dict get $opts -errorcode] eq {IDE AI 1 0}}
 check {[catch {::ide::ai stream $base/stream-length 5000 $model $messages} msg opts]}
 check {[dict get $opts -errorcode] eq {IDE AI 9 0}}
+
+# The synchronous event bridge also exposes only typed visible content.
+foreach {provider command} {ollama stream llama stream_llama} {
+    set events [::ide::ai $command $base/metadata-$provider-ok 5000 $model $messages]
+    check {$events eq {{content alpha} {content beta} {done {}}}}
+    foreach kind {only bad} {
+        check {[catch {::ide::ai $command $base/metadata-$provider-$kind 5000 $model $messages} msg opts]}
+        check {[dict get $opts -errorcode] eq {IDE AI 8 0}}
+        check {[string first PRIVATE_METADATA $msg] < 0}
+    }
+}

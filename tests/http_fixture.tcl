@@ -57,6 +57,41 @@ proc request {ch} {
             set body {{"data":[{"id":"abc"},{"id":"bad\u0000name"}]}}
         }
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^POST /(metadata-(ollama|llama)-(ok|only|bad)|gui/v1/chat/completions) } $buffers($ch) -> path]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set status "200 OK"
+        set body {}
+        set expected {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}
+        if {$payload ne $expected} {set status "400 Bad Request"} else {
+            # Standalone metadata frame, mixed visible/metadata frame, and
+            # visible terminal frame. The secret never belongs in the chat.
+            if {[string match metadata-llama-* $path] || $path eq "gui/v1/chat/completions"} {
+                set metadata {{"choices":[{"index":0,"delta":{"reasoning_content":"PRIVATE_METADATA_SENTINEL"},"finish_reason":null}]}}
+                set visible {{"choices":[{"index":0,"delta":{"content":"alpha","reasoning_content":"PRIVATE_METADATA_MIXED"},"finish_reason":null}]}}
+                set finish {{"choices":[{"index":0,"delta":{"content":"beta"},"finish_reason":"stop"}]}}
+                if {[string match *-bad $path]} {
+                    set metadata {{"choices":[{"index":0,"delta":{"reasoning_content":{},"content":"UNSUPPORTED_VISIBLE"},"finish_reason":null}]}}
+                }
+                if {[string match *-only $path]} {
+                    set visible {{"choices":[{"index":0,"delta":{"reasoning_content":"PRIVATE_METADATA_MIXED"},"finish_reason":null}]}}
+                    set finish {{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}}
+                }
+                set body "data: $metadata\n\ndata: $visible\n\ndata: $finish\n\ndata: \[DONE\]\n\n"
+            } else {
+                set metadata {{"message":{"thinking":"PRIVATE_METADATA_SENTINEL"},"done":false}}
+                set visible {{"message":{"content":"alpha","thinking":"PRIVATE_METADATA_MIXED"},"done":false}}
+                set finish {{"message":{"content":"beta"},"done":true}}
+                if {[string match *-bad $path]} {
+                    set metadata {{"message":{"thinking":{},"content":"UNSUPPORTED_VISIBLE"},"done":false}}
+                }
+                if {[string match *-only $path]} {
+                    set visible {{"message":{"thinking":"PRIVATE_METADATA_MIXED"},"done":false}}
+                    set finish {{"done":true}}
+                }
+                set body "$metadata\n$visible\n$finish\n"
+            }
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "POST /llama-* *" $buffers($ch)]} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set status "200 OK"
@@ -103,7 +138,9 @@ proc request {ch} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set status "200 OK"
         if {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}}} {
-            set body "{\"message\":{\"content\":\"hello\"},\"done\":true}\n"
+            set metadata {{"message":{"thinking":"PRIVATE_METADATA_SENTINEL"},"done":false}}
+            set visible {{"message":{"content":"hello","thinking":"PRIVATE_METADATA_MIXED"},"done":true}}
+            set body "$metadata\n$visible\n"
         } elseif {$payload eq {{"model":"abc","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"},{"role":"user","content":"again"}],"stream":true}}} {
             set body "{\"message\":{\"content\":\"second\"},\"done\":true}\n"
         } else {

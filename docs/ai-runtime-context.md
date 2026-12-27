@@ -48,3 +48,15 @@ The local HTTP regression fixture tests exact model identity, reported,
 unreported and unloaded states and malformed responses. Actual Tk fixture
 tests cover explicit runtime and model refresh, independence of observations, failure retention, stale workspace/selection
 invalidation, cancellation and disabled llama.cpp controls. No real Ollama server is needed.
+
+## Typed non-content response metadata
+
+With the standalone libai text-metadata interface, Ollama
+`message.thinking` and llama.cpp `delta.reasoning_content` are treated as
+separate typed metadata, not visible assistant text. The IDE displays and
+keeps only provider content events in conversation history, including when
+metadata and content arrive in the same frame. Metadata-only responses
+without visible content and malformed metadata frames fail protocol checks;
+they do not add a completed assistant turn. This does not censor text
+inside an ordinary `content` field or request reasoning from the server.
+There are no additional requests or settings changes.

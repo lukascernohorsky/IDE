@@ -112,13 +112,15 @@ try {
     wait_idle
     check {$::ide::chat::status eq "Complete"}
     check {[string first hello [.ai.output get 1.0 end]] >= 0}
-    check {[llength $::ide::chat::history] == 2}
+    check {$::ide::chat::history eq {{user hi} {assistant hello}}}
+    check {[string first PRIVATE_METADATA [.ai.output get 1.0 end]] < 0}
     check {[string match "Estimated input*Not measured*" $::ide::chat::usage]}
     prompt again
     wait_idle
     check {$::ide::chat::status eq "Complete"}
     check {[string first second [.ai.output get 1.0 end]] >= 0}
-    check {[llength $::ide::chat::history] == 4}
+    check {$::ide::chat::history eq {{user hi} {assistant hello} {user again} {assistant second}}}
+    check {[string first PRIVATE_METADATA [.ai.output get 1.0 end]] < 0}
     prompt unexpected
     wait_idle
     check {[string first "HTTP 400" $::ide::chat::status] >= 0}
@@ -136,6 +138,13 @@ try {
     set ::ide::chat::model abc
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] provider] eq "llama"}
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/v1/chat/completions
+    prompt hi
+    wait_idle
+    check {$::ide::chat::status eq "Complete"}
+    check {$::ide::chat::history eq {{user hi} {assistant alphabeta}}}
+    check {[string first alphabeta [.ai.output get 1.0 end]] >= 0}
+    check {[string first PRIVATE_METADATA [.ai.output get 1.0 end]] < 0}
     .ai.provider current 0
     event generate .ai.provider <<ComboboxSelected>>
     update

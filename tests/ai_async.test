@@ -62,6 +62,15 @@ check {$data eq "61006263" && $code==0 && $status==0}
 ::ide::ai_async start_llama $base/llama-length 5000 abc $messages
 lassign [wait_job] data code status
 check {$code==9 && $status==0}
+# Typed reasoning frames must not be added to assistant output. Check both
+# provider workers, plus metadata-only and wrongly typed frames fail closed.
+foreach {provider command} {ollama start llama start_llama} {
+    foreach {kind expected statusCode} {ok 616c70686162657461 0 only {} 8 bad {} 8} {
+        ::ide::ai_async $command $base/metadata-$provider-$kind 5000 abc $messages
+        lassign [wait_job] data code status
+        check {$data eq $expected && $code==$statusCode && $status==0}
+    }
+}
 set events [::ide::ai models_llama $base/v1/models 5000]
 check {$events eq {{model abc} {model def}}}
 # Repeated successful completions exercise the native join path, including

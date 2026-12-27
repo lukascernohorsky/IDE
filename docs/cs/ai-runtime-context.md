@@ -39,4 +39,16 @@ Při chybě zůstane poslední údaj pro nezměněný výběr; změna nastavení
 nebo pracovního prostoru, zrušení a zavření chatu zneplatní pozdní
 výsledky. Funkce není dostupná v llama.cpp nebo libai bez této podpory.
 
+## Oddělená metadata odpovědi
+
+Se samostatným libai s podporou metadat se Ollama `message.thinking`
+a llama.cpp `delta.reasoning_content` považují za oddělená typovaná
+metadata, nikoli za viditelný text asistenta. IDE zobrazuje a ukládá do
+historie pouze události s obsahem, i pokud metadata a obsah přijdou v
+jednom rámci. Odpovědi s pouhými metadaty bez viditelného obsahu a
+chybně typovaná metadata neprojdou kontrolou protokolu a nevytvoří
+ukončenou zprávu asistenta. Text přímo v poli `content` se necenzuruje;
+IDE nevyžaduje od serveru žádné zdůvodnění ani nepřidává dotazy či změny
+nastavení.
+
 [English documentation](../ai-runtime-context.md)

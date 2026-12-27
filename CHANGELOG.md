@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Fixed
+- Local AI chat: qualify the standalone libai typed non-content response support; Ollama thinking and llama.cpp reasoning_content metadata are never presented or replayed as assistant content.
 - Unix startup: portable C/POSIX or unset locale uses UTF-8 paths rather than silently converting Unicode filenames to literal question marks; inherited environment and explicit other locales are preserved.
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 

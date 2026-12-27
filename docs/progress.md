@@ -1150,3 +1150,28 @@ project search runs passed 48/48 under C locale. Both actual native
 CMake PREFIX and relocated CONFIG passed 27/27 each, AI-off 9/9. The local Xvfb could not
 establish a Unix listener, so new actual Tk test execution awaits hosted
 qualification. This follow-up has not yet been qualified by hosted CI.
+
+### Downstream typed non-content response metadata (PR #124 follow-up)
+
+Candidate base `6bee10b6c740f4ec5cc5684db9957f1e7e2be246` retained all
+ordinary editor changes. The native AI-on workflow now pins standalone
+libai PR #94 commit `0d04782e1637b1712bca2c252ec96bfdfd1c8e77ba3e773753533e66546f43b0`
+with exact tree `a1d4a3e5e86eb853914e8a6ce83baf2f57ac54aa876c847816a2a3b195f5288c`.
+The optional app uses unchanged provider event interfaces: native
+synchronous and asynchronous fixtures require visible-only content from
+both Ollama and llama.cpp, reject metadata-only and wrongly typed frames,
+and exercise ordinary chat follow-up history without replaying metadata.
+No external provider access, production request or configuration change
+was added. Real Tk controls and conversation-history assertions await
+hosted GUI qualification; coordinated CI must qualify libai before IDE.
+Local Linux Tcl 8.6.16 strict GNU/BSD AI-on/off each passed 278/278;
+both actual native entrypoints with #94 relocated SDKs passed 435/435
+headless tests plus the native synchronous/asynchronous loopback fixtures.
+CMake PREFIX and physically relocated CONFIG each passed 27/27; AI-off
+passed 9/9. Under C locale the new async metadata tests passed. The old
+exact #93 executable reproduced protocol error 8 with empty visible
+output for the valid metadata-leading response from each provider.
+All six new async cases passed with #94 (both success replies yield only
+`alphabeta`, both metadata-only and both bad-type replies are rejected).
+The local Xvfb could not establish a Unix listener, so no local native
+Tk runtime result is claimed.
