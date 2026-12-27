@@ -1689,6 +1689,7 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label View -menu .menubar.view
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
     .menubar.view add checkbutton -label "Line Numbers" -variable ::ide::ui::lineNumbers -command ::ide::ui::apply_line_numbers
+    .menubar.view add command -label "Document Statistics" -command ::ide::ui::document_statistics
     .menubar.view add separator
     .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
     .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
@@ -1755,4 +1756,70 @@ proc ::ide::ui::start {} {
     bind . <$modifier-Shift-Y> {::ide::editors_ui::previous; break}
     new
     ::ide::appearance::apply $::ide::appearance::current
+}
+
+# Read-only statistics of the explicit live editor/selection snapshot.
+proc ::ide::ui::document_statistics {} {
+    if {[winfo exists .documentstats]} {
+        refresh_document_statistics
+        raise .documentstats
+        return
+    }
+    toplevel .documentstats
+    wm title .documentstats "Document Statistics"
+    wm transient .documentstats .
+    ttk::label .documentstats.source -text {}
+    ttk::treeview .documentstats.rows -columns {metric document selection} -show headings -height 8
+    foreach {id label width} {metric Metric 235 document Document 105 selection Selection 105} {
+        .documentstats.rows heading $id -text $label
+        .documentstats.rows column $id -width $width -stretch [expr {$id eq "metric"}]
+    }
+    ttk::label .documentstats.status -text {} -wraplength 440
+    ttk::button .documentstats.refresh -text "Refresh Current Editor" -command ::ide::ui::refresh_document_statistics
+    ttk::button .documentstats.close -text Close -command {destroy .documentstats}
+    grid .documentstats.source -row 0 -column 0 -columnspan 2 -sticky ew -padx 8
+    grid .documentstats.rows -row 1 -column 0 -columnspan 2 -sticky nsew
+    grid .documentstats.status -row 2 -column 0 -columnspan 2 -sticky ew -padx 8
+    grid .documentstats.refresh -row 3 -column 0 -sticky ew -padx 3
+    grid .documentstats.close -row 3 -column 1 -sticky ew -padx 3
+    grid rowconfigure .documentstats 1 -weight 1
+    foreach i {0 1} {grid columnconfigure .documentstats $i -weight 1}
+    bind .documentstats <Escape> {destroy .documentstats; break}
+    refresh_document_statistics
+}
+proc ::ide::ui::refresh_document_statistics {} {
+    if {![winfo exists .documentstats.rows]} {return 0}
+    set t .documentstats.rows
+    $t delete [$t children {}]
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {
+        .documentstats.source configure -text {}
+        .documentstats.status configure -text "No current editor."
+        return 0
+    }
+    set w $tab.text
+    .documentstats.source configure -text [label $tab]
+    set count [$w count -chars 1.0 end-1c]
+    if {$count ne {} && $count > 262144} {
+        .documentstats.status configure -text "Statistics are limited to 262,144 characters."
+        return 0
+    }
+    set doc [::ide::view::document_statistics [$w get 1.0 end-1c]]
+    set sel {}
+    set range [$w tag ranges sel]
+    if {[llength $range] == 2} {
+        set sel [::ide::view::document_statistics [$w get {*}$range]]
+    }
+    foreach {key name} {characters Characters utf8 {Normalized UTF-8 bytes} lines {Logical lines} blank {Blank lines (space/tab)} trailing {Lines with trailing space/tab} longest {Longest line (characters)} words {Whitespace-separated tokens} final_newline {Ends in newline}} {
+        set value [dict get $doc $key]
+        set selected {}
+        if {$sel ne {}} {set selected [dict get $sel $key]}
+        if {$key eq "final_newline"} {
+            set value [expr {$value ? "Yes" : "No"}]
+            if {$selected ne {}} {set selected [expr {$selected ? "Yes" : "No"}]}
+        }
+        $t insert {} end -values [list $name $value $selected]
+    }
+    .documentstats.status configure -text "Live snapshot; refresh after edits, tab or selection changes. UTF-8 byte count excludes BOM and disk line-ending conversion."
+    return 1
 }

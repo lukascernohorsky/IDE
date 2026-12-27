@@ -820,3 +820,29 @@ standard CMake package. Local installed AI configuration/context
 checks and the CMake CONFIG 20/20 non-network tests passed. The seven
 new Tk cases still require native graphical qualification. Seven
 existing network-fixture cases are deferred to the hosted suite.
+
+### Live document statistics (candidate after PR #114)
+
+The exact qualified outline candidate
+`868f4b40054ff7685f9d62171f449adf4b9c12e6` passed Native Make #219
+(5/5 jobs, 198/198 GUI cases per Linux lane and 197/198 on Windows
+with one existing Unix-only skip). The new explicit View → Document
+Statistics command provides bounded, read-only snapshot counts for
+the live editor and exact selection. Empty/final logical rows,
+space/tab handling, UTF-8 bytes and whitespace-separated tokens
+are explicit; it does not read or write files or modify editor state.
+Four pure Tcl tests and two native Tk event tests (199–200) cover the
+new feature, including refresh after tab switch and oversized rejection.
+
+GNU/BSD Make with AI-off and AI-on against the exact previously qualified
+libai #85 relocated SDK each passed 242/243 local headless tests (one
+existing opt-in 100 MiB test); native GUI qualification is pending because
+the local Xvfb could not open a Unix socket. No provider traffic or new
+runtime dependency. Candidate hosted status is pending.
+
+The final AI-on candidate is pinned to libai #85 commit
+`b815f032ff28758daa53e3eebba76dd38c918a4afe629198dbe327692edade7d`
+and tree
+`729f93a505c64781d61553803d96827a495a60cb66682d8ba2b3eba50d02403`.
+Fresh GNU/BSD AI-on runs passed 242/243 each (existing large opt-in skip);
+the 100 MiB core run passed 129/129.

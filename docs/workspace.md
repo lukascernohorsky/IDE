@@ -405,3 +405,19 @@ live text, Save As, reload or close requires refresh before a stale
 row can be used. The existing navigation history records a successful
 jump. Close or Escape releases the snapshot and does not change the
 document, selection or save state.
+
+## Document statistics
+
+Choose **View → Document Statistics** for a read-only snapshot of the
+current live editor (including unsaved text) and its selected text, if any.
+The table reports Tcl logical characters, UTF-8 bytes of LF-normalized
+text, logical editor rows (an empty document has one row, and a final
+newline creates a final empty row), space/tab-only blank lines, rows
+ending in space/tab, longest row in characters, whitespace-delimited
+tokens and final-newline presence. Neither the BOM nor an on-disk
+line-ending conversion is counted; characters are not grapheme clusters.
+Selection counts follow the exact selected substring, not complete lines.
+Refresh Current Editor explicitly recomputes after edits, tab or selection
+changes. A 262,144-character limit prevents large-document scans.
+No files, clipboard, undo history, editor text or AI services are changed.
+See the [Czech guide](cs/document-statistics.md).

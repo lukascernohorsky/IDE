@@ -299,3 +299,4 @@ Tcl procedure candidates and conventional C/C++ function definitions
 in the current live editor. Filter the list and navigate by logical
 line without opening, evaluating or saving source files. Refresh
 after text or editor changes. [Workspace guide](docs/workspace.md#document-outline) · [Český návod](docs/cs/outline.md).
+Document Statistics (View menu) reports bounded live-buffer and selection counts without saving. [Guide](docs/workspace.md#document-statistics) · [Česky](docs/cs/document-statistics.md).

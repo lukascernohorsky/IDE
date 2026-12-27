@@ -238,3 +238,24 @@ proc ::ide::view::tab_pin_conflict {targets pinned} {
     foreach tab $targets {if {$tab in $pinned} {return $tab}}
     return {}
 }
+
+# Bounded statistics for a normalized live editor snapshot, never the disk.
+# Counts are Tcl logical characters, whitespace-delimited tokens, and UTF-8
+# bytes of the normalized text (not the encoded on-disk representation).
+proc ::ide::view::document_statistics {text} {
+    set chars [string length $text]
+    if {$chars > 262144} {error "Statistics are limited to 262,144 characters."}
+    set rows [split $text "\n"]
+    if {$text eq {}} {set rows [list {}]}
+    set blank 0
+    set trailing 0
+    set longest 0
+    foreach row $rows {
+        if {[string trim $row " \t"] eq {}} {incr blank}
+        if {[regexp {[ \t]$} $row]} {incr trailing}
+        set longest [expr {max($longest, [string length $row])}]
+    }
+    return [dict create characters $chars utf8 [string length [encoding convertto utf-8 $text]] \
+        lines [llength $rows] blank $blank trailing $trailing longest $longest \
+        words [regexp -all {\S+} $text] final_newline [string match "*\n" $text]]
+}
