@@ -36,6 +36,40 @@ try {
     check {[.ai.model cget -values] eq "abc"}
     set ::ide::chat::model abc
     set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
+    check {$::ide::chat::runtime_observation eq {} && [.ai.runtime cget -state] eq "normal"}
+    .ai.runtime invoke
+    check {$::ide::chat::active && [.ai.runtime cget -state] eq "disabled"}
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {1 8192} && $::ide::chat::tokens==32768}
+    check {[string match {*8192 tokens reported*} $::ide::chat::runtime_label]}
+    .ai.runtime invoke
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {1 8192} && [string match {*HTTP 503*} $::ide::chat::status]}
+    .ai.runtime invoke
+    set ::ide::chat::model unknown
+    set ::ide::chat::model abc
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {} && [string match {*discarded*} $::ide::chat::status]}
+    .ai.runtime invoke
+    set oldRoot $::ide::files::root
+    set ::ide::files::root $tmp
+    set ::ide::files::root $oldRoot
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {} && [string match {*discarded*} $::ide::chat::status]}
+    .ai.runtime invoke
+    .ai.stop invoke
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {} && [string match {*discarded*} $::ide::chat::status]}
+    set ::ide::chat::model unknown
+    .ai.runtime invoke
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {1 0} && [string match {*not reported*} $::ide::chat::runtime_label]}
+    set ::ide::chat::model ABC
+    .ai.runtime invoke
+    wait_idle
+    check {$::ide::chat::runtime_observation eq {0 0} && [string match {*not loaded*} $::ide::chat::runtime_label]}
+    set ::ide::chat::model abc
+    check {$::ide::chat::runtime_observation eq {} && $::ide::chat::history eq {}}
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] model] eq "abc"}
     prompt hi
@@ -58,6 +92,7 @@ try {
     event generate .ai.provider <<ComboboxSelected>>
     update
     check {$::ide::chat::provider eq "llama" && $::ide::chat::history eq {} && $::ide::chat::model eq {}}
+    check {[.ai.runtime cget -state] eq "disabled" && [string match {*unavailable*} $::ide::chat::runtime_label]}
     set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/v1/chat/completions
     .ai.refresh invoke
     wait_idle

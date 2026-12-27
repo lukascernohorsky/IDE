@@ -20,6 +20,19 @@ proc wait_job {{cancel 0}} {
         if {[clock milliseconds]>$deadline} {error "async deadline exceeded"}
     }
 }
+check {[::ide::ai_async runtime_supported]}
+foreach {model expected} {abc {1 8192} abc:latest {1 16384} unknown {1 0} fallback {1 4096} named {1 2048} not-alias {0 0} kůň {1 1024} ABC {0 0}} {
+    ::ide::ai_async runtime $base/api/ps 5000 [encoding convertto utf-8 $model]
+    lassign [wait_job] data code status
+    check {$code==0 && $status==0 && [binary decode hex $data] eq $expected}
+}
+::ide::ai_async runtime $base/bad/api/ps 5000 abc
+lassign [wait_job] data code status
+check {$data eq {} && $code!=0 && $status==0}
+::ide::ai_async runtime $base/missing 5000 abc
+lassign [wait_job] data code status
+check {$data eq {} && $code==6 && $status==400}
+check {[catch {::ide::ai_async runtime $base/api/ps 5000 {}}]}
 set messages {{user hi}}
 ::ide::ai_async models $base/api/tags 5000
 lassign [wait_job] data code status

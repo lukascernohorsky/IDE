@@ -1,0 +1,24 @@
+# Velikost běhového kontextu Ollama
+
+V Local AI Chat vyberte model Ollama a stiskněte **Refresh runtime
+(/api/ps)**. Akce provede jediné výslovně vyžádané asynchronní GET na
+stejném serveru a prefixu cesty jako nastavená adresa chatu; přesná koncová
+cesta `/api/chat` se změní na `/api/ps`. Jiné adresy se nezkoušejí.
+Porovnává se přesný název vybraného modelu, bez odvozování aliasů nebo
+změny velikosti písmen. Neodesílá se text editoru, konverzace ani dotaz
+pro model a akce žádný model nenačítá.
+
+**Configured tokens** určuje místní cíl pro odhad kontextu. Není to skutečná
+ani na serveru vyžádaná velikost kontextu. **Runtime context** samostatně
+zobrazuje poslední úspěšně zjištěný stav: počet tokenů, načtený model bez
+údaje o velikosti, nebo nenačtený model. Při chybě zůstane poslední údaj pro
+nezměněné nastavení a zobrazí se stav chyby. Změna nastavení či projektu
+údaj zneplatní, i když ještě probíhá dotaz. Stop dotaz zruší a pozdní
+výsledek se nepoužije. Po zavření chatu se pozorování zahodí.
+
+Nejde o měření využitých tokenů ani záruku budoucí kapacity. Nemění se cíl
+odhadu, rezerva ani parametry generování. Automatické dotazování serveru
+neprobíhá. Funkce není dostupná v llama.cpp nebo starším libai bez této
+podpory; sestavení IDE bez AI nepotřebuje libai.
+
+[English documentation](../ai-runtime-context.md)

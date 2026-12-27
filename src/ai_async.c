@@ -3,6 +3,7 @@
 #include <ollama_tags.h>
 #include <llama_provider.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdatomic.h>
 
@@ -26,6 +27,7 @@ typedef struct {
     ide_ollama_config config;
     ide_llama_config llama;
     int use_llama;
+    int runtime;
     ide_provider_message messages[MESSAGES];
     char url[4097];
     char input[LIMIT];
@@ -56,8 +58,24 @@ static int receive(ide_provider_event event,ide_provider_text data,void *arg)
 static Tcl_ThreadCreateType worker(ClientData arg)
 {
     job *j=arg;
+#ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
+    if(j->runtime) {
+        libai_ollama_runtime_context observed;
+        if(libai_ollama_runtime_query(j->url,j->config.timeout_ms,
+                j->request.model,&j->cancel,&observed,&j->error)==IDE_PROVIDER_OK) {
+            /* Bounded ASCII list, published only after the whole response validates. */
+            int n=snprintf(j->output,sizeof j->output,"%d %zu",
+                observed.loaded,observed.runtime_limit);
+            if(n<0 || (size_t)n>=sizeof j->output)
+                j->error.code=IDE_PROVIDER_INVALID;
+            else atomic_store_explicit(&j->published,(size_t)n,memory_order_release);
+        }
+    } else
+#endif
+    {
     ide_provider p=j->use_llama?ide_llama_provider(&j->llama):ide_ollama_provider(&j->config);
     (void)ide_provider_execute(&p,&j->request,receive,j);
+    }
     atomic_store_explicit(&j->finished,true,memory_order_release);
     Tcl_ExitThread(0);
     TCL_THREAD_CREATE_RETURN;
@@ -104,7 +122,7 @@ static int copy_bytes(Tcl_Obj *obj,job *j,size_t *used,ide_provider_text *out)
     *used+=(size_t)n;
     return 0;
 }
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama)
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int runtime)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
@@ -115,8 +133,8 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     Tcl_Obj **items=NULL;
     const char *url=Tcl_GetStringFromObj(v[2],&len);
     if(Tcl_GetLongFromObj(i,v[3],&timeout)!=TCL_OK ||
-       (!models && Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK)) return TCL_ERROR;
-    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || (!models && (n<=0 || (size_t)n>MESSAGES)))
+       (!models && !runtime && Tcl_ListObjGetElements(i,v[5],&n,&items)!=TCL_OK)) return TCL_ERROR;
+    if(len<=0 || len>4096 || timeout<=0 || timeout>120000 || (!models && !runtime && (n<=0 || (size_t)n>MESSAGES)))
         return failure(i,IDE_PROVIDER_INVALID);
     for(count_t k=0;k<len;++k)
         if((unsigned char)url[k]<=32 || (unsigned char)url[k]>=127)
@@ -127,6 +145,7 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     j->config=(ide_ollama_config){models?j->url:NULL,timeout,models?NULL:j->url};
     j->llama=(ide_llama_config){models?j->url:NULL,timeout,models?NULL:j->url};
     j->use_llama=use_llama;
+    j->runtime=runtime;
     ide_cancel_init(&j->cancel);
     atomic_init(&j->published,0);
     atomic_init(&j->finished,false);
@@ -137,6 +156,7 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     j->request.error=&j->error;
     size_t used=0;
     if(!models && (copy_bytes(v[4],j,&used,&j->request.model) || !used)) goto invalid;
+    if(runtime && used>1023) goto invalid;
     static const char *const roles[]={"system","user","assistant",NULL};
     for(count_t k=0;k<n;++k) {
         count_t fields;
@@ -166,18 +186,36 @@ bad:
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
     if(op==0 || op==4) {
         if(objc!=6) goto usage;
-        return start(s,i,objv,0,op==4);
+        return start(s,i,objv,0,op==4,0);
     }
     if(op==3 || op==5) {
         if(objc!=4) goto usage;
-        return start(s,i,objv,1,op==5);
+        return start(s,i,objv,1,op==5,0);
+    }
+    if(op==7) {
+        if(objc!=2) goto usage;
+#ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
+    if(op==6) {
+        if(objc!=5) goto usage;
+#ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
+        return start(s,i,objv,0,0,1);
+#else
+        Tcl_SetObjResult(i,Tcl_NewStringObj("Runtime context unavailable in this libai build",-1));
+        return TCL_ERROR;
+#endif
     }
     if(objc!=2) goto usage;
     job *j=s->active;
@@ -206,7 +244,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | poll | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

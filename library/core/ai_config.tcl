@@ -73,6 +73,14 @@ proc ::ide::ai_config::tags_url {settings} {
     }
     return [string replace $url end-3 end tags]
 }
+# Only the explicitly configured Ollama chat origin and path prefix are
+# eligible. No probing or alternative endpoint discovery.
+proc ::ide::ai_config::runtime_url {settings} {
+    set cfg [validate $settings]
+    if {[dict get $cfg provider] ne "ollama"} {error "Runtime context refresh is only available for Ollama"}
+    if {[string trim [dict get $cfg model]] eq {}} {error "Select a model first"}
+    return [string replace [dict get $cfg endpoint] end-3 end ps]
+}
 proc ::ide::ai_config::load {file} {
     if {![file exists $file]} {return [defaults]}
     if {[file type $file] ne "file"} {error "Invalid AI settings file"}

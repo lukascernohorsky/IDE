@@ -2,6 +2,28 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Ollama runtime context (2026-12-27)
+
+Based on qualified PR #120 head `92beca06f86605e39ea7bc8533dfade6f43155d3`,
+tree `b1f8fa0ba98d0a2b97a7e80141233ccefe9f2ebe`. The chat's explicitly
+requested runtime observation uses the selected Ollama endpoint and exact
+model through libai #90's runtime API. Configured estimation target remains
+separate. No automatic network action, prompt transmission, model load,
+generation-parameter change or guessed capacity. Failure preserves the last
+observation for the unchanged selection; config/workspace edits invalidate
+pending and previous observations. Exact compatible libai #91 pin
+`2fe8a528c0f88ff08cce37ff86ea54d1d388597c4464b5c8be61a0598ce65e66`
+(tree `7784bcc371a9ca60236e4080c0a4da257db162ca7b1030a0d80285e15220ae0b`)
+was built and relocated. Strict GNU/BSD make AI-off/on each passed 261/262
+headless cases (one historical opt-in large-file case skipped); installed
+core including opt-in passed 141/141. The three new tcltest URL cases and
+existing context checks passed in build-tree and installed AI-on variants.
+Actual local loopback async and bridge fixtures also passed in both GNU
+and BSD make AI-on build-tree and installed variants, including eight
+exact-model runtime cases and two failed-response cases. Xvfb could not
+establish its Unix listener locally; hosted native Tk qualification is
+pending. No real provider acceptance is claimed.
+
 ## Task settings lifecycle (2026-12-26)
 
 Based on qualified PR #119 head `74d3fd9f8185bff25ca5a631da87ebfb868e23a7`,

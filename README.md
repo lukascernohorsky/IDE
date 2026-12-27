@@ -20,6 +20,14 @@ A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/
 
 Build from the checkout of the intended revision. A C17 compiler and matching Tcl/Tk 8.6 or 9.x development headers/libraries are required. The core editor does not require libai, an agent or libcurl. CMake (3.20+) and Native Make are alternative build methods.
 
+### Optional Ollama runtime context
+
+In Local AI Chat, select an Ollama model and press **Refresh runtime
+(/api/ps)**. The configured token target and the server-reported active
+window are separate. The IDE never guesses capacity, automatically polls
+the server, or loads a model through this action.
+[Details](docs/ai-runtime-context.md) / [česky](docs/cs/ai-runtime-context.md).
+
 ### Native Make (AI disabled by default)
 
 Use Tcl's `tclsh`, pkg-config and GNU make or BSD make. On Debian Trixie the usual build packages are `build-essential pkg-config tcl-dev tk-dev`; add `xvfb xauth` for headless graphical tests. On FreeBSD use the matching `tcl86 tk86` packages and X11 development headers if required by Tk. macOS uses the Homebrew Tcl/Tk installation, not the system Tcl 8.5 framework. Set `TCLTK_CFLAGS` and `TCLTK_LIBS` if pkg-config does not discover the desired matching installation. See the [native workflow](.github/workflows/native-make.yml) for Linux and Windows preparation and the [macOS workflow](.github/workflows/macos.yml) for its Tcl 9 package setup.

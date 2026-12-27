@@ -40,3 +40,20 @@ try {
     close $ch
     check {[catch {::ide::ai_config::load $path}]}
 } finally {file delete -force $path}
+
+package require tcltest 2
+::tcltest::test ai-runtime-url-1 {Use only configured origin and path prefix} -body {
+    ::ide::ai_config::runtime_url [dict replace [::ide::ai_config::defaults] endpoint https://localhost:11434/proxy/api/chat model abc]
+} -result https://localhost:11434/proxy/api/ps
+::tcltest::test ai-runtime-url-2 {Require exact explicit model selection} -body {
+    ::ide::ai_config::runtime_url [::ide::ai_config::defaults]
+} -returnCodes error -result {Select a model first}
+::tcltest::test ai-runtime-url-3 {No llama fallback or query parameter probing} -body {
+    set cfg [dict replace [::ide::ai_config::defaults] model abc]
+    catch {::ide::ai_config::runtime_url [dict replace $cfg provider llama endpoint http://localhost/v1/chat/completions]} a
+    catch {::ide::ai_config::runtime_url [dict replace $cfg endpoint http://localhost/api/chat?secret=1]} b
+    list $a $b
+} -result {{Runtime context refresh is only available for Ollama} {Enter a valid HTTP(S) URL ending in /api/chat}}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {error "$failed runtime URL tests failed"}

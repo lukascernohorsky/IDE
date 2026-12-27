@@ -18,7 +18,64 @@ namespace eval ::ide::chat {
     variable pending {}
     variable reply {}
     variable timer {}
+    variable runtime_generation 0
+    variable runtime_request -1
+    variable runtime_observation {}
+    variable runtime_label {Runtime context: not checked}
 }
+# Invalidate on every workspace/configuration write, even if a selection
+# changes away and back before a worker finishes. Observations are session-only.
+proc ::ide::chat::runtime_changed {args} {
+    variable runtime_generation
+    variable runtime_observation
+    incr runtime_generation
+    set runtime_observation {}
+    runtime_display
+    if {[winfo exists .ai.runtime]} {runtime_control}
+}
+proc ::ide::chat::runtime_display {} {
+    variable runtime_observation
+    variable runtime_label
+    variable provider
+    if {$provider ne "ollama" || ![::ide::ai_async runtime_supported]} {
+        set runtime_label "Runtime context: unavailable for this provider/build"
+    } elseif {$runtime_observation eq {}} {
+        set runtime_label "Runtime context: not checked"
+    } else {
+        lassign $runtime_observation loaded limit
+        if {!$loaded} {
+            set runtime_label "Runtime context: selected model not loaded"
+        } elseif {!$limit} {
+            set runtime_label "Runtime context: loaded; capacity not reported"
+        } else {
+            set runtime_label "Runtime context: $limit tokens reported (last refresh)"
+        }
+    }
+}
+proc ::ide::chat::runtime_control {} {
+    variable active; variable provider
+    .ai.runtime configure -state [expr {$active || $provider ne "ollama" ||
+        ![::ide::ai_async runtime_supported] ? "disabled" : "normal"}]
+}
+proc ::ide::chat::refresh_runtime {} {
+    variable active; variable status; variable mode; variable reply
+    variable runtime_generation; variable runtime_request
+    if {$active} {return}
+    if {[catch {
+        set cfg [settings]
+        set url [::ide::ai_config::runtime_url $cfg]
+        ::ide::ai_async runtime $url [dict get $cfg timeout] [encoding convertto utf-8 [dict get $cfg model]]
+    } message]} {set status $message; return}
+    set runtime_request $runtime_generation
+    set mode runtime; set reply {}; set active 1
+    set status "Refreshing selected Ollama model runtime context"
+    controls 1
+    schedule
+}
+foreach field {provider endpoint model timeout context tokens reserve} {
+    trace add variable ::ide::chat::$field write ::ide::chat::runtime_changed
+}
+trace add variable ::ide::files::root write ::ide::chat::runtime_changed
 proc ::ide::chat::append_text {value} {
     .ai.output configure -state normal
     .ai.output insert end $value
@@ -35,6 +92,7 @@ proc ::ide::chat::controls {busy} {
     }
     .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
     .ai.stop configure -state [expr {$busy ? "normal" : "disabled"}]
+    runtime_control
 }
 proc ::ide::chat::clear {} {
     variable active; variable history; variable session
@@ -118,11 +176,13 @@ proc ::ide::chat::open {} {
     ttk::button .ai.send -text Send -command ::ide::chat::send
     ttk::button .ai.stop -text Stop -command ::ide::chat::stop
     ttk::button .ai.clear -text Clear -command ::ide::chat::clear
-    ttk::label .ai.kl -text "Context tokens"
+    ttk::label .ai.kl -text "Configured tokens"
     ttk::entry .ai.tokens -textvariable ::ide::chat::tokens
     ttk::label .ai.rl -text "Reply reserve"
     ttk::entry .ai.reserve -textvariable ::ide::chat::reserve
     ttk::label .ai.usage -textvariable ::ide::chat::usage -wraplength 580
+    ttk::button .ai.runtime -text "Refresh runtime (/api/ps)" -command ::ide::chat::refresh_runtime
+    ttk::label .ai.runtime_label -textvariable ::ide::chat::runtime_label -wraplength 580
     ttk::label .ai.status -textvariable ::ide::chat::status -wraplength 580
     grid .ai.el -row 0 -column 0 -sticky w
     grid .ai.endpoint -row 0 -column 1 -columnspan 3 -sticky ew
@@ -147,9 +207,12 @@ proc ::ide::chat::open {} {
     grid .ai.rl -row 8 -column 2 -sticky w
     grid .ai.reserve -row 8 -column 3 -sticky ew
     grid .ai.usage -row 9 -column 0 -columnspan 4 -sticky ew
-    grid .ai.status -row 10 -column 0 -columnspan 4 -sticky ew
+    grid .ai.runtime -row 10 -column 0 -columnspan 2 -sticky ew
+    grid .ai.runtime_label -row 11 -column 0 -columnspan 4 -sticky ew
+    grid .ai.status -row 12 -column 0 -columnspan 4 -sticky ew
     grid columnconfigure .ai 2 -weight 1
     grid rowconfigure .ai 2 -weight 1
+    runtime_display
     controls 0
 }
 proc ::ide::chat::send {} {
@@ -196,6 +259,31 @@ proc ::ide::chat::poll {} {
     variable sent_history; variable context; variable usage
     if {!$active} {return}
     lassign [::ide::ai_async poll] bytes done code http message
+    if {$mode eq "runtime"} {
+        variable runtime_generation; variable runtime_request; variable runtime_observation
+        append reply $bytes
+        if {!$done} {schedule; return}
+        set active 0
+        if {$runtime_request != $runtime_generation} {
+            set status "Runtime refresh discarded; selection changed or refresh cancelled"
+        } elseif {$code != 0} {
+            set status "Runtime refresh failed: $message"
+            if {$http} {append status " (HTTP $http)"}
+        } elseif {![regexp {^([01]) (0|[1-9][0-9]*)$} $reply -> loaded limit] ||
+            (!$loaded && $limit ne "0")} {
+            set status "Invalid runtime observation"
+        } else {
+            set runtime_observation [list $loaded $limit]
+            runtime_display
+            set status "Runtime context refreshed"
+        }
+        set reply {}; set runtime_request -1
+        if {[winfo exists .ai]} {
+            controls 0
+            if {[wm state .ai] eq "withdrawn"} {destroy .ai; set history {}; variable session {}}
+        }
+        return
+    }
     if {$mode eq "models"} {
         append reply $bytes
         if {!$done} {schedule; return}
@@ -251,10 +339,14 @@ proc ::ide::chat::poll {} {
 }
 proc ::ide::chat::stop {} {
     variable active; variable status
-    if {$active} {::ide::ai_async cancel; set status Cancelling}
+    if {$active} {
+        if {$::ide::chat::mode eq "runtime"} {set ::ide::chat::runtime_request -1}
+        ::ide::ai_async cancel; set status Cancelling
+    }
 }
 proc ::ide::chat::close {} {
     variable active; variable history; variable session
+    runtime_changed
     if {$active} {stop; wm withdraw .ai} else {
         destroy .ai
         set history {}; set session {}

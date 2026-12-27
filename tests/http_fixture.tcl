@@ -14,6 +14,16 @@ proc request {ch} {
     if {[string match "GET /api/tags *" $buffers($ch)]} {
         set body {{"models":[{"name":"abc"}]}}
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^GET (/(gui/|bad/)?api/ps) } $buffers($ch) -> path]} {
+        set body {{"models":[{"name":"abc","context_length":8192},{"name":"abc:latest","context_length":16384},{"name":"unknown"},{"model":"fallback","context_length":4096},{"name":"named","model":"not-alias","context_length":2048},{"name":"k\u016f\u0148","context_length":1024}]}}
+        set status "200 OK"
+        if {$path eq "/bad/api/ps"} {
+            set body {{"models":[{"name":"abc","context_length":8192},{"name":"other","context_length":-1}]}}
+        }
+        if {$path eq "/gui/api/ps" && [incr ::ps_requests] == 2} {
+            set status "503 Unavailable"; set body {}
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[string match "GET /v1/models *" $buffers($ch)] ||
         [string match "GET /bad-models *" $buffers($ch)]} {
         set body {{"object":"list","data":[{"id":"abc"},{"id":"def"}]}}
