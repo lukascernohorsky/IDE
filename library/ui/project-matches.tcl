@@ -3,6 +3,8 @@ namespace eval ::ide::project_matches {
     variable root {}
     variable query {}
     variable matchCase 1
+    variable include {}
+    variable exclude {}
     variable snapshots {}
     variable identities {}
     variable lastTab {}
@@ -22,6 +24,8 @@ proc ::ide::project_matches::changed {args} {
 }
 trace add variable ::ide::project_matches::query write ::ide::project_matches::changed
 trace add variable ::ide::project_matches::matchCase write ::ide::project_matches::changed
+trace add variable ::ide::project_matches::include write ::ide::project_matches::changed
+trace add variable ::ide::project_matches::exclude write ::ide::project_matches::changed
 proc ::ide::project_matches::destroyed {w} {
     if {$w ne ".projectmatches"} {return}
     variable snapshots {}
@@ -29,6 +33,8 @@ proc ::ide::project_matches::destroyed {w} {
     variable lastTab {}
 }
 proc ::ide::project_matches::open {} {
+    variable include
+    variable exclude
     variable root
     variable query
     if {[winfo exists .projectmatches]} {
@@ -42,6 +48,8 @@ proc ::ide::project_matches::open {} {
     }
     set root $::ide::files::root
     set query {}
+    set include {}
+    set exclude {}
     toplevel .projectmatches
     wm title .projectmatches "Find Matches in Project"
     wm transient .projectmatches .
@@ -50,6 +58,10 @@ proc ::ide::project_matches::open {} {
     ttk::entry .projectmatches.query -textvariable ::ide::project_matches::query -exportselection 0
     ttk::checkbutton .projectmatches.case -text "Match case" -variable ::ide::project_matches::matchCase
     ttk::button .projectmatches.search -text Search -command ::ide::project_matches::scan
+    ttk::label .projectmatches.includeLabel -text "Include files (; separated)"
+    ttk::entry .projectmatches.include -textvariable ::ide::project_matches::include -exportselection 0
+    ttk::label .projectmatches.excludeLabel -text "Exclude files (; separated)"
+    ttk::entry .projectmatches.exclude -textvariable ::ide::project_matches::exclude -exportselection 0
     ttk::treeview .projectmatches.rows -show {tree headings} -columns {source position preview} \
         -selectmode browse -height 12 -yscrollcommand {.projectmatches.y set} -xscrollcommand {.projectmatches.x set}
     foreach {column title width} {#0 {Relative path} 215 source Source 125 position Position 85 preview {Line excerpt} 300} {
@@ -70,14 +82,19 @@ proc ::ide::project_matches::open {} {
     grid .projectmatches.query -row 2 -column 0 -sticky ew -padx 8 -pady 3
     grid .projectmatches.case -row 2 -column 1 -sticky w
     grid .projectmatches.search -row 2 -column 2 -sticky ew -padx 4
-    grid .projectmatches.rows -row 3 -column 0 -columnspan 3 -sticky nsew
-    grid .projectmatches.y -row 3 -column 3 -sticky ns
-    grid .projectmatches.x -row 4 -column 0 -columnspan 3 -sticky ew
-    grid .projectmatches.status -row 5 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
-    grid .projectmatches.jump .projectmatches.clear .projectmatches.close -row 6 -sticky ew -padx 4 -pady 4
-    grid rowconfigure .projectmatches 3 -weight 1
+    grid .projectmatches.includeLabel -row 3 -column 0 -sticky w -padx 8
+    grid .projectmatches.include -row 3 -column 1 -columnspan 2 -sticky ew -padx 4
+    grid .projectmatches.excludeLabel -row 4 -column 0 -sticky w -padx 8
+    grid .projectmatches.exclude -row 4 -column 1 -columnspan 2 -sticky ew -padx 4
+    grid .projectmatches.rows -row 5 -column 0 -columnspan 3 -sticky nsew
+    grid .projectmatches.y -row 5 -column 3 -sticky ns
+    grid .projectmatches.x -row 6 -column 0 -columnspan 3 -sticky ew
+    grid .projectmatches.status -row 7 -column 0 -columnspan 3 -sticky ew -padx 8 -pady 3
+    grid .projectmatches.jump .projectmatches.clear .projectmatches.close -row 8 -sticky ew -padx 4 -pady 4
+    grid rowconfigure .projectmatches 5 -weight 1
     foreach column {0 1 2} {grid columnconfigure .projectmatches $column -weight 1}
     bind .projectmatches.query <Return> {::ide::project_matches::scan; break}
+    foreach field {include exclude} {bind .projectmatches.$field <Return> {::ide::project_matches::scan; break}}
     bind .projectmatches.rows <Return> {::ide::project_matches::activate; break}
     bind .projectmatches.rows <Double-1> {::ide::project_matches::click %x %y; break}
     bind .projectmatches <Escape> {::ide::project_matches::dismiss; break}
@@ -100,6 +117,8 @@ proc ::ide::project_matches::retains_focus {tab} {
         [focus] eq ".projectmatches.rows"}
 }
 proc ::ide::project_matches::scan {} {
+    variable include
+    variable exclude
     variable root
     variable query
     variable matchCase
@@ -113,6 +132,8 @@ proc ::ide::project_matches::scan {} {
     }
     if {[catch {
         set needle [::ide::search::document_query $query]
+        set includes [::ide::search::path_patterns $include]
+        set excludes [::ide::search::path_patterns $exclude]
         set index [::ide::quickopen::scan $root]
     } message]} {
         .projectmatches.status configure -text $message
@@ -128,7 +149,15 @@ proc ::ide::project_matches::scan {} {
     set count 0
     set skipped [dict get $index skipped]
     set limited [dict get $index truncated]
+    # Scope the bounded name index before consuming any content-read budget.
+    set scoped {}
+    set filtered 0
     foreach entry [dict get $index paths] {
+        if {[::ide::search::path_allowed $includes $excludes [lindex $entry 1]]} {
+            lappend scoped $entry
+        } else {incr filtered}
+    }
+    foreach entry $scoped {
         if {$seen >= 200 || $count >= 500} {set limited 1; break}
         incr seen
         lassign $entry display parts
@@ -144,7 +173,7 @@ proc ::ide::project_matches::scan {} {
             if {$size ne {}} {incr liveTotal $size}
             set label "Live editor"
             if {[$w edit modified]} {append label " (modified)"}
-            set snapshot [dict create source live tab $tab path $path parts $parts needle $needle matchCase $matchCase \
+            set snapshot [dict create source live tab $tab path $path parts $parts needle $needle matchCase $matchCase include $include exclude $exclude \
                 text [$w get 1.0 end-1c]]
         } else {
             if {[catch {file size $path} size]} {incr skipped; continue}
@@ -159,7 +188,7 @@ proc ::ide::project_matches::scan {} {
             $scratch delete 1.0 end
             $scratch insert 1.0 [dict get $doc text]
             set label "Saved file"
-            set snapshot [dict create source saved path $path parts $parts needle $needle matchCase $matchCase \
+            set snapshot [dict create source saved path $path parts $parts needle $needle matchCase $matchCase include $include exclude $exclude \
                 doc $doc]
         }
         incr scanned
@@ -186,6 +215,7 @@ proc ::ide::project_matches::scan {} {
         }
     }
     set status "$count matches in [dict size $snapshots] files; $scanned scanned"
+    if {$filtered} {append status "; $filtered filtered"}
     if {$skipped} {append status "; $skipped skipped"}
     if {$limited} {append status "; search limits reached"}
     if {$count} {append status ". Refresh after changes."}
@@ -212,6 +242,8 @@ proc ::ide::project_matches::stale {} {
     return 0
 }
 proc ::ide::project_matches::activate {} {
+    variable include
+    variable exclude
     variable root
     variable query
     variable matchCase
@@ -228,7 +260,8 @@ proc ::ide::project_matches::activate {} {
     set snapshot [dict get $snapshots $path]
     if {[catch {::ide::quickopen::resolve $root [dict get $snapshot parts]} resolved] ||
         $resolved ne $path || $query ne [dict get $snapshot needle] ||
-        $matchCase ne [dict get $snapshot matchCase]} {return [stale]}
+        $matchCase ne [dict get $snapshot matchCase] ||
+        $include ne [dict get $snapshot include] || $exclude ne [dict get $snapshot exclude]} {return [stale]}
     set navigationBefore [::ide::navigation_ui::capture]
     set tab [::ide::ui::find_path $path]
     if {[dict get $snapshot source] eq "live"} {

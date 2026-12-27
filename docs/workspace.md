@@ -282,6 +282,34 @@ per affected editor restores the prior text. An unexpected widget failure
 may stop a partially completed edit; the status gives completed ranges so
 you can Undo the affected editors. No project files are written.
 
+
+### Scope project searches by file patterns
+
+Both **Project → Search and Replace** (saved-file search) and
+**Navigate → Find Matches in Project** (individual saved/live matches)
+have optional **Include files** and **Exclude files** fields. Use
+semicolon-separated patterns, for example `*.c;*.h` and
+`generated/*;test_*`. A pattern with `/` matches the entire
+project-relative path (using forward slashes on every platform);
+without a slash it matches the basename in any directory. The path
+comparison ignores case independently of the text matching option.
+`*` matches zero or more characters, including slash in relative-path
+patterns, and `?` one character. All other characters, including
+brackets/backslashes, are literal. A blank include list allows all
+files; blank exclude excludes none. Any exclusion overrides inclusion.
+
+Each field supports at most 16 nonempty patterns, each up to 160
+characters, and 1024 characters total, with surrounding pattern spaces
+trimmed. Patterns never become filesystem glob queries or commands.
+Excluded/other nonmatching regular files are not read and do not
+consume live/saved content budgets. The ordinary bounded traversal,
+hidden VCS-directory exclusions and symlink rules still apply. The
+result status reports filtered files separately from read errors and
+search limits. Editing either field clears old results; press Search
+or Return in a filter field. In the saved-file search, changing scope
+while replacement confirmation is open also cancels that replacement.
+No scope setting writes files or persists between newly opened dialogs.
+
 ### Find Matches in Project
 
 Navigate → Find Matches in Project (Ctrl+Shift+G, or Cmd+Shift+G on macOS)

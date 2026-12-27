@@ -68,15 +68,58 @@ proc ::ide::search::match_summary {text needle {matchCase 1}} {
 proc ::ide::search::matches {text needle {matchCase 1}} {
     return [dict get [match_summary $text $needle $matchCase] count]
 }
-proc ::ide::search::scan {root needle {matchCase 1}} {
+# Restrict the pattern grammar to * and ?; bracket/backslash characters
+# are literal, not Tcl or filesystem glob syntax. Match names without a
+# slash against the basename; with slash against the relative path.
+# Compile once before traversal, never open a path from a pattern.
+proc ::ide::search::path_patterns {text} {
+    if {[string length $text] > 1024 || [regexp {[\x00\r\n]} $text]} {
+        error "Enter single-line file patterns (up to 1024 characters)."
+    }
+    set result {}
+    foreach part [split $text {;}] {
+        set pattern [string trim $part]
+        if {$pattern eq {}} {continue}
+        if {[llength $result] >= 16 || [string length $pattern] > 160} {
+            error "Use at most 16 file patterns, each up to 160 characters."
+        }
+        set scope [expr {[string first / $pattern] < 0 ? "name" : "path"}]
+        set glob {}
+        foreach c [split $pattern {}] {
+            if {$c eq "\\" || $c eq "\[" || $c eq "\]"} {append glob "\\"}
+            append glob $c
+        }
+        lappend result [list $scope $glob]
+    }
+    return $result
+}
+proc ::ide::search::path_pattern_match {patterns parts} {
+    set name [lindex $parts end]
+    set path [join $parts /]
+    foreach rule $patterns {
+        lassign $rule scope glob
+        if {$scope eq "name"} {set value $name} else {set value $path}
+        if {[string match -nocase $glob $value]} {return 1}
+    }
+    return 0
+}
+proc ::ide::search::path_allowed {includes excludes parts} {
+    expr {(![llength $includes] || [path_pattern_match $includes $parts]) &&
+        ![path_pattern_match $excludes $parts]}
+}
+
+proc ::ide::search::scan {root needle {matchCase 1} {include {}} {exclude {}}} {
     if {$needle eq {} || [string length $needle] > 1024} {error "Invalid search term"}
-    set queue [list [list [file normalize $root] 0]]
+    set includes [path_patterns $include]
+    set excludes [path_patterns $exclude]
+    set queue [list [list [file normalize $root] 0 {}]]
+    set filtered 0
     set hits {}
     set examined 0
     set truncated 0
     set skipped 0
     while {[llength $queue]} {
-        lassign [lindex $queue 0] dir depth
+        lassign [lindex $queue 0] dir depth parts
         set queue [lrange $queue 1 end]
         if {[catch {
             if {[file type $dir] ne "directory"} {error "Not a directory"}
@@ -88,15 +131,18 @@ proc ::ide::search::scan {root needle {matchCase 1}} {
                 set truncated 1
                 break
             }
-            set path [file join $dir $name]
+            set path [file join $dir ./$name]
+            set childParts [concat $parts [list $name]]
             if {[catch {file type $path} kind]} {incr skipped; continue}
+            if {$kind in {file directory} && [catch {file normalize $path} path]} {incr skipped; continue}
             if {$kind eq "directory"} {
                 if {$depth < 24} {
-                    lappend queue [list $path [expr {$depth+1}]]
+                    lappend queue [list $path [expr {$depth+1}] $childParts]
                 } else {set truncated 1}
                 continue
             }
             if {$kind ne "file"} {incr skipped; continue}
+            if {![path_allowed $includes $excludes $childParts]} {incr filtered; continue}
             if {[catch {read_file $path} doc]} {incr skipped; continue}
             set text [dict get $doc text]
             set summary [match_summary $text $needle $matchCase]
@@ -104,7 +150,7 @@ proc ::ide::search::scan {root needle {matchCase 1}} {
         }
         if {$examined > 5000 || [llength $hits] >= 200} {set truncated 1; break}
     }
-    return [dict create hits $hits examined $examined skipped $skipped truncated $truncated]
+    return [dict create hits $hits examined $examined skipped $skipped filtered $filtered truncated $truncated]
 }
 proc ::ide::search::replace_text {text needle replacement {matchCase 1}} {
     if {$needle eq {}} {error "Search term is empty"}

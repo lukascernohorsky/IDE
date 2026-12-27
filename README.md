@@ -144,6 +144,7 @@ The Find dialog also lists bounded literal matches with **Find All Matches** (in
 Navigate → Find in Open Editors (Ctrl/Cmd+Shift+F) searches existing live editor buffers, including unsaved and unnamed documents, with exact-result validation. It does not search saved files on disk. Explicit preview and confirmation can replace selected listed matches in live buffers, with one Undo per changed editor and no automatic saving. [English guide](docs/workspace.md#find-in-open-editors) · [Český návod](docs/cs/find-open-editors.md).
 
 Navigate → Find Matches in Project (Ctrl/Cmd+Shift+G) lists individual literal occurrences in the selected folder with saved/live-editor source labels and exact snapshot validation; no replacing or writing files. [English guide](docs/workspace.md#find-matches-in-project) · [Český návod](docs/cs/find-project-matches.md).
+Both project search dialogs accept optional include/exclude file patterns before reading content. [Guide](docs/workspace.md#scope-project-searches-by-file-patterns) · [Česky](docs/cs/find-project-matches.md#omezení-vyhledávání-podle-souborů).
 
 The Find Matches in Project candidate pins the qualified libai PR #74
 checkout (Native Make #84 and C17 #190, 3/3).

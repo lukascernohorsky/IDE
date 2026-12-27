@@ -937,3 +937,35 @@ runtime each passed 141/141. Original #117 runtime fails exactly the four
 new core tests, with the older tests passing. The local Xvfb could not
 establish a Unix listener; native Tk tests await hosted qualification.
 No new runtime dependencies, main promotion or platform claims.
+
+### Project search file scope (candidate after PR #118)
+
+The preceding exact candidate `8c9205f6d77df595d704c33788f2ab19ac58860b`
+passed [Native Make #230](https://github.com/lukascernohorsky/IDE/actions/runs/52062789030).
+
+Both the saved-file Project Search/Replace and the saved/live Find
+Matches in Project dialogs now accept bounded optional include/exclude
+file patterns. Shared pure Tcl matching uses only literal characters,
+`*` and `?`, matches basenames or complete project-relative paths,
+ignores path case and gives exclusions precedence. Nonmatching files
+are filtered before content reads and the per-content search budgets;
+the existing traversal, VCS and symlink guard remain. The status shows
+filtered separately from skipped files. Scope edits clear old results;
+the legacy replacement confirmation also rechecks the exact scope,
+reviewed result and active editor before making an unsaved edit.
+The legacy scanner preserves literal tilde-prefixed names and numeric
+spellings and no patterns are interpreted as commands/filesystem paths.
+
+Four pure Tcl tests cover wildcard semantics, literal metacharacters,
+validation bounds and actual scanner read inventory. Three actual Tk
+tests (213–215) cover filtering 206 files before the 200-content-file
+budget, dirty editor overlay, stale scope/Return navigation and
+replacement confirmation. Linux Tcl 8.6.16 GNU/BSD Make with strict
+`-Wall -Wextra -Wpedantic -Werror`, AI-off and AI-on against the exact
+qualified libai #88 relocated SDK each passed 258/259 headless tests
+(one historical 100 MiB opt-in skip). Core opt-in and installed core
+passed 141/141; search in the installed runtime passed 42/42.
+The original #118 runtime failed exactly four new search tests and
+passed older cases. The local Xvfb could not establish a Unix listener;
+native GUI qualification remains pending. EN/CZ scope instructions
+are updated; no new runtime dependency or main promotion.

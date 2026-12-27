@@ -6052,4 +6052,137 @@ test gui-events-212 {Changing the selected hunk during confirmation cannot retar
         if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
     }
 } -result [list 0 1 h2 "first\nnew\nsame\nnext" 0]
+test gui-events-213 {Project include/exclude scope runs before 200-file/500-match content budgets and finds dirty overlay} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldRecent $::ide::recent_ui::closed
+    set oldHistory $::ide::editors_ui::history
+    set root [file normalize [::tcltest::makeDirectory project-filter-budget]]
+    for {set i 0} {$i < 205} {incr i} {
+        ::ide::document::save [file join $root [format %03d.txt $i]] filter213 "\n" 0
+    }
+    ::ide::document::save [file join $root skip.c] filter213 "\n" 0
+    set path [file join $root z.C]
+    ::ide::document::save $path baseline "\n" 0
+    ::ide::files::set_root $root
+    set live [::ide::ui::open_file $path]
+    $live.text insert end-1c " filter213"
+    ::ide::project_matches::open
+    set ::ide::project_matches::query filter213
+    set ::ide::project_matches::matchCase 1
+} -body {
+    .projectmatches.include insert 0 *.c
+    .projectmatches.exclude insert 0 skip*
+    set n [.projectmatches.search invoke]
+    set tree .projectmatches.rows
+    set item [lindex [$tree children {}] 0]
+    set label [$tree item $item -text]
+    set source [lindex [$tree item $item -values] 0]
+    set status [.projectmatches.status cget -text]
+    set ret [.projectmatches.jump invoke]
+    list $n $label $source [string match {*1 scanned*206 filtered*} $status] \
+        [string match {*limits reached*} $status] $ret [expr {[.editor select] eq $live}] \
+        [$live.text get {*}[$live.text tag ranges sel]] [dict get [::ide::document::read $path] text]
+} -cleanup {
+    ::ide::project_matches::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    set ::ide::editors_ui::history $oldHistory
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory project-filter-budget
+} -result {1 z.C {Live editor (modified)} 1 0 1 1 filter213 baseline}
+test gui-events-214 {Path patterns filter results; edits clear snapshots and actual field Return refreshes} -setup {
+    set oldRoot $::ide::files::root
+    set root [file normalize [::tcltest::makeDirectory project-filter-keys]]
+    file mkdir [file join $root src] [file join $root docs]
+    foreach path {src/a.C src/a.h docs/a.c src/skip.c} {
+        ::ide::document::save [file join $root $path] filter214 "\n" 0
+    }
+    ::ide::files::set_root $root
+    ::ide::project_matches::open
+    set ::ide::project_matches::query filter214
+    set ::ide::project_matches::matchCase 1
+    .projectmatches.include insert 0 {src/*.c;*.h}
+    .projectmatches.exclude insert 0 skip*
+    update
+} -body {
+    .projectmatches.search invoke
+    set tree .projectmatches.rows
+    set first [lmap r [$tree children {}] {$tree item $r -text}]
+    .projectmatches.include delete 0 end
+    set cleared [llength [$tree children {}]]
+    set disabled [.projectmatches.jump instate disabled]
+    set released [expr {$::ide::project_matches::snapshots eq {} && $::ide::project_matches::identities eq {}}]
+    .projectmatches.include insert 0 docs/*.c
+    focus -force .projectmatches.include
+    update
+    if {[focus] ne ".projectmatches.include"} {error "Path scope Return needs actual focus"}
+    event generate .projectmatches.include <Return>
+    update
+    set next [lmap r [$tree children {}] {$tree item $r -text}]
+    set status [.projectmatches.status cget -text]
+    list [lsort $first] $cleared $disabled $released $next [string match {*3 filtered*} $status]
+} -cleanup {
+    ::ide::project_matches::dismiss
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory project-filter-keys
+} -result {{src/a.C src/a.h} 0 1 1 docs/a.c 1}
+test gui-events-215 {Legacy project search scopes saved files and rejects filter change during replacement confirmation} -setup {
+    set oldTabs [.editor tabs]
+    set oldRoot $::ide::files::root
+    set oldCase $::ide::search_ui::matchCase
+    set oldNeedle $::ide::search_ui::needle
+    set oldReplacement $::ide::search_ui::replacement
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory project-filter-replace]]
+    set a [file join $root a.c]
+    set b [file join $root b.txt]
+    ::ide::document::save $a filter215 "\n" 0
+    ::ide::document::save $b filter215 "\n" 0
+    ::ide::files::set_root $root
+    catch {destroy .search}
+    set ::ide::search_ui::needle filter215
+    set ::ide::search_ui::replacement changed
+    set ::ide::search_ui::matchCase 1
+    ::ide::search_ui::open
+    .search.include insert 0 *.c
+    set ::qa_path_confirmation 0
+    rename ::tk_messageBox ::qa_path_message
+    proc ::tk_messageBox {args} {
+        if {[incr ::qa_path_confirmation] == 1} {set ::ide::search_ui::include *.txt}
+        return yes
+    }
+} -body {
+    .search.go invoke
+    set first [file tail [dict get [lindex $::ide::search_ui::results 0] path]]
+    set status [string match {*filtered 1*} [.search.status cget -text]]
+    .search.results selection set 0
+    .search.replace invoke
+    set tabA [::ide::ui::find_path $a]
+    set unchanged [$tabA.text get 1.0 end-1c]
+    set erased [.search.results size]
+    .search.go invoke
+    set second [file tail [dict get [lindex $::ide::search_ui::results 0] path]]
+    .search.results selection set 0
+    .search.replace invoke
+    set tabB [::ide::ui::find_path $b]
+    list $first $status $unchanged [$tabA.text edit modified] $erased $second \
+        [$tabB.text get 1.0 end-1c] [$tabB.text edit modified] [dict get [::ide::document::read $b] text] $::qa_path_confirmation
+} -cleanup {
+    rename ::tk_messageBox {}; rename ::qa_path_message ::tk_messageBox
+    unset ::qa_path_confirmation
+    catch {destroy .search}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::search_ui::matchCase $oldCase
+    set ::ide::search_ui::needle $oldNeedle
+    set ::ide::search_ui::replacement $oldReplacement
+    set ::ide::search_ui::include {}; set ::ide::search_ui::exclude {}
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    set ::ide::files::root $oldRoot; ::ide::files::refresh
+    ::tcltest::removeDirectory project-filter-replace
+} -result {a.c 1 filter215 0 0 b.txt changed 1 filter215 2}
 ::qa_finish

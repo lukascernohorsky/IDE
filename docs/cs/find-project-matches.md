@@ -30,3 +30,27 @@ Otevřené editory se nenačítají znovu, zavřené živé editory se neotevír
 a soubory se neukládají. Fokus zůstává v seznamu pro další přechody;
 Escape nebo Close jej vrátí do editoru. Změna dotazu vymaže výsledky.
 Žádný text se nenahrazuje, neupravuje ani nevytváří záznamy Undo.
+
+## Omezení vyhledávání podle souborů
+
+**Project → Search and Replace** (uložené soubory) i **Navigate → Find
+Matches in Project** (uložené soubory a živé editory) mají nepovinná
+pole **Include files** a **Exclude files**. Vzory odděluj středníkem,
+například `*.c;*.h` a `generated/*;test_*`. Vzor s lomítkem `/`
+porovnává celou cestu relativní ke kořeni projektu (i v systému
+Windows), bez lomítka pouze název souboru v libovolném podadresáři.
+Velikost písmen se u cest nerozlišuje bez ohledu na volbu vyhledávání
+textu. `*` odpovídá libovolnému počtu znaků, u cesty i lomítkům;
+`?` právě jednomu znaku. Ostatní znaky včetně hranatých závorek a
+zpětných lomítek jsou doslovné. Prázdné Include znamená všechny
+soubory, prázdné Exclude nic nevylučuje; vyloučení má vždy přednost.
+
+Každé pole má limit 16 neprázdných vzorů, 160 znaků na vzor a 1024
+znaků celkem; okrajové mezery se odstraní. Vzory se nikdy nepředávají
+jako příkazy ani jako glob souborového systému. Neodpovídající soubory
+se nečtou a nespotřebují rozpočet obsahu. Zůstávají pevné limity
+procházení, omezení symbolických odkazů a vynechání adresářů správy
+verzí. Stavový řádek odděluje filtrované soubory od chyb čtení.
+Změna pole zruší staré výsledky; stiskni Search nebo Return v poli.
+Změna rozsahu během potvrzení náhrady ji zruší. Nově otevřené okno
+má prázdné filtry; nastavení se neukládá na disk.

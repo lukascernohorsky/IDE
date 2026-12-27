@@ -222,6 +222,57 @@ test open-replace-core-4 {Listed result cap and exact deletion plan} -body {
     list [catch {::ide::search::reviewed_replace_plan $records {a 501} {}}] \
         [dict get [::ide::search::reviewed_replace_plan [lrange $records 0 499] {a 501} {}] changed]
 } -result {1 500}
+test project-path-filter-1 {Basename/relative path patterns, excludes win and decimal spelling stays literal} -body {
+    set inc [::ide::search::path_patterns {*.c; src/*.h; 0005}]
+    set exc [::ide::search::path_patterns {generated/*; skip*}]
+    lmap parts {{main.C} {sub main.c} {src č.H} {other č.H} {generated main.c} {src skip.h} {0005} {5} {readme.txt}} {
+        ::ide::search::path_allowed $inc $exc $parts
+    }
+} -result {1 1 1 0 0 0 1 0 0}
+test project-path-filter-2 {Only star and question are wildcards; brackets/backslashes literal and case-insensitive} -body {
+    set inc [::ide::search::path_patterns {[ab].txt; literal\name.?; č?.h}]
+    lmap parts {{{[ab].TXT}} {a.txt} {{literal\name.c}} {{literalname.c}} {Čx.H} {Čxy.H}} {
+        ::ide::search::path_allowed $inc {} $parts
+    }
+} -result {1 0 1 0 1 0}
+test project-path-filter-3 {Optional fields and exact bounded validation} -body {
+    set oversized [string repeat x 161]
+    set tooMany [join [lrepeat 17 x] {;}]
+    set max [join [lrepeat 16 x] {;}]
+    set invalid {}
+    foreach text [list "x\ny" "x\x00y" [string repeat x 1025] $oversized $tooMany] {
+        set code [catch {::ide::search::path_patterns $text} msg]
+        lappend invalid [expr {$code && [string match {*file patterns*} $msg]}]
+    }
+    list [::ide::search::path_allowed [::ide::search::path_patterns {;  ;}] {} {any name}] \
+        [::ide::search::path_allowed {} [::ide::search::path_patterns *.txt] {any name.txt}] \
+        [llength [::ide::search::path_patterns $max]] $invalid
+} -result {1 0 16 {1 1 1 1 1}}
+test project-path-filter-4 {Actual legacy scanner reads only scoped files, retains hard VCS exclusions} -setup {
+    set root [file normalize [::tcltest::makeDirectory project-filter-read]]
+    file mkdir [file join $root src] [file join $root generated] [file join $root .git]
+    foreach path {0005 {[x].C} ~literal.c src/Č.H generated/build.c .git/hidden.c excluded.txt} {
+        # Prefix with ./ to protect Tcl's tilde path semantics.
+        ::ide::document::save [file join $root ./$path] marker "\n" 0
+    }
+    set ::qa_path_reads {}
+    rename ::ide::search::read_file ::qa_path_read
+    proc ::ide::search::read_file {path args} {
+        lappend ::qa_path_reads $path
+        ::qa_path_read $path {*}$args
+    }
+} -body {
+    set r [::ide::search::scan $root marker 1 {*.c;src/*.h;0005} {generated/*}]
+    set labels {}
+    foreach h [dict get $r hits] {lappend labels [::ide::search_ui::result_label $root $h]}
+    set readNames [lsort [lmap p $::qa_path_reads {string map {./~ ~} [file tail $p]}]]
+    list [lsort $labels] $readNames [dict get $r filtered] [dict get $r skipped] [dict get $r truncated]
+} -cleanup {
+    rename ::ide::search::read_file {}; rename ::qa_path_read ::ide::search::read_file
+    unset ::qa_path_reads
+    ::tcltest::removeDirectory project-filter-read
+} -result [list [lsort [list "1 — 0005:1" "1 — \[x\].C:1" "1 — ~literal.c:1" "1 — src/Č.H:1"]] \
+    [lsort {0005 {[x].C} ~literal.c Č.H}] 2 0 0]
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
