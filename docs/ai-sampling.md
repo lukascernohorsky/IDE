@@ -2,7 +2,7 @@
 
 [Česky](cs/ai-sampling.md) · [README](../README.md)
 
-In Local AI Chat choose **Sampling options…**. Temperature, top-p,
+In Local AI Chat choose **Model preferences…**. Temperature, top-p,
 top-k and seed are independent optional preferences. Blank fields leave
 that setting entirely absent from the request (the selected local server
 retains its default). All fields are blank by default; zero is a value,
@@ -25,10 +25,10 @@ or switch providers automatically.
 **Apply** validates and sets the draft for subsequent explicit Send actions;
 **Cancel** leaves the previous preferences unchanged. **Reset** clears all
 draft fields; use Apply to return to server defaults. The separate
-**Save settings** control persists the applied values locally in version 4
+**Save settings** control persists the applied values locally in version 5
 of the data-only settings file. Versions 1–3 are accepted with all sampling
-fields omitted; an older IDE without the version-4 reader cannot use that
-new file format. Switching providers does not silently change the explicitly
+fields omitted; version 4 retains sampling values and defaults to text. An
+older IDE without the version-5 reader cannot use the new file format. Switching providers does not silently change the explicitly
 chosen common preferences: review the displayed values before sending.
 
 If the chat configuration, model or workspace changes, or a request is active
@@ -50,3 +50,23 @@ fields, absent defaults, invalid values before a worker starts, and server
 rejection without fallback. Native Tk fixtures exercise invalid/cancelled/
 stale drafts, explicit save/reset and both providers' ordinary visible
 assistant responses. No external provider is contacted by these tests.
+
+
+## Formát odpovědi
+
+Stejné okno nabízí **text** (výchozí) nebo **json_object**. Druhá volba
+výslovně žádá Ollama o `format: "json"` nebo llama.cpp o
+`response_format: {"type":"json_object"}`, případně společně se vzorkováním.
+Apply, Cancel, Reset a Save fungují stejně místně; Reset vybere text. Verze 5
+ukládá formát, verze 1–4 migrují na text. Server může požadavek odmítnout,
+IDE neopakuje požadavek v jiném režimu. Libai ověří úplný objekt JSON před
+zveřejněním bajtů (nejvýše 1 MiB, omezená hloubka, 1024 tokenů parseru, žádné
+duplicitní klíče). Chybný nebo neúplný objekt selže bez zobrazení částečného
+JSON. Platný obsah zůstává prostým textem asistenta, nikoli příkazem,
+schématem, spustitelnou instrukcí ani automatickou úpravou editoru.
+Nejde o záruku faktické správnosti nebo shody s uživatelským schématem.
+
+Starší libai neumí požadovat objekt JSON. Pokud je neprázdná volba JSON
+uložena, Send ji odmítne, dokud není výslovně použit text. Prostý chat
+a podporované vzorkování zůstávají dostupné. Seznam modelů a kontextové
+dotazy se nemění.

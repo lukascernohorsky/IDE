@@ -2,7 +2,7 @@
 
 [English](../ai-sampling.md) · [README](../../README.md)
 
-V Local AI Chat otevři **Sampling options…**. Temperature, top-p, top-k
+V Local AI Chat otevři **Model preferences…**. Temperature, top-p, top-k
 a seed jsou nezávislé nepovinné parametry. Prázdné pole se do požadavku
 neposílá; vybraný lokální server ponechá výchozí hodnotu. Ve výchozím
 nastavení jsou všechna pole prázdná. Nula je výslovná hodnota, nikoli
@@ -25,9 +25,9 @@ automaticky nepřepíná poskytovatele.
 **Apply** ověří a nastaví návrh pro následující výslovné odeslání; **Cancel**
 ponechá předchozí hodnoty. **Reset** vymaže pole návrhu; Apply pak vrátí
 výchozí hodnoty serveru. Samostatné **Save settings** uloží použité
-hodnoty do místního datového souboru verze 4. Starší verze 1–3 se načtou
-s prázdnými parametry; starší IDE bez podpory verze 4 nový formát
-nepřečte. Přepnutí poskytovatele výslovně zvolené společné hodnoty
+hodnoty do místního datového souboru verze 5. Starší verze 1–3 se načtou
+s prázdnými parametry; verze 4 zachová vzorkování a nastaví text.
+Starší IDE bez podpory verze 5 nový formát nepřečte. Přepnutí poskytovatele výslovně zvolené společné hodnoty
 nemění: před odesláním zkontroluj zobrazené nastavení.
 
 Při změně nastavení chatu, modelu, pracovního prostoru nebo probíhajícím
@@ -48,3 +48,23 @@ odmítnutí chybných parametrů před spuštěním vlákna a chybu serveru bez
 náhradního požadavku. Tk testy pokrývají neplatný, zrušený a zastaralý
 návrh, výslovné ukládání a reset i viditelnou odpověď obou poskytovatelů.
 Testy nekontaktují žádný externí server.
+
+
+## Formát odpovědi
+
+Stejné okno nabízí **text** (výchozí) nebo **json_object**. Druhá volba
+výslovně žádá Ollama o `format: "json"` nebo llama.cpp o
+`response_format: {"type":"json_object"}`, případně společně se vzorkováním.
+Apply, Cancel, Reset a Save fungují stejně místně; Reset vybere text. Verze 5
+ukládá formát, verze 1–4 migrují na text. Server může požadavek odmítnout,
+IDE neopakuje požadavek v jiném režimu. Libai ověří úplný objekt JSON před
+zveřejněním bajtů (nejvýše 1 MiB, omezená hloubka, 1024 tokenů parseru, žádné
+duplicitní klíče). Chybný nebo neúplný objekt selže bez zobrazení částečného
+JSON. Platný obsah zůstává prostým textem asistenta, nikoli příkazem,
+schématem, spustitelnou instrukcí ani automatickou úpravou editoru.
+Nejde o záruku faktické správnosti nebo shody s uživatelským schématem.
+
+Starší libai neumí požadovat objekt JSON. Pokud je neprázdná volba JSON
+uložena, Send ji odmítne, dokud není výslovně použit text. Prostý chat
+a podporované vzorkování zůstávají dostupné. Seznam modelů a kontextové
+dotazy se nemění.

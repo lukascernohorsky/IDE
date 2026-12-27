@@ -57,6 +57,36 @@ proc request {ch} {
             set body {{"data":[{"id":"abc"},{"id":"bad\u0000name"}]}}
         }
         puts -nonewline $ch "HTTP/1.1 200 OK\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
+    } elseif {[regexp {^POST /(format-(ollama|llama)-(object|combined|text|invalid|duplicate|reject)|format(-bad)?/(api/chat|v1/chat/completions)) } $buffers($ch) -> path]} {
+        set payload [string range $buffers($ch) [expr {$end+4}] end]
+        set llama [expr {[string match format-llama-* $path] || [string match */v1/chat/completions $path]}]
+        set expected {"model":"abc","messages":[{"role":"user","content":"hi"}],"stream":true}
+        set expected "\{$expected"
+        if {[string match *-combined $path] || [string match format*/* $path]} {
+            if {$llama} {append expected {,"temperature":0.000,"seed":0}} else {append expected {,"options":{"temperature":0.000,"seed":0}}}
+        }
+        if {![string match *-text $path]} {
+            if {$llama} {append expected {,"response_format":{"type":"json_object"}}} else {append expected {,"format":"json"}}
+        }
+        append expected "\}"
+        set status "200 OK"; set body {}
+        if {$payload ne $expected} {set status "400 Bad Request"} elseif {[string match *-reject $path]} {
+            set status "422 Unprocessable Entity"
+        } else {
+            set content {{"answer":"[error NEVER_EXECUTE]"}}
+            set content [string map [list {"} {\"}] $content]
+            if {[string match *-invalid $path] || [string match format-bad/* $path]} {set content {[]}}
+            if {[string match *-duplicate $path]} {set content {{\"a\":1,\"a\":2}}}
+            if {[string match *-text $path]} {set content {plain text}}
+            if {$llama} {
+                set body [format {data: {"choices":[{"index":0,"delta":{"content":"%s"},"finish_reason":"stop"}]}} $content]
+                append body "\n\ndata: \[DONE\]\n\n"
+            } else {
+                set body [format {{"message":{"content":"%s"},"done":true}} $content]
+                append body "\n"
+            }
+        }
+        puts -nonewline $ch "HTTP/1.1 $status\r\nContent-Length: [string length $body]\r\nConnection: close\r\n\r\n$body"
     } elseif {[regexp {^POST /(sample-(ollama|llama)-(all|empty|partial|reject)|sampling/(api/chat|v1/chat/completions)) } $buffers($ch) -> path]} {
         set payload [string range $buffers($ch) [expr {$end+4}] end]
         set llama [expr {[string match sample-llama-* $path] || $path eq "sampling/v1/chat/completions"}]

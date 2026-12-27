@@ -1239,3 +1239,20 @@ commit `224717638c91c903a0eb6b85038e722139bb503510608d2d4331de6836224da7`,
 tree `d4a2560646597bc24580d1124bc49a67f7999e63ae82a873beb37d8e1cc9746f`.
 The optional structured-response API is not enabled by IDE; explicit sampling
 and default plain-text chat behavior remain unchanged.
+
+
+The following local candidate extends the same model-preferences dialog
+with optional JSON-object response format via libai #96. Version 5 data
+settings migrate versions 1–4 to plain text without modifying sampling.
+Object requests are explicitly chosen and copied into the worker along
+with sampling. Both providers retain default text requests unchanged;
+validated object content is shown as literal transcript text, with no
+schema inference, command execution or fallback. Hosted macOS qualification
+of preceding #126 was cancelled before running; no replacement macOS job
+is started here.
+
+The next exact dependency pin is libai #97 commit
+`160c35170d53ce02774f7e06c5313cd498741439c24eb9e91d635251a8088b24`,
+tree `d23d7bd259c060d37551de365247be3ec1b6674205641939aa7241818f981365`.
+The IDE does not enable its stop-list feature; existing sampling and
+response-format requests retain the same explicit wire behavior.

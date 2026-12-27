@@ -2,7 +2,7 @@
 # Versioned data-only Tcl list. Never source or eval a settings file.
 namespace eval ::ide::ai_config {}
 proc ::ide::ai_config::defaults {} {
-    return {version 4 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096 sampling {}}
+    return {version 5 provider ollama endpoint http://127.0.0.1:11434/api/chat model {} timeout 120000 context 1048576 tokens 32768 reserve 4096 sampling {} response_format text}
 }
 proc ::ide::ai_config::path {} {
     if {$::tcl_platform(platform) eq "windows" &&
@@ -43,11 +43,15 @@ proc ::ide::ai_config::sampling {value} {
     }
     return $ordered
 }
+proc ::ide::ai_config::response_format {value} {
+    if {$value ni {text json_object}} {error "Invalid response format"}
+    return $value
+}
 proc ::ide::ai_config::validate {value} {
-    if {[llength $value] ni {10 12 16 18}} {error "Invalid AI settings"}
+    if {[llength $value] ni {10 12 16 18 20}} {error "Invalid AI settings"}
     set d {}
     foreach {k v} $value {
-        if {$k ni {version provider endpoint model timeout context tokens reserve sampling} || [dict exists $d $k]} {
+        if {$k ni {version provider endpoint model timeout context tokens reserve sampling response_format} || [dict exists $d $k]} {
             error "Invalid AI settings key"
         }
         dict set d $k $v
@@ -68,10 +72,15 @@ proc ::ide::ai_config::validate {value} {
         dict set d sampling {}
         set version 4
     }
-    if {$version ne "4" || [dict size $d] != 9 || ![dict exists $d sampling]} {
+    if {$version eq "4" && [dict size $d] == 9 && [dict exists $d sampling] && ![dict exists $d response_format]} {
+        dict set d response_format text
+        set version 5
+    }
+    if {$version ne "5" || [dict size $d] != 10 || ![dict exists $d sampling] || ![dict exists $d response_format]} {
         error "Unsupported AI settings version"
     }
     set sampling [sampling [dict get $d sampling]]
+    set format [response_format [dict get $d response_format]]
     set provider [dict get $d provider]
     if {$provider ni {ollama llama}} {error "Unsupported AI provider"}
     set suffix [expr {$provider eq "ollama" ? "/api/chat" : "/v1/chat/completions"}]
@@ -95,7 +104,7 @@ proc ::ide::ai_config::validate {value} {
         }
     }
     if {[dict get $d reserve] >= [dict get $d tokens]} {error "Response reserve must be smaller than context window"}
-    return [list version 4 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve] sampling $sampling]
+    return [list version 5 provider $provider endpoint $url model $model timeout [dict get $d timeout] context [dict get $d context] tokens [dict get $d tokens] reserve [dict get $d reserve] sampling $sampling response_format $format]
 }
 proc ::ide::ai_config::tags_url {settings} {
     set cfg [validate $settings]

@@ -20,10 +20,10 @@ A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/
 
 Build from the checkout of the intended revision. A C17 compiler and matching Tcl/Tk 8.6 or 9.x development headers/libraries are required. The core editor does not require libai, an agent or libcurl. CMake (3.20+) and Native Make are alternative build methods.
 
-### Optional chat sampling preferences
+### Optional chat model preferences
 
-**Sampling options…** provides explicit temperature, top-p, top-k and seed
-settings. Blank fields preserve server defaults; Apply changes the next
+**Model preferences…** provides explicit temperature, top-p, top-k, seed and optional JSON object response format
+settings. Blank sampling fields preserve server defaults; text is the default response format. Apply changes the next
 Send, and Save settings persists locally. No automatic request or fallback.
 [English guide](docs/ai-sampling.md) · [Český návod](docs/cs/ai-sampling.md).
 

@@ -15,17 +15,17 @@ try {
     foreach bad [list [dict replace $d endpoint http://user:password@localhost/api/chat] \
         [dict replace $d endpoint https://localhost/api/chat?secret=1] \
         [dict replace $d model "bad\u0000name"] [dict replace $d timeout 0] \
-        [dict replace $d context 1048577] [dict replace $d version 5] \
+        [dict replace $d context 1048577] [dict replace $d version 6] \
         [dict replace $d tokens 0] [dict replace $d reserve 32768] \
         [lreplace $d 0 1 model duplicate]] {
         check {[catch {::ide::ai_config::save $path $bad}]}
         check {[::ide::ai_config::load $path] eq $d}
     }
-    set legacy [dict remove [dict replace $d version 1] provider tokens reserve sampling]
-    set v2 [dict remove [dict replace $d version 2] tokens reserve sampling]
+    set legacy [dict remove [dict replace $d version 1] provider tokens reserve sampling response_format]
+    set v2 [dict remove [dict replace $d version 2] tokens reserve sampling response_format]
     check {[::ide::ai_config::validate $v2] eq $d}
     check {[::ide::ai_config::validate $legacy] eq $d}
-    set v3 [dict remove [dict replace $d version 3] sampling]
+    set v3 [dict remove [dict replace $d version 3] sampling response_format]
     check {[::ide::ai_config::validate $v3] eq $d}
     set llama [dict replace $d provider llama endpoint http://localhost:8080/proxy/v1/chat/completions]
     ::ide::ai_config::save $path $llama
@@ -86,7 +86,7 @@ package require tcltest 2
     set c [file tempfile samplingPath]; close $c; file delete $samplingPath
 } -body {
     set cfg [::ide::ai_config::defaults]
-    set old [dict remove [dict replace $cfg version 3] sampling]
+    set old [dict remove [dict replace $cfg version 3] sampling response_format]
     set c [open $samplingPath wb]; puts -nonewline $c $old; close $c
     set migrated [::ide::ai_config::load $samplingPath]
     set selected [dict replace $cfg sampling {seed 0 temperature_milli 1234}]
@@ -97,6 +97,20 @@ package require tcltest 2
         [expr {[::ide::ai_config::load $samplingPath] eq $saved}] \
         [catch {::ide::ai_config::validate [dict replace $selected version 3]}]
 } -cleanup {file delete -force $samplingPath} -result {1 {temperature_milli 1234 seed 0} 1 1 1}
+::tcltest::test ai-format-1 {Version 4 migrates sampling unchanged, version 5 persists explicit format} -setup {
+    set ch [file tempfile formatPath]; close $ch; file delete $formatPath
+} -body {
+    set cfg [dict replace [::ide::ai_config::defaults] sampling {seed 0}]
+    set old [dict remove [dict replace $cfg version 4] response_format]
+    set migrated [::ide::ai_config::validate $old]
+    set selected [dict replace $cfg response_format json_object]
+    ::ide::ai_config::save $formatPath $selected
+    set rejected {}
+    foreach bad [list {} JSON_OBJECT json [list text json_object] "json_object\x00" {text;error executed}] {
+        lappend rejected [catch {::ide::ai_config::save $formatPath [dict replace $selected response_format $bad]}]
+    }
+    list [expr {$migrated eq $cfg}] [expr {[::ide::ai_config::load $formatPath] eq $selected}] $rejected
+} -cleanup {file delete -force $formatPath} -result {1 1 {1 1 1 1 1 1}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed AI context URL tests failed"}

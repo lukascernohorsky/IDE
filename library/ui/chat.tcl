@@ -25,6 +25,7 @@ namespace eval ::ide::chat {
     variable model_observation {}
     variable model_label {Model context: not checked}
     variable sampling {}
+    variable response_format text
     variable sampling_label {Sampling: server defaults}
     variable sampling_draft
     variable sampling_generation -1
@@ -146,8 +147,8 @@ proc ::ide::chat::clear {} {
 }
 proc ::ide::chat::settings {} {
     variable endpoint; variable model; variable timeout; variable context; variable provider
-    variable tokens; variable reserve; variable sampling
-    return [::ide::ai_config::validate [list version 4 provider $provider endpoint $endpoint model $model timeout $timeout context $context tokens $tokens reserve $reserve sampling $sampling]]
+    variable tokens; variable reserve; variable sampling; variable response_format
+    return [::ide::ai_config::validate [list version 5 provider $provider endpoint $endpoint model $model timeout $timeout context $context tokens $tokens reserve $reserve sampling $sampling response_format $response_format]]
 }
 proc ::ide::chat::load_settings {} {
     variable loaded; variable status
@@ -157,7 +158,7 @@ proc ::ide::chat::load_settings {} {
         set status "Invalid saved AI settings; defaults retained"
         return
     }
-    foreach k {provider endpoint model timeout context tokens reserve sampling} {
+    foreach k {provider endpoint model timeout context tokens reserve sampling response_format} {
         variable $k
         set $k [dict get $cfg $k]
     }
@@ -195,7 +196,7 @@ proc ::ide::chat::provider_changed {} {
 # Sampling preferences are opt-in, independent from context estimates.
 # Blank fields mean omitted; the dialog never contacts a provider.
 proc ::ide::chat::sampling_display {} {
-    variable sampling; variable sampling_label
+    variable sampling; variable sampling_label; variable response_format
     if {![::ide::ai_async sampling_supported]} {
         set sampling_label "Sampling: unavailable in this libai build"
         if {$sampling ne {}} {append sampling_label "; clear saved options before sending"}
@@ -208,13 +209,18 @@ proc ::ide::chat::sampling_display {} {
         }
         set sampling_label "Sampling: [join $labels {, }]"
     }
+    append sampling_label "; Response: [expr {$response_format eq "json_object" ? "JSON object" : "text"}]"
+    if {$response_format eq "json_object" && ![::ide::ai_async format_supported]} {
+        append sampling_label " (unavailable; reset to text)"
+    }
 }
 proc ::ide::chat::sampling_reset {} {
     variable sampling_draft
     foreach key {temperature_milli top_p_milli top_k seed} {set sampling_draft($key) {}}
+    set sampling_draft(response_format) text
 }
 proc ::ide::chat::sampling_apply {} {
-    variable active; variable sampling; variable sampling_generation; variable runtime_generation
+    variable active; variable sampling; variable response_format; variable sampling_generation; variable runtime_generation
     variable sampling_draft; variable sampling_notice
     if {![winfo exists .ai.sampling]} {return 0}
     if {$active || $sampling_generation != $runtime_generation} {
@@ -230,23 +236,30 @@ proc ::ide::chat::sampling_apply {} {
         set sampling_notice "Sampling unavailable in this libai build; clear fields to use server defaults."
         return 0
     }
+    if {[catch {::ide::ai_config::response_format $sampling_draft(response_format)} format]} {set sampling_notice $format; return 0}
+    if {$format eq "json_object" && ![::ide::ai_async format_supported]} {
+        set sampling_notice "JSON response format unavailable in this libai build; select text."
+        return 0
+    }
     set sampling $valid
+    set response_format $format
     sampling_display
     destroy .ai.sampling
     return 1
 }
 proc ::ide::chat::sampling_open {} {
-    variable active; variable sampling; variable sampling_draft; variable sampling_notice
+    variable active; variable sampling; variable response_format; variable sampling_draft; variable sampling_notice
     variable sampling_generation; variable runtime_generation
     if {$active || ![winfo exists .ai]} {return 0}
     if {[winfo exists .ai.sampling]} {raise .ai.sampling; return 1}
     sampling_reset
     foreach {key value} $sampling {set sampling_draft($key) $value}
+    set sampling_draft(response_format) $response_format
     set sampling_generation $runtime_generation
     set supported [::ide::ai_async sampling_supported]
     set sampling_notice [expr {$supported ? "Blank fields leave server defaults unchanged." : "This libai build cannot send sampling options. Reset and Apply to clear stored values."}]
     toplevel .ai.sampling
-    wm title .ai.sampling "Sampling preferences"
+    wm title .ai.sampling "Model preferences"
     wm transient .ai.sampling .ai
     ttk::label .ai.sampling.help -text "Explicit request options; temperature and top-p use thousandths." -wraplength 420
     grid .ai.sampling.help -row 0 -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
@@ -258,6 +271,15 @@ proc ::ide::chat::sampling_open {} {
         grid .ai.sampling.$key -row $row -column 1 -sticky ew -padx 8
         incr row
     }
+    ttk::label .ai.sampling.lformat -text "Response format"
+    set formats [expr {[::ide::ai_async format_supported] ? {text json_object} : {text}}]
+    ttk::combobox .ai.sampling.response_format -state readonly -values $formats -textvariable ::ide::chat::sampling_draft(response_format)
+    grid .ai.sampling.lformat -row $row -column 0 -sticky w -padx 8 -pady 3
+    grid .ai.sampling.response_format -row $row -column 1 -sticky ew -padx 8
+    incr row
+    ttk::label .ai.sampling.format_help -text "JSON object is a request preference. Returned content is displayed as text, never executed." -wraplength 420
+    grid .ai.sampling.format_help -row $row -column 0 -columnspan 2 -sticky ew -padx 8
+    incr row
     ttk::label .ai.sampling.notice -textvariable ::ide::chat::sampling_notice -wraplength 420
     grid .ai.sampling.notice -row $row -column 0 -columnspan 2 -sticky ew -padx 8 -pady 4
     ttk::frame .ai.sampling.actions
@@ -307,7 +329,7 @@ proc ::ide::chat::open {} {
     ttk::label .ai.runtime_label -textvariable ::ide::chat::runtime_label -wraplength 580
     ttk::button .ai.model_context -text "Model context (/api/show)" -command ::ide::chat::refresh_model_context
     ttk::label .ai.model_label -textvariable ::ide::chat::model_label -wraplength 580
-    ttk::button .ai.sampling_button -text "Sampling options…" -command ::ide::chat::sampling_open
+    ttk::button .ai.sampling_button -text "Model preferences…" -command ::ide::chat::sampling_open
     ttk::label .ai.sampling_label -textvariable ::ide::chat::sampling_label -wraplength 390
     ttk::label .ai.status -textvariable ::ide::chat::status -wraplength 580
     grid .ai.el -row 0 -column 0 -sticky w
@@ -355,6 +377,10 @@ proc ::ide::chat::send {} {
     if {$active} {return}
     if {[catch {settings} cfg]} {set status $cfg; return}
     set preferences [dict get $cfg sampling]
+    set format [dict get $cfg response_format]
+    if {$format ne "text" && ![::ide::ai_async format_supported]} {
+        set status "JSON response format unavailable in this libai build; select text before sending"; return
+    }
     if {$preferences ne {} && ![::ide::ai_async sampling_supported]} {
         set status "Sampling unavailable in this libai build; clear options before sending"; return
     }
@@ -375,7 +401,10 @@ proc ::ide::chat::send {} {
     set usage "Estimated input [dict get $plan estimated] + reserve [dict get $plan reserve] / [dict get $plan window] tokens; [dict get $plan dropped] old turns omitted. Not measured."
     set op [expr {$provider eq "llama" ? "start_llama" : "start"}]
     set args [list $op $endpoint $timeout $modelBytes $messages]
-    if {$preferences ne {}} {
+    if {$format eq "json_object"} {
+        set args [lreplace $args 0 0 ${op}_format]
+        lappend args $preferences $format
+    } elseif {$preferences ne {}} {
         set args [lreplace $args 0 0 ${op}_sampling]
         lappend args $preferences
     }

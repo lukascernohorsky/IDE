@@ -187,6 +187,56 @@ try {
     check {[.ai.sampling.actions.apply invoke] && $::ide::chat::sampling eq {}}
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] sampling] eq {}}
+    # Explicit JSON preference stays a draft until Apply, and old values
+    # survive Cancel. Returned JSON is verbatim assistant text, not Tcl.
+    check {[::ide::ai_async format_supported] && $::ide::chat::response_format eq "text"}
+    .ai.sampling_button invoke
+    .ai.sampling.response_format current 1
+    .ai.sampling.actions.cancel invoke
+    check {$::ide::chat::response_format eq "text"}
+    .ai.sampling_button invoke
+    .ai.sampling.response_format current 1
+    set ::ide::chat::model other
+    set ::ide::chat::model abc
+    check {![.ai.sampling.actions.apply invoke] && $::ide::chat::response_format eq "text"}
+    .ai.sampling.actions.cancel invoke
+    .ai.sampling_button invoke
+    .ai.sampling.response_format current 1
+    .ai.sampling.temperature_milli insert 0 0
+    .ai.sampling.seed insert 0 0
+    check {[.ai.sampling.actions.apply invoke] && $::ide::chat::response_format eq "json_object"}
+    .ai.save invoke
+    set saved [::ide::ai_config::load [::ide::ai_config::path]]
+    check {[dict get $saved response_format] eq "json_object" && [dict get $saved sampling] eq {temperature_milli 0 seed 0}}
+    set json {{"answer":"[error NEVER_EXECUTE]"}}
+    foreach {provider suffix} {0 api/chat 1 v1/chat/completions} {
+        .ai.provider current $provider
+        event generate .ai.provider <<ComboboxSelected>>
+        update
+        set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/format/$suffix
+        set ::ide::chat::model abc
+        .ai.clear invoke
+        check {$::ide::chat::response_format eq "json_object"}
+        prompt hi
+        wait_idle
+        check {$::ide::chat::status eq "Complete" && [lindex [lindex $::ide::chat::history end] 1] eq $json}
+        check {[string first $json [.ai.output get 1.0 end]] >= 0}
+    }
+    .ai.clear invoke
+    set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/format-bad/v1/chat/completions
+    prompt hi
+    wait_idle
+    check {$::ide::chat::status ne "Complete" && $::ide::chat::history eq {}}
+    check {[string first {[]} [.ai.output get 1.0 end]] < 0}
+    .ai.sampling_button invoke
+    .ai.sampling.actions.reset invoke
+    check {[.ai.sampling.actions.apply invoke] && $::ide::chat::response_format eq "text" && $::ide::chat::sampling eq {}}
+    .ai.save invoke
+    check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] response_format] eq "text"}
+    .ai.provider current 0
+    event generate .ai.provider <<ComboboxSelected>>
+    update
+    set ::ide::chat::model abc
     set ::ide::chat::endpoint $::env(IDE_TEST_ENDPOINT)/gui/api/chat
     .ai.clear invoke
     check {$::ide::chat::history eq {}}

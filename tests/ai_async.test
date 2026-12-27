@@ -92,6 +92,28 @@ foreach {provider command} {ollama start_sampling llama start_llama_sampling} {
         check {[catch {::ide::ai_async poll}]}
     }
 }
+# JSON object mode validates complete objects before publishing any text.
+check {[::ide::ai_async format_supported]}
+set json {{"answer":"[error NEVER_EXECUTE]"}}
+foreach {provider command} {ollama start_format llama start_llama_format} {
+    foreach {kind fields format codeExpected statusExpected} {
+        object {} json_object 0 0
+        combined {temperature_milli 0 seed 0} json_object 0 0
+        text {} text 0 0
+        invalid {} json_object 8 0
+        duplicate {} json_object 8 0
+        reject {} json_object 6 422
+    } {
+        ::ide::ai_async $command $base/format-$provider-$kind 5000 abc $messages $fields $format
+        lassign [wait_job] data code status
+        check {$code==$codeExpected && $status==$statusExpected}
+        check {[binary decode hex $data] eq [expr {$code ? "" : ($kind eq "text" ? "plain text" : $json)}]}
+    }
+    foreach bad [list JSON_OBJECT json {} "json_object\x00extra" {text json_object}] {
+        check {[catch {::ide::ai_async $command $base/format-$provider-object 5000 abc $messages {} $bad}]}
+        check {[catch {::ide::ai_async poll}]}
+    }
+}
 set events [::ide::ai models_llama $base/v1/models 5000]
 check {$events eq {{model abc} {model def}}}
 # Repeated successful completions exercise the native join path, including

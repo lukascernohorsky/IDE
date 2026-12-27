@@ -29,6 +29,9 @@ typedef struct {
 #ifdef LIBAI_HAVE_SAMPLING_OPTIONS
     libai_sampling_options sampling;
 #endif
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+    libai_response_format format;
+#endif
     int use_llama;
     int metadata; /* 0 stream/list, 1 active runtime, 2 model metadata */
     ide_provider_message messages[MESSAGES];
@@ -91,11 +94,20 @@ static Tcl_ThreadCreateType worker(ClientData arg)
 #endif
     } else {
         ide_provider p;
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+        libai_ollama_format_config ollama_format={.transport=j->config,.sampling=j->sampling,.format=j->format};
+        libai_llama_format_config llama_format={.transport=j->llama,.sampling=j->sampling,.format=j->format};
+#endif
 #ifdef LIBAI_HAVE_SAMPLING_OPTIONS
         /* Worker-owned borrowed configurations live through execution;
          * zero generation flags preserve all other server defaults. */
         libai_ollama_sampling_config ollama={.transport=j->config,.sampling=j->sampling};
         libai_llama_sampling_config llama={.transport=j->llama,.sampling=j->sampling};
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+        if(j->format==LIBAI_RESPONSE_JSON_OBJECT)
+            p=j->use_llama?libai_llama_provider_format(&llama_format):libai_ollama_provider_format(&ollama_format);
+        else
+#endif
         if(j->sampling.enabled) p=j->use_llama?libai_llama_provider_sampling(&llama):libai_ollama_provider_sampling(&ollama);
         else
 #endif
@@ -184,7 +196,7 @@ static int sampling_options(Tcl_Interp *i,Tcl_Obj *value,libai_sampling_options 
     return libai_sampling_options_valid(*out)?0:-1;
 }
 #endif
-static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata,Tcl_Obj *sampling)
+static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_llama,int metadata,Tcl_Obj *sampling,Tcl_Obj *format)
 {
     if(s->active) {
         Tcl_SetObjResult(i,Tcl_NewStringObj("AI request already active",-1));
@@ -212,6 +224,17 @@ static int start(state *s,Tcl_Interp *i,Tcl_Obj *const v[],int models,int use_ll
     if(sampling && sampling_options(i,sampling,&j->sampling)) goto invalid;
 #else
     if(sampling) goto invalid;
+#endif
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+    if(format) {
+        count_t format_len;
+        const char *name=Tcl_GetStringFromObj(format,&format_len);
+        if(format_len==4 && !memcmp(name,"text",4)) j->format=LIBAI_RESPONSE_TEXT;
+        else if(format_len==11 && !memcmp(name,"json_object",11)) j->format=LIBAI_RESPONSE_JSON_OBJECT;
+        else goto invalid;
+    }
+#else
+    if(format) goto invalid;
 #endif
     ide_cancel_init(&j->cancel);
     atomic_init(&j->published,0);
@@ -253,18 +276,18 @@ bad:
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported","start_format","start_llama_format","format_supported",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
     if(op==0 || op==4) {
         if(objc!=6) goto usage;
-        return start(s,i,objv,0,op==4,0,NULL);
+        return start(s,i,objv,0,op==4,0,NULL,NULL);
     }
     if(op==3 || op==5) {
         if(objc!=4) goto usage;
-        return start(s,i,objv,1,op==5,0,NULL);
+        return start(s,i,objv,1,op==5,0,NULL,NULL);
     }
     if(op==12) {
         if(objc!=2) goto usage;
@@ -278,9 +301,27 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==10 || op==11) {
         if(objc!=7) goto usage;
 #ifdef LIBAI_HAVE_SAMPLING_OPTIONS
-        return start(s,i,objv,0,op==11,0,objv[6]);
+        return start(s,i,objv,0,op==11,0,objv[6],NULL);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Sampling options unavailable in this libai build",-1));
+        return TCL_ERROR;
+#endif
+    }
+    if(op==15) {
+        if(objc!=2) goto usage;
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
+    if(op==13 || op==14) {
+        if(objc!=8) goto usage;
+#ifdef LIBAI_HAVE_JSON_OBJECT_RESPONSE
+        return start(s,i,objv,0,op==14,0,objv[6],objv[7]);
+#else
+        Tcl_SetObjResult(i,Tcl_NewStringObj("JSON response format unavailable in this libai build",-1));
         return TCL_ERROR;
 #endif
     }
@@ -296,7 +337,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==6) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
-        return start(s,i,objv,0,0,1,NULL);
+        return start(s,i,objv,0,0,1,NULL,NULL);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Runtime context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -314,7 +355,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(op==8) {
         if(objc!=5) goto usage;
 #ifdef LIBAI_HAVE_OLLAMA_MODEL_CONTEXT
-        return start(s,i,objv,0,0,2,NULL);
+        return start(s,i,objv,0,0,2,NULL,NULL);
 #else
         Tcl_SetObjResult(i,Tcl_NewStringObj("Model context unavailable in this libai build",-1));
         return TCL_ERROR;
@@ -347,7 +388,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | poll | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | start_format|start_llama_format url timeoutMs modelBytes messages sampling format | format_supported | poll | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)
