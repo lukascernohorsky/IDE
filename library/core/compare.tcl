@@ -163,3 +163,41 @@ proc ::ide::compare::change_target {anchors cursor direction} {
     return [dict create index $chosen ordinal [expr {1+[lsearch -exact $anchors $chosen]}] \
         count [llength $anchors] wrapped $wrapped]
 }
+
+# Derive one local Tk edit from an exact, displayed saved-snapshot hunk.
+# Do not replace the entire document: prefix/suffix content, unrelated
+# edits and their live text marks must survive. Logical ends require
+# special care because Tk has an implicit sentinel newline.
+proc ::ide::compare::revert_plan {snapshot h} {
+    if {[dict get $snapshot coarse] || [lsearch -exact [dict get $snapshot hunks] $h] < 0} {
+        error "Only an exact selected saved change can be reverted."
+    }
+    lassign $h os oc ns nc
+    set old [lines [dict get $snapshot before]]
+    set live [lines [dict get $snapshot after]]
+    set op [expr {$os-1}]
+    set np [expr {$ns-1}]
+    set end [expr {$np+$nc}]
+    if {$op < 0 || $np < 0 || $oc < 0 || $nc < 0 ||
+        (!$oc && !$nc) || $op+$oc > [llength $old] || $end > [llength $live]} {
+        error "Invalid saved change range."
+    }
+    set original [join [lrange $live $np [expr {$end-1}]] "\n"]
+    set replacement [join [lrange $old $op [expr {$op+$oc-1}]] "\n"]
+    if {$end < [llength $live]} {
+        # The unchanged suffix begins at a surviving logical line.
+        # Include the following real newline in a nonempty changed part.
+        set start $ns.0
+        set finish [expr {$end+1}].0
+        if {$nc} {append original "\n"}
+        if {$oc} {append replacement "\n"}
+    } else {
+        # At EOF the preceding newline belongs to the changed part.
+        # A deletion after the last live line is an insertion at its end.
+        set start [expr {$np ? "$np.end" : "1.0"}]
+        set finish end-1c
+        if {$np && $nc} {set original "\n$original"}
+        if {$np && $oc} {set replacement "\n$replacement"}
+    }
+    return [dict create start $start finish $finish original $original replacement $replacement]
+}

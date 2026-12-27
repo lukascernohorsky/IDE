@@ -70,3 +70,19 @@ od posledního úspěšného otevření, uložení nebo načtení; nedochází
 k novému čtení disku, změně textu, výběru, historie Undo, souborů
 ani schránky. Klávesy fungují v editoru, modifikované systémové
 zkratky zůstávají nativní.
+
+## Obnovení jedné uložené změny
+
+V okně **Compare with Saved Snapshot** vyber přesný odlišný rozsah a
+stiskni **Revert Saved Change**. Po potvrzení se obnoví jen tento
+rozsah z posledního zapamatovaného snímku. Ostatní neuložené změny
+a obsah mimo rozsah zůstanou v editoru, na konci dokumentu se správně
+zachovají skutečná logická odřádkování; nastavení kódování a konců
+řádků souboru se nemění. Celá operace tvoří jeden krok Undo
+v původním editoru; soubor na disku se neukládá ani nečte.
+
+Zdrojový editor musí být aktuálně vybraný. Před potvrzením i po něm
+se ověří totožnost karty, uložený snímek, aktuální text i vybraný
+rozsah. Po změně zdroje nebo textu je třeba znovu provést Refresh;
+při zrušení se nic nezmění. Hrubé odlišné rozsahy, porovnání s
+aktuálním diskem a editor pouze pro čtení tímto způsobem obnovit nelze.

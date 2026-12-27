@@ -28,6 +28,7 @@ proc ::ide::compare_ui::clear {message} {
         .savedcompare.$pane.label configure -text [expr {$pane eq "saved" ? [baseline_label] : "Live"}]
     }
     .savedcompare.jump state disabled
+    .savedcompare.revert state disabled
     .savedcompare.status configure -text $message
 }
 
@@ -102,17 +103,18 @@ proc ::ide::compare_ui::open {{newMode saved} {sourceTab {}}} {
         }
         ttk::label .savedcompare.status -text {} -wraplength 580
         ttk::button .savedcompare.jump -text "Go to Change" -command ::ide::compare_ui::activate
+        ttk::button .savedcompare.revert -text "Revert Saved Change" -command ::ide::compare_ui::revert -state disabled
         ttk::button .savedcompare.refresh -text Refresh -command ::ide::compare_ui::refresh
         ttk::button .savedcompare.close -text Close -command ::ide::compare_ui::dismiss
-        grid .savedcompare.path -row 0 -columnspan 3 -sticky ew -padx 8 -pady 3
-        grid .savedcompare.note -row 1 -columnspan 3 -sticky ew -padx 8
+        grid .savedcompare.path -row 0 -columnspan 4 -sticky ew -padx 8 -pady 3
+        grid .savedcompare.note -row 1 -columnspan 4 -sticky ew -padx 8
         grid .savedcompare.rows -row 2 -column 0 -columnspan 3 -sticky nsew
         grid .savedcompare.y -row 2 -column 3 -sticky ns
         grid .savedcompare.panes -row 3 -column 0 -columnspan 4 -sticky nsew
-        grid .savedcompare.status -row 4 -columnspan 3 -sticky ew -padx 8 -pady 4
-        grid .savedcompare.jump .savedcompare.refresh .savedcompare.close -row 5 -sticky ew -padx 4 -pady 4
+        grid .savedcompare.status -row 4 -columnspan 4 -sticky ew -padx 8 -pady 4
+        grid .savedcompare.jump .savedcompare.revert .savedcompare.refresh .savedcompare.close -row 5 -sticky ew -padx 4 -pady 4
         grid rowconfigure .savedcompare 3 -weight 1
-        foreach column {0 1 2} {grid columnconfigure .savedcompare $column -weight 1}
+        foreach column {0 1 2 3} {grid columnconfigure .savedcompare $column -weight 1}
         bind .savedcompare.rows <<TreeviewSelect>> ::ide::compare_ui::select_change
         bind .savedcompare.rows <Return> {::ide::compare_ui::activate; break}
         bind .savedcompare.rows <Double-1> {::ide::compare_ui::click %x %y; break}
@@ -233,9 +235,12 @@ proc ::ide::compare_ui::clamp {w line} {
 }
 
 proc ::ide::compare_ui::select_change {} {
+    variable mode
+    variable snapshot
     set h [selected_hunk]
     if {$h eq {}} {
         if {[winfo exists .savedcompare.jump]} {.savedcompare.jump state disabled}
+        if {[winfo exists .savedcompare.revert]} {.savedcompare.revert state disabled}
         return
     }
     lassign $h oldStart oldCount newStart newCount
@@ -249,6 +254,7 @@ proc ::ide::compare_ui::select_change {} {
         $w see $index
     }
     .savedcompare.jump state !disabled
+    .savedcompare.revert state [expr {$mode eq "saved" && ![dict get $snapshot coarse] ? "!disabled" : "disabled"}]
 }
 
 proc ::ide::compare_ui::click {x y} {
@@ -352,5 +358,91 @@ proc ::ide::compare_ui::jump_saved {direction} {
     if {[dict get $choice wrapped]} {append message " (wrapped)"}
     .status configure -text "[.status cget -text] | $message"
     ::ide::navigation_ui::record $before
+    return 1
+}
+
+# Called before and after the confirmation: a native modal dialog runs
+# its own event loop. Never retarget a stale comparison or a different
+# selected editor, even if it happens to contain identical text.
+proc ::ide::compare_ui::revert_current {source saved comparison h} {
+    variable tab
+    variable doc
+    variable snapshot
+    variable mode
+    if {![winfo exists .savedcompare.rows]} {return 0}
+    if {$mode ne "saved" || $tab ne $source || $doc ne $saved ||
+        $snapshot ne $comparison || [selected_hunk] ne $h} {
+        .savedcompare.status configure -text "Comparison or selected change changed; select an exact saved change again."
+        return 0
+    }
+    if {$source ne [::ide::ui::active] || ![dict exists $::ide::ui::documents $source] ||
+        ![winfo exists $source.text]} {
+        .savedcompare.status configure -text "Select the source editor before reverting its saved change."
+        return 0
+    }
+    set w $source.text
+    set count [$w count -chars 1.0 end-1c]
+    if {[dict get $::ide::ui::documents $source] ne $saved ||
+        ($count ne {} && $count > $::ide::compare::maxBytes) ||
+        [$w get 1.0 end-1c] ne [dict get $comparison after]} {
+        clear "Editor changed. Refresh comparison before reverting."
+        return 0
+    }
+    if {[$w cget -state] ne "normal"} {
+        .savedcompare.status configure -text "Source editor is not editable."
+        return 0
+    }
+    return 1
+}
+
+proc ::ide::compare_ui::revert {} {
+    variable mode
+    variable tab
+    variable doc
+    variable snapshot
+    if {![winfo exists .savedcompare.rows]} {return 0}
+    set h [selected_hunk]
+    if {$mode ne "saved" || $h eq {} || [dict get $snapshot coarse]} {
+        .savedcompare.status configure -text "Only an exact selected saved change can be reverted."
+        return 0
+    }
+    set source $tab
+    set saved $doc
+    set comparison $snapshot
+    if {![revert_current $source $saved $comparison $h]} {return 0}
+    if {[catch {::ide::compare::revert_plan $comparison $h} plan]} {
+        .savedcompare.status configure -text $plan
+        return 0
+    }
+    lassign $h os oc ns nc
+    set w $source.text
+    set start [dict get $plan start]
+    set finish [dict get $plan finish]
+    set original [dict get $plan original]
+    set replacement [dict get $plan replacement]
+    if {$original eq $replacement || [$w get $start $finish] ne $original} {
+        clear "Saved change range no longer matches the editor. Refresh comparison."
+        return 0
+    }
+    if {[tk_messageBox -parent .savedcompare -type yesno -icon question \
+        -message "Restore this exact saved change in [::ide::ui::label $source]? Only the selected region is changed. The edit remains unsaved and can be undone."] ne "yes"} {
+        return 0
+    }
+    if {![revert_current $source $saved $comparison $h]} {return 0}
+    if {[$w get $start $finish] ne $original} {
+        clear "Saved change range no longer matches the editor. Refresh comparison."
+        return 0
+    }
+    $w edit separator
+    $w replace $start $finish $replacement
+    $w edit separator
+    $w mark set insert [clamp $w $ns]
+    $w see insert
+    ::ide::ui::update_status
+    ::ide::syntax_ui::schedule $source
+    refresh
+    set message "Restored one selected saved change (unsaved). Undo in the source editor restores the previous text."
+    if {$snapshot eq {}} {append message " [.savedcompare.status cget -text]"}
+    .savedcompare.status configure -text $message
     return 1
 }

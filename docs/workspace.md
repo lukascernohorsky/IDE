@@ -353,6 +353,23 @@ patch applications. This is snapshot review, not a BitKeeper/Git diff.
 See [Czech guide](cs/compare-saved.md).
 
 
+### Restore one exact saved change
+
+In **File → Compare with Saved Snapshot**, select one exact changed
+region and choose **Revert Saved Change**. Confirm the named source
+editor: only the selected region is restored from the remembered
+baseline, preserving the other unsaved changes and real logical newlines. File
+encoding and line-ending settings are unchanged.
+Undo in the source editor reverses this single edit. The two preview
+panes remain read-only, and the action neither reads nor saves files.
+
+The source editor must still be active. Its identity, saved metadata,
+exact live text and selected hunk are checked before and after the
+confirmation dialog. A stale selection or changed source is refused,
+and cancellation leaves everything unchanged. Coarse differing
+regions, current-disk comparisons and non-editable editors cannot be
+restored by this command.
+
 ### Move between saved changes directly
 
 **Navigate → Next Saved Change** (F4) and **Previous Saved Change**

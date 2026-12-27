@@ -302,3 +302,4 @@ after text or editor changes. [Workspace guide](docs/workspace.md#document-outli
 Document Statistics (View menu) reports bounded live-buffer and selection counts without saving. [Guide](docs/workspace.md#document-statistics) · [Česky](docs/cs/document-statistics.md).
 Review Whitespace locates individual spaces, mixed indentation and long-line findings in the live buffer. [Guide](docs/workspace.md#review-whitespace) · [Česky](docs/cs/whitespace-review.md).
 Next/Previous Saved Change (Navigate, F4/Shift+F4) cycles through current saved-snapshot change regions without a dialog or disk access. [Guide](docs/workspace.md#move-between-saved-changes-directly) · [Česky](docs/cs/compare-saved.md#přímý-přechod-mezi-změnami).
+Revert Saved Change restores a single exact remembered-snapshot region after confirmation, with one Undo and no automatic save. [Guide](docs/workspace.md#restore-one-exact-saved-change) · [Česky](docs/cs/compare-saved.md#obnovení-jedné-uložené-změny).

@@ -931,6 +931,74 @@ test saved-change-target-4 {Actual diff yields deletion after final real line} -
     list [dict get $r hunks] [::ide::compare::change_target {1.4} 1.0 next] \
         [::ide::compare::change_target {1.4} 1.4 next]
 } -result {{{2 1 2 0}} {index 1.4 ordinal 1 count 1 wrapped 0} {}}
+test revert-saved-core-1 {Interior replacement touches only changed logical line and separator} -body {
+    set r [dict merge [::ide::compare::diff "keep\nold\nsame\nčaj" "keep\nnew\nsame\nČAJ"] \
+        [dict create before "keep\nold\nsame\nčaj" after "keep\nnew\nsame\nČAJ"]]
+    ::ide::compare::revert_plan $r [lindex [dict get $r hunks] 0]
+} -result [dict create start 2.0 finish 3.0 original "new\n" replacement "old\n"]
+test revert-saved-core-2 {EOF deletion, insertion, and final-newline restoration use real text end} -body {
+    set res {}
+    foreach {before after} [list "keep\nold" keep keep "keep\nnew" "keep\n" keep keep "keep\n" {} x x {}] {
+        set r [dict merge [::ide::compare::diff $before $after] [dict create before $before after $after]]
+        lappend res [::ide::compare::revert_plan $r [lindex [dict get $r hunks] 0]]
+    }
+    set res
+} -result [list [dict create start 1.end finish end-1c original {} replacement "\nold"] \
+    [dict create start 1.end finish end-1c original "\nnew" replacement {}] \
+    [dict create start 1.end finish end-1c original {} replacement "\n"] \
+    [dict create start 1.end finish end-1c original "\n" replacement {}] \
+    [dict create start 1.0 finish end-1c original x replacement {}] \
+    [dict create start 1.0 finish end-1c original {} replacement x]]
+test revert-saved-core-3 {Coarse and unselected hunks refused} -body {
+    set before [string repeat "old\n" 400]
+    set after [string repeat "new\n" 400]
+    set r [dict merge [::ide::compare::diff $before $after] [dict create before $before after $after]]
+    set small [dict merge [::ide::compare::diff a b] [dict create before a after b]]
+    set refused1 [catch {::ide::compare::revert_plan $r [lindex [dict get $r hunks] 0]} error1]
+    set refused2 [catch {::ide::compare::revert_plan $small {1 1 1 0}} error2]
+    list $refused1 $error1 $refused2 $error2
+} -result {1 {Only an exact selected saved change can be reverted.} 1 {Only an exact selected saved change can be reverted.}}
+
+# Independent offset interpretation of the plan's documented Tk logical
+# positions for short test texts. No implementation helper is reused.
+proc qa_revert_offset {text index} {
+    if {$index eq "end-1c"} {return [string length $text]}
+    lassign [split $index .] row column
+    set lines [split $text "\n"]
+    set offset 0
+    for {set i 1} {$i < $row} {incr i} {
+        incr offset [expr {1+[string length [lindex $lines [expr {$i-1}]]]}]
+    }
+    if {$column eq "end"} {incr offset [string length [lindex $lines [expr {$row-1}]]]}
+    return $offset
+}
+test revert-saved-core-4 {Exhaustive short exact line splices reconstruct only each selected hunk} -body {
+    set values [list {} "\n" a b "a\n" "b\n" "\na" "\nb" "a\na" "a\nb" "b\na" "b\nb" "a\nb\n" "a\n\nb" "č\n0005" "0005\nč"]
+    set n 0
+    foreach before $values {
+        foreach after $values {
+            set r [dict merge [::ide::compare::diff $before $after] [dict create before $before after $after]]
+            foreach h [dict get $r hunks] {
+                lassign $h os oc ns nc
+                set plan [::ide::compare::revert_plan $r $h]
+                set start [qa_revert_offset $after [dict get $plan start]]
+                set finish [qa_revert_offset $after [dict get $plan finish]]
+                set got [string range $after $start [expr {$finish-1}]]
+                if {$got ne [dict get $plan original]} {error "Plan range mismatch: $before / $after / $h"}
+                set actual "[string range $after 0 [expr {$start-1}]][dict get $plan replacement][string range $after $finish end]"
+                set old [split $before "\n"]
+                set live [split $after "\n"]
+                # Build a separate list-based splice (rather than character positions).
+                set wanted [join [lreplace $live [expr {$ns-1}] [expr {$ns+$nc-2}] \
+                    {*}[lrange $old [expr {$os-1}] [expr {$os+$oc-2}]]] "\n"]
+                if {$actual ne $wanted} {error "Plan splice mismatch: $before / $after / $h"}
+                incr n
+            }
+        }
+    }
+    set n
+} -result 280
+rename qa_revert_offset {}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

@@ -5885,4 +5885,171 @@ test gui-events-207 {Actual editor F4 and Shift-F4 navigate saved changes withou
         if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
     }
 } -result [list 2.0 4.0 2.0 0 "keep\nnew\nsame\nnext" 1]
+test gui-events-208 {Actual Revert button restores one exact region, other dirty changes and live marks survive Undo} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory revert-hunk-a]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path "keep\nold\nsame\nčaj\nend" "\r\n" 1
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    set baseline [dict get $::ide::ui::documents $tab original]
+    $w replace 2.0 2.end new
+    $w edit separator
+    $w replace 4.0 4.end ČAJ
+    $w edit separator
+    $w mark set qa_keep 4.1
+    set external [::ide::document::save $path external "\n" 0]
+    set ::qa_revert_confirmations 0
+    rename ::tk_messageBox ::qa_revert_message
+    proc ::tk_messageBox {args} {incr ::qa_revert_confirmations; return yes}
+    .menubar.file invoke "Compare with Saved Snapshot"
+    update
+} -body {
+    set beforeRows [llength [.savedcompare.rows children {}]]
+    set enabled [.savedcompare.revert instate !disabled]
+    set restored [.savedcompare.revert invoke]
+    set actual [$w get 1.0 end-1c]
+    set mark [$w index qa_keep]
+    set remaining [llength [.savedcompare.rows children {}]]
+    set unchangedBaseline [expr {[dict get $::ide::ui::documents $tab original] eq $baseline}]
+    set diskSame [expr {[dict get [::ide::document::read $path] original] eq $external}]
+    set dirty [$w edit modified]
+    $w edit undo
+    list $beforeRows $enabled $restored $actual $mark $remaining $unchangedBaseline $diskSame $dirty \
+        [$w get 1.0 end-1c] $::qa_revert_confirmations
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    rename ::tk_messageBox {}; rename ::qa_revert_message ::tk_messageBox
+    unset ::qa_revert_confirmations
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    ::tcltest::removeDirectory revert-hunk-a
+} -result [list 2 1 1 "keep\nold\nsame\nČAJ\nend" 4.1 1 1 1 1 "keep\nnew\nsame\nČAJ\nend" 1]
+test gui-events-209 {EOF deletion and real final newline restored in one edit, no phantom newline} -setup {
+    set oldTabs [.editor tabs]
+    set name [file join [::tcltest::temporaryDirectory] absent-revert-hunk.txt]
+    set tab [::ide::ui::create $name [dict create text "head\nremoved\n" original "head\nremoved\n" eol "\n" bom 0]]
+    set w $tab.text
+    $w delete 1.end end-1c
+    $w edit separator
+    rename ::tk_messageBox ::qa_revert_message
+    proc ::tk_messageBox {args} {return yes}
+    ::ide::compare_ui::open
+} -body {
+    set ret [.savedcompare.revert invoke]
+    set restored [$w get 1.0 end-1c]
+    set remaining [llength [.savedcompare.rows children {}]]
+    set disabled [.savedcompare.revert instate disabled]
+    $w edit undo
+    set undone [$w get 1.0 end-1c]
+    $w edit redo
+    list $ret $restored $remaining $disabled $undone [$w get 1.0 end-1c]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    rename ::tk_messageBox {}; rename ::qa_revert_message ::tk_messageBox
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result [list 1 "head\nremoved\n" 0 1 head "head\nremoved\n"]
+test gui-events-210 {Confirmation cancel, changed text during modal, and switched source tab prevent restoration} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create [file join [::tcltest::temporaryDirectory] absent-revert-stale.txt] \
+        [dict create text new original old eol "\n" bom 0]]
+    set w $tab.text
+    $w mark set insert 1.1
+    set ::qa_revert_action no
+    set ::qa_revert_mutate $w
+    set ::qa_revert_confirmations 0
+    rename ::tk_messageBox ::qa_revert_message
+    proc ::tk_messageBox {args} {
+        incr ::qa_revert_confirmations
+        switch -- $::qa_revert_action {
+            no {return no}
+            mutate {$::qa_revert_mutate insert end-1c !; return yes}
+            switch {::ide::ui::create; return yes}
+        }
+        error "Unexpected confirmation action"
+    }
+    ::ide::compare_ui::open
+} -body {
+    set cancel [.savedcompare.revert invoke]
+    set unchanged [$w get 1.0 end-1c]
+    set cursor [$w index insert]
+    set ::qa_revert_action mutate
+    set stale [.savedcompare.revert invoke]
+    set mutated [$w get 1.0 end-1c]
+    set invalid [.savedcompare.revert instate disabled]
+    .savedcompare.refresh invoke
+    set ::qa_revert_action switch
+    set switched [.savedcompare.revert invoke]
+    set notice [string match {*Select the source editor*} [.savedcompare.status cget -text]]
+    list $cancel $unchanged $cursor $stale $mutated $invalid $switched $notice \
+        [$w get 1.0 end-1c] $::qa_revert_confirmations
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    rename ::tk_messageBox {}; rename ::qa_revert_message ::tk_messageBox
+    unset ::qa_revert_action ::qa_revert_mutate ::qa_revert_confirmations
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result {0 new 1.1 0 new! 1 0 1 new! 3}
+test gui-events-211 {Disk mode, coarse hunk, stale selection and source changed before confirmation refuse edits} -setup {
+    set oldTabs [.editor tabs]
+    set oldRecent $::ide::recent_ui::closed
+    set root [file normalize [::tcltest::makeDirectory revert-hunk-d]]
+    set path [file join $root sample.txt]
+    ::ide::document::save $path old "\n" 0
+    set tab [::ide::ui::open_file $path]
+    set w $tab.text
+    $w replace 1.0 end-1c new
+    ::ide::compare_ui::open disk
+} -body {
+    set diskDisabled [.savedcompare.revert instate disabled]
+    set diskRefused [::ide::compare_ui::revert]
+    ::ide::compare_ui::open saved
+    .savedcompare.rows selection remove [.savedcompare.rows selection]
+    ::ide::compare_ui::select_change
+    set selectionDisabled [.savedcompare.revert instate disabled]
+    set selectionRefused [::ide::compare_ui::revert]
+    .savedcompare.refresh invoke
+    .editor select [::ide::ui::create]
+    set switched [::ide::compare_ui::revert]
+    set unchanged [$w get 1.0 end-1c]
+    set coarse [::ide::ui::create [file join $root coarse.txt] [dict create text [string repeat "new\n" 400] \
+        original [string repeat "old\n" 400] eol "\n" bom 0]]
+    ::ide::compare_ui::open saved
+    set coarseDisabled [.savedcompare.revert instate disabled]
+    set coarseRefused [::ide::compare_ui::revert]
+    list $diskDisabled $diskRefused $selectionDisabled $selectionRefused $switched $unchanged \
+        $coarseDisabled $coarseRefused [expr {[$coarse.text get 1.0 end-1c] eq [string repeat "new\n" 400]}]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    set ::ide::recent_ui::closed $oldRecent; ::ide::recent_ui::sync
+    ::tcltest::removeDirectory revert-hunk-d
+} -result {1 0 1 0 0 new 1 0 1}
+test gui-events-212 {Changing the selected hunk during confirmation cannot retarget the original edit} -setup {
+    set oldTabs [.editor tabs]
+    set tab [::ide::ui::create [file join [::tcltest::temporaryDirectory] absent-revert-selection.txt] \
+        [dict create text "first\nnew\nsame\nnext" original "first\nold\nsame\nlast" eol "\n" bom 0]]
+    set w $tab.text
+    rename ::tk_messageBox ::qa_revert_message
+    proc ::tk_messageBox {args} {.savedcompare.rows selection set h2; return yes}
+    ::ide::compare_ui::open
+} -body {
+    set refused [.savedcompare.revert invoke]
+    set notice [string match {*selected change changed*} [.savedcompare.status cget -text]]
+    list $refused $notice [.savedcompare.rows selection] [$w get 1.0 end-1c] [$w edit modified]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    rename ::tk_messageBox {}; rename ::qa_revert_message ::tk_messageBox
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+} -result [list 0 1 h2 "first\nnew\nsame\nnext" 0]
 ::qa_finish

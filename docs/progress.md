@@ -908,3 +908,32 @@ Final AI-on pin for this candidate: libai #87 commit
 tree `025ea69e5aef9266d924b6bcf2e73acedd4f6ec70435c7b451c2633645a12454`.
 Fresh GNU/BSD AI-on runs passed 250/251 each (one historical opt-in);
 the full installed and build-tree core passed 137/137.
+
+### Restore one exact saved change (candidate after PR #117)
+
+The preceding exact candidate `b07a678adc8025fa4b7ede0df966a486d2398b2b`
+passed [Native Make #228](https://github.com/lukascernohorsky/IDE/actions/runs/52056446655)
+(5/5 jobs).
+
+The new **Revert Saved Change** button in the saved-snapshot comparison
+restores only the explicitly selected exact logical-line region after
+confirmation. A local range replacement keeps unrelated unsaved content
+and anchors outside the range, handles an empty document, insertion,
+deletion at EOF and real final newline, and forms one independently
+undoable edit. Source editor identity, saved metadata, exact live text,
+and selected change are rechecked before and after the modal. Stale and
+switched sources, changed selections, cancelled confirmation, coarse
+regions, disk comparisons and non-editable sources cannot cause edits.
+The two comparison panes stay read-only; there is no disk I/O or save.
+
+Four pure Tcl tests include 280 independently checked exact hunk splices
+across 256 input pairs. Five real Tk tests (208–212) cover the button,
+other dirty regions, live mark, Undo/Redo, external disk unchanged,
+EOF/final newline, and confirmation guards. Linux Tcl 8.6.16 GNU/BSD Make
+with `-Wall -Wextra -Wpedantic -Werror`, AI-off and AI-on against the
+exact qualified libai #87 relocated SDK each passed 254/255 headless
+tests (one historical 100 MiB opt-in skip). The opt-in core and installed
+runtime each passed 141/141. Original #117 runtime fails exactly the four
+new core tests, with the older tests passing. The local Xvfb could not
+establish a Unix listener; native Tk tests await hosted qualification.
+No new runtime dependencies, main promotion or platform claims.
