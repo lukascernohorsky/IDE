@@ -1219,6 +1219,16 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
     bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
     bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
+    bind $tab.text <F4> {::ide::compare_ui::jump_saved next; break}
+    bind $tab.text <Shift-F4> {::ide::compare_ui::jump_saved previous; break}
+    # Keep modifier-specific platform shortcuts (e.g. Alt-F4) native.
+    set changeModifiers {Control Alt Meta}
+    if {[tk windowingsystem] eq "aqua"} {lappend changeModifiers Command Option}
+    foreach modifier $changeModifiers {
+        foreach key {F4 Shift-F4} {
+            bind $tab.text <$modifier-$key> {# use native class binding}
+        }
+    }
     foreach {key action} {equal larger plus larger minus smaller 0 reset} {
         bind $tab.text <$findModifier-$key> "[list ::ide::ui::zoom_editor $action]; break"
     }
@@ -1677,6 +1687,8 @@ proc ::ide::ui::start {} {
     .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
     .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
     .menubar.navigate add command -label "Document Outline" -command ::ide::outline_ui::open
+    .menubar.navigate add command -label "Next Saved Change" -accelerator F4 -command {::ide::compare_ui::jump_saved next}
+    .menubar.navigate add command -label "Previous Saved Change" -accelerator Shift+F4 -command {::ide::compare_ui::jump_saved previous}
     menu .menubar.project -tearoff 0
     .menubar add cascade -label Project -menu .menubar.project
     .menubar.project add command -label "New Project" -command ::ide::project_ui::new

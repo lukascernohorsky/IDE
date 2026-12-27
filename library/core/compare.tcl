@@ -126,3 +126,40 @@ proc ::ide::compare::disk_snapshot {doc live bytes} {
     dict set result diskState [::ide::disk_review::classify [dict get $doc original] $bytes]
     return $result
 }
+
+# Compare canonical Tk logical index strings numerically, not lexically
+# (e.g. 10.0 follows 2.0). Both fields use decimal scan.
+proc ::ide::compare::position_order {a b} {
+    if {[scan $a %d.%d al ac] != 2 || [scan $b %d.%d bl bc] != 2} {
+        error "Invalid logical editor position."
+    }
+    if {$al != $bl} {return [expr {$al < $bl ? -1 : 1}]}
+    return [expr {$ac == $bc ? 0 : ($ac < $bc ? -1 : 1)}]
+}
+
+# Anchors have already been clamped to real live editor positions. A
+# deletion after the last live line may land at end-1c (nonzero column).
+# Repeated/clamped anchors must not create no-op navigation steps.
+proc ::ide::compare::change_target {anchors cursor direction} {
+    if {$direction ni {next previous}} {error "Invalid change direction."}
+    set anchors [lsort -unique -command ::ide::compare::position_order $anchors]
+    if {![llength $anchors]} {return {}}
+    set ordered $anchors
+    if {$direction eq "previous"} {set ordered [lreverse $anchors]}
+    set sign [expr {$direction eq "next" ? 1 : -1}]
+    set chosen {}
+    set wrapped 0
+    foreach index $ordered {
+        if {[position_order $index $cursor] == $sign} {
+            set chosen $index
+            break
+        }
+    }
+    if {$chosen eq {}} {
+        set chosen [lindex $ordered 0]
+        if {[position_order $chosen $cursor] == 0} {return {}}
+        set wrapped 1
+    }
+    return [dict create index $chosen ordinal [expr {1+[lsearch -exact $anchors $chosen]}] \
+        count [llength $anchors] wrapped $wrapped]
+}

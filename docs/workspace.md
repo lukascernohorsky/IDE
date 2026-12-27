@@ -352,6 +352,27 @@ There are no automatic edits, saves, disk reads, VCS commands or
 patch applications. This is snapshot review, not a BitKeeper/Git diff.
 See [Czech guide](cs/compare-saved.md).
 
+
+### Move between saved changes directly
+
+**Navigate → Next Saved Change** (F4) and **Previous Saved Change**
+(Shift+F4) recompute the bounded remembered-snapshot comparison on each
+invocation using the active named editor. No comparison window is
+required. They move strictly forward/backward from the logical caret
+to the start of the next/previous changed region, wrapping once at the
+document ends. A deletion past the last line lands at the real text
+end, not a phantom newline. Repeated anchors are collapsed; if the
+caret is already at the only changed region, no jump is recorded.
+The status reports the region number, wrapping or the coarse-region
+limitation. Clean, unnamed and over-limit editors do not move.
+
+Navigation Back/Forward works with these commands. The remembered
+snapshot is not a new disk read; even a deleted or externally changed
+file does not retarget navigation. Saving/reloading changes that
+baseline. No text, selection, Undo state, files or clipboard are
+changed and no provider is contacted. The keys apply to editor
+widgets, leaving modifier-specific platform shortcuts native.
+
 ### Navigation Back and Forward
 
 Use **Navigate → Navigation Back** or **Navigation Forward** to return to

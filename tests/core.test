@@ -911,6 +911,26 @@ test whitespace-review-4 {Empty and bounds without false positives or invalid li
         [catch {::ide::view::whitespace_review [string repeat x 262145] 160 all}] \
         [catch {::ide::view::whitespace_review abc 0 all}] [catch {::ide::view::whitespace_review abc 80 invalid}]
 } -result {{rows {} count 0} 1 1 1 1}
+test saved-change-target-1 {Logical ordering, strict next/previous, not string ordering} -body {
+    list [::ide::compare::change_target {10.0 2.0 5.0} 2.0 next] \
+        [::ide::compare::change_target {10.0 2.0 5.0} 9.9 previous]
+} -result {{index 5.0 ordinal 2 count 3 wrapped 0} {index 5.0 ordinal 2 count 3 wrapped 0}}
+test saved-change-target-2 {Wrap in either direction and preserve numeric EOF column} -body {
+    list [::ide::compare::change_target {2.0 12.8} 12.8 next] \
+        [::ide::compare::change_target {2.0 12.8} 2.0 previous] \
+        [::ide::compare::change_target {2.0 12.8} 12.7 next]
+} -result {{index 2.0 ordinal 1 count 2 wrapped 1} {index 12.8 ordinal 2 count 2 wrapped 1} {index 12.8 ordinal 2 count 2 wrapped 0}}
+test saved-change-target-3 {Repeated clamped anchors and one-anchor no-op} -body {
+    list [::ide::compare::change_target {1.0 4.5 4.5} 1.0 next] \
+        [::ide::compare::change_target {4.5 4.5} 4.5 previous] \
+        [::ide::compare::change_target {} 1.0 next] \
+        [catch {::ide::compare::change_target {1.0} 1.0 sideways}]
+} -result {{index 4.5 ordinal 2 count 2 wrapped 0} {} {} 1}
+test saved-change-target-4 {Actual diff yields deletion after final real line} -body {
+    set r [::ide::compare::diff "keep\nold" keep]
+    list [dict get $r hunks] [::ide::compare::change_target {1.4} 1.0 next] \
+        [::ide::compare::change_target {1.4} 1.4 next]
+} -result {{{2 1 2 0}} {index 1.4 ordinal 1 count 1 wrapped 0} {}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

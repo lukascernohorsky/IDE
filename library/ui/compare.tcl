@@ -298,3 +298,59 @@ proc ::ide::compare_ui::activate {} {
     ::ide::navigation_ui::record $navigationBefore
     return 1
 }
+
+# Direct navigation is deliberately recomputed from the active document
+# and its remembered saved bytes on every invocation. It does not depend
+# on the separate comparison window, read disk, or cache a live snapshot.
+proc ::ide::compare_ui::jump_saved {direction} {
+    set active [::ide::ui::active]
+    if {$active eq {} || ![dict exists $::ide::ui::documents $active] ||
+        ![winfo exists $active.text]} {return 0}
+    set source [dict get $::ide::ui::documents $active]
+    if {[dict get $source path] eq {}} {
+        .status configure -text "Save this document before navigating saved changes."
+        return 0
+    }
+    set w $active.text
+    set count [$w count -chars 1.0 end-1c]
+    if {$count ne {} && $count > $::ide::compare::maxBytes} {
+        .status configure -text "Comparison is limited to 1 MiB and 10,000 logical lines per version."
+        return 0
+    }
+    if {[catch {::ide::compare::snapshot $source [$w get 1.0 end-1c]} result]} {
+        .status configure -text $result
+        return 0
+    }
+    set anchors {}
+    foreach h [dict get $result hunks] {
+        lassign $h oldStart oldCount newStart newCount
+        lappend anchors [clamp $w $newStart]
+    }
+    if {![llength $anchors]} {
+        .status configure -text "No text differences against the saved snapshot."
+        return 0
+    }
+    set cursor [$w index insert]
+    if {[$w compare $cursor > end-1c]} {set cursor [$w index end-1c]}
+    set choice [::ide::compare::change_target $anchors $cursor $direction]
+    if {$choice eq {}} {
+        .status configure -text [expr {[dict get $result coarse] ?
+            "Already at the coarse differing region (exact line alignment exceeds comparison budget)." :
+            "Already at the only changed region."}]
+        return 0
+    }
+    set before [::ide::navigation_ui::capture]
+    $w mark set insert [dict get $choice index]
+    $w see insert
+    focus $w
+    ::ide::ui::update_status
+    if {[dict get $result coarse]} {
+        set message "Coarse differing region (exact line alignment exceeds comparison budget)"
+    } else {
+        set message "Saved change [dict get $choice ordinal]/[dict get $choice count]"
+    }
+    if {[dict get $choice wrapped]} {append message " (wrapped)"}
+    .status configure -text "[.status cget -text] | $message"
+    ::ide::navigation_ui::record $before
+    return 1
+}

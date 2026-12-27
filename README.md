@@ -301,3 +301,4 @@ line without opening, evaluating or saving source files. Refresh
 after text or editor changes. [Workspace guide](docs/workspace.md#document-outline) · [Český návod](docs/cs/outline.md).
 Document Statistics (View menu) reports bounded live-buffer and selection counts without saving. [Guide](docs/workspace.md#document-statistics) · [Česky](docs/cs/document-statistics.md).
 Review Whitespace locates individual spaces, mixed indentation and long-line findings in the live buffer. [Guide](docs/workspace.md#review-whitespace) · [Česky](docs/cs/whitespace-review.md).
+Next/Previous Saved Change (Navigate, F4/Shift+F4) cycles through current saved-snapshot change regions without a dialog or disk access. [Guide](docs/workspace.md#move-between-saved-changes-directly) · [Česky](docs/cs/compare-saved.md#přímý-přechod-mezi-změnami).

@@ -874,3 +874,37 @@ and tree
 `737e977151cfbfc96b7ab028654bc1c9e9d2f74cd5305aef4f6ce25a47a61740`.
 Fresh GNU/BSD AI-on runs passed 246/247 each (existing large opt-in skip);
 the 100 MiB core run passed 133/133.
+
+### Direct saved-change navigation (candidate after PR #116)
+
+The preceding exact candidate `bf301aedb6b0b46206f991b529236d2f2ec58c11`
+passed [Native Make #226](https://github.com/lukascernohorsky/IDE/actions/runs/52050748850)
+(5/5 jobs, Linux GUI203/203 and Windows GUI202/203 with the historical
+Unix-only skip).
+
+The new Navigate → Next/Previous Saved Change commands (editor
+F4/Shift+F4) recompute the bounded remembered-snapshot diff for the
+currently active named editor. Numerically ordered logical anchors
+wrap once; deletions at EOF clamp to the real end and repeated anchors
+do not cause false navigation. Current caret/no-op, coarse-region
+label, oversized and unnamed rejection, history, and unchanged text,
+selection, undo and remembered baseline are explicit. No disk read,
+provider request or comparison window is involved.
+
+Four pure Tcl tests plus four real Tk event tests (204–207) cover
+these cases across menu and key entry points, including external disk
+change, live recomputation and retained Undo. Local Linux Tcl 8.6.16
+GNU/BSD Make with AI-off and AI-on against the exact qualified libai
+#86 relocated SDK each passed 250/251 headless tests (one historical
+opt-in 100 MiB skip); the full opt-in core and installed-runtime core
+each passed 137/137. The original #116 executable failed the four new
+pure tests and passed the earlier ones. Local Xvfb could not establish
+a Unix listening socket; actual native Tk execution remains pending
+hosted qualification. No new runtime dependency, platform claim or
+main-branch promotion.
+
+Final AI-on pin for this candidate: libai #87 commit
+`70bae5312254e42657fa5f566d40da36810923be33dd0932db819bef0a0e23bf`,
+tree `025ea69e5aef9266d924b6bcf2e73acedd4f6ec70435c7b451c2633645a12454`.
+Fresh GNU/BSD AI-on runs passed 250/251 each (one historical opt-in);
+the full installed and build-tree core passed 137/137.

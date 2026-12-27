@@ -51,3 +51,22 @@ je nutné použít Refresh. Původní porovnání s uloženým snímkem se nemě
 Čtení je synchronní a pomalý souborový systém může operaci zdržet;
 kontrola metadat detekuje běžné změny během čtení, nikoli všechny souběhy.
 Nejde o automatický reload, zápis ani náhradu ochrany při ukládání.
+
+## Přímý přechod mezi změnami
+
+**Navigate → Next Saved Change** (F4) a **Previous Saved Change**
+(Shift+F4) pokaždé znovu vypočtou omezené porovnání s uloženým
+snímkem právě aktivního pojmenovaného editoru. Samostatné okno není
+nutné. Kurzor přejde na začátek následujícího či předchozího odlišného
+rozsahu, na hranici dokumentu se směr cyklicky přetočí. Odstranění na
+konci souboru ukotví kurzor na skutečném konci textu. Pokud je kurzor
+už na jediném odlišném rozsahu, přesun ani záznam historie nevznikne.
+
+Stavový řádek ukazuje pořadí rozsahu a případné přetočení nebo výslovně
+označený hrubý rozsah při překročení limitu přesného porovnání.
+Nezměněný, nepojmenovaný nebo příliš velký dokument se nepřesune.
+Navigation Back/Forward vrátí kurzor. Snímek je zapamatovaný obsah
+od posledního úspěšného otevření, uložení nebo načtení; nedochází
+k novému čtení disku, změně textu, výběru, historie Undo, souborů
+ani schránky. Klávesy fungují v editoru, modifikované systémové
+zkratky zůstávají nativní.
