@@ -843,6 +843,6 @@ runtime dependency. Candidate hosted status is pending.
 The final AI-on candidate is pinned to libai #85 commit
 `b815f032ff28758daa53e3eebba76dd38c918a4afe629198dbe327692edade7d`
 and tree
-`729f93a505c64781d61553803d96827a495a60cb66682d8ba2b3eba50d02403`.
+`729f93a6055c64781d61553803d96827a495a60cb66682d8ba2b3eba50d02403`.
 Fresh GNU/BSD AI-on runs passed 242/243 each (existing large opt-in skip);
 the 100 MiB core run passed 129/129.
