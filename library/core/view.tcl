@@ -234,6 +234,15 @@ proc ::ide::view::tab_close_targets {tabs pinned mode {source {}}} {
     }
     return $result
 }
+# Only an explicitly named, unmodified buffer matching its remembered
+# saved text is eligible for the non-discarding cleanup command.
+proc ::ide::view::tab_saved_clean {doc dirty text} {
+    if {$dirty || ![dict exists $doc path] || [dict get $doc path] eq {} ||
+        ![dict exists $doc original]} {return 0}
+    # original is the actual encoded disk snapshot, not normalized text.
+    if {[catch {::ide::document::decode [dict get $doc original]} saved]} {return 0}
+    return [expr {[dict get $saved text] eq $text}]
+}
 proc ::ide::view::tab_pin_conflict {targets pinned} {
     foreach tab $targets {if {$tab in $pinned} {return $tab}}
     return {}

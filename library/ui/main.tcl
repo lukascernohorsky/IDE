@@ -1435,7 +1435,14 @@ proc ::ide::ui::close_pin_conflict {tabs} {
     return 1
 }
 
-proc ::ide::ui::close_batch {tabs {fallback {}} {preservePins 0}} {
+proc ::ide::ui::saved_clean_tab {tab} {
+    variable documents
+    if {![dict exists $documents $tab] || ![winfo exists $tab.text]} {return 0}
+    set doc [dict get $documents $tab]
+    if {![dict exists $doc path] || [dict get $doc path] eq {} || [$tab.text edit modified]} {return 0}
+    return [::ide::view::tab_saved_clean $doc 0 [$tab.text get 1.0 end-1c]]
+}
+proc ::ide::ui::close_batch {tabs {fallback {}} {preservePins 0} {savedOnly 0}} {
     variable documents
     set original [active]
     set approvals {}
@@ -1446,7 +1453,9 @@ proc ::ide::ui::close_batch {tabs {fallback {}} {preservePins 0}} {
         set dirty [$w edit modified]
         set before {}
         if {$dirty} {set before [$w get 1.0 end-1c]}
-        if {![may_discard $tab]} {return [close_cancelled $tab]}
+        if {$savedOnly} {
+            if {![saved_clean_tab $tab]} {return [close_cancelled $tab 1]}
+        } elseif {![may_discard $tab]} {return [close_cancelled $tab]}
         if {$preservePins && [close_pin_conflict $tabs]} {return 0}
         if {![dict exists $documents $tab] || ![winfo exists $w]} {return 0}
         set approvedDirty [$w edit modified]
@@ -1460,6 +1469,7 @@ proc ::ide::ui::close_batch {tabs {fallback {}} {preservePins 0}} {
     # not covered by the successful save or explicit discard decision.
     foreach tab $tabs {
         if {![dict exists $documents $tab] || $tab ni [.editor tabs]} {return 0}
+        if {$savedOnly && ![saved_clean_tab $tab]} {return [close_cancelled $tab 1]}
         lassign [dict get $approvals $tab] dirty text
         set w $tab.text
         if {[$w edit modified] != $dirty || ($dirty && [$w get 1.0 end-1c] ne $text)} {
@@ -1569,6 +1579,18 @@ proc ::ide::ui::close_unpinned {} {
     if {![llength $targets]} {.status configure -text "All open tabs are pinned."; return 0}
     return [close_batch $targets {} 1]
 }
+proc ::ide::ui::close_saved_unpinned {} {
+    variable pinned
+    set targets {}
+    foreach tab [::ide::view::tab_close_targets [.editor tabs] $pinned unpinned] {
+        if {[saved_clean_tab $tab]} {lappend targets $tab}
+    }
+    if {![llength $targets]} {
+        .status configure -text "No saved unpinned tabs to close."
+        return 0
+    }
+    return [close_batch $targets {} 1 1]
+}
 proc ::ide::ui::close_all {} {
     return [close_batch [.editor tabs]]
 }
@@ -1581,6 +1603,7 @@ proc ::ide::ui::build_tab_menu {tab} {
     .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
     .tabmenu add command -label [expr {[tab_is_pinned $tab] ? "Unpin Tab" : "Pin Tab"}] -command [list ::ide::ui::tab_pin_toggle $tab]
     .tabmenu add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
+    .tabmenu add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
     return .tabmenu
 }
 proc ::ide::ui::tab_menu {x y X Y} {
@@ -1617,6 +1640,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
     .menubar.file add command -label "Pin / Unpin Current Tab" -command ::ide::ui::tab_pin_toggle
     .menubar.file add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
+    .menubar.file add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore

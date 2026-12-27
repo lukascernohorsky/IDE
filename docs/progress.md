@@ -1372,3 +1372,42 @@ async and bridge fixtures passed. CMake OFF/PREFIX/CONFIG passed 9/27/27.
 The installed SDK was physically relocated. Actual Tk GUI tests for the
 filter (including reopening collapsed folders and creation refusal) remain
 pending hosted qualification; the local graphical environment was unavailable.
+
+
+### Hosted #131 qualification
+
+The exact #131 candidate `c844e34aa02a3ed94d71e9ab9d72ff280f4a8503`
+was checked out as synthetic merge `b843307801c9adcc3f1568593d9de9832ccb1d0f`
+with identical tree `e532d37222b72481974c5b836de9697f04a7a490`.
+[Native Make 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52146439083),
+[Build and test 5/5](https://github.com/lukascernohorsky/IDE/actions/runs/52146439135),
+[Smoke 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52146439042),
+and [macOS 1/1](https://github.com/lukascernohorsky/IDE/actions/runs/52146439101)
+passed. Actual native GUI 230/230 on Linux, BSD and macOS (Tcl/Tk 9.1);
+Windows 229/230 with the prior Unix-only skip. Project tests passed
+22/22 on Linux, BSD and macOS; Windows 20/22 with two planned skips.
+FreeBSD kernel and userland were 15.2-RELEASE. Both AI-on lanes pinned
+the exact libai #101 SHA/tree and ran actual cache-summary, cache-detail
+and isolated AI GUI fixtures. CMake PREFIX/CONFIG each passed 27/27.
+The coordinated libai #101 (3/3), Agent #112 (4/4) and IDE #131 (12/12)
+stack passed 19/19. No main or stable promotion is implied.
+
+### Close Saved Unpinned Tabs
+
+The next local workspace candidate introduces explicit clean named-tab
+cleanup through the File menu and tab context menu. Pinned, modified,
+unnamed and inconsistent baseline tabs are excluded. It neither reads nor
+writes files, prompts to discard or save, and checks exact remembered
+buffer text again before removing tabs. Reuses ordinary close lifecycle.
+Native GUI qualification remains pending.
+
+Final local strict GNU and BSD Make AI-on/off native builds passed:
+core 149/150 (one historical skip), project 22/22, syntax 25/25, search
+48/48, recovery 15/15, process 11/11, tasks 10/10, terminal 10/10,
+workspace 2/2 in all four lanes. The AI-enabled builds linked the exact
+physically relocated libai #101 SDK. The local mocked Tk adapter tested
+the production cleanup/close-batch entry points in six cases; the old
+candidate lacked the command. Actual GUI coverage is pending hosted
+qualification, not replaced by the mock. The new GUI scenario exercises
+both menus, Unicode/BOM/CRLF, preserved dirty/pinned/unnamed/contradictory
+tabs and the no-prompt recheck. No hosted CI or main promotion was done.

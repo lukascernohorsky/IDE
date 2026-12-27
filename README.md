@@ -278,8 +278,11 @@ move only inside their group, and are protected from middle-click and
 bulk Close Others/Close Right/Close Unpinned. Explicit Close Tab, Close
 All Tabs and Quit retain the ordinary unsaved-change decisions. Pinning
 does not save or persist a document, and reopening a closed editor starts
-unpinned.
-
+unpinned. File → Close Saved Unpinned Tabs removes only named, unpinned,
+unmodified editors that match their remembered saved snapshot. It leaves
+unnamed and edited tabs open, with no disk access or save/discard prompts.
+[Guide](docs/workspace.md#close-saved-unpinned-tabs) ·
+[Česky](docs/cs/navigation.md#zavření-uložených-nepřipnutých-karet).
 
 Per-editor **Indentation Settings** offers explicit widths of 2/4/8,
 optional literal indentation on Enter and optional spaces on Tab.

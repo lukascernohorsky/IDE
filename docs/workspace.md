@@ -664,3 +664,18 @@ Navigation Back restores the previous position. Changed text, saved
 identity, switched or closed tabs require refresh before navigation.
 No files, clipboard, undo history, editor text or AI services are changed.
 See the [Czech guide](cs/whitespace-review.md).
+
+
+## Close saved unpinned tabs
+
+Use File → Close Saved Unpinned Tabs or the same tab context-menu action
+to reduce clutter without discarding edited documents. Only named,
+unpinned tabs with a clear modified flag and live text identical to the
+remembered saved snapshot are removed. Pinned tabs, unsaved edits and
+unnamed tabs, even empty ones, remain. No disk reads, writes or save/discard
+prompts are performed; this is not a check of current on-disk contents.
+Closed named tabs use the normal Recently Closed Files history, which
+reopens current disk contents. If every tab closes, the normal empty
+editor is created.
+
+[Český návod](cs/navigation.md#zavření-uložených-nepřipnutých-karet)

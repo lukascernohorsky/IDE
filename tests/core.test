@@ -821,6 +821,22 @@ test pin-core-3 {Protected close scopes and explicit close all} -body {
         [::ide::view::tab_close_targets {p q a b c} {p q} unpinned] \
         [::ide::view::tab_close_targets {p q a b c} {p q} all]
 } -result {{a c} {a b c} {a b c} {p q a b c}}
+test saved-clean-core-1 {Named exact baseline is required even if modified flag is clear} -body {
+    set saved [dict create path /example original "saved\n"]
+    list [::ide::view::tab_saved_clean $saved 0 "saved\n"] \
+        [::ide::view::tab_saved_clean $saved 1 "saved\n"] \
+        [::ide::view::tab_saved_clean $saved 0 changed] \
+        [::ide::view::tab_saved_clean [dict replace $saved path {}] 0 "saved\n"] \
+        [::ide::view::tab_saved_clean [dict remove $saved original] 0 "saved\n"] \
+        [::ide::view::tab_saved_clean {} 0 {}]
+} -result {1 0 0 0 0 0}
+test saved-clean-core-2 {Decode exact remembered bytes for CRLF/BOM and Unicode, refuse invalid bytes} -body {
+    set text "číslo 0005\n漢字"
+    set doc [dict create path /example original [::ide::document::encode $text "\r\n" 1]]
+    list [::ide::view::tab_saved_clean $doc 0 $text] \
+        [::ide::view::tab_saved_clean $doc 0 "číslo 5\n漢字"] \
+        [::ide::view::tab_saved_clean [dict replace $doc original [binary format H* ff]] 0 {}]
+} -result {1 0 0}
 test pin-core-4 {Newly pinned targets conflict while missing source is harmless} -body {
     list [::ide::view::tab_pin_conflict {a b} {p b}] \
         [::ide::view::tab_pin_conflict {a b} {p}] \

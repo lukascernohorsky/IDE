@@ -428,7 +428,7 @@ test gui-events-28 {Actual context menu closes only its target tab} -setup {
     }
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
-} -result {{Close {Close Others} {Close Tabs to the Right} {Pin Tab} {Close Unpinned Tabs}} 1}
+} -result {{Close {Close Others} {Close Tabs to the Right} {Pin Tab} {Close Unpinned Tabs} {Close Saved Unpinned Tabs}} 1}
 test gui-events-29 {Notebook hit testing outside tabs returns empty} -body {
     update
     set results {}
@@ -666,7 +666,7 @@ test gui-events-36 {Native right-click requests the menu for the selected tab} -
     if {[winfo exists .tabmenu]} {destroy .tabmenu}
     if {$a in [.editor tabs]} {::ide::ui::close $a}
     if {$b in [.editor tabs]} {::ide::ui::close $b}
-} -result {1 1 {Close {Close Others} {Close Tabs to the Right} {Pin Tab} {Close Unpinned Tabs}} 1}
+} -result {1 1 {Close {Close Others} {Close Tabs to the Right} {Pin Tab} {Close Unpinned Tabs} {Close Saved Unpinned Tabs}} 1}
 test gui-events-37 {Project search navigates current editor without modifying it} -setup {
     set oldRoot $::ide::files::root
     set oldCase $::ide::search_ui::matchCase
@@ -6774,4 +6774,55 @@ test gui-project-filter-2 {Filter blocks already open creation dialog without re
     ::tcltest::removeDirectory gui-filter-create
     ::tcltest::removeDirectory gui-filter-other
 } -result {0 1 1 0 1}
+test gui-close-saved-1 {Close saved unpinned menu preserves named dirty, unnamed, pinned and baseline-mismatched tabs} -setup {
+    set oldTabs [.editor tabs]
+    set oldPins $::ide::ui::pinned
+    foreach t $oldTabs {
+        if {![::ide::ui::tab_is_pinned $t]} {::ide::ui::tab_pin_toggle $t}
+    }
+    set root [file normalize [::tcltest::makeDirectory gui-close-saved]]
+    foreach name {clean pinned dirty mismatched second} {
+        set path [file join $root $name.txt]
+        if {$name eq "second"} {
+            ::ide::document::save $path "číslo\n漢字" "\r\n" 1
+        } else {
+            ::ide::document::save $path $name "\n" 0
+        }
+        set $name [::ide::ui::open_file $path]
+    }
+    ::ide::ui::tab_pin_toggle $pinned
+    $dirty.text insert end-1c changed
+    $mismatched.text insert end-1c changed
+    $mismatched.text edit modified 0
+    set blank [::ide::ui::new]
+    set draft [::ide::ui::new]
+    $draft.text insert 1.0 draft
+    .editor select $draft
+    rename ::tk_messageBox ::qa_close_saved_message
+    proc ::tk_messageBox {args} {error "Unexpected close prompt"}
+} -body {
+    set before [.editor tabs]
+    set expected {}
+    foreach t $before {if {$t ni [list $clean $second]} {lappend expected $t}}
+    set result [.menubar.file invoke "Close Saved Unpinned Tabs"]
+    set after [.editor tabs]
+    set menu [::ide::ui::build_tab_menu $draft]
+    list $result [expr {$after eq $expected}] [expr {[.editor select] eq $draft}] \
+        [::ide::ui::tab_is_pinned $pinned] [$dirty.text get 1.0 end-1c] \
+        [$mismatched.text get 1.0 end-1c] [$blank.text get 1.0 end-1c] \
+        [$draft.text get 1.0 end-1c] [dict get [::ide::document::read [file join $root clean.txt]] text] \
+        [$menu invoke "Close Saved Unpinned Tabs"] \
+        [::ide::ui::close_batch [list $dirty] {} 1 1] [expr {$after eq [.editor tabs]}]
+} -cleanup {
+    rename ::tk_messageBox {}
+    rename ::qa_close_saved_message ::tk_messageBox
+    catch {destroy .tabmenu}
+    foreach t [.editor tabs] {
+        if {$t ni $oldTabs} {$t.text edit modified 0; ::ide::ui::close $t}
+    }
+    foreach t $oldTabs {
+        if {$t ni $oldPins && [::ide::ui::tab_is_pinned $t]} {::ide::ui::tab_pin_toggle $t}
+    }
+    ::tcltest::removeDirectory gui-close-saved
+} -result {1 1 1 1 dirtychanged mismatchedchanged {} draft clean 0 0 1}
 ::qa_finish
