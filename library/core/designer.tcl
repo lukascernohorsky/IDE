@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string name string enabled bool visible bool width uint height uint]
+    variable properties [dict create text string title string value string placeholder string items string name string enabled bool visible bool width uint height uint]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint]
 }
@@ -22,6 +22,26 @@ proc ::ide::designer::fail {message} {return -code error "invalid designer model
 proc ::ide::designer::literal {v {limit 4096}} {
     if {[string bytelength $v] > $limit || [string first "\x00" $v] >= 0} {fail "literal size or NUL"}
     return $v
+}
+# The inspector accepts a literal Tcl list, never a Tcl script. Use
+# the selected label as value; empty value selects the first item.
+proc ::ide::designer::choices {p} {
+    set raw [dict get $p items]
+    if {[catch {llength $raw} n] || $n < 1 || $n > 32} {
+        fail "choice list requires 1 to 32 literal items"
+    }
+    set items {}
+    foreach item $raw {
+        if {$item eq {} || [string length $item]>120 ||
+            [regexp {[\x00-\x1f\x7f]} $item] || $item in $items} {
+            fail "choice items must be unique nonempty single-line labels"
+        }
+        lappend items $item
+    }
+    set chosen [expr {[dict exists $p value] ? [dict get $p value] : {}}]
+    set selected [expr {$chosen eq {} ? 0 : [lsearch -exact $items $chosen]}]
+    if {$selected < 0} {fail "choice value must be one of the items"}
+    return [dict create items $items selected $selected]
 }
 proc ::ide::designer::identifier {v} {
     if {![regexp {^[A-Za-z][A-Za-z0-9_.-]{0,63}$} $v]} {fail "invalid identifier"}

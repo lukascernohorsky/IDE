@@ -166,6 +166,19 @@ without the IDE, and checks literal controls, callback nonexecution and
 actual resize. Local headless tests cover determinism, exact plan
 roundtrip, new-file protection and safe regeneration.
 
+### Listbox, combobox and terminal list choices
+
+Use the inspector's **properties** field, **Key** `items`, and enter
+literal Tcl-list data, for example `Alpha {Beta two} Gamma`. Choose the
+initial selected label using `value` (for example `Beta two`); leaving
+it empty selects the first item. The data is parsed as a list, never
+evaluated as Tcl code. There must be 1–32 unique, nonempty single-line
+labels of at most 120 characters each; the existing model byte limit
+also applies. An initial value that is not in the list is rejected.
+Native GUI listboxes and readonly comboboxes use real Tk controls in
+both preview and standalone export. Without `items`, the prior
+single-value behavior is unchanged.
+
 ## Terminal cell snapshot and standalone C export (#12)
 
 Choose **File → New Form → TUI**, edit the root `width` and `height`
@@ -191,7 +204,12 @@ canvas and preserves interactive state. Tab and Shift-Tab traverse visible,
 enabled buttons, entries and choices in design order, wrapping at either
 end. Space or Enter toggles the focused checkbox or selects a radio.
 Radio controls with the same direct parent form one group; inconsistent
-multiple initial selections are rejected. Disabled parents disable their
+multiple initial selections are rejected. A terminal list with `items`
+reserves one heading row plus one row per item, defaults to that height,
+and marks the current item with `>`. Up/Down changes the focused list's
+selection without wrapping; disabled lists are skipped, and the selection
+survives resizing. All options must fit without overlap or clipping;
+scrollable lists, tables and menus remain planned. Disabled parents disable their
 descendants. The entry accepts printable ASCII and precomposed Latin letters
 at the end of its bounded
 value, Backspace deletes the final character, and the placeholder fallback

@@ -175,6 +175,20 @@ set label [dict get $widgets caption]
 set entry [dict get $widgets input]
 set action [dict get $widgets action]
 set check [dict get $widgets opt.a]
+set choices [dict get $widgets choices]
+set combo [dict get $widgets choicebox]
+set expectedChoices [list Alpha {Beta two} {[set ::qa_form_ran 1]} "\u010caj"]
+if {[$choices get 0 end] ne $expectedChoices || [$choices curselection] ne {1}} {
+    error "native listbox choices or initial selection mismatch"
+}
+if {[lrange [$combo cget -values] 0 end] ne $expectedChoices || [$combo get] ne {Beta two} ||
+    [$combo cget -state] ne {readonly}} {error "native combobox mismatch"}
+$choices selection clear 0 end
+$choices selection set 3
+$combo current 3
+if {[$choices get [$choices curselection]] ne "\u010caj" || [$combo get] ne "\u010caj"} {
+    error "native selection did not change"
+}
 set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
@@ -205,6 +219,9 @@ exit 0
     set m [::ide::designer::add $m input entry root {value {hello world}}]
     set m [::ide::designer::add $m action button root {text Click}]
     set m [::ide::designer::add $m opt.a checkbutton root {text Option value 0}]
+    set items [list Alpha {Beta two} {[set ::qa_form_ran 1]} "\u010caj"]
+    set m [::ide::designer::add $m choices listbox root [dict create items $items value {Beta two} height 4]]
+    set m [::ide::designer::add $m choicebox combobox root [dict create items $items value {Beta two}]]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
     ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
     update
@@ -297,4 +314,32 @@ test gui-events-designer-7 {Native source review and guarded standalone HTML exp
     unset -nocomplain ::qa_web_path ::qa_web_ran
     ::tcltest::removeDirectory designer-web-native
 } -result {1 1 1 {{Review HTML} {Export HTML}} 0 0}
+test gui-events-designer-8 {Native GUI choice preview preserves literal options and design selection} -body {
+    set m [::ide::designer::new gui]
+    set items [list Red {Light blue} {[set ::qa_choice_ran 1]} "\u010caj"]
+    set m [::ide::designer::add $m listbox listbox root [dict create items $items value {Light blue}]]
+    set m [::ide::designer::add $m combo combobox root [dict create items $items]]
+    set m [::ide::designer::add $m disabled combobox root [dict create items $items enabled 0]]
+    set ::qa_choice_ran 0
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set l .designer.preview.body.w1.w2
+    set c .designer.preview.body.w1.w3
+    set d .designer.preview.body.w1.w4
+    set correct [expr {[$l get 0 end] eq $items && [$l curselection] eq {1} &&
+        [lrange [$c cget -values] 0 end] eq $items && [$c get] eq "Red" && [$c cget -state] eq "readonly" &&
+        [$d cget -state] eq "disabled"}]
+    $l selection clear 0 end
+    $l selection set 2
+    $c current 3
+    set changed [expr {[$l get [$l curselection]] eq {[set ::qa_choice_ran 1]} && [$c get] eq "\u010caj"}]
+    set immutable [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+    list $correct $changed $immutable $::qa_choice_ran
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    unset -nocomplain ::qa_choice_ran
+} -result {1 1 1 0}
 ::qa_finish

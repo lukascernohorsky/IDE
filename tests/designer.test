@@ -658,6 +658,54 @@ test designer-web-7 {Container layout dimensions and unsupported positional fiel
         [expr {[string first {class="ide-flex" style="max-width:min(100%,320px); padding-inline:6px"} $html]>=0}] \
         [expr {[string first {left:30px} $html]<0}]
 } -result {1 1 1}
+test designer-choice-1 {Literal GUI choices and selection survive JSON roundtrip} -body {
+    set flag 0
+    set items [list Alpha {Beta two} {[set flag 1]} "\u010caj"]
+    set m [::ide::designer::add [::ide::designer::new gui] l listbox root [dict create items $items value {Beta two}]]
+    set m [::ide::designer::add $m c combobox root [dict create items $items]]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set plan [::ide::designer_tk::plan $restored]
+    set l [dict get [lindex $plan 1] properties]
+    set c [dict get [lindex $plan 2] properties]
+    list [expr {$restored eq $m}] [expr {[dict get $l items] eq $items}] [dict get $l value] \
+        [dict get $c value] [dict get [lindex $plan 1] ignored] $flag \
+        [string is ascii -strict [::ide::designer_tk_export::script $m]]
+} -result {1 1 {Beta two} Alpha 0 0 1}
+test designer-choice-2 {Choice validation rejects malformed, duplicate, empty, long and nonmember choices} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] c combobox root {items {A B}}]
+    set results {}
+    foreach bad [list {} {A A} [list A {}] [list A "B\nC"] [string repeat x 121] [lrepeat 33 A] [format %c 123]] {
+        lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m c properties items $bad]}]
+    }
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m c properties value C]}]
+    set results
+} -result {1 1 1 1 1 1 1 1}
+test designer-choice-3 {TUI list rows reserve all options, literal marker and disabled state} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::set_field $m root properties height 16]
+    set m [::ide::designer::add $m l list root {text Choice items {Alpha {Beta two} Gamma} value {Beta two} width 20}]
+    set m [::ide::designer::add $m locked list root {text Locked items {A B} enabled 0 width 20}]
+    set m [::ide::designer::add $m final entry root {width 12}]
+    set p [::ide::designer_tui::plan $m]
+    set c [lindex [dict get $p controls] 0]
+    set rows [dict get $p rows]
+    list [dict get $p boxes l] [dict get $p boxes final] [dict get $c count] [dict get $c selected] \
+        [lmap r [lrange $rows 0 6] {string trimright $r}] \
+        [lmap c [dict get $p controls] {dict get $c enabled}] \
+        [dict get $p clipped] [dict get $p ignored]
+} -result {{0 0 20 4} {0 7 12 1} 3 1 {Choice {  Alpha} {> Beta two} {  Gamma} {Locked (disabled)} {> A} {  B}} {1 0 1} 0 0}
+test designer-choice-4 {TUI list rejects hidden overflow and unsupported cells, preserves legacy placeholder} -body {
+    set m [::ide::designer::add [::ide::designer::new tui] l list root {text List items {A B C} width 12}]
+    set small [::ide::designer::set_field $m l properties height 3]
+    set narrow [::ide::designer::set_field $m l properties width 2]
+    set long [::ide::designer::set_field $m l properties items {A {Long literal option}}]
+    set wide [::ide::designer::set_field $m l properties items [list A "\u4e2d"]]
+    set legacy [::ide::designer::add [::ide::designer::new tui] l list root {text Old value sample}]
+    list [catch {::ide::designer_tui::plan $small}] [catch {::ide::designer_tui::plan $narrow}] \
+        [catch {::ide::designer_tui_export::source_code $long}] [catch {::ide::designer_tui::plan $wide}] \
+        [string trimright [lindex [dict get [::ide::designer_tui::plan $legacy] rows] 0]] \
+        [llength [dict get [::ide::designer_tui::plan $legacy] controls]]
+} -result {1 1 1 1 {list: Old} 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

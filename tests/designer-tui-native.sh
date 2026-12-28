@@ -36,3 +36,14 @@ LC_ALL=C "$tmp/unicode/form" > "$tmp/unicode/incompatible.log" 2>&1 || status=$?
 test "$status" -eq 2
 grep -F 'cannot render all form cells at width one' "$tmp/unicode/incompatible.log"
 "$tmp/pty-test" "$tmp/unicode/form" unicode
+# A real standalone choice list with disabled sibling, initial selection,
+# keyboard movement and retained state through a real terminal resize.
+# shellcheck disable=SC2046
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror $(pkg-config --cflags ncursesw) \
+    "$tmp/choices/form.c" -o "$tmp/choices/form" $(pkg-config --libs ncursesw)
+"$tmp/choices/form" --dump > "$tmp/choices/actual.txt"
+cmp "$tmp/choices/form.txt" "$tmp/choices/actual.txt"
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -DIDE_TUI_CHOICE_FIXTURE \
+    -I"$tmp/choices" tests/designer-tui-state.c -o "$tmp/state-choices"
+"$tmp/state-choices"
+"$tmp/pty-test" "$tmp/choices/form" choices

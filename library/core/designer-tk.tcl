@@ -25,8 +25,8 @@ proc ::ide::designer_tk::plan {model} {
     set propertyMap [dict create window {visible title} frame {visible title text} notebook {visible} paned {visible} \
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
         checkbutton {visible text enabled value} radiobutton {visible text enabled value} \
-        text {visible enabled width height value} listbox {visible enabled width height value} \
-        combobox {visible enabled width value} treeview {visible height} canvas {visible width height} scrollbar {visible}]
+        text {visible enabled width height value} listbox {visible enabled width height value items} \
+        combobox {visible enabled width value items} treeview {visible height} canvas {visible width height} scrollbar {visible}]
     foreach n $nodes {
         set id [dict get $n id]; set parent [dict get $n parent]
         set type [dict get $n type]; set p [dict get $n properties]; set l [dict get $n layout]
@@ -79,6 +79,11 @@ proc ::ide::designer_tk::plan {model} {
         }
         foreach {k limit} {width 120 height 40} {bounded $p $k $limit $id}
         dict set visible $id $show
+        if {$type in {listbox combobox} && [dict exists $p items]} {
+            set choice [::ide::designer::choices $p]
+            dict set p items [dict get $choice items]
+            dict set p value [lindex [dict get $choice items] [dict get $choice selected]]
+        }
         set modeled [dict get $propertyMap $type]
         if {$type eq "frame" && $manager ne "notebook"} {set modeled {visible}}
         set ignored 0

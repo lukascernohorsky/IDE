@@ -85,6 +85,18 @@ událostí z modelu zůstávají dalšími etapami.
 
 ## Terminálový náhled a samostatný export C (#12)
 
+### Výběrové seznamy GUI a TUI
+
+V inspektoru vyberte pole **properties**, klíč `items` a zadejte
+doslovný Tcl seznam, například `Alfa {Beta dva} Gama`. Vlastnost
+`value` určuje počáteční vybraný popisek (např. `Beta dva`); prázdná
+hodnota vybere první položku. Seznam se nikdy nevyhodnocuje jako
+Tcl skript. Obsahuje 1–32 různých neprázdných jednořádkových popisků
+do 120 znaků; platí také limit bajtů modelu. Počáteční hodnota musí
+být jednou z položek. GUI využívá nativní Tk listbox a neměnitelný
+combobox v náhledu i samostatném exportu. Bez vlastnosti `items` se
+zachovává původní chování s jedinou hodnotou.
+
 V **File → New Form → TUI** nastavte kořenové `width` a `height`
 (výchozí 80×24, také 120×40, vlastní rozměry 20–200 sloupců × 5–80 řádků).
 **Preview** zobrazí neměnnou matici znakových buněk. Pozice
@@ -107,7 +119,11 @@ Při nedostatečné velikosti terminálu se zobrazí upozornění; změna veliko
 obnoví scénu včetně upravených hodnot. Tab a Shift+Tab přepínají mezi
 viditelnými povolenými ovládacími prvky v pořadí návrhu. Mezerník nebo
 Enter mění zaškrtávací volbu nebo vybere jednu radiovolbu společného
-rodiče. Pole přijímá tisknutelný ASCII text a předem složená latinská
+rodiče. TUI seznam s `items` rezervuje řádek nadpisu a jeden řádek
+na položku; aktuální volbu označuje `>`. Šipky nahoru/dolů mění
+vybranou položku bez přetáčení, zakázané seznamy se přeskakují a volba
+zůstává při změně velikosti. Všechny položky se musí vejít bez překryvu
+a ořezu; rolování, tabulky a menu zůstávají plánované. Pole přijímá tisknutelný ASCII text a předem složená latinská
 písmena (včetně české diakritiky) do dostupné šířky a Backspace
 maže poslední znak. Je-li zadán pouze placeholder, slouží jako počáteční
 zobrazený text. Tlačítka mají fokus, ale nespouštějí žádné akce.

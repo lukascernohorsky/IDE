@@ -17,11 +17,24 @@ int main(void)
 #ifdef IDE_TUI_NO_FOCUS_FIXTURE
     CHECK(s.focus == -1 && !entry_focused(&s));
     CHECK(!navigate(&s, 1) && !navigate(&s, -1));
-    CHECK(!activate(&s) && !edit_entry(&s, 'a'));
+    CHECK(!activate(&s) && !edit_entry(&s, 'a') && !move_choice(&s, 1));
     CHECK(!memcmp(s.rows, form_rows, sizeof(s.rows)));
+#elif defined(IDE_TUI_CHOICE_FIXTURE)
+    CHECK(CONTROL_COUNT == 3 && s.focus == 0 && s.selections[0] == 1);
+    CHECK(s.rows[1][0] == ' ' && s.rows[2][0] == '>' && s.rows[3][0] == ' ');
+    CHECK(move_choice(&s, 1) && s.rows[2][0] == ' ' && s.rows[3][0] == '>');
+    CHECK(!move_choice(&s, 1) && !move_choice(&s, 0));
+    CHECK(move_choice(&s, -1) && move_choice(&s, -1));
+    CHECK(s.selections[0] == 0 && s.rows[1][0] == '>' && !move_choice(&s, -1));
+    CHECK(!activate(&s) && !edit_entry(&s, 'x'));
+    CHECK(navigate(&s, 1) && s.focus == 2 && entry_focused(&s));
+    CHECK(!move_choice(&s, 1) && edit_entry(&s, 'B'));
+    CHECK(navigate(&s, -1) && s.focus == 0 && s.selections[0] == 0);
+    CHECK(s.selections[1] == 0 && s.rows[5][0] == '>');
+    CHECK(form_rows[2][0] == '>' && form_rows[7][2] == ' ');
 #else
     CHECK(CONTROL_COUNT == 6 && s.focus == 0);
-    CHECK(!activate(&s) && !entry_focused(&s));
+    CHECK(!activate(&s) && !entry_focused(&s) && !move_choice(&s, 1));
     CHECK(navigate(&s, 1) && s.focus == 2);
     CHECK(activate(&s) && s.rows[3][1] == 'x');
     CHECK(s.rows[2][1] == ' ');

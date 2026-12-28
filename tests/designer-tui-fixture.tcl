@@ -49,3 +49,18 @@ try {
         puts -nonewline $f [encoding convertto utf-8 "[format %-24s $row]\n"]
     }
 } finally {close $f}
+set d [file join [file dirname $path] choices]
+file mkdir $d
+set m [::ide::designer::new tui]
+set m [::ide::designer::set_field $m root properties width 24]
+set m [::ide::designer::set_field $m root properties height 9]
+set m [::ide::designer::add $m list list root {text LIST_FORM_OK width 24 items {Alpha {Beta two} Gamma} value {Beta two}}]
+set m [::ide::designer::add $m locked list root {text Locked width 24 items {One Two} enabled 0}]
+set m [::ide::designer::add $m field entry root {width 8}]
+::ide::designer_tui_export::write $m [file join $d form.c]
+set f [open [file join $d form.txt] wb]
+try {
+    foreach row [list LIST_FORM_OK {  Alpha} {> Beta two} {  Gamma} {Locked (disabled)} {> One} {  Two} {> } {}] {
+        puts -nonewline $f "[format %-24s $row]\n"
+    }
+} finally {close $f}

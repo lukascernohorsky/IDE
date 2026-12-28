@@ -54,10 +54,13 @@ static int same_tty(const struct termios *a, const struct termios *b)
 }
 int main(int argc, char **argv)
 {
-    if (argc != 2 && !(argc == 3 && !strcmp(argv[2], "unicode"))) return 2;
-    int unicode = argc == 3;
-    const char *initial = unicode ? "UNICODE_FORM \xc4\x8c\xc5\x99\xc5\xbe" : "TERMINAL_FORM_OK";
-    const char *edited = unicode ? "> \xc4\x9b\xc5\xbd" : "> qB";
+    if (argc != 2 && !(argc == 3 && (!strcmp(argv[2], "unicode") ||
+        !strcmp(argv[2], "choices")))) return 2;
+    int unicode = argc == 3 && !strcmp(argv[2], "unicode");
+    int choices = argc == 3 && !strcmp(argv[2], "choices");
+    const char *initial = unicode ? "UNICODE_FORM \xc4\x8c\xc5\x99\xc5\xbe" :
+        choices ? "LIST_FORM_OK" : "TERMINAL_FORM_OK";
+    const char *edited = unicode ? "> \xc4\x9b\xc5\xbd" : choices ? "> Gamma" : "> qB";
     int master, slave, status = 0;
     struct winsize size = {12, 40, 0, 0};
     struct termios before, after;
@@ -87,6 +90,15 @@ int main(int argc, char **argv)
             write(master, "\177\xc5\xbd", 3) != 3 ||
             !wait_text(master, edited)) {
             fputs("Wide literal input or single-cell backspace missing\n", stderr);
+            goto done;
+        }
+    } else if (choices) {
+        /* xterm application cursor keys select literal list rows. */
+        if (write(master, "\033OB", 3) != 3 || !wait_text(master, "> Gamma") ||
+            write(master, "\033OA", 3) != 3 || !wait_text(master, "> Beta two") ||
+            write(master, "\tqB", 3) != 3 || !wait_text(master, "> qB") ||
+            write(master, "\033[Z\033OB", 6) != 6 || !wait_text(master, edited)) {
+            fputs("Choice movement, disabled-list skip or retained selection missing\n", stderr);
             goto done;
         }
     } else {
@@ -142,6 +154,7 @@ done:
     if (!reaped) { (void)kill(pid, SIGKILL); (void)waitpid(pid, &status, 0); }
     close(master);
     close(slave);
-    if (ok) puts(unicode ? "STANDALONE_TUI_UNICODE_PTY_OK" : "STANDALONE_TUI_PTY_OK");
+    if (ok) puts(unicode ? "STANDALONE_TUI_UNICODE_PTY_OK" :
+        choices ? "STANDALONE_TUI_CHOICE_PTY_OK" : "STANDALONE_TUI_PTY_OK");
     return !ok;
 }

@@ -53,7 +53,10 @@ proc ::ide::designer_tui::plan {model} {
         set type [dict get $n type]
         incr ignored [expr {[dict size [dict get $n events]]+[dict size [dict get $n metadata]]}]
         dict for {k v} $l {if {$k ni {manager row column x y width height padx pady}} {incr ignored}}
-        dict for {k v} $p {if {$k ni {title text value placeholder visible enabled width height}} {incr ignored}}
+        dict for {k v} $p {
+            if {$k eq "items" && $type eq "list"} {continue}
+            if {$k ni {title text value placeholder visible enabled width height}} {incr ignored}
+        }
         if {$id eq $rootId} {
             foreach k [dict keys $l] {if {$k in {manager row column x y width height padx pady}} {incr ignored}}
             continue
@@ -65,12 +68,20 @@ proc ::ide::designer_tui::plan {model} {
         }
         set enabled [expr {[dict get $r enabled] && [get $p enabled 1]}]
         set container [expr {$type in {panel form}}]
+        set choices {}
+        if {$type eq "list" && [dict exists $p items]} {
+            set choice [::ide::designer::choices $p]
+            set choices [dict get $choice items]
+            set selected [dict get $choice selected]
+            foreach item $choices {text $item}
+        }
         set px [get $l padx 0]; set py [get $l pady 0]
         set x [axis $l x column 0]
         set y [axis $l y row [dict get $r cursor]]
         set bw [get $l width [get $p width [expr {[dict get $r w]-$x-2*$px}]]]
-        set bh [get $l height [get $p height [expr {$container ? 5 : 1}]]]
+        set bh [get $l height [get $p height [expr {$container ? 5 : 1+[llength $choices]}]]]
         if {$bw<1 || $bh<1 || ($container && ($bw<3 || $bh<3)) ||
+            ([llength $choices] && ($bw<3 || $bh<[llength $choices]+1)) ||
             $x+2*$px+$bw>[dict get $r w] || $y+2*$py+$bh>[dict get $r h]} {
             error "Widget $id does not fit its terminal parent"
         }
@@ -106,7 +117,8 @@ proc ::ide::designer_tui::plan {model} {
             entry {set label "> $value"}
             checkbox {set label "\[[expr {$value eq "1" ? "x" : " "}]\] $label"}
             radio {set label "([expr {$value eq "1" ? "*" : " "}]) $label"}
-            list - table - menu {set label "$type: $label"}
+            list {if {![llength $choices]} {set label "$type: $label"}}
+            table - menu {set label "$type: $label"}
             progress {set label "$label: $value"}
             label - status {}
             default {error "Unsupported terminal widget $type"}
@@ -122,7 +134,18 @@ proc ::ide::designer_tui::plan {model} {
                     dict set selectedRadios $parent $id
                 }
             }
-            lappend controls [dict create id $id type $type x $ax y $ay width $bw enabled $enabled group $group value $value]
+            lappend controls [dict create id $id type $type x $ax y $ay width $bw enabled $enabled group $group value $value count 0 selected -1]
+        }
+        if {[llength $choices]} {
+            lappend controls [dict create id $id type list x $ax y $ay width $bw enabled $enabled group -1 value {} count [llength $choices] selected $selected]
+            set row [expr {$ay+1}]
+            set i 0
+            foreach item $choices {
+                set marker [expr {$i==$selected ? ">" : " "}]
+                paint rows $ax $row $bw "$marker $item" clipped
+                incr row
+                incr i
+            }
         }
         paint rows $ax $ay $bw $label clipped
         dict set regions $id [dict create visible 1 enabled $enabled]

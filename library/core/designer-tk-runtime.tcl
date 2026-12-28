@@ -50,12 +50,21 @@ proc ::ide_tk_runtime::widget {path item} {
         }
         listbox {
             listbox $path -width $width -height $height -exportselection 0
-            if {$value ne {}} {$path insert end $value}
+            if {[dict exists $p items]} {
+                set items [dict get $p items]
+                $path insert end {*}$items
+                set index [lsearch -exact $items $value]
+                $path selection set $index
+                $path activate $index
+                $path see $index
+            } elseif {$value ne {}} {$path insert end $value}
             $path configure -state $state
         }
         combobox {
-            ttk::combobox $path -width $width -values [list $value]
+            set items [::ide_tk_runtime::get $p items [list $value]]
+            ttk::combobox $path -width $width -values $items
             $path set $value
+            if {$enabled && [dict exists $p items]} {set state readonly}
             $path configure -state $state
         }
         treeview {ttk::treeview $path -height $height -show tree -selectmode browse}

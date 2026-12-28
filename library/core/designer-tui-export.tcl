@@ -46,21 +46,22 @@ static int supported_cell(int ch)
         (ch >= 0xd8 && ch <= 0xf6) ||
         (ch >= 0xf8 && ch <= 0x17f);
 }
-enum kind {BUTTON, ENTRY, CHECKBOX, RADIO};
-struct control {int x, y, width, enabled, group, length; enum kind kind;};
+enum kind {BUTTON, ENTRY, CHECKBOX, RADIO, LIST};
+struct control {int x, y, width, enabled, group, length, count, selected; enum kind kind;};
 }
     append result "static const struct control controls\[CONTROL_CAPACITY\] = {\n"
     foreach c $controls {
-        append result [format "    {%d, %d, %d, %d, %d, %d, %s},\n" \
+        append result [format "    {%d, %d, %d, %d, %d, %d, %d, %d, %s},\n" \
             [dict get $c x] [dict get $c y] [dict get $c width] [dict get $c enabled] \
-            [dict get $c group] [string length [dict get $c value]] [string toupper [dict get $c type]]]
+            [dict get $c group] [string length [dict get $c value]] [dict get $c count] [dict get $c selected] [string toupper [dict get $c type]]]
     }
-    if {![llength $controls]} {append result "    {0, 0, 0, 0, -1, 0, BUTTON},\n"}
+    if {![llength $controls]} {append result "    {0, 0, 0, 0, -1, 0, 0, -1, BUTTON},\n"}
     append result "};\n"
     append result {
 struct form_state {
     wchar_t rows[FORM_HEIGHT][FORM_WIDTH + 1];
     int lengths[CONTROL_CAPACITY];
+    int selections[CONTROL_CAPACITY];
     int focus;
 };
 static int navigate(struct form_state *s, int direction)
@@ -81,13 +82,29 @@ static int navigate(struct form_state *s, int direction)
 static void init_state(struct form_state *s)
 {
     memcpy(s->rows, form_rows, sizeof(s->rows));
-    for (int i = 0; i < CONTROL_COUNT; ++i) s->lengths[i] = controls[i].length;
+    for (int i = 0; i < CONTROL_COUNT; ++i) {
+        s->lengths[i] = controls[i].length;
+        s->selections[i] = controls[i].selected;
+    }
     s->focus = -1;
     (void)navigate(s, 1);
 }
 static int entry_focused(const struct form_state *s)
 {
     return s->focus >= 0 && controls[s->focus].kind == ENTRY;
+}
+static int move_choice(struct form_state *s, int direction)
+{
+    if (s->focus < 0 || (direction != -1 && direction != 1)) return 0;
+    const struct control *c = &controls[s->focus];
+    if (c->kind != LIST || !c->enabled) return 0;
+    int *selected = &s->selections[s->focus];
+    int next = *selected + direction;
+    if (next < 0 || next >= c->count) return 0;
+    s->rows[c->y + 1 + *selected][c->x] = ' ';
+    s->rows[c->y + 1 + next][c->x] = '>';
+    *selected = next;
+    return 1;
 }
 static int activate(struct form_state *s)
 {
@@ -202,7 +219,8 @@ static int draw(const struct form_state *s)
         }
         if (s->focus >= 0) {
             const struct control *c = &controls[s->focus];
-            if (mvchgat(c->y, c->x, c->width, A_REVERSE, 0, NULL) == ERR)
+            int row = c->kind == LIST ? c->y + 1 + s->selections[s->focus] : c->y;
+            if (mvchgat(row, c->x, c->width, A_REVERSE, 0, NULL) == ERR)
                 return ERR;
         }
     }
@@ -260,6 +278,8 @@ int main(int argc, char **argv)
         if (fits()) {
             if (!special && ch == '\t') redraw |= navigate(&state, 1);
             else if (special && ch == KEY_BTAB) redraw |= navigate(&state, -1);
+            else if (special && ch == KEY_UP) redraw |= move_choice(&state, -1);
+            else if (special && ch == KEY_DOWN) redraw |= move_choice(&state, 1);
             else if (entry_focused(&state)) {
                 if ((special && ch == KEY_BACKSPACE) ||
                     (!special && (ch == 8 || ch == 127)))
