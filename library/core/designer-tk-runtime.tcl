@@ -87,7 +87,7 @@ proc ::ide_tk_runtime::widget {path item} {
             ttk::radiobutton $path -text $text -value $value -variable ::ide_tk_runtime::values($path) -state $state
         }
         text {
-            text $path -width $width -height $height -wrap word
+            text $path -width $width -height $height -wrap [expr {[get $item scrollx 0] ? "none" : "word"}]
             $path insert 1.0 $value
             $path configure -state $state
         }
@@ -138,7 +138,7 @@ proc ::ide_tk_runtime::widget {path item} {
             }
         }
         canvas {canvas $path -width [expr {$width*8}] -height [expr {$height*16}] -highlightthickness 1}
-        scrollbar {ttk::scrollbar $path -orient vertical}
+        scrollbar {ttk::scrollbar $path -orient [get $p orientation vertical]}
         default {error "Unsupported native preview widget"}
     }
 }
@@ -188,6 +188,16 @@ proc ::ide_tk_runtime::render {container plan} {
             place {place $path {*}$opts}
             default {error "Unsupported native layout"}
         }
+    }
+    # All paths exist now, including forward references.
+    foreach item $plan {
+        if {![dict exists $item scrollslot]} {continue}
+        set bar [dict get $paths [dict get $item slot]]
+        set target [dict get $paths [dict get $item scrollslot]]
+        set axis [dict get $item scrollaxis]
+        if {$axis ni {x y}} {error "Invalid scrollbar axis"}
+        $bar configure -command [list $target ${axis}view]
+        $target configure -${axis}scrollcommand [list $bar set]
     }
     dict for {slot axes} [grid_tracks $plan] {
         set parent [dict get $paths $slot]

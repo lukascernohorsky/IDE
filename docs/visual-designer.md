@@ -334,3 +334,19 @@ their existing behavior; unsupported fields are reported, not executed.
 For an expanding editor, choose sticky=nsew and positive row/column
 weights, with rowweight=0 for a fixed toolbar. Preview and standalone
 Tcl/Tk export share the same renderer; resize does not change the model.
+
+### Native GUI scrollbars
+
+On a scrollbar set the optional `orientation` property to `vertical`
+(the default) or `horizontal` and `scrolltarget` to the stable ID of its
+sibling widget. Text, listbox, treeview and canvas support both axes;
+entry supports horizontal only. Horizontal binding switches text
+wrapping off so long lines can scroll. One visible scrollbar may claim
+each target axis; missing, inappropriate, non-sibling or hidden targets
+for visible bars are rejected at preview/export. Rebind or remove a
+scrollbar when moving/deleting its target. Canvas requires a nonempty
+scrollregion for visible scrolling. An unbound scrollbar retains its
+previous vertical default and no command. Existing 'name' and 'value'
+properties are not reinterpreted. Both preview and standalone Tcl/Tk
+export use the same reciprocal native scrolling callbacks and remain
+inert with respect to user-supplied scripts.

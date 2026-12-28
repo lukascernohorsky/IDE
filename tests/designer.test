@@ -827,6 +827,45 @@ test designer-table-sort-2 {Literal values never execute, empty rows and invalid
         [::ide_tk_runtime::table_order {} descending] \
         [catch {::ide_tk_runtime::table_order $pairs bogus}] $::designer_unexpected
 } -result {{r2 r1 r3} {} 1 0}
+test designer-scrollbar-1 {Forward stable-ID binding, dual axes, JSON and no model modification} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] y scrollbar root {scrolltarget editor}]
+    set m [::ide::designer::add $m x scrollbar root {orientation horizontal scrolltarget editor}]
+    set m [::ide::designer::add $m editor text root {value {line one} width 12 height 4}]
+    set m [::ide::designer::add $m free scrollbar root]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set p [::ide::designer_tk::plan $restored]
+    list [expr {$restored eq $m}] \
+        [dict get [lindex $p 1] scrollslot] [dict get [lindex $p 1] scrollaxis] \
+        [dict get [lindex $p 2] scrollslot] [dict get [lindex $p 2] scrollaxis] \
+        [dict get [lindex $p 3] scrollx] [dict exists [lindex $p 4] scrollslot] \
+        [dict get [lindex $p 1] ignored] [string is ascii -strict [::ide::designer_tk_export::script $m]]
+} -result {1 4 y 4 x 1 0 0 1}
+test designer-scrollbar-2 {Reject missing/hidden/inappropriate and duplicate sibling bindings} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] bar scrollbar root {scrolltarget target}]
+    set m [::ide::designer::add $m target text root]
+    set results {}
+    foreach bad {missing bar root} {
+        lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m bar properties scrolltarget $bad]}]
+    }
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m target properties visible 0]}]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::add $m other scrollbar root {scrolltarget target}]}]
+    set p [::ide::designer_tk::plan [::ide::designer::add $m other scrollbar root {scrolltarget target visible 0}]]
+    lappend results [dict exists [lindex $p end] scrollslot]
+    set framed [::ide::designer::add $m frame frame root]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::move $framed target frame]}]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m bar properties orientation diagonal]}]
+    set results
+} -result {1 1 1 1 1 0 1 1}
+test designer-scrollbar-3 {Horizontal entry is supported; vertical entry refused; literal reference inert} -body {
+    set ::designer_unexpected 0
+    set m [::ide::designer::add [::ide::designer::new gui] e entry root {value sample}]
+    set m [::ide::designer::add $m b scrollbar root {scrolltarget e orientation horizontal}]
+    set p [::ide::designer_tk::plan $m]
+    list [dict get [lindex $p 2] scrollaxis] \
+        [catch {::ide::designer_tk::plan [::ide::designer::set_field $m b properties orientation vertical]}] \
+        [catch {::ide::designer_tk::plan [::ide::designer::set_field $m b properties scrolltarget {[set ::designer_unexpected 1]}]}] \
+        $::designer_unexpected
+} -result {x 1 1 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

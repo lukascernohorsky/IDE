@@ -216,6 +216,18 @@ if {[$label cget -text] ne $expected} {
 }
 if {[winfo manager $label] ne "grid"} {error "native label layout mismatch"}
 if {[$entry get] ne {hello world}} {error "native entry value mismatch"}
+set bar [dict get $widgets inputScroll]
+if {[$bar cget -orient] ne "horizontal" || [$bar cget -command] ne [list $entry xview] ||
+    [$entry cget -xscrollcommand] ne [list $bar set]} {error "standalone scrollbar binding mismatch"}
+$entry delete 0 end
+$entry insert 0 [string repeat long 80]
+$entry xview moveto 0
+update
+set first [lindex [$entry xview] 0]
+{*}[$bar cget -command] moveto 1
+update
+if {[lindex [$entry xview] 0] <= $first ||
+    abs([lindex [$entry xview] 0]-[lindex [$bar get] 0])>0.0001} {error "standalone reciprocal scrollbar did not scroll"}
 $action invoke
 if {$::qa_form_ran ne "0"} {error "model callback executed"}
 wm geometry . 240x160
@@ -246,6 +258,9 @@ exit 0
     set m [::ide::designer::add $m choicebox combobox root [dict create items $items value {Beta two}]]
     set rows [list [list "\u010caj" {[set ::qa_form_ran 1]}] [list second {}]]
     set m [::ide::designer::add $m dataTable treeview root [dict create columns {{Item name} Value} rows $rows height 2]]
+    set m [::ide::designer::add $m inputScroll scrollbar root {orientation horizontal scrolltarget input}]
+    set m [::ide::designer::set_field $m inputScroll layout row 1]
+    set m [::ide::designer::set_field $m inputScroll layout column 1]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
     foreach {key val} {rowweight 3 columnweight 2 sticky nsew} {
         set m [::ide::designer::set_field $m choices layout $key $val]
@@ -470,4 +485,41 @@ test gui-events-designer-11 {Native table heading sorts both directions, restore
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result [list {r4 r1 r3 r2} "Qty \u2191" {r2 r1 r3 r4} "Qty \u2193" {r1 r2 r3 r4} 1 r3 {} {r1 r2 r3 r4} 0 1]
+test gui-events-designer-12 {Native reciprocal vertical and horizontal text scrollbars} -body {
+    set long [join [lrepeat 30 [string repeat abc 35]] "\n"]
+    set m [::ide::designer::add [::ide::designer::new gui] editor text root [dict create value $long width 16 height 4]]
+    set m [::ide::designer::add $m y scrollbar root {scrolltarget editor}]
+    set m [::ide::designer::add $m x scrollbar root {orientation horizontal scrolltarget editor}]
+    set m [::ide::designer::add $m legacy scrollbar root]
+    foreach {id key val} {editor row 0 editor column 0 editor sticky nsew y row 0 y column 1 y sticky ns x row 1 x column 0 x sticky ew legacy row 2} {
+        set m [::ide::designer::set_field $m $id layout $key $val]
+    }
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set root .designer.preview.body.w1
+    set t $root.w2
+    set y $root.w3
+    set x $root.w4
+    set legacy $root.w5
+    set beforeY [lindex [$t yview] 0]
+    set beforeX [lindex [$t xview] 0]
+    {*}[$y cget -command] moveto 1
+    {*}[$x cget -command] moveto 1
+    update
+    list [expr {[$y cget -command] eq [list $t yview]}] \
+        [expr {[$t cget -yscrollcommand] eq [list $y set]}] \
+        [expr {[$x cget -command] eq [list $t xview]}] \
+        [expr {[$t cget -xscrollcommand] eq [list $x set]}] \
+        [expr {[lindex [$t yview] 0] > $beforeY}] \
+        [expr {[lindex [$t xview] 0] > $beforeX}] \
+        [expr {abs([lindex [$y get] 0]-[lindex [$t yview] 0]) < 0.0001}] \
+        [expr {abs([lindex [$x get] 0]-[lindex [$t xview] 0]) < 0.0001}] \
+        [$t cget -wrap] [$legacy cget -orient] [$legacy cget -command] \
+        [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {1 1 1 1 1 1 1 1 none vertical {} 1}
 ::qa_finish

@@ -26,7 +26,7 @@ proc ::ide::designer_tk::plan {model} {
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
         checkbutton {visible text enabled value} radiobutton {visible text enabled value} \
         text {visible enabled width height value} listbox {visible enabled width height value items} \
-        combobox {visible enabled width value items} treeview {visible height} canvas {visible width height} scrollbar {visible}]
+        combobox {visible enabled width value items} treeview {visible height} canvas {visible width height} scrollbar {visible orientation scrolltarget}]
     foreach n $nodes {
         set id [dict get $n id]; set parent [dict get $n parent]
         set type [dict get $n type]; set p [dict get $n properties]; set l [dict get $n layout]
@@ -101,6 +101,46 @@ proc ::ide::designer_tk::plan {model} {
         foreach key [dict keys $l] {if {$key ni $supportedLayout} {incr ignored}}
         lappend items [dict create id $id slot $slot parent $parentSlot type $type visible $show \
             properties $p ignored $ignored manager $manager options $opts weight [get $l weight 0] rowweight $rowweight columnweight $columnweight]
+    }
+    return [scrollbars $items]
+}
+# Resolve stable IDs only after the complete layout has been validated.
+# Numeric slots, not model strings, form the eventual Tk command paths.
+proc ::ide::designer_tk::scrollbars {items} {
+    set index {}
+    set claims {}
+    for {set i 0} {$i < [llength $items]} {incr i} {
+        dict set index [dict get [lindex $items $i] id] $i
+    }
+    for {set i 0} {$i < [llength $items]} {incr i} {
+        set bar [lindex $items $i]
+        if {[dict get $bar type] ne "scrollbar"} {continue}
+        set p [dict get $bar properties]
+        set id [dict get $bar id]
+        set orient [get $p orientation vertical]
+        if {$orient ni {vertical horizontal}} {error "Preview: $id invalid scrollbar orientation"}
+        set dest [get $p scrolltarget {}]
+        if {$dest eq {}} {continue}
+        if {![dict exists $index $dest]} {error "Preview: $id missing scrollbar target"}
+        set j [dict get $index $dest]
+        set target [lindex $items $j]
+        set type [dict get $target type]
+        set axis [expr {$orient eq "horizontal" ? "x" : "y"}]
+        if {[dict get $bar parent] != [dict get $target parent] ||
+            ($type ni {text listbox treeview canvas} && !($type eq "entry" && $axis eq "x"))} {
+            error "Preview: $id scrollbar target must be an appropriate sibling"
+        }
+        if {![dict get $bar visible]} {continue}
+        if {![dict get $target visible]} {error "Preview: $id scrollbar target is hidden"}
+        if {[dict exists $claims $dest $axis]} {error "Preview: $id duplicate scrollbar target axis"}
+        dict set claims $dest $axis 1
+        dict set bar scrollslot [dict get $target slot]
+        dict set bar scrollaxis $axis
+        lset items $i $bar
+        if {$type eq "text" && $axis eq "x"} {
+            dict set target scrollx 1
+            lset items $j $target
+        }
     }
     return $items
 }

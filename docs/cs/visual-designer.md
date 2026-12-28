@@ -208,3 +208,18 @@ Ostatní správci geometrie zachovávají stávající chování. Pro roztažite
 editor použijte sticky=nsew a kladné váhy, pro pevnou lištu rowweight=0.
 Náhled i samostatný Tcl/Tk export používají stejný renderer; změna
 velikosti okna nemění model.
+
+### Nativní posuvníky GUI
+
+U posuvníku lze nastavit volitelné vlastnosti `orientation` na
+`vertical` (výchozí) či `horizontal` a `scrolltarget` na stabilní ID
+sourozeneckého prvku. Text, listbox, treeview a canvas podporují obě osy;
+entry pouze vodorovnou. Vodorovná vazba vypne zalamování textu, aby bylo
+možné posouvat dlouhé řádky. Na každé ose cíle smí být jeden viditelný
+posuvník. Chybějící, nevhodný, nesourozenecký nebo skrytý cíl viditelného
+posuvníku náhled/export odmítne. Po přesunu či smazání cíle posuvník
+přepojte nebo odstraňte. Canvas potřebuje neprázdnou oblast scrollregion.
+Nepřipojený posuvník zachovává původní svislou orientaci bez příkazu;
+staré vlastnosti name a value se neinterpretují novým způsobem.
+Náhled i samostatný Tcl/Tk export používají tytéž obousměrné nativní
+vazby bez vyhodnocování uživatelských skriptů.
