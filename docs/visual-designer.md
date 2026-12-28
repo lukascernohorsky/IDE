@@ -294,3 +294,18 @@ responsive layout, keyboard focus or accessibility verification. No
 browser has yet been qualified for this candidate; no automatic browser
 launch, JavaScript output, assets, import, full DOM/style editing or
 drag-and-drop is claimed. Issue #13 and milestone 0.6 remain open.
+
+### Adaptive native GUI grid
+
+The GUI layout inspector accepts independent integer `rowweight` and
+`columnweight` (0–100), plus `sticky` (any combination of n, s, e, w,
+or empty to center). Explicit directional weights override the old
+`weight` shorthand on that axis, including zero. The shorthand continues
+to set both axes. Each spanning widget contributes its weight to every
+occupied track; the maximum visible request for each track wins
+independently of sibling order. Hidden widgets do not request space.
+Weights remain local to each container. Other geometry managers retain
+their existing behavior; unsupported fields are reported, not executed.
+For an expanding editor, choose sticky=nsew and positive row/column
+weights, with rowweight=0 for a fixed toolbar. Preview and standalone
+Tcl/Tk export share the same renderer; resize does not change the model.

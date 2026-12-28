@@ -16,7 +16,7 @@ namespace eval ::ide::designer {
     variable roots [dict create gui window tui screen web document]
     variable properties [dict create text string title string value string placeholder string items string name string enabled bool visible bool width uint height uint]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
-    variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint]
+    variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
 proc ::ide::designer::fail {message} {return -code error "invalid designer model: $message"}
 proc ::ide::designer::literal {v {limit 4096}} {
@@ -64,6 +64,21 @@ proc ::ide::designer::typed {kind value target} {
     switch -- $kind {
         string {return [literal $value]}
         bool {if {$value ni {0 1}} {fail "expected boolean 0 or 1"}; return $value}
+        gridweight {
+            if {$target ne "gui"} {fail "grid weights require a GUI form"}
+            if {![regexp {^(0|[1-9][0-9]{0,2})$} $value] || $value > 100} {fail "invalid grid weight"}
+            return $value
+        }
+        sticky {
+            if {$target ne "gui" || ![regexp {^[nsew]{0,4}$} $value]} {fail "invalid grid sticky"}
+            set canonical {}
+            foreach side {n s e w} {
+                set count [regexp -all -- $side $value]
+                if {$count > 1} {fail "duplicate grid sticky direction"}
+                if {$count} {append canonical $side}
+            }
+            return $canonical
+        }
         uint - positive {
             if {![regexp {^(0|[1-9][0-9]{0,5})$} $value] || $value > 65535 || ($kind eq "positive" && $value == 0)} {fail "invalid integer"}
             return $value
@@ -236,7 +251,7 @@ proc ::ide::designer::json_map {ast schema target {kind string}} {
         if {$schema ne {}} {set t [dict get $schema $key]}
         switch -- $t {
             bool {set expected boolean}
-            uint - positive {set expected number}
+            uint - positive - gridweight {set expected number}
             default {set expected string}
         }
         dict set result $key [typed $t [json_scalar [dict get $data $key] $expected] $target]
@@ -307,7 +322,7 @@ proc ::ide::designer::encode_map {data schema {kind string}} {
         set value [dict get $data $key]
         switch -- $t {
             bool {set encoded [expr {$value ? "true" : "false"}]}
-            uint - positive {set encoded $value}
+            uint - positive - gridweight {set encoded $value}
             default {set encoded [json_quote $value]}
         }
         lappend fields $key $encoded

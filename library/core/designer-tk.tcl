@@ -33,7 +33,7 @@ proc ::ide::designer_tk::plan {model} {
         set show [get $p visible 1]
         set slot [incr next]
         dict set slots $id $slot
-        set manager root; set parentSlot 0; set opts {}
+        set manager root; set parentSlot 0; set opts {}; set rowweight 0; set columnweight 0
         if {$parent ne {}} {
             set parentSlot [dict get $slots $parent]
             set show [expr {$show && [dict get $visible $parent]}]
@@ -53,12 +53,15 @@ proc ::ide::designer_tk::plan {model} {
                 set manager [get $managers $parent grid]
                 switch -- $manager {
                     grid {
-                        foreach {k limit} {row 127 column 127 rowspan 32 colspan 32 padx 64 pady 64 weight 100} {
+                        foreach {k limit} {row 127 column 127 rowspan 32 colspan 32 padx 64 pady 64 weight 100 rowweight 100 columnweight 100} {
                             bounded $l $k $limit $id
                         }
+                        set rowweight [get $l rowweight [get $l weight 0]]
+                        set columnweight [get $l columnweight [get $l weight 0]]
+                        set sticky [get $l sticky [expr {$type in {frame notebook paned} ? "nsew" : "ew"}]]
                         set opts [list -row [get $l row $rank] -column [get $l column 0] \
                             -rowspan [get $l rowspan 1] -columnspan [get $l colspan 1] \
-                            -padx [get $l padx 2] -pady [get $l pady 2] -sticky [expr {$type in {frame notebook paned} ? "nsew" : "ew"}]]
+                            -padx [get $l padx 2] -pady [get $l pady 2] -sticky $sticky]
                     }
                     pack {
                         foreach k {padx pady} {bounded $l $k 64 $id}
@@ -88,10 +91,10 @@ proc ::ide::designer_tk::plan {model} {
         if {$type eq "frame" && $manager ne "notebook"} {set modeled {visible}}
         set ignored 0
         foreach key [dict keys $p] {if {$key ni $modeled} {incr ignored}}
-        set supportedLayout [dict get {root {} notebook {} paned {weight} grid {manager row column rowspan colspan padx pady weight} pack {manager padx pady} place {manager x y width height}} $manager]
+        set supportedLayout [dict get {root {} notebook {} paned {weight} grid {manager row column rowspan colspan padx pady weight rowweight columnweight sticky} pack {manager padx pady} place {manager x y width height}} $manager]
         foreach key [dict keys $l] {if {$key ni $supportedLayout} {incr ignored}}
         lappend items [dict create id $id slot $slot parent $parentSlot type $type visible $show \
-            properties $p ignored $ignored manager $manager options $opts weight [get $l weight 0]]
+            properties $p ignored $ignored manager $manager options $opts weight [get $l weight 0] rowweight $rowweight columnweight $columnweight]
     }
     return $items
 }

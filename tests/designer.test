@@ -343,6 +343,54 @@ test designer-tk-7 {Unsupported fields are counted without changing the model} -
     set n [lindex [::ide::designer_tk::plan $m] end]
     list [dict get $n ignored] [dict get $n properties placeholder] [dict get $n properties value]
 } -result {2 hint text}
+test designer-grid-1 {Independent grid track weights, canonical sticky and JSON roundtrip} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] x text root]
+    foreach {k v} {weight 7 rowweight 0 columnweight 3 sticky we} {
+        set m [::ide::designer::set_field $m x layout $k $v]
+    }
+    set json [::ide::designer::serialize_json $m]
+    set parsed [::ide::designer::parse_json $json]
+    set plan [::ide::designer_tk::plan $parsed]
+    set item [lindex $plan end]
+    list [expr {$parsed eq $m}] [dict get $item rowweight] [dict get $item columnweight] \
+        [dict get $item options -sticky] [dict get $item ignored] \
+        [dict get [::ide_tk_runtime::grid_tracks $plan] 1 column 0] \
+        [dict exists [::ide_tk_runtime::grid_tracks $plan] 1 row]
+} -result {1 0 3 ew 0 3 0}
+test designer-grid-2 {Spanning visible weights are maximum demands and order independent} -body {
+    set m [::ide::designer::new gui]
+    foreach id {first second hidden} {
+        set m [::ide::designer::add $m $id text root]
+    }
+    foreach {id k v} {first row 1 first column 0 first rowspan 2 first colspan 2
+                      first weight 7 second row 1 second column 2 second rowweight 3
+                      second columnweight 4 hidden row 1 hidden column 0 hidden weight 99} {
+        set m [::ide::designer::set_field $m $id layout $k $v]
+    }
+    set m [::ide::designer::set_field $m hidden properties visible 0]
+    set tracks [::ide_tk_runtime::grid_tracks [::ide::designer_tk::plan $m]]
+    set other [::ide::designer::move $m second root 0]
+    set reversed [::ide_tk_runtime::grid_tracks [::ide::designer_tk::plan $other]]
+    set values {}
+    foreach {axis pos} {row 1 row 2 column 0 column 1 column 2} {
+        lappend values [dict get $tracks 1 $axis $pos] [dict get $reversed 1 $axis $pos]
+    }
+    set values
+} -result {7 7 7 7 7 7 7 7 4 4}
+test designer-grid-3 {Reject invalid geometry types and non-GUI constraints} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] x text root]
+    set result {}
+    foreach {k v} {rowweight -1 rowweight 101 columnweight 0001 sticky nne sticky center sticky {[expr 1]}} {
+        lappend result [catch {::ide::designer::set_field $m x layout $k $v}]
+    }
+    set t [::ide::designer::add [::ide::designer::new tui] x label root]
+    set w [::ide::designer::add [::ide::designer::new web] x label root]
+    lappend result [catch {::ide::designer::set_field $t x layout sticky n}] \
+        [catch {::ide::designer::set_field $w x layout columnweight 1}]
+    set m [::ide::designer::set_field $m x layout sticky {}]
+    lappend result [expr {[dict get [lindex [::ide::designer_tk::plan $m] end] options -sticky] eq {}}]
+    set result
+} -result {1 1 1 1 1 1 1 1 1}
 test designer-export-1 {Deterministic portable source, no evaluation and no Tk load on source} -setup {
     set dir [::tcltest::makeDirectory designer-export-source]
     set path [file join $dir generated.tcl]

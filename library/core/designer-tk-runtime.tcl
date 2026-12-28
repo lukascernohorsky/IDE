@@ -73,6 +73,30 @@ proc ::ide_tk_runtime::widget {path item} {
         default {error "Unsupported native preview widget"}
     }
 }
+# Track demands are local to a container. A spanning widget contributes
+# to every occupied track; the largest visible demand wins, independent
+# of widget order. Zero requests never cancel another widget's demand.
+proc ::ide_tk_runtime::grid_tracks {plan} {
+    set tracks {}
+    foreach item $plan {
+        if {![dict get $item visible] || [dict get $item manager] ne "grid"} {continue}
+        set parent [dict get $item parent]
+        set opts [dict get $item options]
+        foreach {axis start span} {row -row -rowspan column -column -columnspan} {
+            set weight [dict get $item ${axis}weight]
+            if {!$weight} {continue}
+            set first [dict get $opts $start]
+            set end [expr {$first+[dict get $opts $span]}]
+            for {set pos $first} {$pos<$end} {incr pos} {
+                if {![dict exists $tracks $parent $axis $pos] ||
+                    [dict get $tracks $parent $axis $pos]<$weight} {
+                    dict set tracks $parent $axis $pos $weight
+                }
+            }
+        }
+    }
+    return $tracks
+}
 proc ::ide_tk_runtime::render {container plan} {
     # The caller provides a validated or generated inert adapter plan.
     # Return stable IDs mapped to the actual numeric Tk paths.
@@ -90,17 +114,18 @@ proc ::ide_tk_runtime::render {container plan} {
         switch -- [dict get $item manager] {
             root {pack $path -fill both -expand 1}
             notebook - paned {$parent add $path {*}$opts}
-            grid {
-                grid $path {*}$opts
-                set weight [dict get $item weight]
-                if {$weight > 0} {
-                    grid rowconfigure $parent [dict get $opts -row] -weight $weight
-                    grid columnconfigure $parent [dict get $opts -column] -weight $weight
-                }
-            }
+            grid {grid $path {*}$opts}
             pack {pack $path {*}$opts}
             place {place $path {*}$opts}
             default {error "Unsupported native layout"}
+        }
+    }
+    dict for {slot axes} [grid_tracks $plan] {
+        set parent [dict get $paths $slot]
+        dict for {axis weights} $axes {
+            dict for {pos weight} $weights {
+                grid ${axis}configure $parent $pos -weight $weight
+            }
         }
     }
     return $widgets

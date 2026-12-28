@@ -205,9 +205,15 @@ if {$::qa_form_ran ne "0"} {error "model callback executed"}
 wm geometry . 240x160
 update
 set before [winfo width .ideform]
+set beforeChoice [winfo height $choices]
 wm geometry . 600x400
 update
-if {![winfo exists $label] || [winfo width .ideform] <= $before} {error "form failed to resize"}
+if {![winfo exists $label] || [winfo width .ideform] <= $before ||
+    [winfo height $choices] <= $beforeChoice ||
+    [grid rowconfigure [winfo parent $choices] 4 -weight] != 3 ||
+    [grid columnconfigure [winfo parent $choices] 0 -weight] != 2} {
+    error "form failed to resize weighted grid"
+}
 destroy .
 puts STANDALONE_TK_OK
 exit 0
@@ -223,6 +229,9 @@ exit 0
     set m [::ide::designer::add $m choices listbox root [dict create items $items value {Beta two} height 4]]
     set m [::ide::designer::add $m choicebox combobox root [dict create items $items value {Beta two}]]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
+    foreach {key val} {rowweight 3 columnweight 2 sticky nsew} {
+        set m [::ide::designer::set_field $m choices layout $key $val]
+    }
     ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
     update
     .designer.tools.export invoke
@@ -342,4 +351,39 @@ test gui-events-designer-8 {Native GUI choice preview preserves literal options 
     catch {destroy .designer}
     unset -nocomplain ::qa_choice_ran
 } -result {1 1 1 0}
+test gui-events-designer-9 {Weighted native grid expands the editor without stretching its fixed toolbar} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m toolbar button root {text Commands}]
+    set m [::ide::designer::add $m editor text root {width 12 height 3 value Edit}]
+    set m [::ide::designer::add $m sidebar listbox root {width 10 height 3}]
+    set m [::ide::designer::add $m hidden text root {visible 0}]
+    foreach {id key val} {toolbar row 0 toolbar column 0 toolbar colspan 2
+        editor row 1 editor column 0 editor rowweight 3 editor columnweight 4 editor sticky nsew
+        sidebar row 1 sidebar column 1 sidebar rowweight 1 sidebar columnweight 1 sidebar sticky ns
+        hidden row 1 hidden column 0 hidden weight 99} {
+        set m [::ide::designer::set_field $m $id layout $key $val]
+    }
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set root .designer.preview.body.w1
+    set bar $root.w2
+    set editor $root.w3
+    set sidebar $root.w4
+    wm geometry .designer.preview 420x280
+    update
+    set bh [winfo height $bar]; set eh [winfo height $editor]
+    set ew [winfo width $editor]; set sw [winfo width $sidebar]
+    wm geometry .designer.preview 800x540
+    update
+    list [grid rowconfigure $root 0 -weight] [grid rowconfigure $root 1 -weight] \
+        [grid columnconfigure $root 0 -weight] [grid columnconfigure $root 1 -weight] \
+        [expr {[winfo height $bar]==$bh}] [expr {[winfo height $editor]>$eh}] \
+        [expr {[winfo width $editor]>$ew}] [expr {[winfo width $sidebar]==$sw}] \
+        [winfo exists $root.w5] [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {0 3 4 1 1 1 1 1 0 1}
 ::qa_finish

@@ -171,3 +171,17 @@ změněný výstup se automaticky nepřepisuje.
 Skutečné vykreslení v prohlížeči, klávesnicová přístupnost při různých
 šířkách, editor stylů, import HTML, lokální zdroje, JavaScript a drag/drop
 zůstávají dalšími etapami. #13 se zatím neuzavírá.
+
+### Adaptivní mřížka nativního GUI
+
+V inspektoru layoutu GUI lze nastavit nezávislé celočíselné hodnoty
+`rowweight` a `columnweight` (0–100) a `sticky` (kombinace n, s, e, w,
+nebo prázdná pro vycentrování). Výslovná váha přebíjí starší zkratku
+`weight` na dané ose, včetně nuly. Zkratka nadále nastavuje obě osy.
+Prvek přes více řádků/sloupců přispívá do každé obsazené části; použije
+se nejvyšší požadovaná váha viditelných prvků nezávisle na pořadí.
+Skryté prvky prostor nepožadují. Váhy jsou lokální pro kontejner.
+Ostatní správci geometrie zachovávají stávající chování. Pro roztažitelný
+editor použijte sticky=nsew a kladné váhy, pro pevnou lištu rowweight=0.
+Náhled i samostatný Tcl/Tk export používají stejný renderer; změna
+velikosti okna nemění model.
