@@ -1461,3 +1461,14 @@ headless tests cover the generated source and file contracts; a new
 GUI test launches a generated inert form in a separate ordinary Tcl
 interpreter, exercises actual native widgets and resize, and checks
 that no model callbacks execute. Hosted qualification remains pending.
+
+Native #265 initially passed all four Linux lanes, but Windows standalone
+test reported a native form mismatch. The separate test runner was
+written in UTF-8 and started through the operating system's default Tcl
+script encoding. A plain Tcl interpreter using CP1252 reproduces the
+wrong expected literal; specifying the same expected Unicode codepoints
+as ASCII Tcl escapes decodes identically in both UTF-8 and CP1252.
+The generated source was already ASCII. The corrected test keeps the
+exact Unicode, layout, entry, callback and resize assertions, and
+requires the independent test runner itself to be ASCII. A fresh native
+CI run is required to verify this diagnosis on Windows.

@@ -179,10 +179,13 @@ set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
 if {[set $checkVar] ne "1"} {error "local check state did not change"}
-if {[$label cget -text] ne {Žluťoučký [set ::qa_form_ran 1]} ||
-    [winfo manager $label] ne "grid" || [$entry get] ne {hello world}} {
-    error "native form mismatch"
+# The independent Tcl interpreter may default to a Windows code page.
+set expected "\u017dlu\u0165ou\u010dk\u00fd \[set ::qa_form_ran 1\]"
+if {[$label cget -text] ne $expected} {
+    error "native label UTF-8 mismatch: [binary encode hex [encoding convertto utf-8 [$label cget -text]]]"
 }
+if {[winfo manager $label] ne "grid"} {error "native label layout mismatch"}
+if {[$entry get] ne {hello world}} {error "native entry value mismatch"}
 $action invoke
 if {$::qa_form_ran ne "0"} {error "model callback executed"}
 wm geometry . 240x160
@@ -207,6 +210,8 @@ exit 0
     update
     .designer.tools.export invoke
     set exported [file exists $::qa_export_path]
+    set f [open $run rb]; try {set raw [read $f]} finally {close $f}
+    if {![string is ascii -strict $raw]} {error "standalone test runner must be ASCII"}
     set tcl [auto_execok tclsh]
     if {$tcl eq {}} {error "standalone tclsh missing"}
     set proof [exec {*}$tcl $run $::qa_export_path]
