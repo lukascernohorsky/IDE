@@ -308,6 +308,15 @@ proc request {ch} {
         set status "200 OK"
         if {[string match "POST /stream-ok *" $buffers($ch)]} {
             append body "{\"message\":{\"content\":\"c\"},\"done\":true}\n"
+        } elseif {[string match "POST /stream-metrics *" $buffers($ch)]} {
+            set body {{"message":{"content":"A\r"},"done":false}}
+            append body "\n" {{"message":{"content":"\n\u00e9\nZ"},"done":true}} "\n"
+        } elseif {[string match "POST /stream-metrics-lf *" $buffers($ch)]} {
+            set body {{"message":{"content":"a\n\u00e9\n"},"done":true}}
+            append body "\n"
+        } elseif {[string match "POST /stream-empty *" $buffers($ch)]} {
+            set body {{"message":{"content":""},"done":true}}
+            append body "\n"
         } elseif {[string match "POST /stream-trailing *" $buffers($ch)]} {
             append body "{\"done\":true}\n{\"done\":true}\n"
         } elseif {[string match "POST /stream-truncated *" $buffers($ch)]} {

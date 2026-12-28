@@ -6,6 +6,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdatomic.h>
+#if defined(__has_include)
+# if __has_include(<text_output.h>)
+#  include <text_output.h>
+# endif
+#endif
 #if defined(LIBAI_HAVE_COMPLETION_CACHE_DETAILS) && defined(LIBAI_HAVE_STOP_SEQUENCES)
 #define IDE_HAVE_COMPLETION_DETAILS 1
 #endif
@@ -53,6 +58,10 @@ typedef struct {
     atomic_size_t published;
     atomic_bool finished;
     size_t read_offset;
+#ifdef LIBAI_HAVE_TEXT_OUTPUT
+    libai_text_metrics text_metrics;
+    int text_metrics_known;
+#endif
 } job;
 typedef struct { job *active; } state;
 
@@ -86,6 +95,17 @@ static void metadata_pair(job *j,size_t first,size_t second)
 static Tcl_ThreadCreateType worker(ClientData arg)
 {
     job *j=arg;
+    ide_provider_result provider_rc=IDE_PROVIDER_INVALID;
+    ide_provider_sink sink=receive;
+    void *sink_context=j;
+#ifdef LIBAI_HAVE_TEXT_OUTPUT
+    libai_text_output output;
+    if(!j->metadata && j->request.operation==IDE_PROVIDER_STREAM &&
+       !libai_text_output_init(&output,NULL,0,receive,j)) {
+        sink=libai_text_output_sink;
+        sink_context=&output;
+    }
+#endif
     if(j->metadata==1) {
 #ifdef LIBAI_HAVE_OLLAMA_RUNTIME_CONTEXT
         libai_ollama_runtime_context observed;
@@ -114,10 +134,9 @@ static Tcl_ThreadCreateType worker(ClientData arg)
         const libai_llama_stop_config l={
             .base={.transport=j->llama,.sampling=j->sampling,.format=j->format},
             .stop={j->stop_items,j->stop_count}};
-        ide_provider_result r=j->use_llama?
-            libai_llama_execute_detailed(&l,&j->request,&j->details,receive,j):
-            libai_ollama_execute_detailed(&o,&j->request,&j->details,receive,j);
-        if(r!=IDE_PROVIDER_OK) j->error.code=r;
+        provider_rc=j->use_llama?
+            libai_llama_execute_detailed(&l,&j->request,&j->details,sink,sink_context):
+            libai_ollama_execute_detailed(&o,&j->request,&j->details,sink,sink_context);
 #else
         j->error.code=IDE_PROVIDER_INVALID;
 #endif
@@ -148,8 +167,19 @@ static Tcl_ThreadCreateType worker(ClientData arg)
         else
 #endif
         p=j->use_llama?ide_llama_provider(&j->llama):ide_ollama_provider(&j->config);
-        (void)ide_provider_execute(&p,&j->request,receive,j);
+        provider_rc=ide_provider_execute(&p,&j->request,sink,sink_context);
     }
+    if(!j->metadata && provider_rc!=IDE_PROVIDER_OK) j->error.code=provider_rc;
+#ifdef LIBAI_HAVE_TEXT_OUTPUT
+    if(sink==libai_text_output_sink) {
+        libai_text_output_result completed;
+        if(!libai_text_output_finish(&output,provider_rc,&completed) &&
+           completed.metrics.bytes==atomic_load_explicit(&j->published,memory_order_relaxed)) {
+            j->text_metrics=completed.metrics;
+            j->text_metrics_known=1;
+        } else if(provider_rc==IDE_PROVIDER_OK) j->error.code=IDE_PROVIDER_PROTOCOL;
+    }
+#endif
     atomic_store_explicit(&j->finished,true,memory_order_release);
     Tcl_ExitThread(0);
     TCL_THREAD_CREATE_RETURN;
@@ -344,11 +374,20 @@ static Tcl_Obj *count_value(int known,size_t n)
 static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
 {
     state *s=arg;
-    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported","start_format","start_llama_format","format_supported","start_stop","start_llama_stop","stop_supported","poll_details","completion_supported","start_details","start_llama_details",NULL};
+    static const char *const ops[]={"start","poll","cancel","models","start_llama","models_llama","runtime","runtime_supported","model_context","model_context_supported","start_sampling","start_llama_sampling","sampling_supported","start_format","start_llama_format","format_supported","start_stop","start_llama_stop","stop_supported","poll_details","completion_supported","start_details","start_llama_details","poll_output","output_supported",NULL};
     int op;
     if(objc<2) goto usage;
     if(Tcl_GetIndexFromObj(i,objv[1],ops,"operation",TCL_EXACT,&op)!=TCL_OK)
         return TCL_ERROR;
+    if(op==24) {
+        if(objc!=2) goto usage;
+#ifdef LIBAI_HAVE_TEXT_OUTPUT
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
     if(op==0 || op==4) {
         if(objc!=6) goto usage;
         return start(s,i,objv,0,op==4,0,NULL,NULL,NULL,0);
@@ -479,7 +518,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
      * includes the final bytes and the diagnostic is immutable. */
     bool done=atomic_load_explicit(&j->finished,memory_order_acquire);
     size_t end=atomic_load_explicit(&j->published,memory_order_acquire);
-    Tcl_Obj *parts[6]={
+    Tcl_Obj *parts[7]={
         Tcl_NewByteArrayObj((const unsigned char *)j->output+j->read_offset,
                             (count_t)(end-j->read_offset)),
         Tcl_NewBooleanObj(done),
@@ -488,7 +527,7 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
         Tcl_NewStringObj(done?ide_provider_result_message(j->error.code):"",-1)
     };
     j->read_offset=end;
-    if(op==19) {
+    if(op==19 || op==23) {
         Tcl_Obj *detail=Tcl_NewListObj(0,NULL);
 #ifdef IDE_HAVE_COMPLETION_DETAILS
         if(done && j->detailed && j->error.code==IDE_PROVIDER_OK &&
@@ -507,11 +546,25 @@ static int command(ClientData arg,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv
 #endif
         parts[5]=detail;
     }
-    Tcl_SetObjResult(i,Tcl_NewListObj(op==19?6:5,parts));
+    if(op==23) {
+        Tcl_Obj *metrics=Tcl_NewListObj(0,NULL);
+#ifdef LIBAI_HAVE_TEXT_OUTPUT
+        if(done && j->text_metrics_known && j->error.code==IDE_PROVIDER_OK &&
+           !ide_cancelled(&j->cancel)) {
+            const libai_text_metrics *m=&j->text_metrics;
+            Tcl_Obj *v[4]={Tcl_NewWideIntObj((Tcl_WideInt)m->bytes),
+                Tcl_NewWideIntObj((Tcl_WideInt)m->line_breaks),
+                Tcl_NewWideIntObj((Tcl_WideInt)m->lines),Tcl_NewBooleanObj(m->ends_with_lf)};
+            for(size_t k=0;k<4;++k) Tcl_ListObjAppendElement(i,metrics,v[k]);
+        }
+#endif
+        parts[6]=metrics;
+    }
+    Tcl_SetObjResult(i,Tcl_NewListObj(op==23?7:op==19?6:5,parts));
     if(done) release_job(s);
     return TCL_OK;
 usage:
-    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | start_format|start_llama_format url timeoutMs modelBytes messages sampling format | format_supported | start_stop|start_llama_stop url timeoutMs modelBytes messages sampling format stopBytesList | stop_supported | start_details|start_llama_details url timeoutMs modelBytes messages sampling format stopBytesList | completion_supported | poll|poll_details | cancel");
+    Tcl_WrongNumArgs(i,1,objv,"start|start_llama url timeoutMs modelBytes messages | models|models_llama url timeoutMs | runtime url timeoutMs modelBytes | runtime_supported | model_context url timeoutMs modelBytes | model_context_supported | start_sampling|start_llama_sampling url timeoutMs modelBytes messages sampling | sampling_supported | start_format|start_llama_format url timeoutMs modelBytes messages sampling format | format_supported | start_stop|start_llama_stop url timeoutMs modelBytes messages sampling format stopBytesList | stop_supported | start_details|start_llama_details url timeoutMs modelBytes messages sampling format stopBytesList | completion_supported | output_supported | poll|poll_details|poll_output | cancel");
     return TCL_ERROR;
 }
 int ide_ai_async_register(Tcl_Interp *i)

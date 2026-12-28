@@ -79,3 +79,14 @@ generation preferences, or a failed completion discards the displayed
 measurement rather than presenting a stale result. The terminal
 completion publishes only accepted metadata, not provisional frames.
 No metrics or switch state are saved to the settings file or exported.
+
+### Visible response size
+
+With libai text-output support (#105), chat shows exact visible UTF-8 bytes
+and logical lines only after a successful completed response. A CRLF counts
+as one line break (LF); a final nonempty unterminated line also counts.
+Empty responses have zero bytes and lines. These are not token estimates or
+wrapped screen rows. Cancellation, errors and model-list/runtime queries do
+not publish response metrics. Streaming and history retain their existing
+behavior without an additional response buffer. Older SDKs omit this label;
+AI-disabled builds remain unchanged.

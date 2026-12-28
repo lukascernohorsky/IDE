@@ -69,3 +69,14 @@ požadavky se nedělají; u starého SDK je přepínač nedostupný. Clear, Stop
 změna modelu/URL/pracovní složky/předvoleb či chyba odpovědi zneplatní
 zobrazený údaj. Údaje z neukončeného streamu se nezveřejní. Měření ani
 stav volby se neukládají do konfigurace či exportu.
+
+### Velikost viditelné odpovědi
+
+S podporou textového výstupu libai (#105) chat po úspěšném dokončení
+zobrazuje přesný počet viditelných bajtů UTF-8 a logických řádků. CRLF
+se počítá jako jeden konec řádku (LF); započítá se i poslední neprázdný
+neukončený řádek. Prázdná odpověď má nula bajtů a řádků. Nejde o odhad
+tokenů ani zalomené řádky zobrazení. Při zrušení, chybě nebo dotazu na
+modely/kontext se metriky odpovědi nezveřejní. Průběžný výstup a historie
+zůstávají beze změny, bez dalšího bufferu. Starší SDK údaj nezobrazují,
+sestavení bez AI zůstává stejné.

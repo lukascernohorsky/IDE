@@ -235,6 +235,61 @@ foreach {provider legacy detailed} {ollama start start_details llama start_llama
     check {$code!=0 && $partial && $detail eq {}}
 }
 puts "PASS explicit optional async completion details, legacy ABI, errors and cancellation"
+# Output metrics are independent of estimated tokens and detailed usage.
+proc wait_output {{cancel 0}} {
+    set all {}; set partial 0
+    set deadline [expr {[clock milliseconds]+8000}]
+    while {1} {
+        after 10 {set ::tick 1}
+        vwait ::tick
+        set result [::ide::ai_async poll_output]
+        check {[llength $result]==7}
+        lassign $result bytes done code status message detail metrics
+        append all $bytes
+        if {!$done} {
+            check {$metrics eq {}}
+            if {[string length $bytes]} {set partial 1; if {$cancel} {::ide::ai_async cancel}}
+        }
+        if {$done} {return [list [binary encode hex $all] $code $status $detail $metrics $partial]}
+        if {[clock milliseconds]>$deadline} {error "output metrics deadline exceeded"}
+    }
+}
+set outputSupported [::ide::ai_async output_supported]
+foreach {start path expectedBytes expectedMetrics} {
+    start stream-ok 61006263 {4 0 1 0}
+    start_llama llama-ok 61006263 {4 0 1 0}
+    start stream-metrics 410d0ac3a90a5a {7 2 3 0}
+    start stream-metrics-lf 610ac3a90a {5 2 2 1}
+    start stream-empty {} {0 0 0 0}
+} {
+    ::ide::ai_async $start $base/$path 5000 abc $messages
+    lassign [wait_output] data code status detail metrics
+    check {$code==0 && $data eq $expectedBytes && $detail eq {}}
+    check {$metrics eq [expr {$outputSupported ? $expectedMetrics : {}}]}
+}
+::ide::ai_async start $base/stream-slow 5000 abc $messages
+lassign [wait_output] data code status detail metrics partial
+check {$code==0 && $data eq "61006263" && $partial && $metrics eq [expr {$outputSupported ? {4 0 1 0} : {}}]}
+::ide::ai_async start $base/stream-slow 5000 abc $messages
+lassign [wait_output 1] data code status detail metrics partial
+check {$code!=0 && $partial && $metrics eq {}}
+foreach path {stream-error stream-http stream-length stream-truncated} {
+    ::ide::ai_async start $base/$path 5000 abc $messages
+    lassign [wait_output] data code status detail metrics
+    check {$code!=0 && $metrics eq {}}
+}
+::ide::ai_async models $base/api/tags 5000
+lassign [wait_output] data code status detail metrics
+check {$code==0 && $metrics eq {}}
+if {[::ide::ai_async completion_supported]} {
+    foreach {start provider} {start_details ollama start_llama_details llama} {
+        ::ide::ai_async $start $base/cache-$provider-warm 5000 abc $messages {} text {}
+        lassign [wait_output] data code status detail metrics
+        check {$code==0 && $data eq "6f6b" && $detail eq {42 7 30 12}}
+        check {$metrics eq [expr {$outputSupported ? {2 0 1 0} : {}}]}
+    }
+}
+puts "PASS async visible output metrics, both providers, UTF-8/CRLF, empty, detailed and failed completions"
 # Interpreter teardown must cancel and join an outstanding request.
 puts "ai_async: interpreter teardown"
 flush stdout

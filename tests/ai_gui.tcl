@@ -115,6 +115,11 @@ try {
     check {$::ide::chat::history eq {{user hi} {assistant hello}}}
     check {[string first PRIVATE_METADATA [.ai.output get 1.0 end]] < 0}
     check {[string match "Estimated input*Not measured*" $::ide::chat::usage]}
+    if {[::ide::ai_async output_supported]} {
+        check {[string match {*visible output: 5 bytes, 1 logical line*} $::ide::chat::usage]}
+    } else {
+        check {[string first "visible output:" $::ide::chat::usage] < 0}
+    }
     prompt again
     wait_idle
     check {$::ide::chat::status eq "Complete"}
@@ -124,6 +129,7 @@ try {
     prompt unexpected
     wait_idle
     check {[string first "HTTP 400" $::ide::chat::status] >= 0}
+    check {[string first "visible output:" $::ide::chat::usage] < 0}
     check {[llength $::ide::chat::history] == 4}
     .ai.provider current 1
     event generate .ai.provider <<ComboboxSelected>>

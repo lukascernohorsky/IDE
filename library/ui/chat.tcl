@@ -502,7 +502,7 @@ proc ::ide::chat::poll {} {
     variable history; variable pending; variable reply; variable mode
     variable sent_history; variable context; variable usage
     if {!$active} {return}
-    lassign [::ide::ai_async poll_details] bytes done code http message details
+    lassign [::ide::ai_async poll_output] bytes done code http message details outputMetrics
     if {$mode eq "runtime"} {
         variable runtime_generation; variable runtime_request; variable runtime_observation
         append reply $bytes
@@ -601,6 +601,11 @@ proc ::ide::chat::poll {} {
             set history [lrange $history 2 end]
         }
         append usage "; estimated reply [expr {([string length $reply]+3)/4}] tokens"
+        if {[llength $outputMetrics]==4} {
+            lassign $outputMetrics outputBytes outputLF outputLines outputEndsLF
+            set lineLabel [expr {$outputLines==1 ? "line" : "lines"}]
+            append usage "; visible output: $outputBytes bytes, $outputLines logical $lineLabel"
+        }
         set status Complete
     } else {
         set status $message
