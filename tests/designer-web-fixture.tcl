@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# A normal inert exported sample, for independent HTML parser/browser QA.
+if {![info exists ::env(IDE_WEB_FIXTURE)] || $::env(IDE_WEB_FIXTURE) eq {}} {error "Set IDE_WEB_FIXTURE to a new .html file"}
+set m [::ide::designer::new web]
+set m [::ide::designer::set_field $m root metadata language cs]
+set m [::ide::designer::set_field $m root properties title {Demo & forms}]
+set m [::ide::designer::add $m header header root]
+set m [::ide::designer::add $m title heading header {text "Uk\u00e1zka < formul\u00e1\u0159 >"}]
+set m [::ide::designer::add $m nav nav header]
+set m [::ide::designer::add $m link link nav {text Reference}]
+set m [::ide::designer::add $m main main root]
+set m [::ide::designer::set_field $m main layout manager grid]
+set m [::ide::designer::add $m form form main]
+set m [::ide::designer::set_field $m form layout manager flow]
+set m [::ide::designer::add $m label label form {name input text Name}]
+set m [::ide::designer::add $m input input form {value {A" & B} placeholder {example}}]
+set m [::ide::designer::add $m area textarea form {value "\nFirst\nSecond"}]
+set m [::ide::designer::add $m btn button form {text Continue enabled 0}]
+set m [::ide::designer::add $m list list main]
+set m [::ide::designer::add $m item item list {text First}]
+set m [::ide::designer::add $m table table main]
+set m [::ide::designer::add $m row row table]
+set m [::ide::designer::add $m cell cell row {text Cell}]
+set m [::ide::designer::add $m picture image main {text Image}]
+set m [::ide::designer::set_field $m picture metadata path not_exported]
+set m [::ide::designer::set_field $m btn events click not_executed]
+set m [::ide::designer::add $m footer footer root]
+set m [::ide::designer::add $m note text footer {text End}]
+::ide::designer_web::write $m $::env(IDE_WEB_FIXTURE)
+puts IDE_WEB_FIXTURE_OK

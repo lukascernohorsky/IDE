@@ -150,9 +150,10 @@ proc ::ide::designer_ui::refresh {} {
     $tree selection set $selection
     $tree see $selection
     set target [dict get $model target]
-    .designer.tools.preview configure -state [expr {$target in {gui tui} ? "normal" : "disabled"}]
-    .designer.tools.export configure -state [expr {$target in {gui tui} ? "normal" : "disabled"}] \
-        -text [expr {$target eq "tui" ? "Export C/ncurses" : "Export Tcl/Tk"}]
+    .designer.tools.preview configure -state normal \
+        -text [expr {$target eq "web" ? "Review HTML" : "Preview"}]
+    .designer.tools.export configure -state [expr {$target in {gui tui web} ? "normal" : "disabled"}] \
+        -text [expr {$target eq "tui" ? "Export C/ncurses" : $target eq "web" ? "Export HTML" : "Export Tcl/Tk"}]
     set types [dict get $::ide::designer::catalogs $target]
     set rootType [dict get $::ide::designer::roots $target]
     set types [lsearch -all -inline -not -exact $types $rootType]
@@ -255,6 +256,10 @@ proc ::ide::designer_ui::export {} {
         set path [tk_getSaveFile -parent .designer -defaultextension .tcl -filetypes {{{Tcl source} {.tcl}}}]
         set writer ::ide::designer_tk_export::write
         set label Tcl/Tk
+    } elseif {$target eq "web"} {
+        set path [tk_getSaveFile -parent .designer -defaultextension .html -filetypes {{{HTML document} {.html}}}]
+        set writer ::ide::designer_web::write
+        set label HTML
     } else {return 0}
     if {$path eq {}} {return 0}
     if {[catch {$writer $model $path $exported} next]} {

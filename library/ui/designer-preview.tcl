@@ -13,6 +13,7 @@ proc ::ide::designer_preview::invalidate {model} {
 proc ::ide::designer_preview::show {model} {
     variable snapshot
     if {[dict get $model target] eq "tui"} {return [show_tui $model]}
+    if {[dict get $model target] eq "web"} {return [show_web $model]}
     set plan [::ide::designer_tk::plan $model]
     clear
     toplevel .designer.preview
@@ -61,6 +62,34 @@ proc ::ide::designer_preview::show_tui {model} {
     grid columnconfigure $b 0 -weight 1
     $b.cells insert 1.0 [join [dict get $plan rows] "\n"]
     $b.cells configure -state disabled
+    pack $b -fill both -expand 1
+    set snapshot $model
+    return 1
+}
+
+proc ::ide::designer_preview::show_web {model} {
+    variable snapshot
+    set plan [::ide::designer_web::plan $model]
+    set html [::ide::designer_web::html $model]
+    clear
+    toplevel .designer.preview
+    wm title .designer.preview {Web HTML source review}
+    wm protocol .designer.preview WM_DELETE_WINDOW ::ide::designer_preview::clear
+    wm geometry .designer.preview 760x520
+    ttk::label .designer.preview.notice -text "Source only, not a browser preview. No scripts, links, or assets are loaded. [dict get $plan ignored] unsupported fields not exported." -wraplength 700
+    pack .designer.preview.notice -side top -fill x -padx 4 -pady 4
+    ttk::frame .designer.preview.body
+    set b .designer.preview.body
+    text $b.source -font TkFixedFont -wrap none -xscrollcommand [list $b.x set] -yscrollcommand [list $b.y set]
+    ttk::scrollbar $b.x -orient horizontal -command [list $b.source xview]
+    ttk::scrollbar $b.y -orient vertical -command [list $b.source yview]
+    grid $b.source -row 0 -column 0 -sticky nsew
+    grid $b.y -row 0 -column 1 -sticky ns
+    grid $b.x -row 1 -column 0 -sticky ew
+    grid rowconfigure $b 0 -weight 1
+    grid columnconfigure $b 0 -weight 1
+    $b.source insert 1.0 $html
+    $b.source configure -state disabled
     pack $b -fill both -expand 1
     set snapshot $model
     return 1

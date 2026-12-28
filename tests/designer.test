@@ -495,6 +495,129 @@ test designer-tui-5 {C export preserves unrelated handwritten output and refuses
         [expr {$changed eq [::ide::designer_tk_export::read_bytes $path]}] \
         [::ide::designer_tk_export::read_bytes $other]
 } -cleanup {::tcltest::removeDirectory designer-tui-export} -result {1 1 1 1 1 handwritten}
+test designer-web-1 {Semantic order, native form association and responsive layout} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::set_field $m root metadata language cs-CZ]
+    set m [::ide::designer::add $m main main root]
+    set m [::ide::designer::add $m h heading main {text Welcome}]
+    set m [::ide::designer::add $m form form main]
+    set m [::ide::designer::set_field $m form layout manager grid]
+    set m [::ide::designer::add $m caption label form {name field text Name}]
+    set m [::ide::designer::add $m field input form {name person value Jane}]
+    set m [::ide::designer::add $m text textarea form {value "first\nsecond"}]
+    set m [::ide::designer::add $m ok button form {text OK enabled 0}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<html lang="cs-CZ">} $html]>=0}] \
+        [expr {[string first {<h1 id="ide-h">Welcome</h1>} $html]>=0}] \
+        [expr {[string first {<form id="ide-form" class="ide-grid">} $html]>=0}] \
+        [expr {[string first {<label id="ide-caption" for="ide-field">Name</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-field" name="person" type="text" value="Jane">} $html]>=0}] \
+        [expr {[string first {<button id="ide-ok" disabled type="button">OK</button>} $html]>=0}] \
+        [expr {[string first {@media (max-width: 36rem)} $html]>=0}]
+} -result {1 1 1 1 1 1 1 1}
+test designer-web-2 {Literal text and attribute values are HTML-escaped, callbacks and assets never exported} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::set_field $m root properties title {A & B < example}]
+    set m [::ide::designer::add $m label heading root {text {A & B < C > " D ' E [set flag 1]}}]
+    set m [::ide::designer::add $m field input root {value {A" & B} placeholder {< literal}}]
+    set m [::ide::designer::add $m picture image root {text {Local image}}]
+    set m [::ide::designer::add $m link link root {text Reference}]
+    set m [::ide::designer::set_field $m link events click qa_callback]
+    set m [dict replace $m resources {asset {outside.png}}]
+    set m [::ide::designer::set_field $m picture metadata path remote_asset]
+    set flag 0
+    set plan [::ide::designer_web::plan $m]
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {A &amp; B &lt; C &gt; &quot; D &#39; E [set flag 1]} $html]>=0}] \
+        [expr {[string first {value="A&quot; &amp; B"} $html]>=0}] \
+        [expr {[string first {placeholder="&lt; literal"} $html]>=0}] \
+        [expr {[string first {form-action 'none'} $html]>=0}] \
+        [expr {[string first {role="img" aria-label="Local image"} $html]>=0}] \
+        [expr {[string first {href=} $html]<0 && [string first {src=} $html]<0 &&
+            [string first {qa_callback} $html]<0 && [string first outside.png $html]<0 &&
+            [string first remote_asset $html]<0}] \
+        [dict get $plan ignored] $flag
+} -result {1 1 1 1 1 1 3 0}
+test designer-web-3 {List and table grammar, hidden subtree and disabled ancestor} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m list list root]
+    set m [::ide::designer::add $m item item list {text First}]
+    set m [::ide::designer::add $m table table root]
+    set m [::ide::designer::add $m row row table]
+    set m [::ide::designer::add $m cell cell row {text Cell}]
+    set m [::ide::designer::add $m form form root {enabled 0}]
+    set m [::ide::designer::add $m input input form {value Demo}]
+    set m [::ide::designer::add $m hidden section root {visible 0}]
+    set m [::ide::designer::add $m omitted heading hidden {text {Not exported}}]
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {<li id="ide-item">First</li>} $html]>=0}] \
+        [expr {[string first {<tbody>} $html]>=0 && [string first {<td id="ide-cell">Cell</td>} $html]>=0}] \
+        [expr {[string first {<input id="ide-input" disabled} $html]>=0}] \
+        [expr {[string first {ide-hidden} $html]<0 && [string first {Not exported} $html]<0}] \
+        [catch {::ide::designer_web::plan [::ide::designer::add $m wrong row root]}] \
+        [catch {::ide::designer_web::plan [::ide::designer::add $m wrong label list]}] \
+        [catch {::ide::designer_web::plan [::ide::designer::add $m nested form form]}]
+} -result {1 1 1 1 1 1 1}
+test designer-web-4 {Unsupported dimensions and associations are rejected without touching the model} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m field input root]
+    set m [::ide::designer::add $m label label root {name field text Name}]
+    set m [::ide::designer::add $m main main root]
+    set bad [::ide::designer::set_field $m label properties name absent]
+    set hidden [::ide::designer::set_field $m field properties visible 0]
+    set control [::ide::designer::set_field $m field properties value "a\x01b"]
+    set multiline [::ide::designer::set_field $m field properties value "a\nb"]
+    set width [::ide::designer::set_field $m field properties width 65535]
+    set padding [::ide::designer::set_field $m main layout padx 65]
+    set invalidLanguage [::ide::designer::set_field $m root metadata language "not a language"]
+    list [catch {::ide::designer_web::plan $bad}] [catch {::ide::designer_web::plan $hidden}] \
+        [catch {::ide::designer_web::html $control}] [catch {::ide::designer_web::html $multiline}] \
+        [catch {::ide::designer_web::plan $width}] [catch {::ide::designer_web::plan $padding}] \
+        [catch {::ide::designer_web::plan $invalidLanguage}] \
+        [catch {::ide::designer_web::plan [::ide::designer::add $m second main root]}] \
+        [catch {::ide::designer_web::plan [::ide::designer::new gui]}]
+} -result {1 1 1 1 1 1 1 1 1}
+test designer-web-5 {UTF-8 data and whitespace have deterministic standalone output} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m title heading root {text {Žluťoučký kůň}}]
+    set m [::ide::designer::add $m area textarea root {value "\nA\tB\n"}]
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {Žluťoučký kůň} $html]>=0}] \
+        [expr {[string first ">\n&#10;A&#9;B&#10;</textarea>" $html]>=0}] \
+        [expr {[encoding convertfrom utf-8 [encoding convertto utf-8 $html]] eq $html}]
+} -result {1 1 1}
+test designer-web-6 {HTML writes preserve handwritten behavior and refuse changed output} -setup {
+    set dir [::tcltest::makeDirectory designer-web-export]
+    set path [file join $dir generated.html]
+    set other [file join $dir handwritten.html]
+    set c [open $other wb]; puts -nonewline $c {handwritten}; close $c
+} -body {
+    set m [::ide::designer::new web]
+    set record [::ide::designer_web::write $m $path]
+    set changed [::ide::designer::add $m title heading root {text Hello}]
+    set next [::ide::designer_web::write $changed $path $record]
+    set same [::ide::designer_web::write $changed $path]
+    set refused [catch {::ide::designer_web::write $changed $other}]
+    set c [open $path ab]; puts -nonewline $c {external}; close $c
+    set bytes [::ide::designer_tk_export::read_bytes $path]
+    list [expr {$next eq $same}] $refused \
+        [catch {::ide::designer_web::write $m $path $next}] \
+        [expr {$bytes eq [::ide::designer_tk_export::read_bytes $path]}] \
+        [::ide::designer_tk_export::read_bytes $other] \
+        [catch {::ide::designer_web::write $m [file join $dir other.tcl]}]
+} -cleanup {::tcltest::removeDirectory designer-web-export} -result {1 1 1 1 handwritten 1}
+test designer-web-7 {Container layout dimensions and unsupported positional fields remain explicit} -body {
+    set m [::ide::designer::add [::ide::designer::new web] section section root]
+    set m [::ide::designer::set_field $m section layout manager flex]
+    set m [::ide::designer::set_field $m section layout padx 6]
+    set m [::ide::designer::set_field $m section layout width 320]
+    set m [::ide::designer::set_field $m section layout x 30]
+    set html [::ide::designer_web::html $m]
+    list [dict get [::ide::designer_web::plan $m] ignored] \
+        [expr {[string first {class="ide-flex" style="max-width:min(100%,320px); padding-inline:6px"} $html]>=0}] \
+        [expr {[string first {left:30px} $html]<0}]
+} -result {1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

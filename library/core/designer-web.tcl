@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: Apache-2.0
+# A deterministic, inert subset of semantic HTML5. Model content is data.
+namespace eval ::ide::designer_web {
+    variable css {
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 1rem; max-width: 80rem; font: 1rem/1.5 system-ui, sans-serif; color: #17212b; background: #fff; overflow-wrap: anywhere; }
+header, nav, main, section, article, footer, div, form, ul, li, table { min-width: 0; }
+.ide-flow { display: block; }
+.ide-flex { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
+.ide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.ide-flex > *, .ide-grid > * { min-width: 0; max-width: 100%; }
+input, textarea, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
+input, textarea { width: min(100%, 24rem); }
+textarea { min-height: 5rem; }
+:focus-visible { outline: 3px solid #185abc; outline-offset: 2px; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+td { border: 1px solid #aeb8c2; padding: .5rem; overflow-wrap: anywhere; }
+.ide-image { display: inline-block; padding: .5rem; border: 1px dashed #77838e; }
+[aria-disabled=true] { color: #586571; }
+@media (max-width: 36rem) { body { padding: .5rem; } .ide-grid { grid-template-columns: minmax(0, 1fr); } .ide-flex > * { flex-basis: 100%; } }
+}
+}
+proc ::ide::designer_web::get {d k {fallback {}}} {
+    if {[dict exists $d $k]} {return [dict get $d $k]}
+    return $fallback
+}
+proc ::ide::designer_web::escape {value} {
+    # HTML tokenization cannot preserve arbitrary C0 controls. Refuse them;
+    # normal whitespace is represented explicitly, including attribute values.
+    if {[regexp {[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]} $value]} {error "Web text contains unsupported control characters"}
+    return [string map [list & "&amp;" < "&lt;" > "&gt;" \" "&quot;" ' "&#39;" "\r" "&#13;" "\n" "&#10;" "\t" "&#9;"] $value]
+}
+proc ::ide::designer_web::plan {model} {
+    set model [::ide::designer::normalize $model]
+    if {[dict get $model target] ne "web"} {error "Web adapter requires a web design"}
+    set byid {}; set children {}; set forms {}; set hidden {}; set firstHeading {}; set mains 0; set language en
+    set ignored [expr {[dict size [dict get $model resources]]+[dict size [dict get $model metadata]]}]
+    foreach node [dict get $model nodes] {
+        set id [dict get $node id]; set type [dict get $node type]; set parent [dict get $node parent]
+        set props [dict get $node properties]; set layout [dict get $node layout]
+        if {$type eq "input" && [regexp {[\r\n]} [get $props value]]} {error "Single-line input $id cannot contain line breaks"}
+        dict set byid $id $node
+        if {![get $props visible 1] || [dict exists $hidden $parent]} {dict set hidden $id 1}
+        if {$type eq "heading" && $firstHeading eq {} && ![dict exists $hidden $id]} {set firstHeading $id}
+        if {$parent ne {}} {
+            set pt [dict get $byid $parent type]
+            if {($pt eq "list" && $type ne "item") || ($type eq "item" && $pt ne "list") ||
+                ($pt eq "table" && $type ne "row") || ($type eq "row" && $pt ne "table") ||
+                ($pt eq "row" && $type ne "cell") || ($type eq "cell" && $pt ne "row")} {
+                error "Invalid web list/table structure at $id"
+            }
+            dict lappend children $parent $id
+            set nested [expr {[dict exists $forms $parent] || $pt eq "form"}]
+            if {$nested} {dict set forms $id 1}
+            if {$nested && $type eq "form"} {error "Nested web forms are not supported"}
+        }
+        if {$type eq "main" && [incr mains]>1} {error "Only one main landmark is supported"}
+        if {[dict exists $layout manager] && $type ni {document header nav main section article footer div form}} {
+            error "Layout manager requires a flow container at $id"
+        }
+        foreach key [dict keys $layout] {
+            if {$key ni {manager width height padx pady}} {incr ignored}
+            if {$key in {width height padx pady} && [dict get $layout $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
+            if {$key in {padx pady} && [dict get $layout $key]>64} {error "Web padding exceeds 64 pixels at $id"}
+        }
+        foreach key [dict keys $props] {
+            if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
+            if {$key in {visible enabled width height title} ||
+                ($key eq "text" && $type in {label button heading text image link input textarea item cell}) ||
+                ($key in {value placeholder} && $type in {input textarea}) ||
+                ($key eq "name" && $type in {input textarea label})} {continue}
+            incr ignored
+        }
+        foreach key {events metadata} {incr ignored [dict size [dict get $node $key]]}
+        if {$type eq "document" && [dict exists $node metadata language]} {
+            set language [dict get $node metadata language]
+            if {![regexp {^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$} $language]} {error "Invalid document language"}
+            incr ignored -1
+        }
+    }
+    # Label associations refer to stable IDs, never HTML supplied by the user.
+    dict for {id node} $byid {
+        set props [dict get $node properties]
+        if {[dict get $node type] ne "label" || ![dict exists $props name]} {continue}
+        set ref [dict get $props name]
+        if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea} ||
+            [dict get $byid $ref parent] ne [dict get $node parent] ||
+            (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1])} {
+            error "Label $id must name a visible sibling input or textarea"
+        }
+    }
+    return [dict create root [dict get $model root] byid $byid children $children ignored $ignored language $language firstHeading $firstHeading]
+}
+proc ::ide::designer_web::attrs {node disabled} {
+    set props [dict get $node properties]; set layout [dict get $node layout]
+    set id [dict get $node id]; set type [dict get $node type]
+    set result " id=\"ide-[escape $id]\""
+    set classes {}
+    if {$type in {document header nav main section article footer div form}} {
+        lappend classes "ide-[get $layout manager flow]"
+    }
+    if {$type eq "image"} {lappend classes ide-image}
+    if {[llength $classes]} {append result " class=\"[join $classes { }]\""}
+    set styles {}
+    foreach {key css} {width max-width height min-height padx padding-inline pady padding-block} {
+        if {[dict exists $layout $key]} {set n [dict get $layout $key]
+        } elseif {[dict exists $props $key]} {set n [dict get $props $key]
+        } else {continue}
+        if {$key eq "width"} {lappend styles "max-width:min(100%,${n}px)"} else {lappend styles "$css:${n}px"}
+    }
+    if {[llength $styles]} {append result " style=\"[join $styles {; }]\""}
+    if {$type ne "document" && [dict exists $props title]} {append result " title=\"[escape [dict get $props title]]\""}
+    if {$disabled} {
+        if {$type in {button input textarea}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
+    }
+    return $result
+}
+proc ::ide::designer_web::render {plan id depth disabled} {
+    set node [dict get $plan byid $id]; set type [dict get $node type]; set props [dict get $node properties]
+    set visible [get $props visible 1]
+    if {!$visible} {return {}}
+    set disabled [expr {$disabled || ![get $props enabled 1] || $type eq "link"}]
+    set a [attrs $node $disabled]; set indent [string repeat {  } $depth]
+    set text [escape [get $props text {}]]
+    switch -- $type {
+        document {set tag body; set text {}}
+        list {set tag ul; set text {}}
+        item {set tag li}
+        row {set tag tr; set text {}}
+        cell {set tag td}
+        heading {set tag [expr {$id eq [dict get $plan firstHeading] ? "h1" : "h2"}]}
+        text {set tag p}
+        image {
+            set label [escape [get $props text [get $props title {Image placeholder}]]]
+            if {$label eq {}} {set label {Image placeholder}}
+            return "$indent<span$a role=\"img\" aria-label=\"$label\">$label</span>\n"
+        }
+        link {set tag a}
+        button {set tag button; append a { type="button"}}
+        label {
+            if {[dict exists $props name]} {
+                set tag label; append a " for=\"ide-[escape [dict get $props name]]\""
+            } else {set tag span}
+        }
+        input - textarea {
+            set tag $type
+            set name [get $props name $id]
+            set label [get $props text [get $props title $name]]
+            if {$label eq {}} {set label $id}
+            # A real associated label supplies the accessible name. Otherwise
+            # supply a literal label instead of relying on the placeholder.
+            set associated 0
+            foreach sibling [get [dict get $plan children] [dict get $node parent]] {
+                set s [dict get $plan byid $sibling]
+                if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
+                    [get [dict get $s properties] name] eq $id &&
+                    [get [dict get $s properties] text] ne {}} {set associated 1}
+            }
+            if {!$associated} {append a " aria-label=\"[escape $label]\""}
+            append a " name=\"[escape $name]\""
+            if {[dict exists $props placeholder]} {append a " placeholder=\"[escape [dict get $props placeholder]]\""}
+            set text [escape [get $props value {}]]
+            if {$type eq "input"} {return "$indent<input$a type=\"text\" value=\"$text\">\n"}
+        }
+        default {set tag $type; set text {}}
+    }
+    set kids [get [dict get $plan children] $id]
+    if {![llength $kids]} {
+        if {$type eq "textarea"} {return "$indent<$tag$a>\n$text</$tag>\n"}
+        return "$indent<$tag$a>$text</$tag>\n"
+    }
+    set result "$indent<$tag$a>$text\n"
+    if {$type eq "table"} {append result "$indent  <tbody>\n"; incr depth}
+    foreach child $kids {append result [render $plan $child [expr {$depth+1}] $disabled]}
+    if {$type eq "table"} {append result "$indent  </tbody>\n"}
+    append result "$indent</$tag>\n"
+    return $result
+}
+proc ::ide::designer_web::html {model} {
+    variable css
+    set plan [plan $model]; set root [dict get $plan root]; set node [dict get $plan byid $root]
+    set title [escape [get [dict get $node properties] title {Web form}]]
+    set html "<!doctype html>\n<html lang=\"[dict get $plan language]\">\n"
+    append html {<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+}
+    append html "<title>$title</title>\n<style>$css</style>\n</head>\n"
+    set body [render $plan $root 0 0]
+    if {$body eq {}} {set body "<body></body>\n"}
+    append html $body "</html>\n"
+    if {[string bytelength $html]>2097152} {error "Generated HTML exceeds limit"}
+    return $html
+}
+proc ::ide::designer_web::write {model path {previous {}}} {
+    return [::ide::designer_tk_export::write_output $path .html [encoding convertto utf-8 [html $model]] $previous]
+}

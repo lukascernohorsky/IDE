@@ -8,10 +8,11 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: initial semantic standalone HTML/CSS export with responsive flow/flex/grid containers, explicit read-only source review, label associations, literal UTF-8 data and guarded regeneration. No automatic browser, resource loading, submission or model callbacks.
 - Visual designer: initial fixed-cell TUI snapshot and explicit standalone static C17/ncursesw source export, overlap and bounds validation, literal ASCII cell data and guarded output.
 - Visual designer: deterministic standalone Tcl/Tk source export with shared native renderer, inert portable Unicode form data, stable ID mapping for separate handwritten behavior and guarded regeneration.
 - Visual designer: explicit native Tk snapshot preview for GUI forms with literal controls, bounded supported layout, local input state and model-change invalidation. No callbacks or resource loading.
-- Visual designer: internal bounded declarative GUI/TUI/web model, literal deterministic data, validated pure edit operations, version-1 JSON persistence with explicit file APIs and headless tests; actual render/export remain planned.
+- Visual designer: internal bounded declarative GUI/TUI/web model, literal deterministic data, validated pure edit operations, version-1 JSON persistence with explicit file APIs and headless tests; full visual editor remains planned.
 - Workspace: literal project-tree filename filtering preserves folders and does not search closed subtrees.
 - Workspace: Close Saved Unpinned Tabs closes only named, unmodified tabs matching their remembered saved text; dirty, pinned and unnamed tabs are retained without prompts or disk writes.
 - Local AI chat: optional session-only provider-reported cached/uncached input token measurements separate from context estimates, with exact stale-completion guards.

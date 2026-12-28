@@ -1502,3 +1502,30 @@ now pass a list; the TUI GUI case explicitly switches between a root
 with two properties and its leaf and back before preview/export.
 The headless suite passed 49/49; the corrected native run is required
 for the real Tk and PTY qualification.
+
+Native #271 passed 5/5 for exact #138 head
+7746e619b943030d4718ee2f16b9c28778133aa2 and tree
+5f59d4888640aca74daef9b56ad14797c8d1ada0. All five jobs passed
+designer 49/49 and native designer-ui 6/6; GNU/off compiled actual
+ncursesw output and verified the independent PTY resize and restoration
+marker. [Native #271](https://github.com/lukascernohorsky/IDE/actions/runs/52209402634).
+This is an initial static TUI qualification only.
+
+## 2026-12-28 — initial semantic web source export
+
+The next #13 candidate adds standalone responsive HTML/CSS and explicit
+read-only source review, reusing the guarded exact-byte output path.
+Seven new headless cases and one native designer UI case cover literal
+data, labels, list/table structure, responsive container choices,
+unsupported fields, hidden/disabled controls, external edits and
+invalidation. An independent offline HTML parser checked an actual
+generated fixture (16 checks); the local Chromium executable is
+unavailable and browser rendering has not been qualified. There is no
+JavaScript execution, browser launch or external asset loading. Hosted
+qualification is pending; browser and full visual-editor acceptance
+remain open.
+
+Local strict GNU/BSD Make (AI off and on) and the actual installed
+executable passed designer 56/56. Local CMake AI-off passed 10/10 and
+AI-on external qualified libai #101 passed 28/28. Local graphical
+qualification is not available; the native GUI case awaits CI.

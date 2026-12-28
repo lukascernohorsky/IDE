@@ -111,3 +111,32 @@ jednořádkový ASCII text; Unicode v modelu zůstává zachováno, potřebujeme
 ještě doplnit měření šířky znaků. Interaktivní prvky, fokus, barvy,
 adaptivní rozvržení a kvalifikace dalších terminálových backendů zůstávají
 otevřené. IDE samo novou závislost na ncursesw nemá.
+
+## Počáteční webový export HTML/CSS (#13)
+
+V **File → New Form → Web** lze vytvořit sémantickou hierarchii stránky
+a formuláře. **Review HTML** zobrazí pouze čitelný neměnný zdrojový kód,
+nikoli náhled v prohlížeči. **Export HTML** vytváří jeden samostatný
+soubor UTF‑8 .html s vloženým CSS, bez závislosti na IDE či frameworku.
+Změna návrhu zneplatní otevřený náhled zdroje.
+
+Podporovány jsou sémantické prvky stránky, nadpisy, text, seznamy a
+tabulky, vstupní pole a tlačítka. Popisek může přes vlastnost name
+odkazovat na stabilní ID sourozeneckého vstupního pole. Neplatné
+vnoření tabulky, seznamu nebo formuláře se odmítne. Obrázek je zatím
+pouze popsaný zástupný prvek, odkaz nemá cíl. Metadata kořene
+language nastavují jazyk dokumentu, např. cs-CZ. Skryté
+podstromy se nevypisují a zakázané ovládací prvky zůstávají zakázané.
+
+U kontejneru nastavte layout.manager na flow, flex nebo
+grid. Flex se zalamuje, Grid automaticky přizpůsobí počet sloupců
+a při malé šířce přejde na jeden sloupec. Rozměry a okraje jsou
+omezené; nepodporované atributy zůstanou v návrhu a jejich počet
+je oznámen. Návrhový text se bezpečně převádí na literální HTML data.
+Žádný JavaScript, vzdálené zdroje, odesílání formuláře ani callbacky
+se nevykonávají. Ručně psanou logiku udržujte odděleně: cizí či
+změněný výstup se automaticky nepřepisuje.
+
+Skutečné vykreslení v prohlížeči, klávesnicová přístupnost při různých
+šířkách, editor stylů, import HTML, lokální zdroje, JavaScript a drag/drop
+zůstávají dalšími etapami. #13 se zatím neuzavírá.

@@ -106,7 +106,7 @@ current validated snapshot as real Tk/ttk widgets. It is not a generated
 application and never runs event identifiers, opens resource paths, or
 writes the model. Visible entry values and control state are local to the
 window. Edits, undo/redo, opening a different form or closing the editor
-invalidate the preview. This section describes the GUI adapter; see the TUI milestone below. Web preview remains planned.
+invalidate the preview. This section describes the GUI adapter; see the TUI milestone below. Web source review and initial export are described below; real browser preview remains planned.
 
 The preview supports the bounded native catalog, nested frames, notebook
 pages and horizontally arranged paned frames. Normal container children
@@ -208,3 +208,52 @@ The main IDE gains no dependency on ncursesw. Interactive entries,
 menus/forms, focus traversal, Unicode display width, colors, adaptive cell
 layout, mouse and Windows/Android terminal backends remain open; #12
 must not be closed for this initial static milestone.
+
+## Initial standalone web markup and source review (#13)
+
+Choose **File → New Form → Web** and use the shared hierarchy and
+inspector. **Review HTML** is an explicit, read-only snapshot of the
+actual exported source; it is not a browser or visual preview. Editing
+the model invalidates the snapshot. **Export HTML** writes one portable
+UTF-8 .html file with inline generated CSS and no IDE or framework
+dependency, external URLs, scripts, or model event handlers.
+
+The initial catalog maps structural widgets to semantic HTML5, including
+header/nav/main/section/article/footer, heading (first visible heading
+h1, subsequent headings h2), text, buttons, input, textarea, list/item
+and table/row/cell. Table row groups and list nesting are explicit;
+invalid nesting, multiple main landmarks and nested forms are refused.
+An image is an inert accessible placeholder and a link has no destination.
+A label's name can name a sibling input or textarea ID; otherwise
+it is literal inline text. Inputs have accessible names even if no
+associated label exists; disabled controls and hidden subtrees are
+respected. The root's language metadata is a validated language tag
+(default en; for example cs-CZ). Single-line inputs refuse line breaks;
+textarea values support multiline text.
+
+Set a flow container's layout.manager to flow, flex or grid.
+This is the container's child layout (not a child's absolute position).
+Flex wraps; Grid auto-fits columns and becomes single-column at narrow
+widths. Width caps width, height sets a minimum height, and padx
+and pady are bounded padding in pixels; layout values override
+properties. Other fields, resources and callbacks remain in the model
+and the source review reports the count not exported. There is no
+pixel-positioning or responsive breakpoint editor yet. A restrictive
+document CSP blocks external assets, scripts and form submission.
+Keep handwritten behavior separate; the export neither interprets
+metadata nor silently adds application code.
+
+As with Tcl/Tk and C output, an identical export is a no-op; an explicit
+regeneration may replace only the exact prior bytes remembered in this
+session. Other existing or modified files are refused. The seven new
+headless tests exercise semantic structure, UTF-8/escaping, validation
+and preservation, and a native Tk case checks the actual review/export.
+For later independent browser qualification, generate an inert sample:
+
+    IDE_WEB_FIXTURE=/path/to/new-form.html ./native-build/ide --headless --script tests/designer-web-fixture.tcl
+
+Actual independent HTML parser checks are not equivalent to browser
+responsive layout, keyboard focus or accessibility verification. No
+browser has yet been qualified for this candidate; no automatic browser
+launch, JavaScript output, assets, import, full DOM/style editing or
+drag-and-drop is claimed. Issue #13 and milestone 0.6 remain open.
