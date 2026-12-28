@@ -119,11 +119,13 @@ Při nedostatečné velikosti terminálu se zobrazí upozornění; změna veliko
 obnoví scénu včetně upravených hodnot. Tab a Shift+Tab přepínají mezi
 viditelnými povolenými ovládacími prvky v pořadí návrhu. Mezerník nebo
 Enter mění zaškrtávací volbu nebo vybere jednu radiovolbu společného
-rodiče. TUI seznam s `items` rezervuje řádek nadpisu a jeden řádek
-na položku; aktuální volbu označuje `>`. Šipky nahoru/dolů mění
-vybranou položku bez přetáčení, zakázané seznamy se přeskakují a volba
-zůstává při změně velikosti. Všechny položky se musí vejít bez překryvu
-a ořezu; rolování, tabulky a menu zůstávají plánované. Pole přijímá tisknutelný ASCII text a předem složená latinská
+rodiče. TUI seznam s `items` má výchozí výšku jednoho řádku nadpisu
+plus jednoho řádku na položku. Menší `height` (nejméně dva řádky)
+vytvoří rolovací výřez s viditelnou počáteční volbou. Aktuální volbu
+značí `>`; šipky nahoru/dolů mění výběr bez přetáčení a podle potřeby
+posouvají výřez. Zakázané seznamy se přeskakují, volba a výřez zůstávají
+při změně velikosti i fokusu. Všechny položky včetně skrytých musí
+vyhovovat šířce a podporovaným znakům. Tabulky a menu zůstávají plánované. Pole přijímá tisknutelný ASCII text a předem složená latinská
 písmena (včetně české diakritiky) do dostupné šířky a Backspace
 maže poslední znak. Je-li zadán pouze placeholder, slouží jako počáteční
 zobrazený text. Tlačítka mají fokus, ale nespouštějí žádné akce.

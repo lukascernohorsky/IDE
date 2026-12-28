@@ -19,6 +19,24 @@ int main(void)
     CHECK(!navigate(&s, 1) && !navigate(&s, -1));
     CHECK(!activate(&s) && !edit_entry(&s, 'a') && !move_choice(&s, 1));
     CHECK(!memcmp(s.rows, form_rows, sizeof(s.rows)));
+#elif defined(IDE_TUI_SCROLL_FIXTURE)
+    CHECK(CONTROL_COUNT == 4 && CHOICE_COUNT == 9 && s.focus == 0);
+    CHECK(!activate(&s) && !entry_focused(&s));
+    CHECK(s.selections[0] == 2 && s.tops[0] == 1 && controls[0].visible == 2);
+    CHECK(!wmemcmp(s.rows[1], L"  Beta longer", 13));
+    CHECK(move_choice(&s, 1) && s.tops[0] == 2 && !wmemcmp(s.rows[2], L"> D    ", 7));
+    CHECK(move_choice(&s, 1) && s.tops[0] == 3 && !wmemcmp(s.rows[2], L"> Epsilon", 9));
+    CHECK(!move_choice(&s, 1));
+    CHECK(move_choice(&s, -1) && s.tops[0] == 3 && !wmemcmp(s.rows[1], L"> D", 3));
+    CHECK(move_choice(&s, -1) && move_choice(&s, -1) && move_choice(&s, -1));
+    CHECK(s.tops[0] == 0 && s.selections[0] == 0 && s.rows[1][2] == 0x010c);
+    CHECK(!move_choice(&s, -1));
+    CHECK(navigate(&s, 1) && s.focus == 2 && edit_entry(&s, 'Z'));
+    CHECK(navigate(&s, 1) && s.focus == 3 && s.tops[3] == 1);
+    CHECK(move_choice(&s, -1) && s.tops[3] == 0 && !wmemcmp(s.rows[7], L"> First ", 8));
+    CHECK(navigate(&s, 1) && s.focus == 0 && s.tops[0] == 0);
+    CHECK(s.selections[1] == 0 && s.tops[1] == 0 && s.rows[4][0] == '>');
+    CHECK(!wmemcmp(form_rows[2], L"> Gamma", 7) && form_rows[5][2] == ' ');
 #elif defined(IDE_TUI_CHOICE_FIXTURE)
     CHECK(CONTROL_COUNT == 3 && s.focus == 0 && s.selections[0] == 1);
     CHECK(s.rows[1][0] == ' ' && s.rows[2][0] == '>' && s.rows[3][0] == ' ');

@@ -205,11 +205,13 @@ enabled buttons, entries and choices in design order, wrapping at either
 end. Space or Enter toggles the focused checkbox or selects a radio.
 Radio controls with the same direct parent form one group; inconsistent
 multiple initial selections are rejected. A terminal list with `items`
-reserves one heading row plus one row per item, defaults to that height,
-and marks the current item with `>`. Up/Down changes the focused list's
-selection without wrapping; disabled lists are skipped, and the selection
-survives resizing. All options must fit without overlap or clipping;
-scrollable lists, tables and menus remain planned. Disabled parents disable their
+defaults to one heading row plus one row per item. Set a smaller `height`
+(at least two rows) to create a scrolling viewport; the initial selection
+is visible and Up/Down scrolls only as needed without wrapping. The current
+item is marked with `>`; disabled lists are skipped. Selection and viewport
+survive resizing and focus changes. All items, including off-screen items,
+must fit the list width and the supported terminal alphabet. Tables and
+menus remain planned. Disabled parents disable their
 descendants. The entry accepts printable ASCII and precomposed Latin letters
 at the end of its bounded
 value, Backspace deletes the final character, and the placeholder fallback

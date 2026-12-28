@@ -47,21 +47,37 @@ static int supported_cell(int ch)
         (ch >= 0xf8 && ch <= 0x17f);
 }
 enum kind {BUTTON, ENTRY, CHECKBOX, RADIO, LIST};
-struct control {int x, y, width, enabled, group, length, count, selected; enum kind kind;};
+struct control {int x, y, width, enabled, group, length, count, selected, visible, top, offset; enum kind kind;};
 }
     append result "static const struct control controls\[CONTROL_CAPACITY\] = {\n"
+    set items {}
     foreach c $controls {
-        append result [format "    {%d, %d, %d, %d, %d, %d, %d, %d, %s},\n" \
+        set listControl [expr {[dict get $c type] eq "list"}]
+        set visible [expr {$listControl ? [dict get $c visible] : 0}]
+        set top [expr {$listControl ? [dict get $c top] : 0}]
+        append result [format "    {%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s},\n" \
             [dict get $c x] [dict get $c y] [dict get $c width] [dict get $c enabled] \
-            [dict get $c group] [string length [dict get $c value]] [dict get $c count] [dict get $c selected] [string toupper [dict get $c type]]]
+            [dict get $c group] [string length [dict get $c value]] [dict get $c count] [dict get $c selected] \
+            $visible $top [llength $items] [string toupper [dict get $c type]]]
+        if {$listControl} {lappend items {*}[dict get $c items]}
     }
-    if {![llength $controls]} {append result "    {0, 0, 0, 0, -1, 0, 0, -1, BUTTON},\n"}
+    if {![llength $controls]} {append result "    {0, 0, 0, 0, -1, 0, 0, -1, 0, 0, 0, BUTTON},\n"}
+    append result "};\n"
+    append result [format "#define CHOICE_COUNT %d\n#define CHOICE_CAPACITY %d\n" [llength $items] [expr {max(1,[llength $items])}]]
+    append result "static const wchar_t choice_items\[CHOICE_CAPACITY\]\[121\] = {\n"
+    foreach item $items {
+        set cells {}
+        foreach c [split $item {}] {scan $c %c v; lappend cells [format 0x%04x $v]}
+        append result "    {[join $cells {, }], 0},\n"
+    }
+    if {![llength $items]} {append result "    {0},\n"}
     append result "};\n"
     append result {
 struct form_state {
     wchar_t rows[FORM_HEIGHT][FORM_WIDTH + 1];
     int lengths[CONTROL_CAPACITY];
     int selections[CONTROL_CAPACITY];
+    int tops[CONTROL_CAPACITY];
     int focus;
 };
 static int navigate(struct form_state *s, int direction)
@@ -85,6 +101,7 @@ static void init_state(struct form_state *s)
     for (int i = 0; i < CONTROL_COUNT; ++i) {
         s->lengths[i] = controls[i].length;
         s->selections[i] = controls[i].selected;
+        s->tops[i] = controls[i].top;
     }
     s->focus = -1;
     (void)navigate(s, 1);
@@ -101,9 +118,18 @@ static int move_choice(struct form_state *s, int direction)
     int *selected = &s->selections[s->focus];
     int next = *selected + direction;
     if (next < 0 || next >= c->count) return 0;
-    s->rows[c->y + 1 + *selected][c->x] = ' ';
-    s->rows[c->y + 1 + next][c->x] = '>';
+    int *top = &s->tops[s->focus];
     *selected = next;
+    if (next < *top) *top = next;
+    else if (next >= *top + c->visible) *top = next - c->visible + 1;
+    for (int i = 0; i < c->visible; ++i) {
+        wchar_t *row = &s->rows[c->y + 1 + i][c->x];
+        int index = *top + i;
+        const wchar_t *item = choice_items[c->offset + index];
+        wmemset(row, L' ', (size_t)c->width);
+        row[0] = index == next ? L'>' : L' ';
+        wmemcpy(row + 2, item, wcslen(item));
+    }
     return 1;
 }
 static int activate(struct form_state *s)
@@ -191,6 +217,10 @@ static int form_widths_valid(void)
     for (int y = 0; y < FORM_HEIGHT; ++y)
         for (int x = 0; x < FORM_WIDTH; ++x)
             if (!terminal_cell((int)form_rows[y][x])) return 0;
+    /* Validate off-screen choices before entering the terminal as well. */
+    for (int i = 0; i < CHOICE_COUNT; ++i)
+        for (const wchar_t *item = choice_items[i]; *item; ++item)
+            if (!terminal_cell((int)*item)) return 0;
     return 1;
 }
 static int fits(void)
@@ -219,7 +249,7 @@ static int draw(const struct form_state *s)
         }
         if (s->focus >= 0) {
             const struct control *c = &controls[s->focus];
-            int row = c->kind == LIST ? c->y + 1 + s->selections[s->focus] : c->y;
+            int row = c->kind == LIST ? c->y + 1 + s->selections[s->focus] - s->tops[s->focus] : c->y;
             if (mvchgat(row, c->x, c->width, A_REVERSE, 0, NULL) == ERR)
                 return ERR;
         }

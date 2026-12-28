@@ -55,12 +55,13 @@ static int same_tty(const struct termios *a, const struct termios *b)
 int main(int argc, char **argv)
 {
     if (argc != 2 && !(argc == 3 && (!strcmp(argv[2], "unicode") ||
-        !strcmp(argv[2], "choices")))) return 2;
+        !strcmp(argv[2], "choices") || !strcmp(argv[2], "scroll")))) return 2;
     int unicode = argc == 3 && !strcmp(argv[2], "unicode");
     int choices = argc == 3 && !strcmp(argv[2], "choices");
-    const char *initial = unicode ? "UNICODE_FORM \xc4\x8c\xc5\x99\xc5\xbe" :
+    int scroll = argc == 3 && !strcmp(argv[2], "scroll");
+    const char *initial = scroll ? "SCROLL_FORM_OK" : unicode ? "UNICODE_FORM \xc4\x8c\xc5\x99\xc5\xbe" :
         choices ? "LIST_FORM_OK" : "TERMINAL_FORM_OK";
-    const char *edited = unicode ? "> \xc4\x9b\xc5\xbd" : choices ? "> Gamma" : "> qB";
+    const char *edited = scroll ? "> Epsilon" : unicode ? "> \xc4\x9b\xc5\xbd" : choices ? "> Gamma" : "> qB";
     int master, slave, status = 0;
     struct winsize size = {12, 40, 0, 0};
     struct termios before, after;
@@ -90,6 +91,14 @@ int main(int argc, char **argv)
             write(master, "\177\xc5\xbd", 3) != 3 ||
             !wait_text(master, edited)) {
             fputs("Wide literal input or single-cell backspace missing\n", stderr);
+            goto done;
+        }
+    } else if (scroll) {
+        if (write(master, "\033OB", 3) != 3 || !wait_text(master, "> D") ||
+            write(master, "\033OB", 3) != 3 || !wait_text(master, "> Epsilon") ||
+            write(master, "\033OA", 3) != 3 || !wait_text(master, "> D") ||
+            write(master, "\033OB", 3) != 3 || !wait_text(master, edited)) {
+            fputs("Scrollable viewport movement missing\n", stderr);
             goto done;
         }
     } else if (choices) {
@@ -155,6 +164,6 @@ done:
     close(master);
     close(slave);
     if (ok) puts(unicode ? "STANDALONE_TUI_UNICODE_PTY_OK" :
-        choices ? "STANDALONE_TUI_CHOICE_PTY_OK" : "STANDALONE_TUI_PTY_OK");
+        scroll ? "STANDALONE_TUI_SCROLL_PTY_OK" : choices ? "STANDALONE_TUI_CHOICE_PTY_OK" : "STANDALONE_TUI_PTY_OK");
     return !ok;
 }

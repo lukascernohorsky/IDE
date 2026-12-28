@@ -81,7 +81,7 @@ proc ::ide::designer_tui::plan {model} {
         set bw [get $l width [get $p width [expr {[dict get $r w]-$x-2*$px}]]]
         set bh [get $l height [get $p height [expr {$container ? 5 : 1+[llength $choices]}]]]
         if {$bw<1 || $bh<1 || ($container && ($bw<3 || $bh<3)) ||
-            ([llength $choices] && ($bw<3 || $bh<[llength $choices]+1)) ||
+            ([llength $choices] && ($bw<3 || $bh<2)) ||
             $x+2*$px+$bw>[dict get $r w] || $y+2*$py+$bh>[dict get $r h]} {
             error "Widget $id does not fit its terminal parent"
         }
@@ -137,12 +137,21 @@ proc ::ide::designer_tui::plan {model} {
             lappend controls [dict create id $id type $type x $ax y $ay width $bw enabled $enabled group $group value $value count 0 selected -1]
         }
         if {[llength $choices]} {
-            lappend controls [dict create id $id type list x $ax y $ay width $bw enabled $enabled group -1 value {} count [llength $choices] selected $selected]
-            set row [expr {$ay+1}]
-            set i 0
+            # An explicitly shorter height is a viewport, not truncation.
+            # Validate every item, even ones not initially visible.
+            set count [llength $choices]
+            set visible [expr {min($bh-1,$count)}]
+            set top [expr {max(0,$selected-$visible+1)}]
             foreach item $choices {
+                if {[string length $item]>$bw-2} {incr clipped}
+            }
+            lappend controls [dict create id $id type list x $ax y $ay width $bw enabled $enabled group -1 value {} count $count selected $selected visible $visible top $top items $choices]
+            set row [expr {$ay+1}]
+            set i $top
+            set visibleClipped 0
+            foreach item [lrange $choices $top [expr {$top+$visible-1}]] {
                 set marker [expr {$i==$selected ? ">" : " "}]
-                paint rows $ax $row $bw "$marker $item" clipped
+                paint rows $ax $row $bw "$marker $item" visibleClipped
                 incr row
                 incr i
             }

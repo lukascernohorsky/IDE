@@ -64,3 +64,20 @@ try {
         puts -nonewline $f "[format %-24s $row]\n"
     }
 } finally {close $f}
+
+set d [file join [file dirname $path] scroll]
+file mkdir $d
+set m [::ide::designer::new tui]
+set m [::ide::designer::set_field $m root properties width 24]
+set m [::ide::designer::set_field $m root properties height 9]
+set m [::ide::designer::add $m list list root [dict create text SCROLL_FORM_OK width 24 height 3 items [list "\u010caj" {Beta longer} Gamma D Epsilon] value Gamma]]
+set m [::ide::designer::add $m locked list root {text Locked width 24 height 2 items {One Two} enabled 0}]
+set m [::ide::designer::add $m field entry root {width 8}]
+set m [::ide::designer::add $m next list root {text Next width 12 height 2 items {First Second} value Second}]
+::ide::designer_tui_export::write $m [file join $d form.c]
+set f [open [file join $d form.txt] wb]
+try {
+    foreach row [list SCROLL_FORM_OK {  Beta longer} {> Gamma} {Locked (disabled)} {> One} {> } Next {> Second} {}] {
+        puts -nonewline $f "[format %-24s $row]\n"
+    }
+} finally {close $f}

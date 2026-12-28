@@ -694,9 +694,9 @@ test designer-choice-3 {TUI list rows reserve all options, literal marker and di
         [lmap c [dict get $p controls] {dict get $c enabled}] \
         [dict get $p clipped] [dict get $p ignored]
 } -result {{0 0 20 4} {0 7 12 1} 3 1 {Choice {  Alpha} {> Beta two} {  Gamma} {Locked (disabled)} {> A} {  B}} {1 0 1} 0 0}
-test designer-choice-4 {TUI list rejects hidden overflow and unsupported cells, preserves legacy placeholder} -body {
+test designer-choice-4 {TUI list viewport bounds, full item width validation and legacy placeholder} -body {
     set m [::ide::designer::add [::ide::designer::new tui] l list root {text List items {A B C} width 12}]
-    set small [::ide::designer::set_field $m l properties height 3]
+    set small [::ide::designer::set_field $m l properties height 1]
     set narrow [::ide::designer::set_field $m l properties width 2]
     set long [::ide::designer::set_field $m l properties items {A {Long literal option}}]
     set wide [::ide::designer::set_field $m l properties items [list A "\u4e2d"]]
@@ -706,6 +706,22 @@ test designer-choice-4 {TUI list rejects hidden overflow and unsupported cells, 
         [string trimright [lindex [dict get [::ide::designer_tui::plan $legacy] rows] 0]] \
         [llength [dict get [::ide::designer_tui::plan $legacy] controls]]
 } -result {1 1 1 1 {list: Old} 0}
+test designer-choice-5 {Short viewport shows initial selection and reserves only declared rows} -body {
+    set m [::ide::designer::add [::ide::designer::new tui] l list root {text Choice items {Alpha {Beta two} Gamma D E} width 20 height 3 value D}]
+    set m [::ide::designer::add $m field entry root {width 12}]
+    set p [::ide::designer_tui::plan $m]
+    set c [lindex [dict get $p controls] 0]
+    list [dict get $p boxes field] [dict get $c count] [dict get $c visible] [dict get $c top] [dict get $c selected] \
+        [lmap r [lrange [dict get $p rows] 0 3] {string trimright $r}] [dict get $p clipped]
+} -result {{0 3 12 1} 5 2 2 3 {Choice {  Gamma} {> D} >} 0}
+test designer-choice-6 {Off-screen entries are validated before export; single-row viewport works} -body {
+    set m [::ide::designer::add [::ide::designer::new tui] l list root {text Choice items {A {Long literal option}} width 12 height 2}]
+    set p [::ide::designer_tui::plan $m]
+    set good [::ide::designer::set_field $m l properties items {A B C}]
+    set p2 [::ide::designer_tui::plan [::ide::designer::set_field $good l properties value C]]
+    list [dict get $p clipped] [catch {::ide::designer_tui_export::source_code $m}] \
+        [dict get [lindex [dict get $p2 controls] 0] top] [string trimright [lindex [dict get $p2 rows] 1]]
+} -result {1 1 2 {> C}}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

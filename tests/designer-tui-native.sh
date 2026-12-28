@@ -47,3 +47,18 @@ cc -std=c17 -Wall -Wextra -Wpedantic -Werror -DIDE_TUI_CHOICE_FIXTURE \
     -I"$tmp/choices" tests/designer-tui-state.c -o "$tmp/state-choices"
 "$tmp/state-choices"
 "$tmp/pty-test" "$tmp/choices/form" choices
+# The first (off-screen) item requires a compatible locale even when the
+# initial viewport is entirely ASCII. Test the real scroll state and PTY.
+# shellcheck disable=SC2046
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror $(pkg-config --cflags ncursesw) \
+    "$tmp/scroll/form.c" -o "$tmp/scroll/form" $(pkg-config --libs ncursesw)
+LC_ALL=C "$tmp/scroll/form" --dump > "$tmp/scroll/actual.txt"
+cmp "$tmp/scroll/form.txt" "$tmp/scroll/actual.txt"
+status=0
+LC_ALL=C "$tmp/scroll/form" > "$tmp/scroll/incompatible.log" 2>&1 || status=$?
+test "$status" -eq 2
+grep -F 'cannot render all form cells at width one' "$tmp/scroll/incompatible.log"
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -DIDE_TUI_SCROLL_FIXTURE \
+    -I"$tmp/scroll" tests/designer-tui-state.c -o "$tmp/state-scroll"
+"$tmp/state-scroll"
+"$tmp/pty-test" "$tmp/scroll/form" scroll
