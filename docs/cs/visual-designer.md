@@ -51,7 +51,7 @@ V návrhu GUI zvolte **Preview**. Samostatné okno vykreslí ověřený snímek
 modelu skutečnými ovládacími prvky Tk/ttk. Nespouští události, nenačítá
 zdroje ani nezapisuje změny do modelu. Úpravy vstupů a stav ovládacích prvků
 jsou pouze v náhledu; změna modelu, undo/redo, otevření nebo zavření návrhu
-náhled zneplatní. Model TUI a webu zatím nativní náhled nemá.
+náhled zneplatní. Tato část popisuje GUI; počáteční náhled TUI je popsaný níže. Web zatím náhled nemá.
 
 Podporovány jsou vnořené kontejnery, notebook a panedwindow s potomky typu
 frame a omezená podmnožina grid, svislého pack a place. Skryté kontejnery
@@ -82,3 +82,32 @@ Cizí, ručně upravený nebo neznámý soubor se odmítne; exportujte do novéh
 souboru. Doprovodná ručně psaná logika zůstává mimo výstup. Jde o
 omezený nativní GUI adaptér; drag/drop, další adaptéry a přímé mapování
 událostí z modelu zůstávají dalšími etapami.
+
+## Počáteční terminálový náhled a statický export C (#12)
+
+V **File → New Form → TUI** nastavte kořenové `width` a `height`
+(výchozí 80×24, také 120×40, vlastní rozměry 20–200 sloupců × 5–80 řádků).
+**Preview** zobrazí neměnnou matici znakových buněk. Pozice
+`x`/`column`, `y`/`row` (nemíchat ekvivalenty), rozměry a okraje
+`padx`/`pady` se zadávají v inspektoru; děti leží uvnitř rámu panelu.
+Bez pozice se prvky řadí svisle. Překryvy sourozenců a přesahy se odmítají.
+Ořez popisku je v náhledu oznámen a před exportem je nutné zvětšit pole.
+
+**Export C/ncurses** vytvoří samostatný statický program v C17. Pro
+sestavení použijte systémové vývojové knihovny ncursesw:
+
+```sh
+cc -std=c17 $(pkg-config --cflags ncursesw) form.c -o form \
+  $(pkg-config --libs ncursesw)
+./form
+./form --dump
+```
+
+Při nedostatečné velikosti terminálu se zobrazí upozornění; změna velikosti
+obnoví scénu, q/Q/Escape ukončí program s obnovou nastavení terminálu.
+Export nepřepisuje cizí soubory ani ručně upravený kód a nespouští callbacky
+či zdroje z modelu. Počáteční statický adaptér zatím vyžaduje tisknutelný
+jednořádkový ASCII text; Unicode v modelu zůstává zachováno, potřebujeme
+ještě doplnit měření šířky znaků. Interaktivní prvky, fokus, barvy,
+adaptivní rozvržení a kvalifikace dalších terminálových backendů zůstávají
+otevřené. IDE samo novou závislost na ncursesw nemá.

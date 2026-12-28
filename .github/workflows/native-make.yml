@@ -61,6 +61,12 @@ jobs:
           if [ "${{ matrix.make }}" = make ]; then export IDE_TEST_LARGE=1; fi
           if [ "${{ matrix.ai }}" = on ]; then args+=(--with-libai="$RUNNER_TEMP/libai/usr/local"); fi
           tclsh ci/run.tcl --require-gui --make=${{ matrix.make }} --stage="$RUNNER_TEMP/stage" "${args[@]}" 2>&1 | tee native-ci.log
+      - name: Qualify generated terminal form in a real PTY
+        if: matrix.make == 'make' && matrix.ai == 'off'
+        timeout-minutes: 3
+        run: |
+          sudo apt-get install -y libncurses-dev
+          sh tests/designer-tui-native.sh ./native-build/ide
       - name: Qualify CMake with external libai
         if: matrix.make == 'make' && matrix.ai == 'on'
         shell: bash

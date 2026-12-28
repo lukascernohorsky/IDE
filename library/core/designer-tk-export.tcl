@@ -59,10 +59,12 @@ proc ::ide::designer_tk_export::read_bytes {path} {
     return $bytes
 }
 proc ::ide::designer_tk_export::write {model path {previous {}}} {
-    if {![catch {file type $path} type] && $type ne "file"} {error "Choose a regular .tcl filename"}
+    return [write_output $path .tcl [encoding convertto utf-8 [script $model]] $previous]
+}
+proc ::ide::designer_tk_export::write_output {path extension bytes previous} {
+    if {![catch {file type $path} type] && $type ne "file"} {error "Choose a regular $extension filename"}
     set path [file normalize $path]
-    if {[file extension $path] ne ".tcl"} {error "Choose a .tcl filename"}
-    set bytes [encoding convertto utf-8 [script $model]]
+    if {[file extension $path] ne $extension} {error "Choose a $extension filename"}
     set exists [expr {![catch {file type $path}]}]
     set replace 0
     if {$exists} {
@@ -72,10 +74,10 @@ proc ::ide::designer_tk_export::write {model path {previous {}}} {
             $before eq [dict get $previous bytes]} {
             set replace 1
         } else {
-            error "Output exists or changed; choose a new .tcl filename"
+            error "Output exists or changed; choose a new $extension filename"
         }
     }
-    set c [file tempfile tmp [file join [file dirname $path] .ide-tk-export-XXXXXX]]
+    set c [file tempfile tmp [file join [file dirname $path] .ide-form-export-XXXXXX]]
     try {
         fconfigure $c -translation binary -encoding binary
         puts -nonewline $c $bytes
@@ -87,7 +89,7 @@ proc ::ide::designer_tk_export::write {model path {previous {}}} {
             }
             file rename -force -- $tmp $path
         } else {
-            if {![catch {file type $path}]} {error "Choose a new .tcl filename"}
+            if {![catch {file type $path}]} {error "Choose a new $extension filename"}
             file rename -- $tmp $path
         }
     } finally {

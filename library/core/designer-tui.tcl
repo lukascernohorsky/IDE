@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+# A bounded, literal, fixed-cell plan shared by Tk preview and C export.
+namespace eval ::ide::designer_tui {}
+proc ::ide::designer_tui::get {d k default} {
+    if {[dict exists $d $k]} {return [dict get $d $k]}
+    return $default
+}
+proc ::ide::designer_tui::text {s} {
+    if {![regexp {^[\x20-\x7e]*$} $s]} {
+        error "This terminal adapter currently requires single-line printable ASCII display text"
+    }
+    return $s
+}
+proc ::ide::designer_tui::paint {rowsVar x y width value clippedVar} {
+    upvar 1 $rowsVar rows $clippedVar clipped
+    if {[string length $value]>$width} {incr clipped}
+    set piece [string range $value 0 [expr {$width-1}]]
+    if {$piece eq {}} {return}
+    lset rows $y [string replace [lindex $rows $y] $x [expr {$x+[string length $piece]-1}] $piece]
+}
+proc ::ide::designer_tui::axis {layout primary alternate default} {
+    if {[dict exists $layout $primary] && [dict exists $layout $alternate]} {
+        error "Conflicting terminal cell coordinates: $primary and $alternate"
+    }
+    return [get $layout $primary [get $layout $alternate $default]]
+}
+proc ::ide::designer_tui::plan {model} {
+    set m [::ide::designer::normalize $model]
+    if {[dict get $m target] ne "tui"} {error "Terminal cell preview requires a TUI form"}
+    set nodes [dict get $m nodes]
+    if {[llength $nodes]>128} {error "Terminal preview limit is 128 widgets"}
+    set root [lindex $nodes 0]; set rootId [dict get $root id]
+    set p [dict get $root properties]
+    set w [get $p width 80]; set h [get $p height 24]
+    if {$w<20 || $w>200 || $h<5 || $h>80} {error "Terminal size must be 20-200 columns by 5-80 rows"}
+    set rows [lrepeat $h [string repeat " " $w]]
+    set clipped 0
+    set ignored [expr {[dict size [dict get $m resources]]+[dict size [dict get $m metadata]]}]
+    set shown [get $p visible 1]
+    set title [get $p title [get $p text {}]]
+    set reserved 0
+    if {$shown && $title ne {}} {
+        paint rows 0 0 $w [text $title] clipped
+        set reserved 1
+    }
+    set regions [dict create $rootId [dict create x 0 y $reserved w $w h [expr {$h-$reserved}] visible $shown cursor 0]]
+    set boxes {}; set occupied {}
+    foreach n $nodes {
+        set id [dict get $n id]; set p [dict get $n properties]; set l [dict get $n layout]
+        set type [dict get $n type]
+        incr ignored [expr {[dict size [dict get $n events]]+[dict size [dict get $n metadata]]}]
+        dict for {k v} $l {if {$k ni {manager row column x y width height padx pady}} {incr ignored}}
+        dict for {k v} $p {if {$k ni {title text value placeholder visible enabled width height}} {incr ignored}}
+        if {$id eq $rootId} {
+            foreach k [dict keys $l] {if {$k in {manager row column x y width height padx pady}} {incr ignored}}
+            continue
+        }
+        set parent [dict get $n parent]; set r [dict get $regions $parent]
+        if {![dict get $r visible] || ![get $p visible 1]} {
+            dict set regions $id [dict create visible 0]
+            continue
+        }
+        set container [expr {$type in {panel form}}]
+        set px [get $l padx 0]; set py [get $l pady 0]
+        set x [axis $l x column 0]
+        set y [axis $l y row [dict get $r cursor]]
+        set bw [get $l width [get $p width [expr {[dict get $r w]-$x-2*$px}]]]
+        set bh [get $l height [get $p height [expr {$container ? 5 : 1}]]]
+        if {$bw<1 || $bh<1 || ($container && ($bw<3 || $bh<3)) ||
+            $x+2*$px+$bw>[dict get $r w] || $y+2*$py+$bh>[dict get $r h]} {
+            error "Widget $id does not fit its terminal parent"
+        }
+        # Margins reserve their space too: siblings must not overlap.
+        set outer [list $x $y [expr {$x+2*$px+$bw}] [expr {$y+2*$py+$bh}]]
+        foreach b [get $occupied $parent {}] {
+            lassign $b x1 y1 x2 y2; lassign $outer a1 b1 a2 b2
+            if {$x1<$a2 && $a1<$x2 && $y1<$b2 && $b1<$y2} {
+                error "Widget $id overlaps a terminal sibling"
+            }
+        }
+        dict lappend occupied $parent $outer
+        dict set regions $parent cursor [expr {max([dict get $r cursor],$y+2*$py+$bh)}]
+        set ax [expr {[dict get $r x]+$x+$px}]; set ay [expr {[dict get $r y]+$y+$py}]
+        dict set boxes $id [list $ax $ay $bw $bh]
+        set label [text [get $p text [get $p title $id]]]
+        set value [text [get $p value [get $p placeholder {}]]]
+        if {$container} {
+            set line "+[string repeat - [expr {$bw-2}]]+"
+            paint rows $ax $ay $bw $line clipped
+            paint rows $ax [expr {$ay+$bh-1}] $bw $line clipped
+            for {set k 1} {$k<$bh-1} {incr k} {
+                paint rows $ax [expr {$ay+$k}] 1 | clipped
+                paint rows [expr {$ax+$bw-1}] [expr {$ay+$k}] 1 | clipped
+            }
+            if {$label ne {}} {paint rows [expr {$ax+1}] $ay [expr {$bw-2}] $label clipped}
+            dict set regions $id [dict create x [expr {$ax+1}] y [expr {$ay+1}] w [expr {$bw-2}] h [expr {$bh-2}] visible 1 cursor 0]
+            continue
+        }
+        if {$type in {checkbox radio} && $value ni {{} 0 1}} {error "Widget $id requires a 0 or 1 terminal selection value"}
+        switch -- $type {
+            button {set label "\[ $label \]"}
+            entry {set label "> $value"}
+            checkbox {set label "\[[expr {$value eq "1" ? "x" : " "}]\] $label"}
+            radio {set label "([expr {$value eq "1" ? "*" : " "}]) $label"}
+            list - table - menu {set label "$type: $label"}
+            progress {set label "$label: $value"}
+            label - status {}
+            default {error "Unsupported terminal widget $type"}
+        }
+        if {![get $p enabled 1]} {append label " (disabled)"}
+        paint rows $ax $ay $bw $label clipped
+        dict set regions $id [dict create visible 1]
+    }
+    return [dict create width $w height $h rows $rows boxes $boxes clipped $clipped ignored $ignored]
+}

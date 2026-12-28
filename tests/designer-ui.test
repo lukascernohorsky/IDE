@@ -129,7 +129,7 @@ test gui-events-designer-3 {Preview renders literal native controls and does not
     unset -nocomplain ::qa_preview_ran
     catch {rename ::qa_callback {}}
 } -result {{Žluťoučký [set ::qa_preview_ran 1]} 0 1 0 grid 0}
-test gui-events-designer-4 {Native notebook, paned, geometry and disabled controls; explicit TUI preview disabled} -body {
+test gui-events-designer-4 {Native notebook, paned, geometry and disabled controls; explicit target switch clears GUI preview} -body {
     set m [::ide::designer::new gui]
     set m [::ide::designer::add $m tabs notebook root]
     set m [::ide::designer::add $m page frame tabs {title {A [page]}}]
@@ -154,7 +154,7 @@ test gui-events-designer-4 {Native notebook, paned, geometry and disabled contro
 } -cleanup {
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
-} -result {{A [page]} 2 pack disabled place 0 disabled}
+} -result {{A [page]} 2 pack disabled place 0 normal}
 test gui-events-designer-5 {Explicit export builds actual standalone native Tk in a plain Tcl interpreter} -setup {
     set dir [::tcltest::makeDirectory designer-export-native]
     set ::qa_export_path [file join $dir generated.tcl]
@@ -225,4 +225,36 @@ exit 0
     unset -nocomplain ::qa_export_path
     ::tcltest::removeDirectory designer-export-native
 } -result {1 STANDALONE_TK_OK disabled}
+test gui-events-designer-6 {TUI cell preview matches actual C source plan and invalidates on editing} -setup {
+    set dir [::tcltest::makeDirectory designer-tui-native]
+    set ::qa_tui_path [file join $dir generated.c]
+    rename ::tk_getSaveFile ::qa_tui_old_save
+    proc ::tk_getSaveFile {args} {return $::qa_tui_path}
+} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::set_field $m root properties width 24]
+    set m [::ide::designer::set_field $m root properties height 9]
+    set m [::ide::designer::add $m label label root {text {[set ::qa_tui_ran 1]}}]
+    set m [::ide::designer::set_field $m label events click qa_callback]
+    set ::qa_tui_ran 0
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new tui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set cells .designer.preview.body.cells
+    set frozen [expr {[$cells cget -state] eq "disabled"}]
+    set matches [expr {[$cells get 1.0 end-1c] eq [join [dict get [::ide::designer_tui::plan $m] rows] "\n"]}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_tui_path] eq [::ide::designer_tui_export::source_code $m]}]
+    set button [.designer.tools.export cget -text]
+    .designer.tools.undo invoke
+    update
+    list $frozen $matches $exported $button $::qa_tui_ran [winfo exists .designer.preview]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_tui_old_save ::tk_getSaveFile
+    unset -nocomplain ::qa_tui_path ::qa_tui_ran
+    ::tcltest::removeDirectory designer-tui-native
+} -result {1 1 1 {Export C/ncurses} 0 0}
 ::qa_finish

@@ -150,8 +150,9 @@ proc ::ide::designer_ui::refresh {} {
     $tree selection set $selection
     $tree see $selection
     set target [dict get $model target]
-    .designer.tools.preview configure -state [expr {$target eq "gui" ? "normal" : "disabled"}]
-    .designer.tools.export configure -state [expr {$target eq "gui" ? "normal" : "disabled"}]
+    .designer.tools.preview configure -state [expr {$target in {gui tui} ? "normal" : "disabled"}]
+    .designer.tools.export configure -state [expr {$target in {gui tui} ? "normal" : "disabled"}] \
+        -text [expr {$target eq "tui" ? "Export C/ncurses" : "Export Tcl/Tk"}]
     set types [dict get $::ide::designer::catalogs $target]
     set rootType [dict get $::ide::designer::roots $target]
     set types [lsearch -all -inline -not -exact $types $rootType]
@@ -244,13 +245,23 @@ proc ::ide::designer_ui::preview {} {
 }
 proc ::ide::designer_ui::export {} {
     variable state; variable status; variable exported
-    set path [tk_getSaveFile -parent .designer -defaultextension .tcl -filetypes {{{Tcl source} {.tcl}}}]
+    set model [dict get $state model]
+    set target [dict get $model target]
+    if {$target eq "tui"} {
+        set path [tk_getSaveFile -parent .designer -defaultextension .c -filetypes {{{C source} {.c}}}]
+        set writer ::ide::designer_tui_export::write
+        set label "C/ncursesw"
+    } elseif {$target eq "gui"} {
+        set path [tk_getSaveFile -parent .designer -defaultextension .tcl -filetypes {{{Tcl source} {.tcl}}}]
+        set writer ::ide::designer_tk_export::write
+        set label Tcl/Tk
+    } else {return 0}
     if {$path eq {}} {return 0}
-    if {[catch {::ide::designer_tk_export::write [dict get $state model] $path $exported} next]} {
+    if {[catch {$writer $model $path $exported} next]} {
         set status $next
         return 0
     }
     set exported $next
-    set status "Exported Tcl/Tk source: [dict get $next path]"
+    set status "Exported $label source: [dict get $next path]"
     return 1
 }

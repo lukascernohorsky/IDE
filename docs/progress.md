@@ -1472,3 +1472,24 @@ The generated source was already ASCII. The corrected test keeps the
 exact Unicode, layout, entry, callback and resize assertions, and
 requires the independent test runner itself to be ASCII. A fresh native
 CI run is required to verify this diagnosis on Windows.
+
+The corrected #137 (0b53575637b4145f6ae194a52cb929ce76dfe459,
+tree f09c8ae2fb038fdfdc3abec89c53bebf951f736c) passed actual Native
+[run #267](https://github.com/lukascernohorsky/IDE/actions/runs/52202972025)
+5/5, designer 44/44 and designer-ui 5/5 including independent Windows
+and Linux Tcl/Tk applications. Both AI lanes used exact libai #101;
+GNU-on CMake external PREFIX and CONFIG each 28/28.
+
+## 2026-12-28 — initial terminal cell adapter
+
+The #12 initial milestone adds the shared fixed-cell plan, explicit
+read-only Tk preview, separate C17/ncursesw static output and exact-byte
+regeneration guard. Bounds and overlap are checked, hidden subtrees
+are suppressed, and clipping is reported/refused before export.
+This first adapter explicitly rejects unsupported display-width input and
+does not implement focus or interactive terminal controls. Five new
+headless cases exercise the plan and source boundaries; a new native
+GUI case checks the actual preview/export. One existing Linux Native
+Make lane additionally compiles the generated fixture against real
+ncursesw and verifies initial output, shrink/expand, clean exit and
+termios restoration in a PTY. Actual hosted results remain pending.
