@@ -1529,3 +1529,15 @@ Local strict GNU/BSD Make (AI off and on) and the actual installed
 executable passed designer 56/56. Local CMake AI-off passed 10/10 and
 AI-on external qualified libai #101 passed 28/28. Local graphical
 qualification is not available; the native GUI case awaits CI.
+
+Native #273 passed the actual new web tests (designer 56/56 and
+designer-ui 7/7) in all five lanes, but GNU/off failed the existing
+terminal fixture at the small-terminal redraw checkpoint. The web
+adapter and its source review passed; the complete run did not.
+The correction asks ncurses for a full refresh on KEY_RESIZE, rather
+than depending on optimized writes from the previous screen. The
+PTY test also removes inherited LINES/COLUMNS size overrides,
+checks the actual kernel-reported dimensions after each resize,
+and reports captured terminal bytes on timeout. No resize or restore
+assertion is removed. Local headless and dump-only tests pass; the
+native curses runtime requires a fresh actual CI run.

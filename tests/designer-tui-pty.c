@@ -32,7 +32,18 @@ static int wait_text(int fd, const char *needle)
         bytes[n] = '\0';
         if (strstr(bytes, needle)) return 1;
     }
+    fprintf(stderr, "Timed out waiting for %s; observed %zu bytes:", needle, n);
+    for (size_t j = 0; j < n && j < 256; ++j)
+        fprintf(stderr, " %02x", (unsigned char)bytes[j]);
+    fputc('\n', stderr);
     return 0;
+}
+static int resize_tty(int master, const struct winsize *size)
+{
+    struct winsize actual;
+    return ioctl(master, TIOCSWINSZ, size) == 0 &&
+        ioctl(master, TIOCGWINSZ, &actual) == 0 &&
+        actual.ws_row == size->ws_row && actual.ws_col == size->ws_col;
 }
 static int same_tty(const struct termios *a, const struct termios *b)
 {
@@ -53,7 +64,8 @@ int main(int argc, char **argv)
     if (pid < 0) return 1;
     if (pid == 0) {
         close(master);
-        if (login_tty(slave) == -1 || setenv("TERM", "xterm", 1) == -1)
+        if (login_tty(slave) == -1 || setenv("TERM", "xterm", 1) == -1 ||
+            unsetenv("LINES") == -1 || unsetenv("COLUMNS") == -1)
             _exit(125);
         execl(argv[1], argv[1], (char *)NULL);
         _exit(126);
@@ -64,13 +76,13 @@ int main(int argc, char **argv)
         goto done;
     }
     size.ws_row = 5;
-    if (ioctl(master, TIOCSWINSZ, &size) == -1 ||
+    if (!resize_tty(master, &size) ||
         !wait_text(master, "Terminal too small")) {
         fputs("Small terminal redraw missing\n", stderr);
         goto done;
     }
     size.ws_row = 12;
-    if (ioctl(master, TIOCSWINSZ, &size) == -1 ||
+    if (!resize_tty(master, &size) ||
         !wait_text(master, "TERMINAL_FORM_OK")) {
         fputs("Expanded terminal redraw missing\n", stderr);
         goto done;

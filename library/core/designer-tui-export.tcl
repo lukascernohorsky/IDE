@@ -64,7 +64,11 @@ int main(int argc, char **argv)
     while (!status) {
         int ch = getch();
         if (ch == 'q' || ch == 'Q' || ch == 27) break;
-        if (ch == ERR || (ch == KEY_RESIZE && draw() == ERR)) status = 1;
+        if (ch == ERR) status = 1;
+        else if (ch == KEY_RESIZE) {
+            /* The previous physical screen no longer describes the terminal. */
+            if (clearok(stdscr, TRUE) == ERR || draw() == ERR) status = 1;
+        }
     }
     if (endwin() == ERR) status = 1;
     return status;
