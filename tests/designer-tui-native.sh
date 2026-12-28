@@ -13,6 +13,14 @@ cc -std=c17 -Wall -Wextra -Wpedantic -Werror $(pkg-config --cflags ncursesw) \
     "$tmp/form.c" -o "$tmp/form" $(pkg-config --libs ncursesw)
 "$tmp/form" --dump > "$tmp/actual.txt"
 cmp "$tmp/form.txt" "$tmp/actual.txt"
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror -I"$tmp" \
+    tests/designer-tui-state.c -o "$tmp/state-test"
+"$tmp/state-test"
+for variant in empty disabled-only; do
+    cc -std=c17 -Wall -Wextra -Wpedantic -Werror -DIDE_TUI_NO_FOCUS_FIXTURE \
+        -I"$tmp/$variant" tests/designer-tui-state.c -o "$tmp/state-$variant"
+    "$tmp/state-$variant"
+done
 cc -std=c17 -Wall -Wextra -Wpedantic -Werror -D_DEFAULT_SOURCE=1 \
     tests/designer-tui-pty.c -o "$tmp/pty-test" -lutil
 "$tmp/pty-test" "$tmp/form"

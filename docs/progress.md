@@ -1554,3 +1554,31 @@ poll error or hangup stops the loop instead of treating it as a
 timeout. Non-POSIX builds retain the original blocking event path.
 The PTY test remains unchanged. Actual local headless and dump-only
 checks pass; full native qualification is pending.
+
+Native #276 passed 5/5 for #139 head
+4c916e1fce115f2bab14e75172157c0643aaa5b7 and tree
+9d574e37b4c7510d1012580ba299a2132f9cf23f; designer 56/56 and
+designer-ui 7/7 in every lane, actual PTY resize and terminal
+restoration in GNU/off, and both external libai CMake checks 28/28.
+[Native #276](https://github.com/lukascernohorsky/IDE/actions/runs/52218015189).
+Browser rendering remains unqualified.
+
+## 2026-12-28 — terminal focus and local form state (#12)
+
+The next export candidate adds keyboard traversal in design order,
+disabled-parent inheritance, bounded ASCII entry append/backspace and
+checkbox/radio selection with parent-local groups. All changes remain
+process-local and resize retains state. Button callbacks, resources and
+user code remain inert. The original source and design are unaffected;
+`--dump` still reports the original snapshot. Two plan tests verify
+metadata, disabled/hidden states and mutually exclusive radio defaults.
+The C state test uses the actual generated state functions and the
+native PTY test sends real keystrokes, checks resulting screen text,
+shrinks and expands the terminal, and verifies restoration. Local
+headless 58/58, GNU Make check (all ordinary suites), strict C17
+state and dump checks passed, including empty and disabled-only
+state fixtures and all three UBSan runs.
+Native ncursesw headers are unavailable locally; the actual PTY
+qualification is pending hosted Linux CI. Advanced terminal widgets,
+Unicode display-width handling, other terminal backends and browser
+preview remain unqualified.

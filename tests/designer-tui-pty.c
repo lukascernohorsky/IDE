@@ -75,6 +75,23 @@ int main(int argc, char **argv)
         fputs("Initial terminal render missing\n", stderr);
         goto done;
     }
+    if (write(master, "\t ", 2) != 2 || !wait_text(master, "[x] Enable")) {
+        fputs("Tab did not skip disabled control or checkbox did not toggle\n", stderr);
+        goto done;
+    }
+    if (write(master, "\t\t ", 3) != 3 || !wait_text(master, "(*) Second")) {
+        fputs("Radio group navigation/selection missing\n", stderr);
+        goto done;
+    }
+    if (write(master, "\tqA\177B", 5) != 5 || !wait_text(master, "> qB")) {
+        fputs("Literal entry editing or backspace missing\n", stderr);
+        goto done;
+    }
+    if (write(master, "\033[Z\033[Z ", 7) != 7 ||
+        !wait_text(master, "(*) First")) {
+        fputs("Reverse Tab navigation did not select the previous option\n", stderr);
+        goto done;
+    }
     size.ws_row = 5;
     if (!resize_tty(master, &size) ||
         !wait_text(master, "Terminal too small")) {
@@ -83,8 +100,8 @@ int main(int argc, char **argv)
     }
     size.ws_row = 12;
     if (!resize_tty(master, &size) ||
-        !wait_text(master, "TERMINAL_FORM_OK")) {
-        fputs("Expanded terminal redraw missing\n", stderr);
+        !wait_text(master, "> qB")) {
+        fputs("Expanded terminal redraw lost the edited state\n", stderr);
         goto done;
     }
     if (write(master, "q", 1) != 1) goto done;

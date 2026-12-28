@@ -495,6 +495,31 @@ test designer-tui-5 {C export preserves unrelated handwritten output and refuses
         [expr {$changed eq [::ide::designer_tk_export::read_bytes $path]}] \
         [::ide::designer_tk_export::read_bytes $other]
 } -cleanup {::tcltest::removeDirectory designer-tui-export} -result {1 1 1 1 1 handwritten}
+test designer-tui-6 {Control plan preserves design order and inherited disabled state} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::add $m disabled panel root {enabled 0 height 4 width 30}]
+    set m [::ide::designer::add $m off checkbox disabled {text Locked}]
+    set m [::ide::designer::add $m hidden form root {visible 0}]
+    set m [::ide::designer::add $m invisible entry hidden]
+    set m [::ide::designer::add $m a radio root {text First value 1}]
+    set m [::ide::designer::add $m b radio root {text Second value 0}]
+    set m [::ide::designer::add $m field entry root {value hi width 6}]
+    set cs [dict get [::ide::designer_tui::plan $m] controls]
+    list [lmap c $cs {dict get $c id}] [lmap c $cs {dict get $c enabled}] \
+        [lmap c $cs {dict get $c group}] [dict get [lindex $cs end] value] \
+        [catch {::ide::designer_tui::plan [::ide::designer::set_field $m b properties value 1]}]
+} -result {{off a b field} {0 1 1 1} {-1 0 0 -1} hi 1}
+test designer-tui-7 {Empty and disabled-only control arrays and separate radio groups} -body {
+    set m [::ide::designer::new tui]
+    set empty [::ide::designer_tui_export::source_code $m]
+    set m [::ide::designer::add $m p panel root {width 30 height 4}]
+    set m [::ide::designer::add $m one radio p {enabled 0 value 1}]
+    set m [::ide::designer::add $m two radio root {value 1}]
+    set cs [dict get [::ide::designer_tui::plan $m] controls]
+    list [expr {[string first {#define CONTROL_COUNT 0} $empty] >= 0}] \
+        [expr {[string first {#define CONTROL_CAPACITY 1} $empty] >= 0}] \
+        [lmap c $cs {dict get $c group}] [lmap c $cs {dict get $c enabled}]
+} -result {1 1 {0 1} {0 1}}
 test designer-web-1 {Semantic order, native form association and responsive layout} -body {
     set m [::ide::designer::new web]
     set m [::ide::designer::set_field $m root metadata language cs-CZ]

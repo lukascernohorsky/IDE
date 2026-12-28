@@ -7,12 +7,28 @@ set m [::ide::designer::set_field $m root properties height 9]
 set m [::ide::designer::add $m label label root {text TERMINAL_FORM_OK}]
 set m [::ide::designer::add $m button button root {text {Run [x] "\%"}}]
 set m [::ide::designer::set_field $m button events click qa_callback]
+set m [::ide::designer::add $m disabled checkbox root {text Locked enabled 0}]
+set m [::ide::designer::add $m enabled checkbox root {text Enable}]
+set m [::ide::designer::add $m first radio root {text First value 1}]
+set m [::ide::designer::add $m second radio root {text Second value 0}]
+set m [::ide::designer::add $m input entry root {width 8}]
 ::ide::designer_tui_export::write $m $path
 # Independently specified screen contents, not copied from the renderer.
 set expected [file rootname $path].txt
 set f [open $expected wb]
 try {
-    foreach row [list TERMINAL_FORM_OK {[ Run [x] "\%" ]} {} {} {} {} {} {} {}] {
+    foreach row [list TERMINAL_FORM_OK {[ Run [x] "\%" ]} {[ ] Locked (disabled)} {[ ] Enable} {(*) First} {( ) Second} {> } {} {}] {
         puts -nonewline $f "[format %-24s $row]\n"
     }
 } finally {close $f}
+foreach variant {empty disabled-only} {
+    set d [file join [file dirname $path] $variant]
+    file mkdir $d
+    set extra [::ide::designer::new tui]
+    if {$variant eq "disabled-only"} {
+        set extra [::ide::designer::set_field $extra root properties enabled 0]
+        set extra [::ide::designer::add $extra input entry root {value data width 25}]
+        set extra [::ide::designer::add $extra select checkbox root {text Choice}]
+    }
+    ::ide::designer_tui_export::write $extra [file join $d form.c]
+}

@@ -43,8 +43,8 @@ proc ::ide::designer_tui::plan {model} {
         paint rows 0 0 $w [text $title] clipped
         set reserved 1
     }
-    set regions [dict create $rootId [dict create x 0 y $reserved w $w h [expr {$h-$reserved}] visible $shown cursor 0]]
-    set boxes {}; set occupied {}
+    set regions [dict create $rootId [dict create x 0 y $reserved w $w h [expr {$h-$reserved}] visible $shown enabled [get $p enabled 1] cursor 0]]
+    set boxes {}; set occupied {}; set controls {}; set selectedRadios {}; set radioGroups {}
     foreach n $nodes {
         set id [dict get $n id]; set p [dict get $n properties]; set l [dict get $n layout]
         set type [dict get $n type]
@@ -60,6 +60,7 @@ proc ::ide::designer_tui::plan {model} {
             dict set regions $id [dict create visible 0]
             continue
         }
+        set enabled [expr {[dict get $r enabled] && [get $p enabled 1]}]
         set container [expr {$type in {panel form}}]
         set px [get $l padx 0]; set py [get $l pady 0]
         set x [axis $l x column 0]
@@ -93,7 +94,7 @@ proc ::ide::designer_tui::plan {model} {
                 paint rows [expr {$ax+$bw-1}] [expr {$ay+$k}] 1 | clipped
             }
             if {$label ne {}} {paint rows [expr {$ax+1}] $ay [expr {$bw-2}] $label clipped}
-            dict set regions $id [dict create x [expr {$ax+1}] y [expr {$ay+1}] w [expr {$bw-2}] h [expr {$bh-2}] visible 1 cursor 0]
+            dict set regions $id [dict create x [expr {$ax+1}] y [expr {$ay+1}] w [expr {$bw-2}] h [expr {$bh-2}] visible 1 enabled $enabled cursor 0]
             continue
         }
         if {$type in {checkbox radio} && $value ni {{} 0 1}} {error "Widget $id requires a 0 or 1 terminal selection value"}
@@ -107,9 +108,21 @@ proc ::ide::designer_tui::plan {model} {
             label - status {}
             default {error "Unsupported terminal widget $type"}
         }
-        if {![get $p enabled 1]} {append label " (disabled)"}
+        if {!$enabled} {append label " (disabled)"}
+        if {$type in {button entry checkbox radio}} {
+            set group -1
+            if {$type eq "radio"} {
+                if {![dict exists $radioGroups $parent]} {dict set radioGroups $parent [dict size $radioGroups]}
+                set group [dict get $radioGroups $parent]
+                if {$value eq "1"} {
+                    if {[dict exists $selectedRadios $parent]} {error "Multiple selected radio controls in terminal parent $parent"}
+                    dict set selectedRadios $parent $id
+                }
+            }
+            lappend controls [dict create id $id type $type x $ax y $ay width $bw enabled $enabled group $group value $value]
+        }
         paint rows $ax $ay $bw $label clipped
-        dict set regions $id [dict create visible 1]
+        dict set regions $id [dict create visible 1 enabled $enabled]
     }
-    return [dict create width $w height $h rows $rows boxes $boxes clipped $clipped ignored $ignored]
+    return [dict create width $w height $h rows $rows boxes $boxes controls $controls clipped $clipped ignored $ignored]
 }

@@ -83,7 +83,7 @@ souboru. Doprovodná ručně psaná logika zůstává mimo výstup. Jde o
 omezený nativní GUI adaptér; drag/drop, další adaptéry a přímé mapování
 událostí z modelu zůstávají dalšími etapami.
 
-## Počáteční terminálový náhled a statický export C (#12)
+## Terminálový náhled a samostatný export C (#12)
 
 V **File → New Form → TUI** nastavte kořenové `width` a `height`
 (výchozí 80×24, také 120×40, vlastní rozměry 20–200 sloupců × 5–80 řádků).
@@ -93,7 +93,7 @@ V **File → New Form → TUI** nastavte kořenové `width` a `height`
 Bez pozice se prvky řadí svisle. Překryvy sourozenců a přesahy se odmítají.
 Ořez popisku je v náhledu oznámen a před exportem je nutné zvětšit pole.
 
-**Export C/ncurses** vytvoří samostatný statický program v C17. Pro
+**Export C/ncurses** vytvoří samostatný program v C17. Pro
 sestavení použijte systémové vývojové knihovny ncursesw:
 
 ```sh
@@ -104,11 +104,19 @@ cc -std=c17 $(pkg-config --cflags ncursesw) form.c -o form \
 ```
 
 Při nedostatečné velikosti terminálu se zobrazí upozornění; změna velikosti
-obnoví scénu, q/Q/Escape ukončí program s obnovou nastavení terminálu.
+obnoví scénu včetně upravených hodnot. Tab a Shift+Tab přepínají mezi
+viditelnými povolenými ovládacími prvky v pořadí návrhu. Mezerník nebo
+Enter mění zaškrtávací volbu nebo vybere jednu radiovolbu společného
+rodiče. Pole přijímá tisknutelný ASCII text do dostupné šířky a Backspace
+maže poslední znak. Je-li zadán pouze placeholder, slouží jako počáteční
+zobrazený text. Tlačítka mají fokus, ale nespouštějí žádné akce.
+Escape ukončí program s obnovou terminálu; q/Q funguje mimo textové pole
+nebo při upozornění na malý terminál. Stav je pouze v běžícím programu,
+návrh a zdrojové soubory se nemění.
 Export nepřepisuje cizí soubory ani ručně upravený kód a nespouští callbacky
-či zdroje z modelu. Počáteční statický adaptér zatím vyžaduje tisknutelný
+či zdroje z modelu. Počáteční adaptér zatím vyžaduje tisknutelný
 jednořádkový ASCII text; Unicode v modelu zůstává zachováno, potřebujeme
-ještě doplnit měření šířky znaků. Interaktivní prvky, fokus, barvy,
+ještě doplnit měření šířky znaků. Pokročilé prvky, editace, barvy,
 adaptivní rozvržení a kvalifikace dalších terminálových backendů zůstávají
 otevřené. IDE samo novou závislost na ncursesw nemá.
 
