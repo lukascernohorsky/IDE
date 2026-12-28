@@ -142,7 +142,7 @@ proc ::ide::designer_ui::refresh {} {
     set model [dict get $state model]
     ::ide::designer_preview::invalidate $model
     set tree .designer.body.left.tree
-    set old [$tree children {}]; if {[llength $old]} {$tree delete {*}$old}
+    set old [$tree children {}]; if {[llength $old]} {$tree delete $old}
     foreach node [dict get $model nodes] {
         $tree insert [dict get $node parent] end -id [dict get $node id] -text [dict get $node id] -values [list [dict get $node type]] -open 1
     }
@@ -180,7 +180,7 @@ proc ::ide::designer_ui::selected {} {
 proc ::ide::designer_ui::inspect {} {
     variable state; variable selection; variable field; variable value
     set tree .designer.body.right.inspect.values
-    set old [$tree children {}]; if {[llength $old]} {$tree delete {*}$old}
+    set old [$tree children {}]; if {[llength $old]} {$tree delete $old}
     set nodes [dict get $state model nodes]
     if {[catch {::ide::designer::find $nodes $selection} i]} {return}
     dict for {k v} [dict get [lindex $nodes $i] $field] {

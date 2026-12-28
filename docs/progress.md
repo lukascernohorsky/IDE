@@ -1493,3 +1493,12 @@ GUI case checks the actual preview/export. One existing Linux Native
 Make lane additionally compiles the generated fixture against real
 ncursesw and verifies initial output, shrink/expand, clean exit and
 termios restoration in a PTY. Actual hosted results remain pending.
+
+Native #269 exposed a pre-existing Tk treeview API misuse in the
+designer: the inspector expanded multiple item IDs into separate
+arguments to `delete`, which expects one list. The earlier cases had
+at most one field when clearing it. Both designer tree deletion sites
+now pass a list; the TUI GUI case explicitly switches between a root
+with two properties and its leaf and back before preview/export.
+The headless suite passed 49/49; the corrected native run is required
+for the real Tk and PTY qualification.

@@ -239,6 +239,15 @@ test gui-events-designer-6 {TUI cell preview matches actual C source plan and in
     set ::qa_tui_ran 0
     ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new tui] $m]
     update
+    set inspector .designer.body.right.inspect.values
+    set rootFields [$inspector children {}]
+    .designer.body.left.tree selection set label
+    update
+    set leafFields [$inspector children {}]
+    .designer.body.left.tree selection set root
+    update
+    set roundtrip [expr {$rootFields eq {height width} && $leafFields eq {text} &&
+        [$inspector children {}] eq $rootFields}]
     .designer.tools.preview invoke
     update
     set cells .designer.preview.body.cells
@@ -249,12 +258,12 @@ test gui-events-designer-6 {TUI cell preview matches actual C source plan and in
     set button [.designer.tools.export cget -text]
     .designer.tools.undo invoke
     update
-    list $frozen $matches $exported $button $::qa_tui_ran [winfo exists .designer.preview]
+    list $roundtrip $frozen $matches $exported $button $::qa_tui_ran [winfo exists .designer.preview]
 } -cleanup {
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
     rename ::tk_getSaveFile {}; rename ::qa_tui_old_save ::tk_getSaveFile
     unset -nocomplain ::qa_tui_path ::qa_tui_ran
     ::tcltest::removeDirectory designer-tui-native
-} -result {1 1 1 {Export C/ncurses} 0 0}
+} -result {1 1 1 1 {Export C/ncurses} 0 0}
 ::qa_finish
