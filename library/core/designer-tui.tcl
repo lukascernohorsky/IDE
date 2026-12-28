@@ -21,6 +21,30 @@ proc ::ide::designer_tui::paint {rowsVar x y width value clippedVar} {
     if {$piece eq {}} {return}
     lset rows $y [string replace [lindex $rows $y] $x [expr {$x+[string length $piece]-1}] $piece]
 }
+# Fixed-width, inert table rows; no callbacks, selection or scrolling.
+# The width is the largest literal cell in each column, including headings.
+proc ::ide::designer_tui::table_lines {p} {
+    set data [::ide::designer::table_data $p]
+    set columns [dict get $data columns]
+    set body [dict get $data rows]
+    set widths [lmap heading $columns {string length [text $heading]}]
+    foreach row $body {
+        set i 0
+        foreach cell $row {
+            lset widths $i [expr {max([lindex $widths $i],[string length [text $cell]])}]
+            incr i
+        }
+    }
+    set lines {}; set rowNumber 0
+    foreach row [linsert $body 0 $columns] {
+        set parts {}
+        foreach cell $row width $widths {lappend parts [format %-*s $width $cell]}
+        lappend lines [join $parts { | }]
+        if {!$rowNumber} {lappend lines [join [lmap width $widths {string repeat - $width}] {-+-}]}
+        incr rowNumber
+    }
+    return $lines
+}
 proc ::ide::designer_tui::axis {layout primary alternate default} {
     if {[dict exists $layout $primary] && [dict exists $layout $alternate]} {
         error "Conflicting terminal cell coordinates: $primary and $alternate"
@@ -55,6 +79,7 @@ proc ::ide::designer_tui::plan {model} {
         dict for {k v} $l {if {$k ni {manager row column x y width height padx pady}} {incr ignored}}
         dict for {k v} $p {
             if {$k eq "items" && $type eq "list"} {continue}
+            if {$k in {columns rows} && $type eq "table"} {continue}
             if {$k ni {title text value placeholder visible enabled width height}} {incr ignored}
         }
         if {$id eq $rootId} {
@@ -69,6 +94,10 @@ proc ::ide::designer_tui::plan {model} {
         set enabled [expr {[dict get $r enabled] && [get $p enabled 1]}]
         set container [expr {$type in {panel form}}]
         set choices {}
+        set tableLines {}
+        if {$type eq "table" && ([dict exists $p columns] || [dict exists $p rows])} {
+            set tableLines [table_lines $p]
+        }
         if {$type eq "list" && [dict exists $p items]} {
             set choice [::ide::designer::choices $p]
             set choices [dict get $choice items]
@@ -79,9 +108,10 @@ proc ::ide::designer_tui::plan {model} {
         set x [axis $l x column 0]
         set y [axis $l y row [dict get $r cursor]]
         set bw [get $l width [get $p width [expr {[dict get $r w]-$x-2*$px}]]]
-        set bh [get $l height [get $p height [expr {$container ? 5 : 1+[llength $choices]}]]]
+        set bh [get $l height [get $p height [expr {$container ? 5 : 1+[llength $choices]+[llength $tableLines]}]]]
         if {$bw<1 || $bh<1 || ($container && ($bw<3 || $bh<3)) ||
             ([llength $choices] && ($bw<3 || $bh<2)) ||
+            ([llength $tableLines] && $bh<1+[llength $tableLines]) ||
             $x+2*$px+$bw>[dict get $r w] || $y+2*$py+$bh>[dict get $r h]} {
             error "Widget $id does not fit its terminal parent"
         }
@@ -118,7 +148,8 @@ proc ::ide::designer_tui::plan {model} {
             checkbox {set label "\[[expr {$value eq "1" ? "x" : " "}]\] $label"}
             radio {set label "([expr {$value eq "1" ? "*" : " "}]) $label"}
             list {if {![llength $choices]} {set label "$type: $label"}}
-            table - menu {set label "$type: $label"}
+            table {if {![llength $tableLines]} {set label "$type: $label"}}
+            menu {set label "$type: $label"}
             progress {set label "$label: $value"}
             label - status {}
             default {error "Unsupported terminal widget $type"}
@@ -154,6 +185,14 @@ proc ::ide::designer_tui::plan {model} {
                 paint rows $ax $row $bw "$marker $item" visibleClipped
                 incr row
                 incr i
+            }
+        }
+        if {[llength $tableLines]} {
+            set lineY [expr {$ay+1}]
+            foreach line $tableLines {
+                if {[string length $line]>$bw} {error "Table $id does not fit its terminal columns"}
+                paint rows $ax $lineY $bw $line clipped
+                incr lineY
             }
         }
         paint rows $ax $ay $bw $label clipped

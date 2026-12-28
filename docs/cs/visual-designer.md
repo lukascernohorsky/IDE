@@ -97,6 +97,24 @@ být jednou z položek. GUI využívá nativní Tk listbox a neměnitelný
 combobox v náhledu i samostatném exportu. Bez vlastnosti `items` se
 zachovává původní chování s jedinou hodnotou.
 
+### Tabulky GUI a TUI
+
+Přidejte prvek GUI `treeview` nebo TUI `table`. V inspektoru v poli
+`properties` nejprve nastavte `columns`, např. `{Název položky} Kusy`,
+poté `rows` jako doslovný seznam řádků, např. `{Čaj 2} {{Kávová zrna} 1}`.
+Povolených je 1–8 různých neprázdných záhlaví a nejvýše 32 řádků;
+každý má právě tolik buněk, kolik je sloupců. Limit záhlaví je 80 znaků
+a buňky 120 znaků. Prázdné buňky jsou povoleny, řídicí znaky nikoli.
+Platí i limit bajtů modelu. Text se nikdy nevyhodnocuje.
+
+Nativní Tk náhled i export obsahují skutečnou tabulku se záhlavím
+a hodnotami. Výběr je místní; zakázaná tabulka výběr neumožňuje.
+TUI vykreslí statický nadpis, zarovnané záhlaví, oddělovač a řádky.
+Výchozí výška je počet datových řádků plus tři, příliš úzký či nízký
+prostor se odmítne. Pro TUI platí původní omezení jednobuněčných znaků.
+Editace řádků, řazení, rolování tabulky v TUI a vlastní události
+zůstávají plánované. Bez záhlaví a řádků zůstane původní zástupný prvek.
+
 V **File → New Form → TUI** nastavte kořenové `width` a `height`
 (výchozí 80×24, také 120×40, vlastní rozměry 20–200 sloupců × 5–80 řádků).
 **Preview** zobrazí neměnnou matici znakových buněk. Pozice
@@ -125,7 +143,7 @@ vytvoří rolovací výřez s viditelnou počáteční volbou. Aktuální volbu
 značí `>`; šipky nahoru/dolů mění výběr bez přetáčení a podle potřeby
 posouvají výřez. Zakázané seznamy se přeskakují, volba a výřez zůstávají
 při změně velikosti i fokusu. Všechny položky včetně skrytých musí
-vyhovovat šířce a podporovaným znakům. Tabulky a menu zůstávají plánované. Pole přijímá tisknutelný ASCII text a předem složená latinská
+vyhovovat šířce a podporovaným znakům. Statické tabulky jsou dostupné; interaktivní tabulky a menu zůstávají plánované. Pole přijímá tisknutelný ASCII text a předem složená latinská
 písmena (včetně české diakritiky) do dostupné šířky a Backspace
 maže poslední znak. Je-li zadán pouze placeholder, slouží jako počáteční
 zobrazený text. Tlačítka mají fokus, ale nespouštějí žádné akce.

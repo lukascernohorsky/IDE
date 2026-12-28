@@ -189,6 +189,12 @@ $combo current 3
 if {[$choices get [$choices curselection]] ne "\u010caj" || [$combo get] ne "\u010caj"} {
     error "native selection did not change"
 }
+set table [dict get $widgets dataTable]
+if {[$table cget -columns] ne {c0 c1} || [$table heading c0 -text] ne {Item name} ||
+    [$table heading c1 -text] ne {Value} || [$table children {}] ne {r1 r2} ||
+    [$table item r1 -values] ne [list "\u010caj" {[set ::qa_form_ran 1]}] ||
+    [$table item r2 -values] ne [list second {}]} {error "native standalone table mismatch"}
+if {$::qa_form_ran!=0} {error "table cell evaluated"}
 set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
@@ -228,6 +234,8 @@ exit 0
     set items [list Alpha {Beta two} {[set ::qa_form_ran 1]} "\u010caj"]
     set m [::ide::designer::add $m choices listbox root [dict create items $items value {Beta two} height 4]]
     set m [::ide::designer::add $m choicebox combobox root [dict create items $items value {Beta two}]]
+    set rows [list [list "\u010caj" {[set ::qa_form_ran 1]}] [list second {}]]
+    set m [::ide::designer::add $m dataTable treeview root [dict create columns {{Item name} Value} rows $rows height 2]]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
     foreach {key val} {rowweight 3 columnweight 2 sticky nsew} {
         set m [::ide::designer::set_field $m choices layout $key $val]
@@ -386,4 +394,26 @@ test gui-events-designer-9 {Weighted native grid expands the editor without stre
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {0 3 4 1 1 1 1 1 0 1}
+test gui-events-designer-10 {Real native table preview and inert disabled table data} -body {
+    set ::qa_table_ran 0
+    set columns [list {Item name} Qty]
+    set rows [list [list "\u010caj" 2] [list {[set ::qa_table_ran 1]} {}]]
+    set m [::ide::designer::add [::ide::designer::new gui] table treeview root [dict create columns $columns rows $rows]]
+    set m [::ide::designer::add $m locked treeview root [dict create columns $columns rows $rows enabled 0]]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set table .designer.preview.body.w1.w2
+    set locked .designer.preview.body.w1.w3
+    $table selection set r2
+    list [$table cget -show] [$table cget -columns] [$table heading c0 -text] [$table heading c1 -text] \
+        [expr {[$table item r1 -values] eq [lindex $rows 0]}] [expr {[$table item r2 -values] eq [lindex $rows 1]}] \
+        [$table selection] [$locked cget -selectmode] [$locked instate disabled] $::qa_table_ran \
+        [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    unset -nocomplain ::qa_table_ran
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {headings {c0 c1} {Item name} Qty 1 1 r2 none 1 0 1}
 ::qa_finish

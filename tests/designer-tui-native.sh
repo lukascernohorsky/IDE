@@ -62,3 +62,11 @@ cc -std=c17 -Wall -Wextra -Wpedantic -Werror -DIDE_TUI_SCROLL_FIXTURE \
     -I"$tmp/scroll" tests/designer-tui-state.c -o "$tmp/state-scroll"
 "$tmp/state-scroll"
 "$tmp/pty-test" "$tmp/scroll/form" scroll
+# The actual generated static table must retain columns, accents and
+# padding independently of the terminal locale in --dump mode.
+# shellcheck disable=SC2046
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror $(pkg-config --cflags ncursesw) \
+    "$tmp/table/form.c" -o "$tmp/table/form" $(pkg-config --libs ncursesw)
+LC_ALL=C "$tmp/table/form" --dump > "$tmp/table/actual.txt"
+cmp "$tmp/table/form.txt" "$tmp/table/actual.txt"
+echo STANDALONE_TUI_TABLE_OK

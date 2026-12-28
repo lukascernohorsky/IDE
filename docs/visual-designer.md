@@ -179,6 +179,26 @@ Native GUI listboxes and readonly comboboxes use real Tk controls in
 both preview and standalone export. Without `items`, the prior
 single-value behavior is unchanged.
 
+### Native and terminal tables
+
+Add a GUI `treeview` or TUI `table`. In the inspector, set the
+`properties` key `columns` first, for example `{Item name} Qty`, then
+`rows` as a literal list of rows, for example `{Tea 2} {{Coffee beans} 1}`.
+There may be 1–8 unique nonempty headings and at most 32 rows, each
+with exactly one cell per heading. Headings are limited to 80 characters
+and cells to 120; empty cells are permitted, but control characters and
+the existing model byte limits are enforced. The data is not evaluated.
+
+The GUI adapter uses actual Tk treeview headings and values with generated
+stable column and row IDs in both preview and exported Tcl source.
+Selection is local; disabled tables are not selectable. The TUI adapter
+renders a static title, aligned headings, separator and rows using fixed
+one-cell Latin text. The default table height is three lines plus the
+row count. A too-narrow or too-short rectangle is refused rather than
+dropping cells; use a larger field as needed. Interactive row editing,
+sorting, scrolling in TUI and custom behavior remain planned. Without
+columns or rows, the original placeholder remains.
+
 ## Terminal cell snapshot and standalone C export (#12)
 
 Choose **File → New Form → TUI**, edit the root `width` and `height`

@@ -770,6 +770,50 @@ test designer-choice-6 {Off-screen entries are validated before export; single-r
     list [dict get $p clipped] [catch {::ide::designer_tui_export::source_code $m}] \
         [dict get [lindex [dict get $p2 controls] 0] top] [string trimright [lindex [dict get $p2 rows] 1]]
 } -result {1 1 2 {> C}}
+test designer-table-1 {Literal GUI table headings and rows roundtrip and remain inert} -body {
+    set flag 0
+    set columns [list {Item name} Value]
+    set rows [list [list "\u010caj" {[set flag 1]}] [list second {}]]
+    set m [::ide::designer::add [::ide::designer::new gui] t treeview root [dict create columns $columns rows $rows]]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set plan [lindex [::ide::designer_tk::plan $restored] 1]
+    list [expr {$restored eq $m}] \
+        [expr {[dict get $plan properties columns] eq $columns}] \
+        [expr {[dict get $plan properties rows] eq $rows}] \
+        [dict get $plan ignored] [string is ascii -strict [::ide::designer_tk_export::script $m]] $flag
+} -result {1 1 1 0 1 0}
+test designer-table-2 {Table validation rejects malformed lists, duplicate headings, ragged and excessive rows} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] t treeview root {columns {A B} rows {{one two}}}]
+    set result {}
+    foreach bad [list {} {A A} [list A {}] [lrepeat 9 A] [format %c 123] [list "A\nB" C]] {
+        lappend result [catch {::ide::designer_tk::plan [::ide::designer::set_field $m t properties columns $bad]}]
+    }
+    foreach bad [list [list {one}] [list {one two three}] [lrepeat 33 {a b}] [list [list x [string repeat x 121]]] [list [list x "line\nbreak"]] [format %c 123]] {
+        lappend result [catch {::ide::designer_tk::plan [::ide::designer::set_field $m t properties rows $bad]}]
+    }
+    lappend result [catch {::ide::designer_tk::plan [::ide::designer::unset_field $m t properties columns]}]
+    set only [::ide::designer::unset_field $m t properties rows]
+    lappend result [dict get [lindex [::ide::designer_tk::plan $only] 1] properties rows]
+    set result
+} -result {1 1 1 1 1 1 1 1 1 1 1 1 1 {}}
+test designer-table-3 {Terminal table aligned literal cells and reserved rows; no interactive control} -body {
+    set m [::ide::designer::add [::ide::designer::new tui] t table root {text Data width 20 columns {Name Qty} rows {{Alpha 1} {B 22}}}]
+    set m [::ide::designer::add $m field entry root {width 12}]
+    set p [::ide::designer_tui::plan $m]
+    list [dict get $p boxes t] [dict get $p boxes field] [dict get $p clipped] [dict get $p ignored] \
+        [lmap r [lrange [dict get $p rows] 0 5] {string trimright $r}] \
+        [llength [dict get $p controls]] [string is ascii -strict [::ide::designer_tui_export::source_code $m]]
+} -result {{0 0 20 5} {0 5 12 1} 0 0 {Data {Name  | Qty} ------+---- {Alpha | 1} {B     | 22} >} 1 1}
+test designer-table-4 {Terminal table rejects too-short or narrow layout and unsupported wide cells} -body {
+    set m [::ide::designer::add [::ide::designer::new tui] t table root {text Data width 20 columns {Name Qty} rows {{Alpha 1} {B 22}}}]
+    set small [::ide::designer::set_field $m t properties height 4]
+    set narrow [::ide::designer::set_field $m t properties width 10]
+    set wide [::ide::designer::set_field $m t properties rows [list [list "\u4e2d" 1]]]
+    set legacy [::ide::designer::add [::ide::designer::new tui] t table root {text Old}]
+    list [catch {::ide::designer_tui::plan $small}] [catch {::ide::designer_tui_export::source_code $narrow}] \
+        [catch {::ide::designer_tui::plan $wide}] \
+        [string trimright [lindex [dict get [::ide::designer_tui::plan $legacy] rows] 0]]
+} -result {1 1 1 {table: Old}}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

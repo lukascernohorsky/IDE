@@ -81,3 +81,20 @@ try {
         puts -nonewline $f "[format %-24s $row]\n"
     }
 } finally {close $f}
+
+# A static table shares the fixed-cell plan with the independent native C
+# renderer; the expected output is specified independently.
+set d [file join [file dirname $path] table]
+file mkdir $d
+set m [::ide::designer::new tui]
+set m [::ide::designer::set_field $m root properties width 24]
+set m [::ide::designer::set_field $m root properties height 9]
+set m [::ide::designer::add $m t table root [dict create text TABLE_FORM_OK width 24 columns {Name Qty} rows [list [list "\u010caj" 1] [list Alpha 22]]]]
+set m [::ide::designer::add $m field entry root {width 8}]
+::ide::designer_tui_export::write $m [file join $d form.c]
+set f [open [file join $d form.txt] wb]
+try {
+    foreach row [list TABLE_FORM_OK {Name  | Qty} {------+----} "\u010caj   | 1" {Alpha | 22} {> } {} {} {}] {
+        puts -nonewline $f [encoding convertto utf-8 "[format %-24s $row]\n"]
+    }
+} finally {close $f}

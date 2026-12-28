@@ -88,6 +88,12 @@ proc ::ide::designer_tk::plan {model} {
             dict set p value [lindex [dict get $choice items] [dict get $choice selected]]
         }
         set modeled [dict get $propertyMap $type]
+        if {$type eq "treeview" && ([dict exists $p columns] || [dict exists $p rows])} {
+            set table [::ide::designer::table_data $p]
+            dict set p columns [dict get $table columns]
+            dict set p rows [dict get $table rows]
+            lappend modeled columns rows enabled
+        }
         if {$type eq "frame" && $manager ne "notebook"} {set modeled {visible}}
         set ignored 0
         foreach key [dict keys $p] {if {$key ni $modeled} {incr ignored}}

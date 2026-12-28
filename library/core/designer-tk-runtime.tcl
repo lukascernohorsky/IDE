@@ -67,7 +67,29 @@ proc ::ide_tk_runtime::widget {path item} {
             if {$enabled && [dict exists $p items]} {set state readonly}
             $path configure -state $state
         }
-        treeview {ttk::treeview $path -height $height -show tree -selectmode browse}
+        treeview {
+            if {![dict exists $p columns]} {
+                ttk::treeview $path -height $height -show tree -selectmode browse
+            } else {
+                set columns [dict get $p columns]
+                set rows [dict get $p rows]
+                set ids {}
+                for {set i 0} {$i<[llength $columns]} {incr i} {lappend ids c$i}
+                ttk::treeview $path -height $height -show headings -columns $ids \
+                    -selectmode [expr {$enabled ? "browse" : "none"}]
+                set i 0
+                foreach heading $columns column $ids {
+                    set chars [string length $heading]
+                    foreach row $rows {set chars [expr {max($chars,[string length [lindex $row $i]])}]}
+                    $path heading $column -text $heading -anchor w
+                    $path column $column -width [expr {max(36,min(600,8*($chars+2)))}] -anchor w
+                    incr i
+                }
+                set i 0
+                foreach row $rows {$path insert {} end -id r[incr i] -values $row}
+                if {!$enabled} {$path state disabled}
+            }
+        }
         canvas {canvas $path -width [expr {$width*8}] -height [expr {$height*16}] -highlightthickness 1}
         scrollbar {ttk::scrollbar $path -orient vertical}
         default {error "Unsupported native preview widget"}

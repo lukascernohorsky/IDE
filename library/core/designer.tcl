@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string name string enabled bool visible bool width uint height uint]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -42,6 +42,43 @@ proc ::ide::designer::choices {p} {
     set selected [expr {$chosen eq {} ? 0 : [lsearch -exact $items $chosen]}]
     if {$selected < 0} {fail "choice value must be one of the items"}
     return [dict create items $items selected $selected]
+}
+# Table data is a bounded literal list of headings and list of rows.
+# The editor may set headings first and add rows in a later operation.
+# No field is evaluated, and the same normalized data feeds both adapters.
+proc ::ide::designer::table_data {p} {
+    if {![dict exists $p columns]} {fail "table rows require columns"}
+    set columns [dict get $p columns]
+    if {[catch {llength $columns} n] || $n<1 || $n>8} {
+        fail "table requires 1 to 8 headings"
+    }
+    set headings {}
+    foreach heading $columns {
+        if {$heading eq {} || [string length $heading]>80 ||
+            [regexp {[\x00-\x1f\x7f]} $heading] || $heading in $headings} {
+            fail "table headings must be unique nonempty single-line labels"
+        }
+        lappend headings $heading
+    }
+    set raw [expr {[dict exists $p rows] ? [dict get $p rows] : {}}]
+    if {[catch {llength $raw} count] || $count>32} {
+        fail "table requires at most 32 rows"
+    }
+    set rows {}
+    foreach row $raw {
+        if {[catch {llength $row} width] || $width!=$n} {
+            fail "table row width must equal heading count"
+        }
+        set cells {}
+        foreach cell $row {
+            if {[string length $cell]>120 || [regexp {[\x00-\x1f\x7f]} $cell]} {
+                fail "table cells must be single-line labels of at most 120 characters"
+            }
+            lappend cells $cell
+        }
+        lappend rows $cells
+    }
+    return [dict create columns $headings rows $rows]
 }
 proc ::ide::designer::identifier {v} {
     if {![regexp {^[A-Za-z][A-Za-z0-9_.-]{0,63}$} $v]} {fail "invalid identifier"}
