@@ -97,4 +97,62 @@ test gui-events-designer-2 {Save, reopen, reject stale overwrite and protect dir
     unset -nocomplain ::qa_form_path
     ::tcltest::removeDirectory designer-ui
 } -result {0 1 1 1 1 1}
+test gui-events-designer-3 {Preview renders literal native controls and does not change model or invoke callbacks} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m panel frame root]
+    set m [::ide::designer::add $m caption label panel {text {Žluťoučký [set ::qa_preview_ran 1]}}]
+    set m [::ide::designer::add $m action button panel {text Click}]
+    set m [::ide::designer::set_field $m action events click qa_callback]
+    set m [::ide::designer::add $m input entry panel {value initial}]
+    set m [::ide::designer::add $m hidden label panel {visible 0}]
+    set ::qa_preview_ran 0
+    proc ::qa_callback {} {set ::qa_preview_ran 1}
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    set before $::ide::designer_ui::state
+    .designer.tools.preview invoke
+    update
+    set base .designer.preview.body.w1.w2
+    set caption [$base.w3 cget -text]
+    $base.w4 invoke
+    $base.w5 delete 0 end
+    $base.w5 insert 0 changed
+    set during [expr {$before eq $::ide::designer_ui::state}]
+    set hidden [winfo exists $base.w6]
+    set manager [winfo manager $base.w3]
+    .designer.tools.undo invoke
+    update
+    list $caption $::qa_preview_ran $during $hidden $manager [winfo exists .designer.preview]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    unset -nocomplain ::qa_preview_ran
+    catch {rename ::qa_callback {}}
+} -result {{Žluťoučký [set ::qa_preview_ran 1]} 0 1 0 grid 0}
+test gui-events-designer-4 {Native notebook, paned, geometry and disabled controls; explicit TUI preview disabled} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m tabs notebook root]
+    set m [::ide::designer::add $m page frame tabs {title {A [page]}}]
+    set m [::ide::designer::add $m panes paned page]
+    set m [::ide::designer::add $m left frame panes]
+    set m [::ide::designer::add $m right frame panes]
+    set m [::ide::designer::add $m btn button left {enabled 0}]
+    set m [::ide::designer::set_field $m btn layout manager pack]
+    set m [::ide::designer::add $m label label right]
+    set m [::ide::designer::set_field $m label layout manager place]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set nb .designer.preview.body.w1.w2
+    set panes $nb.w3.w4
+    set actual [list [$nb tab $nb.w3 -text] [llength [$panes panes]] \
+        [winfo manager $panes.w5.w6] [$panes.w5.w6 cget -state] [winfo manager $panes.w7.w8]]
+    ::ide::designer_ui::present [::ide::designer_editor::new tui]
+    update
+    list {*}$actual [winfo exists .designer.preview] [.designer.tools.preview cget -state]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {{A [page]} 2 pack disabled place 0 disabled}
 ::qa_finish

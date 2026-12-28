@@ -44,3 +44,18 @@ odstraněného souboru; Save As vyžaduje nový název. Zápis připraví
 dočasný soubor před přejmenováním. Otevření návrhu nespouští žádný
 kód ani nenačítá zdroje. Plátno drag & drop, skutečné náhledy a výstup
 pro jednotlivé cíle zatím nejsou hotové.
+
+## Nativní náhled Tk (#11)
+
+V návrhu GUI zvolte **Preview**. Samostatné okno vykreslí ověřený snímek
+modelu skutečnými ovládacími prvky Tk/ttk. Nespouští události, nenačítá
+zdroje ani nezapisuje změny do modelu. Úpravy vstupů a stav ovládacích prvků
+jsou pouze v náhledu; změna modelu, undo/redo, otevření nebo zavření návrhu
+náhled zneplatní. Model TUI a webu zatím nativní náhled nemá.
+
+Podporovány jsou vnořené kontejnery, notebook a panedwindow s potomky typu
+frame a omezená podmnožina grid, svislého pack a place. Skryté kontejnery
+nevykreslí potomky. Nepodporované vlastnosti se v modelu zachovají a náhled
+zobrazí jejich počet. Limit náhledu je 128 prvků, s omezenými rozměry a
+souřadnicemi; větší návrhy zůstávají editovatelné. Export zdrojového kódu,
+propojení událostí a další adaptéry teprve přijdou.

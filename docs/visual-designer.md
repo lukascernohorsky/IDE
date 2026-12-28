@@ -98,3 +98,26 @@ The headless editor regressions cover history, literal model edits,
 saved state, external changes and new-file preservation. Native Tk
 regressions exercise real menus and controls, save/reopen and dirty
 closure. Full target preview and adapter export remain separate work.
+
+## Native Tk snapshot preview (first #11 step)
+
+In a GUI form, choose **Preview**. The separate Tk window displays the
+current validated snapshot as real Tk/ttk widgets. It is not a generated
+application and never runs event identifiers, opens resource paths, or
+writes the model. Visible entry values and control state are local to the
+window. Edits, undo/redo, opening a different form or closing the editor
+invalidate the preview. TUI and web previews are not yet available.
+
+The preview supports the bounded native catalog, nested frames, notebook
+pages and horizontally arranged paned frames. Normal container children
+inherit their explicit sibling geometry manager (default grid). The
+implemented subset is grid row/column/span/weight/padding, vertical pack
+with padding and place x/y/width/height in pixels; notebook/paned children
+must be frames, and use the container's own geometry. Each live control has
+a generated numeric Tk path, not the model ID. Hidden containers omit their
+subtree. Unsupported properties/layout fields stay in the model and are
+counted in the preview notice. The adapter limits a preview to 128 widgets
+with bounded dimensions, padding and coordinates; larger documents remain
+editable. There is no event or resource adapter, scroll linkage, adaptive
+layout editor or Tcl source export yet. Headless plans and native Tk tests
+are distinct qualifications.

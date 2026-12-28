@@ -517,7 +517,7 @@ Tested code commit: [6e2d094](https://github.com/lukascernohorsky/IDE/commit/6e2
 | BitKeeper and Git | Planned | #6 |
 | AI agent modes, ACP, MCP, cloud adapters | Planned | #7 |
 | SSH/SFTP, build/terminal, LSP/DAP | Planned | #8 |
-| Visual GUI, TUI and web designer | Model, JSON and hierarchy/inspector editor; target previews pending | #10–#13; specification in [visual-designer.md](visual-designer.md) |
+| Visual GUI, TUI and web designer | Model, JSON, hierarchy/inspector editor and native Tk snapshot; other adapters pending | #10–#13; specification in [visual-designer.md](visual-designer.md) |
 | Mobile UX, packaging, WebPreview | Planned | #9 |
 
 ## Historical next action (2026-12-13)
@@ -1425,3 +1425,20 @@ workflow with saved-byte comparison and dirty-close handling. No target
 preview or generated application has been qualified. Headless editor
 tests extend the designer suite from 26 to 32; native Tk menu and control
 tests are also included. Native graphical qualification requires CI.
+
+## 2026-12-28 — native hierarchy and first Tk preview (#11)
+
+Hierarchy candidate #135 (bd4721bb469ebe3ff87754260a2a25e66697246f,
+tree 79f474688943403e6adc257cef40b05705cba140) passed Native Make
+[run #261](https://github.com/lukascernohorsky/IDE/actions/runs/52188124669):
+5/5 actual jobs (GNU/BSD AI on/off and Windows), designer 32/32 and
+native Tk designer-ui 2/2 on all five. Both CMake external SDK
+PREFIX and CONFIG 28/28 against exact libai #101. No macOS run or
+main promotion for this candidate.
+
+The next candidate adds a bounded, explicit native Tk snapshot
+preview for GUI designs, with a pure adapter plan and separate
+allowlisted rendering. It never evaluates model data or callbacks,
+loads resources or changes the live model. It includes seven new
+headless plan tests and two real native GUI cases; native GUI
+qualification for this new candidate is pending.

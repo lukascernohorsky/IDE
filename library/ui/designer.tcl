@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# A literal model editor, not a runtime preview or code generator.
+# A literal model editor; preview is an explicit separate snapshot.
 namespace eval ::ide::designer_ui {
     variable state {}
     variable selection {}
@@ -19,6 +19,7 @@ proc ::ide::designer_ui::may_close {} {
 }
 proc ::ide::designer_ui::close {} {
     if {![may_close]} {return 0}
+    ::ide::designer_preview::clear
     destroy .designer
     variable state {}
     return 1
@@ -38,6 +39,7 @@ proc ::ide::designer_ui::open {} {
     present $next
 }
 proc ::ide::designer_ui::present {next} {
+    ::ide::designer_preview::clear
     variable state $next
     variable selection [dict get $next model root]
     variable field properties
@@ -58,6 +60,7 @@ proc ::ide::designer_ui::build {} {
         redo Redo {::ide::designer_ui::history redo}
         save Save {::ide::designer_ui::save 0}
         saveas {Save As} {::ide::designer_ui::save 1}
+        preview Preview ::ide::designer_ui::preview
         close Close ::ide::designer_ui::close
     } {
         ttk::button .designer.tools.$id -text $label -command $cmd
@@ -133,6 +136,7 @@ proc ::ide::designer_ui::build {} {
 proc ::ide::designer_ui::refresh {} {
     variable state; variable selection; variable widgetType; variable parentId; variable status
     set model [dict get $state model]
+    ::ide::designer_preview::invalidate $model
     set tree .designer.body.left.tree
     set old [$tree children {}]; if {[llength $old]} {$tree delete {*}$old}
     foreach node [dict get $model nodes] {
@@ -142,6 +146,7 @@ proc ::ide::designer_ui::refresh {} {
     $tree selection set $selection
     $tree see $selection
     set target [dict get $model target]
+    .designer.tools.preview configure -state [expr {$target eq "gui" ? "normal" : "disabled"}]
     set types [dict get $::ide::designer::catalogs $target]
     set rootType [dict get $::ide::designer::roots $target]
     set types [lsearch -all -inline -not -exact $types $rootType]
@@ -222,5 +227,13 @@ proc ::ide::designer_ui::save {as} {
     if {[catch {::ide::designer_editor::save $state $path} next]} {set status $next; return 0}
     set state $next
     refresh
+    return 1
+}
+proc ::ide::designer_ui::preview {} {
+    variable state; variable status
+    if {[catch {::ide::designer_preview::show [dict get $state model]} message]} {
+        set status $message
+        return 0
+    }
     return 1
 }

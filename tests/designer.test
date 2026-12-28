@@ -275,6 +275,74 @@ test designer-editor-6 {Remove optional property, preserving unrelated fields an
         [expr {[dict get [::ide::designer_editor::step $s undo] model] eq $m}] \
         [catch {::ide::designer::unset_field $m caption invalid text}]
 } -result {0 1 1 1}
+test designer-tk-1 {Native plan has unique numeric slots, inherited grid manager and literal properties} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m A.b frame root {}]
+    set m [::ide::designer::add $m A-b label A.b {text {[set ::qa_ran 1] $x}}]
+    set m [::ide::designer::add $m C entry A.b {value {hello world}}]
+    set m [::ide::designer::set_field $m A-b layout manager grid]
+    set m [::ide::designer::set_field $m A-b layout row 5]
+    set ::qa_ran 0
+    set plan [::ide::designer_tk::plan $m]
+    set a [lindex $plan 2]; set b [lindex $plan 3]
+    list [dict get $a parent] [dict get $a slot] [dict get $b slot] \
+        [dict get $a options -row] [dict get $b manager] [dict get $b options -row] \
+        [dict get $a properties text] $::qa_ran
+} -cleanup {unset -nocomplain ::qa_ran} -result {2 3 4 5 grid 1 {[set ::qa_ran 1] $x} 0}
+test designer-tk-2 {Notebook title is literal and pane geometry requires frames} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m tabs notebook root]
+    set m [::ide::designer::add $m page frame tabs {title {Page [x]}}]
+    set item [lindex [::ide::designer_tk::plan $m] end]
+    set bad [::ide::designer::add $m label label tabs]
+    set bad2 [::ide::designer::set_field $m page layout manager pack]
+    list [dict get $item manager] [dict get $item options -text] \
+        [catch {::ide::designer_tk::plan $bad}] [catch {::ide::designer_tk::plan $bad2}]
+} -result {notebook {Page [x]} 1 1}
+test designer-tk-3 {Invisible container suppresses descendants without changing model} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m hidden frame root {visible 0}]
+    set m [::ide::designer::add $m child label hidden {visible 1}]
+    set m [::ide::designer::add $m sibling button root]
+    set before $m
+    set plan [::ide::designer_tk::plan $m]
+    list {*}[lmap item $plan {dict get $item visible}] [expr {$before eq $m}]
+} -result {1 0 0 1 1}
+test designer-tk-4 {Bound geometry and reject non-GUI target} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] x entry root]
+    set big [::ide::designer::set_field $m x properties width 65535]
+    set out [::ide::designer::set_field $m x layout row 128]
+    set place [::ide::designer::set_field $m x layout manager place]
+    set place [::ide::designer::set_field $place x layout x 1025]
+    list [catch {::ide::designer_tk::plan $big}] [catch {::ide::designer_tk::plan $out}] \
+        [catch {::ide::designer_tk::plan $place}] [catch {::ide::designer_tk::plan [::ide::designer::new web]}]
+} -result {1 1 1 1}
+test designer-tk-5 {Pack and place preserve supported literal bounded layout} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] x frame root]
+    set m [::ide::designer::set_field $m x layout manager pack]
+    set m [::ide::designer::set_field $m x layout padx 7]
+    set m [::ide::designer::add $m y label x]
+    set m [::ide::designer::set_field $m y layout manager place]
+    set m [::ide::designer::set_field $m y layout x 10]
+    set m [::ide::designer::set_field $m y layout width 200]
+    lassign [::ide::designer_tk::plan $m] root x y
+    list [dict get $x manager] [dict get $x options -padx] [dict get $y manager] \
+        [dict get $y options -x] [dict get $y options -y] [dict get $y options -width]
+} -result {pack 7 place 10 0 200}
+test designer-tk-6 {Preview node limit is separate from document limit} -body {
+    set m [::ide::designer::new gui]
+    for {set i 0} {$i < 128} {incr i} {
+        set m [::ide::designer::add $m n$i label root]
+    }
+    list [::ide::designer::validate $m] [catch {::ide::designer_tk::plan $m}]
+} -result {1 1}
+test designer-tk-7 {Unsupported fields are counted without changing the model} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] x entry root {placeholder hint value text}]
+    set m [::ide::designer::set_field $m x layout manager pack]
+    set m [::ide::designer::set_field $m x layout row 5]
+    set n [lindex [::ide::designer_tk::plan $m] end]
+    list [dict get $n ignored] [dict get $n properties placeholder] [dict get $n properties value]
+} -result {2 hint text}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}
