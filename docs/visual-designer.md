@@ -191,12 +191,17 @@ the existing model byte limits are enforced. The data is not evaluated.
 
 The GUI adapter uses actual Tk treeview headings and values with generated
 stable column and row IDs in both preview and exported Tcl source.
-Selection is local; disabled tables are not selectable. The TUI adapter
+Selection is local. Click an enabled column heading to sort naturally
+ascending, descending, then restore the original row order. The arrow
+indicates the current direction; selecting another column starts ascending.
+Equal keys retain their original row order, and the selected row ID is
+preserved. Sorting changes only the running view, not the model or exported
+source. Disabled tables are not selectable or sortable. The TUI adapter
 renders a static title, aligned headings, separator and rows using fixed
 one-cell Latin text. The default table height is three lines plus the
 row count. A too-narrow or too-short rectangle is refused rather than
 dropping cells; use a larger field as needed. Interactive row editing,
-sorting, scrolling in TUI and custom behavior remain planned. Without
+sorting and scrolling in TUI, and custom behavior remain planned. Without
 columns or rows, the original placeholder remains.
 
 ## Terminal cell snapshot and standalone C export (#12)

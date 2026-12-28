@@ -14,6 +14,49 @@ proc ::ide_tk_runtime::forget {container} {
         if {[string first "$container." $key] == 0} {unset values($key)}
     }
 }
+# Sorting is a local view operation. The original row IDs remain the
+# tiebreaker in both directions; cells are literal dictionary-sort keys.
+proc ::ide_tk_runtime::table_order {pairs direction} {
+    switch -- $direction {
+        none {set sorted $pairs}
+        ascending {set sorted [lsort -dictionary -increasing -index 1 $pairs]}
+        descending {set sorted [lsort -dictionary -decreasing -index 1 $pairs]}
+        default {error "Invalid table sort direction"}
+    }
+    return [lmap pair $sorted {lindex $pair 0}]
+}
+proc ::ide_tk_runtime::table_sort {path column} {
+    variable values
+    if {![winfo exists $path] || ![info exists values($path)] ||
+        [$path instate disabled] || $column ni [$path cget -columns]} {return}
+    set state $values($path)
+    if {[dict get $state column] ne $column} {
+        set direction ascending
+    } else {
+        set direction [dict get {none ascending ascending descending descending none} [dict get $state direction]]
+    }
+    # Include any later rows added by standalone application code, and
+    # omit removed rows. The model's original order is never rewritten.
+    set current [$path children {}]
+    set original {}
+    foreach id [concat [dict get $state original] $current] {
+        if {$id in $current && $id ni $original} {lappend original $id}
+    }
+    set pairs [lmap id $original {list $id [$path set $id $column]}]
+    foreach id [table_order $pairs $direction] {$path move $id {} end}
+    foreach id [$path cget -columns] heading [dict get $state headings] {
+        if {$id eq $column && $direction ne "none"} {
+            append heading [expr {$direction eq "ascending" ? " \u2191" : " \u2193"}]
+        }
+        $path heading $id -text $heading
+    }
+    dict set state column $column
+    dict set state direction $direction
+    dict set state original $original
+    set values($path) $state
+    set selected [$path selection]
+    if {[llength $selected]} {$path see [lindex $selected 0]}
+}
 proc ::ide_tk_runtime::widget {path item} {
     variable values
     set p [dict get $item properties]; set type [dict get $item type]
@@ -79,14 +122,18 @@ proc ::ide_tk_runtime::widget {path item} {
                     -selectmode [expr {$enabled ? "browse" : "none"}]
                 set i 0
                 foreach heading $columns column $ids {
-                    set chars [string length $heading]
+                    set chars [expr {[string length $heading]+($enabled ? 2 : 0)}]
                     foreach row $rows {set chars [expr {max($chars,[string length [lindex $row $i]])}]}
                     $path heading $column -text $heading -anchor w
+                    if {$enabled} {
+                        $path heading $column -command [list ::ide_tk_runtime::table_sort $path $column]
+                    }
                     $path column $column -width [expr {max(36,min(600,8*($chars+2)))}] -anchor w
                     incr i
                 }
                 set i 0
                 foreach row $rows {$path insert {} end -id r[incr i] -values $row}
+                set values($path) [dict create headings $columns original [$path children {}] column {} direction none]
                 if {!$enabled} {$path state disabled}
             }
         }

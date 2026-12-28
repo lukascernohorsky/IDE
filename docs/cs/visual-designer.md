@@ -108,11 +108,16 @@ a buňky 120 znaků. Prázdné buňky jsou povoleny, řídicí znaky nikoli.
 Platí i limit bajtů modelu. Text se nikdy nevyhodnocuje.
 
 Nativní Tk náhled i export obsahují skutečnou tabulku se záhlavím
-a hodnotami. Výběr je místní; zakázaná tabulka výběr neumožňuje.
+a hodnotami. Výběr je místní. Kliknutí na záhlaví povoleného sloupce
+řadí přirozeně vzestupně, sestupně a poté obnoví původní pořadí.
+Šipka označuje směr; jiný sloupec začíná vzestupně. Shodné hodnoty
+zachovávají původní pořadí a vybraný řádek si ponechá stejné ID.
+Řazení mění pouze otevřený náhled či běžící aplikaci, nikoli návrh
+ani exportovaný zdroj. Zakázaná tabulka výběr ani řazení neumožňuje.
 TUI vykreslí statický nadpis, zarovnané záhlaví, oddělovač a řádky.
 Výchozí výška je počet datových řádků plus tři, příliš úzký či nízký
 prostor se odmítne. Pro TUI platí původní omezení jednobuněčných znaků.
-Editace řádků, řazení, rolování tabulky v TUI a vlastní události
+Editace řádků, řazení a rolování tabulky v TUI a vlastní události
 zůstávají plánované. Bez záhlaví a řádků zůstane původní zástupný prvek.
 
 V **File → New Form → TUI** nastavte kořenové `width` a `height`

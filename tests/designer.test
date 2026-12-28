@@ -814,6 +814,19 @@ test designer-table-4 {Terminal table rejects too-short or narrow layout and uns
         [catch {::ide::designer_tui::plan $wide}] \
         [string trimright [lindex [dict get [::ide::designer_tui::plan $legacy] rows] 0]]
 } -result {1 1 1 {table: Old}}
+test designer-table-sort-1 {Natural table order, stable ties and explicit original order} -body {
+    source [file join $::ide::library core designer-tk-runtime.tcl]
+    set pairs {{r1 2} {r2 10} {r3 2} {r4 1}}
+    lmap direction {ascending descending none} {::ide_tk_runtime::table_order $pairs $direction}
+} -result {{r4 r1 r3 r2} {r2 r1 r3 r4} {r1 r2 r3 r4}}
+test designer-table-sort-2 {Literal values never execute, empty rows and invalid sort direction} -body {
+    source [file join $::ide::library core designer-tk-runtime.tcl]
+    set ::designer_unexpected 0
+    set pairs [list [list r1 {[set ::designer_unexpected 1]}] [list r2 {}] [list r3 {[set ::designer_unexpected 1]}]]
+    list [::ide_tk_runtime::table_order $pairs ascending] \
+        [::ide_tk_runtime::table_order {} descending] \
+        [catch {::ide_tk_runtime::table_order $pairs bogus}] $::designer_unexpected
+} -result {{r2 r1 r3} {} 1 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

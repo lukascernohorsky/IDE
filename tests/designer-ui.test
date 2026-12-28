@@ -195,6 +195,16 @@ if {[$table cget -columns] ne {c0 c1} || [$table heading c0 -text] ne {Item name
     [$table item r1 -values] ne [list "\u010caj" {[set ::qa_form_ran 1]}] ||
     [$table item r2 -values] ne [list second {}]} {error "native standalone table mismatch"}
 if {$::qa_form_ran!=0} {error "table cell evaluated"}
+# Exercise the exact heading commands in the independently exported app.
+$table selection set r1
+{*}[$table heading c0 -command]
+set ordered [$table children {}]
+{*}[$table heading c0 -command]
+set reversed [$table children {}]
+{*}[$table heading c0 -command]
+if {$ordered eq $reversed || [$table children {}] ne {r1 r2} ||
+    [$table selection] ne {r1} || [$table heading c0 -text] ne {Item name} ||
+    $::qa_form_ran!=0} {error "native standalone sorting mismatch"}
 set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
@@ -416,4 +426,48 @@ test gui-events-designer-10 {Real native table preview and inert disabled table 
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {headings {c0 c1} {Item name} Qty 1 1 r2 none 1 0 1}
+test gui-events-designer-11 {Native table heading sorts both directions, restores design order and preserves selection} -body {
+    set ::qa_table_sort_ran 0
+    set rows [list [list A 2] [list B 10] [list {[set ::qa_table_sort_ran 1]} 2] [list D 1]]
+    set m [::ide::designer::add [::ide::designer::new gui] table treeview root [dict create columns {Name Qty} rows $rows]]
+    set m [::ide::designer::add $m locked treeview root [dict create columns {Name Qty} rows $rows enabled 0]]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set table .designer.preview.body.w1.w2
+    set locked .designer.preview.body.w1.w3
+    $table selection set r3
+    # Find the native heading across Tk themes rather than guessing geometry.
+    set point {}
+    for {set y 1} {$y<min(60,[winfo height $table]) && $point eq {}} {incr y} {
+        for {set x 1} {$x<[winfo width $table]} {incr x} {
+            if {[$table identify region $x $y] eq "heading" && [$table identify column $x $y] eq "#2"} {
+                set point [list $x $y]; break
+            }
+        }
+    }
+    if {$point eq {}} {error "Native Qty heading not found"}
+    lassign $point x y
+    event generate $table <Motion> -x $x -y $y
+    event generate $table <ButtonPress-1> -x $x -y $y
+    event generate $table <ButtonRelease-1> -x $x -y $y
+    update
+    set asc [$table children {}]
+    set up [$table heading c1 -text]
+    {*}[$table heading c1 -command]
+    set desc [$table children {}]
+    set down [$table heading c1 -text]
+    {*}[$table heading c1 -command]
+    set reset [$table children {}]
+    {*}[$table heading c0 -command]
+    set changedColumn [expr {[$table heading c1 -text] eq "Qty" && [$table heading c0 -text] eq "Name \u2191"}]
+    list $asc $up $desc $down $reset $changedColumn [$table selection] \
+        [$locked heading c1 -command] [$locked children {}] $::qa_table_sort_ran \
+        [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    unset -nocomplain ::qa_table_sort_ran
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result [list {r4 r1 r3 r2} "Qty \u2191" {r2 r1 r3 r4} "Qty \u2193" {r1 r2 r3 r4} 1 r3 {} {r1 r2 r3 r4} 0 1]
 ::qa_finish
