@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: bounded precomposed Latin terminal cells (including Czech accents), locale-independent UTF-8 dumps and actual wide ncurses input with one-cell width validation.
 - Visual designer: keyboard focus traversal, bounded literal entry editing, and local checkbox/radio state in generated C17/ncursesw forms; disabled and hidden controls are excluded from focus and the saved design remains unchanged.
 - Visual designer: initial semantic standalone HTML/CSS export with responsive flow/flex/grid containers, explicit read-only source review, label associations, literal UTF-8 data and guarded regeneration. No automatic browser, resource loading, submission or model callbacks.
 - Visual designer: initial fixed-cell TUI snapshot and explicit standalone static C17/ncursesw source export, overlap and bounds validation, literal ASCII cell data and guarded output.

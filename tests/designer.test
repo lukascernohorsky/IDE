@@ -448,10 +448,10 @@ test designer-tui-2 {Explicit cell coordinates and margins, reject collision and
         [catch {::ide::designer_tui::plan $overlap}] [catch {::ide::designer_tui::plan $outside}] \
         [catch {::ide::designer_tui::plan $conflict}]
 } -result {{3 3 5 1} {10 3 5 1} 1 1 1}
-test designer-tui-3 {Dimensions, clipping, target and explicit ASCII limitation} -body {
+test designer-tui-3 {Dimensions, clipping, target and unsupported text limitation} -body {
     set m [::ide::designer::add [::ide::designer::new tui] a label root {text VeryLong width 4}]
     set large [::ide::designer::set_field $m root properties height 81]
-    set unicode [::ide::designer::set_field $m a properties text "\u017d"]
+    set unicode [::ide::designer::set_field $m a properties text "\u0301"]
     set control [::ide::designer::set_field $m a properties text "a\nB"]
     set plan [::ide::designer_tui::plan $m]
     list [dict get $plan clipped] [string range [lindex [dict get $plan rows] 0] 0 3] \
@@ -520,6 +520,21 @@ test designer-tui-7 {Empty and disabled-only control arrays and separate radio g
         [expr {[string first {#define CONTROL_CAPACITY 1} $empty] >= 0}] \
         [lmap c $cs {dict get $c group}] [lmap c $cs {dict get $c enabled}]
 } -result {1 1 {0 1} {0 1}}
+test designer-tui-8 {Precomposed Latin letters occupy one cell and source is ASCII} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::add $m a label root {text ABC width 3}]
+    set m [::ide::designer::set_field $m a properties text "\u010c\u0159\u017e"]
+    set m [::ide::designer::add $m field entry root {width 5}]
+    set m [::ide::designer::set_field $m field properties value "\u011b\u010d"]
+    set plan [::ide::designer_tui::plan $m]
+    set code [::ide::designer_tui_export::source_code $m]
+    list [string range [lindex [dict get $plan rows] 0] 0 2] \
+        [string range [lindex [dict get $plan rows] 1] 0 3] \
+        [dict get $plan clipped] [string is ascii -strict $code] \
+        [catch {::ide::designer_tui::plan [::ide::designer::set_field $m a properties text "\u4e2d"]}] \
+        [catch {::ide::designer_tui::plan [::ide::designer::set_field $m a properties text "\u0301"]}] \
+        [catch {::ide::designer_tui::plan [::ide::designer::set_field $m a properties text "\u202e"]}]
+} -result [list "\u010c\u0159\u017e" "> \u011b\u010d" 0 1 1 1 1]
 test designer-web-1 {Semantic order, native form association and responsive layout} -body {
     set m [::ide::designer::new web]
     set m [::ide::designer::set_field $m root metadata language cs-CZ]

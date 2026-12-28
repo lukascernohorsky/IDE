@@ -32,3 +32,20 @@ foreach variant {empty disabled-only} {
     }
     ::ide::designer_tui_export::write $extra [file join $d form.c]
 }
+set d [file join [file dirname $path] unicode]
+file mkdir $d
+set m [::ide::designer::new tui]
+set m [::ide::designer::set_field $m root properties width 24]
+set m [::ide::designer::set_field $m root properties height 9]
+set m [::ide::designer::add $m label label root [dict create text "UNICODE_FORM \u010c\u0159\u017e"]]
+set m [::ide::designer::add $m entry entry root [dict create width 8 value "\u011b"]]
+set m [::ide::designer::add $m corner label root [dict create width 1 text "\u017e"]]
+set m [::ide::designer::set_field $m corner layout x 23]
+set m [::ide::designer::set_field $m corner layout y 8]
+::ide::designer_tui_export::write $m [file join $d form.c]
+set f [open [file join $d form.txt] wb]
+try {
+    foreach row [list "UNICODE_FORM \u010c\u0159\u017e" "> \u011b" {} {} {} {} {} {} "[string repeat { } 23]\u017e"] {
+        puts -nonewline $f [encoding convertto utf-8 "[format %-24s $row]\n"]
+    }
+} finally {close $f}

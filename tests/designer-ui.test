@@ -234,7 +234,7 @@ test gui-events-designer-6 {TUI cell preview matches actual C source plan and in
     set m [::ide::designer::new tui]
     set m [::ide::designer::set_field $m root properties width 24]
     set m [::ide::designer::set_field $m root properties height 9]
-    set m [::ide::designer::add $m label label root {text {[set ::qa_tui_ran 1]}}]
+    set m [::ide::designer::add $m label label root [dict create text "\u017d \[set ::qa_tui_ran 1\]"]]
     set m [::ide::designer::set_field $m label events click qa_callback]
     set ::qa_tui_ran 0
     ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new tui] $m]

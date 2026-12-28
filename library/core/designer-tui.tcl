@@ -6,8 +6,11 @@ proc ::ide::designer_tui::get {d k default} {
     return $default
 }
 proc ::ide::designer_tui::text {s} {
-    if {![regexp {^[\x20-\x7e]*$} $s]} {
-        error "This terminal adapter currently requires single-line printable ASCII display text"
+    # A deliberately bounded one-cell alphabet. Precomposed Latin letters
+    # are supported; combining marks, controls, CJK and emoji are not yet.
+    # The exported runtime also verifies the platform's actual wcwidth.
+    if {![regexp {^[\x20-\x7e\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u017f]*$} $s]} {
+        error "Terminal display text requires printable ASCII or precomposed Latin letters"
     }
     return $s
 }

@@ -5,21 +5,47 @@ proc ::ide::designer_tui_export::source_code {model} {
     if {[dict get $plan clipped]} {error "Resize clipped terminal fields before export"}
     set w [dict get $plan width]; set h [dict get $plan height]
     set result "/* Generated C17/ncursesw form. Keep application behavior in separate code. */\n"
+    append result {
+#if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
+#ifndef _XOPEN_SOURCE_EXTENDED
+#define _XOPEN_SOURCE_EXTENDED 1
+#endif
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+}
     append result [format "#define FORM_WIDTH %d\n#define FORM_HEIGHT %d\n" $w $h]
-    append result "static const char form_rows\[FORM_HEIGHT\]\[FORM_WIDTH + 1\] = {\n"
-    # Octal bytes are unambiguous in C and cannot generate C syntax.
+    append result "static const wchar_t form_rows\[FORM_HEIGHT\]\[FORM_WIDTH + 1\] = {\n"
+    # Numeric code points are unambiguous in C, including under non-UTF-8
+    # compilation settings. Every allowed code point fits wchar_t on Windows.
     foreach row [dict get $plan rows] {
-        set escaped {}
-        foreach c [split $row {}] {scan $c %c v; append escaped [format {\%03o} $v]}
-        append result "    \"$escaped\",\n"
+        set values {}
+        foreach c [split $row {}] {scan $c %c v; lappend values [format 0x%04x $v]}
+        append result "    {[join $values {, }]},\n"
     }
     append result "};\n"
     set controls [dict get $plan controls]
     append result [format "#define CONTROL_COUNT %d\n#define CONTROL_CAPACITY %d\n" [llength $controls] [expr {max(1,[llength $controls])}]]
     append result {
-#include <stdio.h>
-#include <string.h>
+/* Dump output is UTF-8 independent of the process locale. The allowed
+ * alphabet is below U+0800 and excludes NUL, controls and surrogates. */
+static int dump_cell(wchar_t c)
+{
+    unsigned int u = (unsigned int)c;
+    if (u < 0x80) return putchar((int)u) == EOF;
+    return putchar((int)(0xc0 | (u >> 6))) == EOF ||
+        putchar((int)(0x80 | (u & 0x3f))) == EOF;
+}
 #if !defined(IDE_TUI_DUMP_ONLY) || defined(IDE_TUI_STATE_TEST)
+static int supported_cell(int ch)
+{
+    return (ch >= 0x20 && ch <= 0x7e) ||
+        (ch >= 0xc0 && ch <= 0xd6) ||
+        (ch >= 0xd8 && ch <= 0xf6) ||
+        (ch >= 0xf8 && ch <= 0x17f);
+}
 enum kind {BUTTON, ENTRY, CHECKBOX, RADIO};
 struct control {int x, y, width, enabled, group, length; enum kind kind;};
 }
@@ -33,7 +59,7 @@ struct control {int x, y, width, enabled, group, length; enum kind kind;};
     append result "};\n"
     append result {
 struct form_state {
-    char rows[FORM_HEIGHT][FORM_WIDTH + 1];
+    wchar_t rows[FORM_HEIGHT][FORM_WIDTH + 1];
     int lengths[CONTROL_CAPACITY];
     int focus;
 };
@@ -68,7 +94,7 @@ static int activate(struct form_state *s)
     if (s->focus < 0) return 0;
     const struct control *c = &controls[s->focus];
     if (c->kind == CHECKBOX) {
-        char *mark = &s->rows[c->y][c->x + 1];
+        wchar_t *mark = &s->rows[c->y][c->x + 1];
         *mark = *mark == 'x' ? ' ' : 'x';
         return 1;
     }
@@ -87,14 +113,14 @@ static int edit_entry(struct form_state *s, int ch)
     if (!entry_focused(s)) return 0;
     const struct control *c = &controls[s->focus];
     int *len = &s->lengths[s->focus];
-    char *value = &s->rows[c->y][c->x + 2];
+    wchar_t *value = &s->rows[c->y][c->x + 2];
     if (ch == 8 || ch == 127) {
         if (!*len) return 0;
         value[--*len] = ' ';
         return 1;
     }
-    if (ch >= 32 && ch <= 126 && *len < c->width - 2) {
-        value[(*len)++] = (char)ch;
+    if (supported_cell(ch) && *len < c->width - 2) {
+        value[(*len)++] = (wchar_t)ch;
         return 1;
     }
     return 0;
@@ -104,6 +130,7 @@ static int edit_entry(struct form_state *s, int ch)
     append result {
 #ifndef IDE_TUI_DUMP_ONLY
 #include <locale.h>
+#include <limits.h>
 #include <curses.h>
 #if !defined(_WIN32)
 #include <errno.h>
@@ -132,6 +159,23 @@ static int input_closed(void)
         (fd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0;
 }
 #endif
+static int terminal_cell(int ch)
+{
+    if (!supported_cell(ch)) return 0;
+#if defined(_WIN32)
+    /* No qualified Windows wide-cell implementation yet. */
+    return ch <= 0x7e;
+#else
+    return wcwidth((wchar_t)ch) == 1;
+#endif
+}
+static int form_widths_valid(void)
+{
+    for (int y = 0; y < FORM_HEIGHT; ++y)
+        for (int x = 0; x < FORM_WIDTH; ++x)
+            if (!terminal_cell((int)form_rows[y][x])) return 0;
+    return 1;
+}
 static int fits(void)
 {
     int height, width;
@@ -152,8 +196,8 @@ static int draw(const struct form_state *s)
             /* Avoid wrap/error at the actual bottom-right corner. */
             int n = (y == height - 1 && FORM_WIDTH == width)
                 ? FORM_WIDTH - 1 : FORM_WIDTH;
-            if (mvaddnstr(y, 0, s->rows[y], n) == ERR) return ERR;
-            if (n != FORM_WIDTH && mvinsch(y, n, s->rows[y][n]) == ERR)
+            if (mvaddnwstr(y, 0, s->rows[y], n) == ERR) return ERR;
+            if (n != FORM_WIDTH && mvins_nwstr(y, n, &s->rows[y][n], 1) == ERR)
                 return ERR;
         }
         if (s->focus >= 0) {
@@ -169,8 +213,9 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--dump") == 0) {
         for (int y = 0; y < FORM_HEIGHT; ++y) {
-            if (fwrite(form_rows[y], 1, FORM_WIDTH, stdout) != FORM_WIDTH ||
-                putchar('\n') == EOF) return 1;
+            for (int x = 0; x < FORM_WIDTH; ++x)
+                if (dump_cell(form_rows[y][x])) return 1;
+            if (putchar('\n') == EOF) return 1;
         }
         return fflush(stdout) == EOF;
     }
@@ -180,6 +225,11 @@ int main(int argc, char **argv)
     return 2;
 #else
     (void)setlocale(LC_ALL, "");
+    /* Refuse incompatible locale/widths before taking over the terminal. */
+    if (!form_widths_valid()) {
+        fputs("Terminal locale/backend cannot render all form cells at width one\n", stderr);
+        return 2;
+    }
     if (initscr() == NULL) return 1;
     int status = 0;
     struct form_state state;
@@ -192,24 +242,32 @@ int main(int argc, char **argv)
 #endif
     if (!status && draw(&state) == ERR) status = 1;
     while (!status) {
-        int ch = getch();
-        if (ch == 27 || ((ch == 'q' || ch == 'Q') &&
-            (!fits() || !entry_focused(&state)))) break;
-        int redraw = ch == KEY_RESIZE;
+        wint_t input = 0;
+        int rc = get_wch(&input);
+        int ch = rc != ERR && (unsigned long)input <= INT_MAX ? (int)input : -1;
+        int special = rc == KEY_CODE_YES;
+        if (!special && (ch == 27 || ((ch == 'q' || ch == 'Q') &&
+            (!fits() || !entry_focused(&state))))) break;
+        int redraw = special && ch == KEY_RESIZE;
 #ifdef IDE_TUI_CHECK_SIZE
-        if (ch == ERR && input_closed()) {status = 1; break;}
+        if (rc == ERR && input_closed()) {status = 1; break;}
         int changed = sync_size();
         if (changed < 0) {status = 1; break;}
         redraw = redraw || changed;
 #else
-        if (ch == ERR) {status = 1; break;}
+        if (rc == ERR) {status = 1; break;}
 #endif
         if (fits()) {
-            if (ch == '\t') redraw |= navigate(&state, 1);
-            else if (ch == KEY_BTAB) redraw |= navigate(&state, -1);
-            else if (entry_focused(&state))
-                redraw |= edit_entry(&state, ch == KEY_BACKSPACE ? 127 : ch);
-            else if (ch == ' ' || ch == '\n' || ch == KEY_ENTER)
+            if (!special && ch == '\t') redraw |= navigate(&state, 1);
+            else if (special && ch == KEY_BTAB) redraw |= navigate(&state, -1);
+            else if (entry_focused(&state)) {
+                if ((special && ch == KEY_BACKSPACE) ||
+                    (!special && (ch == 8 || ch == 127)))
+                    redraw |= edit_entry(&state, 127);
+                else if (!special && terminal_cell(ch))
+                    redraw |= edit_entry(&state, ch);
+            } else if ((!special && (ch == ' ' || ch == '\n')) ||
+                (special && ch == KEY_ENTER))
                 redraw |= activate(&state);
         }
         if (redraw) {

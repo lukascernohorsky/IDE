@@ -24,3 +24,15 @@ done
 cc -std=c17 -Wall -Wextra -Wpedantic -Werror -D_DEFAULT_SOURCE=1 \
     tests/designer-tui-pty.c -o "$tmp/pty-test" -lutil
 "$tmp/pty-test" "$tmp/form"
+# Verify literal UTF-8 dump even in a non-Unicode locale, then actually
+# exercise wide curses input and screen output in a UTF-8 terminal.
+# shellcheck disable=SC2046
+cc -std=c17 -Wall -Wextra -Wpedantic -Werror $(pkg-config --cflags ncursesw) \
+    "$tmp/unicode/form.c" -o "$tmp/unicode/form" $(pkg-config --libs ncursesw)
+LC_ALL=C "$tmp/unicode/form" --dump > "$tmp/unicode/actual.txt"
+cmp "$tmp/unicode/form.txt" "$tmp/unicode/actual.txt"
+status=0
+LC_ALL=C "$tmp/unicode/form" > "$tmp/unicode/incompatible.log" 2>&1 || status=$?
+test "$status" -eq 2
+grep -F 'cannot render all form cells at width one' "$tmp/unicode/incompatible.log"
+"$tmp/pty-test" "$tmp/unicode/form" unicode

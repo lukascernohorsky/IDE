@@ -107,16 +107,21 @@ Při nedostatečné velikosti terminálu se zobrazí upozornění; změna veliko
 obnoví scénu včetně upravených hodnot. Tab a Shift+Tab přepínají mezi
 viditelnými povolenými ovládacími prvky v pořadí návrhu. Mezerník nebo
 Enter mění zaškrtávací volbu nebo vybere jednu radiovolbu společného
-rodiče. Pole přijímá tisknutelný ASCII text do dostupné šířky a Backspace
+rodiče. Pole přijímá tisknutelný ASCII text a předem složená latinská
+písmena (včetně české diakritiky) do dostupné šířky a Backspace
 maže poslední znak. Je-li zadán pouze placeholder, slouží jako počáteční
 zobrazený text. Tlačítka mají fokus, ale nespouštějí žádné akce.
 Escape ukončí program s obnovou terminálu; q/Q funguje mimo textové pole
 nebo při upozornění na malý terminál. Stav je pouze v běžícím programu,
 návrh a zdrojové soubory se nemění.
 Export nepřepisuje cizí soubory ani ručně upravený kód a nespouští callbacky
-či zdroje z modelu. Počáteční adaptér zatím vyžaduje tisknutelný
-jednořádkový ASCII text; Unicode v modelu zůstává zachováno, potřebujeme
-ještě doplnit měření šířky znaků. Pokročilé prvky, editace, barvy,
+či zdroje z modelu. Před spuštěním širokoznakového ncursesw na Unixu
+program ověří, že každý znak zabírá v aktuálním locale právě jednu buňku.
+Pro český text použijte vhodné UTF-8 locale. Omezený rozsah latinky
+U+00C0–U+017F vylučuje násobení a dělení, kombinované znaky, CJK,
+emoji a řídicí znaky. Příkaz `--dump` vypisuje deterministický UTF-8 text
+i v locale C. Unicode v samotném modelu zůstává zachován.
+Pokročilé prvky, editace, obecná šířka Unicode, barvy,
 adaptivní rozvržení a kvalifikace dalších terminálových backendů zůstávají
 otevřené. IDE samo novou závislost na ncursesw nemá.
 

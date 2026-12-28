@@ -54,7 +54,10 @@ static int same_tty(const struct termios *a, const struct termios *b)
 }
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 2;
+    if (argc != 2 && !(argc == 3 && !strcmp(argv[2], "unicode"))) return 2;
+    int unicode = argc == 3;
+    const char *initial = unicode ? "UNICODE_FORM \xc4\x8c\xc5\x99\xc5\xbe" : "TERMINAL_FORM_OK";
+    const char *edited = unicode ? "> \xc4\x9b\xc5\xbd" : "> qB";
     int master, slave, status = 0;
     struct winsize size = {12, 40, 0, 0};
     struct termios before, after;
@@ -65,32 +68,45 @@ int main(int argc, char **argv)
     if (pid == 0) {
         close(master);
         if (login_tty(slave) == -1 || setenv("TERM", "xterm", 1) == -1 ||
-            unsetenv("LINES") == -1 || unsetenv("COLUMNS") == -1)
+            unsetenv("LINES") == -1 || unsetenv("COLUMNS") == -1 ||
+            setenv("LC_ALL", "C.UTF-8", 1) == -1)
             _exit(125);
         execl(argv[1], argv[1], (char *)NULL);
         _exit(126);
     }
     int ok = 0, reaped = 0;
-    if (!wait_text(master, "TERMINAL_FORM_OK")) {
+    if (!wait_text(master, initial)) {
         fputs("Initial terminal render missing\n", stderr);
         goto done;
     }
-    if (write(master, "\t ", 2) != 2 || !wait_text(master, "[x] Enable")) {
-        fputs("Tab did not skip disabled control or checkbox did not toggle\n", stderr);
-        goto done;
-    }
-    if (write(master, "\t\t ", 3) != 3 || !wait_text(master, "(*) Second")) {
-        fputs("Radio group navigation/selection missing\n", stderr);
-        goto done;
-    }
-    if (write(master, "\tqA\177B", 5) != 5 || !wait_text(master, "> qB")) {
-        fputs("Literal entry editing or backspace missing\n", stderr);
-        goto done;
-    }
-    if (write(master, "\033[Z\033[Z ", 7) != 7 ||
-        !wait_text(master, "(*) First")) {
-        fputs("Reverse Tab navigation did not select the previous option\n", stderr);
-        goto done;
+    if (unicode) {
+        /* U+0104 numerically overlaps curses KEY_LEFT: printable input
+         * must be distinguished from actual KEY_CODE_YES events. */
+        if (write(master, "\xc4\x84", 2) != 2 ||
+            !wait_text(master, "> \xc4\x9b\xc4\x84") ||
+            write(master, "\177\xc5\xbd", 3) != 3 ||
+            !wait_text(master, edited)) {
+            fputs("Wide literal input or single-cell backspace missing\n", stderr);
+            goto done;
+        }
+    } else {
+        if (write(master, "\t ", 2) != 2 || !wait_text(master, "[x] Enable")) {
+            fputs("Tab did not skip disabled control or checkbox did not toggle\n", stderr);
+            goto done;
+        }
+        if (write(master, "\t\t ", 3) != 3 || !wait_text(master, "(*) Second")) {
+            fputs("Radio group navigation/selection missing\n", stderr);
+            goto done;
+        }
+        if (write(master, "\tqA\177B", 5) != 5 || !wait_text(master, "> qB")) {
+            fputs("Literal entry editing or backspace missing\n", stderr);
+            goto done;
+        }
+        if (write(master, "\033[Z\033[Z ", 7) != 7 ||
+            !wait_text(master, "(*) First")) {
+            fputs("Reverse Tab navigation did not select the previous option\n", stderr);
+            goto done;
+        }
     }
     size.ws_row = 5;
     if (!resize_tty(master, &size) ||
@@ -98,13 +114,14 @@ int main(int argc, char **argv)
         fputs("Small terminal redraw missing\n", stderr);
         goto done;
     }
-    size.ws_row = 12;
+    size.ws_row = unicode ? 9 : 12;
+    size.ws_col = unicode ? 24 : 40;
     if (!resize_tty(master, &size) ||
-        !wait_text(master, "> qB")) {
+        !wait_text(master, edited)) {
         fputs("Expanded terminal redraw lost the edited state\n", stderr);
         goto done;
     }
-    if (write(master, "q", 1) != 1) goto done;
+    if (write(master, unicode ? "\033" : "q", 1) != 1) goto done;
     for (int i = 0; i < 50; ++i) {
         pid_t result = waitpid(pid, &status, WNOHANG);
         if (result == pid) { reaped = 1; break; }
@@ -125,6 +142,6 @@ done:
     if (!reaped) { (void)kill(pid, SIGKILL); (void)waitpid(pid, &status, 0); }
     close(master);
     close(slave);
-    if (ok) puts("STANDALONE_TUI_PTY_OK");
+    if (ok) puts(unicode ? "STANDALONE_TUI_UNICODE_PTY_OK" : "STANDALONE_TUI_PTY_OK");
     return !ok;
 }

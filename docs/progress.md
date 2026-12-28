@@ -1582,3 +1582,28 @@ Native ncursesw headers are unavailable locally; the actual PTY
 qualification is pending hosted Linux CI. Advanced terminal widgets,
 Unicode display-width handling, other terminal backends and browser
 preview remain unqualified.
+
+Native #279 passed 5/5 for #140 head
+2a60747f489b400b3ad093f38ca419b0b1c7e9eb and tree
+df3df9c45e4de58bdbd02959a00073ca246d628e. Every lane passed designer
+58/58 and designer-ui 7/7. GNU/off real generated state 3/3 and
+terminal PTY key/resize/restore passed. Both AI-on used exact libai
+#101; GNU/on external CMake PREFIX and CONFIG each 28/28.
+[Native #279](https://github.com/lukascernohorsky/IDE/actions/runs/52223731630).
+
+## 2026-12-28 — bounded Latin wide terminal cells (#12)
+
+Printable ASCII and a deliberately restricted range of precomposed
+Latin letters (including Czech) are represented by numeric code points
+and actual wide ncursesw cells. The exported runtime validates the
+locale's width before entering curses, and distinguishes printable
+wide-character input from special key codes numerically overlapping
+Unicode. Unsupported combining, control and wide characters are not
+silently treated as one cell; model data remains unchanged. The plain
+UTF-8 dump is locale-independent. Local headless 59/59, strict generated
+state 3/3, and independently specified ASCII and Latin dumps passed.
+The real Linux PTY tests now include a Czech label, literal U+0104
+input, single-character backspace, resize state preservation and clean
+restoration. A C locale must refuse a Latin form before terminal
+takeover. Hosted native qualification is pending; general Unicode
+width, other terminal backends and browser rendering remain open.

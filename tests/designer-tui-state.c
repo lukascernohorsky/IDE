@@ -30,18 +30,21 @@ int main(void)
     CHECK(navigate(&s, 1) && s.focus == 4);
     CHECK(activate(&s) && s.rows[4][1] == ' ' && s.rows[5][1] == '*');
     CHECK(navigate(&s, 1) && s.focus == 5 && entry_focused(&s));
-    CHECK(!edit_entry(&s, 127) && !edit_entry(&s, 256));
+    CHECK(!edit_entry(&s, 127) && !edit_entry(&s, 0x301));
     for (int i = 0; i < 6; ++i) CHECK(edit_entry(&s, 'a' + i));
-    CHECK(!edit_entry(&s, 'z') && !memcmp(s.rows[6], "> abcdef", 8));
+    CHECK(!edit_entry(&s, 'z') && !wmemcmp(s.rows[6], L"> abcdef", 8));
     CHECK(edit_entry(&s, 127) && edit_entry(&s, 'q'));
-    CHECK(!memcmp(s.rows[6], "> abcdeq", 8) && s.rows[6][8] == ' ');
+    CHECK(!wmemcmp(s.rows[6], L"> abcdeq", 8) && s.rows[6][8] == ' ');
+    CHECK(edit_entry(&s, 127) && edit_entry(&s, 0x010d));
+    CHECK(s.rows[6][7] == 0x010d && s.lengths[s.focus] == 6);
+    CHECK(!edit_entry(&s, 0x4e2d));
     CHECK(navigate(&s, 1) && s.focus == 0);
     CHECK(navigate(&s, -1) && s.focus == 5);
     CHECK(navigate(&s, -1) && s.focus == 4);
     CHECK(navigate(&s, -1) && s.focus == 3);
     CHECK(navigate(&s, -1) && s.focus == 2);
     CHECK(navigate(&s, -1) && s.focus == 0);
-    CHECK(!memcmp(form_rows[6], ">       ", 8)); /* Original design unchanged. */
+    CHECK(!wmemcmp(form_rows[6], L">       ", 8)); /* Original design unchanged. */
 #endif
     puts("STANDALONE_TUI_STATE_OK");
     return 0;
