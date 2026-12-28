@@ -1541,3 +1541,16 @@ checks the actual kernel-reported dimensions after each resize,
 and reports captured terminal bytes on timeout. No resize or restore
 assertion is removed. Local headless and dump-only tests pass; the
 native curses runtime requires a fresh actual CI run.
+
+Native #274 again failed at the actual shrink checkpoint. The new
+diagnostic observed exactly 23 trailing bytes of the *initial* frame
+and no resize output, despite the PTY ioctl confirming 5 rows.
+Thus a full redraw after KEY_RESIZE is not sufficient if that event
+does not reach the application. On POSIX ncurses builds with
+TIOCGWINSZ, the generated runtime now checks actual terminal
+dimensions after bounded input waits, calls resizeterm only on a real
+change, and redraws. The usual KEY_RESIZE path remains, and a
+poll error or hangup stops the loop instead of treating it as a
+timeout. Non-POSIX builds retain the original blocking event path.
+The PTY test remains unchanged. Actual local headless and dump-only
+checks pass; full native qualification is pending.

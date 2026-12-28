@@ -20,6 +20,33 @@ proc ::ide::designer_tui_export::source_code {model} {
 #ifndef IDE_TUI_DUMP_ONLY
 #include <locale.h>
 #include <curses.h>
+#if !defined(_WIN32)
+#include <errno.h>
+#include <poll.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#endif
+#if defined(TIOCGWINSZ) && !defined(_WIN32)
+#define IDE_TUI_CHECK_SIZE 1
+/* Observe real terminal dimensions even if SIGWINCH is not delivered. */
+static int sync_size(void)
+{
+    struct winsize size;
+    int height, width;
+    if (ioctl(STDIN_FILENO, TIOCGWINSZ, &size) == -1 ||
+        !size.ws_row || !size.ws_col) return 0;
+    getmaxyx(stdscr, height, width);
+    if (height == size.ws_row && width == size.ws_col) return 0;
+    return resizeterm(size.ws_row, size.ws_col) == ERR ? -1 : 1;
+}
+static int input_closed(void)
+{
+    struct pollfd fd = {STDIN_FILENO, POLLIN, 0};
+    int result = poll(&fd, 1, 0);
+    return result < 0 ? errno != EINTR :
+        (fd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+}
+#endif
 static int draw(void)
 {
     int height, width;
@@ -59,13 +86,25 @@ int main(int argc, char **argv)
     (void)setlocale(LC_ALL, "");
     if (initscr() == NULL) return 1;
     int status = 0;
-    if (cbreak() == ERR || noecho() == ERR || keypad(stdscr, TRUE) == ERR ||
-        draw() == ERR) status = 1;
+    if (cbreak() == ERR || noecho() == ERR || keypad(stdscr, TRUE) == ERR) status = 1;
+#ifdef IDE_TUI_CHECK_SIZE
+    if (!status && sync_size() < 0) status = 1;
+    wtimeout(stdscr, 100);
+#endif
+    if (!status && draw() == ERR) status = 1;
     while (!status) {
         int ch = getch();
         if (ch == 'q' || ch == 'Q' || ch == 27) break;
-        if (ch == ERR) status = 1;
-        else if (ch == KEY_RESIZE) {
+        int redraw = ch == KEY_RESIZE;
+#ifdef IDE_TUI_CHECK_SIZE
+        if (ch == ERR && input_closed()) {status = 1; break;}
+        int changed = sync_size();
+        if (changed < 0) {status = 1; break;}
+        redraw = redraw || changed;
+#else
+        if (ch == ERR) {status = 1; break;}
+#endif
+        if (redraw) {
             /* The previous physical screen no longer describes the terminal. */
             if (clearok(stdscr, TRUE) == ERR || draw() == ERR) status = 1;
         }
