@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: deterministic standalone Tcl/Tk source export with shared native renderer, inert portable Unicode form data, stable ID mapping for separate handwritten behavior and guarded regeneration.
 - Visual designer: explicit native Tk snapshot preview for GUI forms with literal controls, bounded supported layout, local input state and model-change invalidation. No callbacks or resource loading.
 - Visual designer: internal bounded declarative GUI/TUI/web model, literal deterministic data, validated pure edit operations, version-1 JSON persistence with explicit file APIs and headless tests; actual render/export remain planned.
 - Workspace: literal project-tree filename filtering preserves folders and does not search closed subtrees.

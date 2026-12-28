@@ -2,6 +2,7 @@
 # A literal model editor; preview is an explicit separate snapshot.
 namespace eval ::ide::designer_ui {
     variable state {}
+    variable exported {}
     variable selection {}
     variable widgetType {}
     variable widgetId {}
@@ -22,6 +23,7 @@ proc ::ide::designer_ui::close {} {
     ::ide::designer_preview::clear
     destroy .designer
     variable state {}
+    variable exported {}
     return 1
 }
 proc ::ide::designer_ui::new {target} {
@@ -39,6 +41,7 @@ proc ::ide::designer_ui::open {} {
     present $next
 }
 proc ::ide::designer_ui::present {next} {
+    variable exported {}
     ::ide::designer_preview::clear
     variable state $next
     variable selection [dict get $next model root]
@@ -61,6 +64,7 @@ proc ::ide::designer_ui::build {} {
         save Save {::ide::designer_ui::save 0}
         saveas {Save As} {::ide::designer_ui::save 1}
         preview Preview ::ide::designer_ui::preview
+        export {Export Tcl/Tk} ::ide::designer_ui::export
         close Close ::ide::designer_ui::close
     } {
         ttk::button .designer.tools.$id -text $label -command $cmd
@@ -147,6 +151,7 @@ proc ::ide::designer_ui::refresh {} {
     $tree see $selection
     set target [dict get $model target]
     .designer.tools.preview configure -state [expr {$target eq "gui" ? "normal" : "disabled"}]
+    .designer.tools.export configure -state [expr {$target eq "gui" ? "normal" : "disabled"}]
     set types [dict get $::ide::designer::catalogs $target]
     set rootType [dict get $::ide::designer::roots $target]
     set types [lsearch -all -inline -not -exact $types $rootType]
@@ -235,5 +240,17 @@ proc ::ide::designer_ui::preview {} {
         set status $message
         return 0
     }
+    return 1
+}
+proc ::ide::designer_ui::export {} {
+    variable state; variable status; variable exported
+    set path [tk_getSaveFile -parent .designer -defaultextension .tcl -filetypes {{{Tcl source} {.tcl}}}]
+    if {$path eq {}} {return 0}
+    if {[catch {::ide::designer_tk_export::write [dict get $state model] $path $exported} next]} {
+        set status $next
+        return 0
+    }
+    set exported $next
+    set status "Exported Tcl/Tk source: [dict get $next path]"
     return 1
 }

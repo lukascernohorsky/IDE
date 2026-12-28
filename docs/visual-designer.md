@@ -121,3 +121,47 @@ with bounded dimensions, padding and coordinates; larger documents remain
 editable. There is no event or resource adapter, scroll linkage, adaptive
 layout editor or Tcl source export yet. Headless plans and native Tk tests
 are distinct qualifications.
+
+## Deterministic standalone Tcl/Tk export (#11)
+
+In a GUI form, choose **Export Tcl/Tk** and a `.tcl` destination.
+The exported source is self-contained: it contains the same fixed
+allowlisted widget/layout renderer used by the native preview, and
+the validated plan as portable ASCII-encoded UTF-8 data. Base64 encodes
+data, not instructions; there is no eval of the plan. Non-ASCII labels,
+Tcl brackets, dollars, braces and escaped text survive unchanged even
+on hosts whose default script encoding is not UTF-8. Resources,
+event identifiers and metadata are not executed or loaded; the form's
+`.ideui` is the canonical human-readable document.
+
+Run a generated GUI directly with an installed Tcl/Tk 8.6 or newer:
+
+    tclsh form.tcl
+
+For handwritten behavior, source the separate generated file and
+explicitly build the UI. The returned dictionary maps stable model IDs
+to actual Tk widget paths; for example, if the form has a button named
+`saveButton`:
+
+    source -encoding utf-8 form.tcl
+    set widgets [::ide_generated_form::build .]
+    [dict get $widgets saveButton] configure -command {puts "Saved"}
+
+Opening the form or exporting it in IDE does **not** run this source.
+A sourced generated module itself defines the UI without building it
+unless explicitly launched as the application's main script. Keep the
+handwritten application in a different file; export does not edit it.
+Identical generated source is a no-op on re-export. In the current
+designer session, explicit regeneration of a previously exported file
+checks its exact saved bytes again before replacing it via a complete
+temporary sibling. Edited, unrecognized or nonregular files are refused;
+after reopening a form, choose a new filename if the previous output
+differs. This is optimistic local-file checking, not a race-free lock.
+
+The supported widget/layout subset is the same as the preview. Neither
+export nor preview implements model-defined handlers, resource fetching,
+drag/drop, advanced focus management or TUI/web rendering. The native
+test runs an exported inert fixture in a separate ordinary Tcl/Tk process
+without the IDE, and checks literal controls, callback nonexecution and
+actual resize. Local headless tests cover determinism, exact plan
+roundtrip, new-file protection and safe regeneration.

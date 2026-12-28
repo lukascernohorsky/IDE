@@ -59,3 +59,26 @@ nevykreslí potomky. Nepodporované vlastnosti se v modelu zachovají a náhled
 zobrazí jejich počet. Limit náhledu je 128 prvků, s omezenými rozměry a
 souřadnicemi; větší návrhy zůstávají editovatelné. Export zdrojového kódu,
 propojení událostí a další adaptéry teprve přijdou.
+
+## Samostatný export Tcl/Tk (#11)
+
+V návrhu GUI použijte **Export Tcl/Tk** a vyberte soubor `.tcl`.
+Výstup obsahuje stejný nativní renderer jako náhled a ověřený plán
+jako ASCII kódovaná UTF-8 data. Český text zůstane přesný i na systému
+s jiným výchozím kódováním; výrazy Tcl se nevyhodnocují. Události,
+metadata a zdroje se nespouštějí ani nenačítají.
+
+    tclsh form.tcl
+
+Vlastní logiku udržujte v odděleném souboru. Příkaz `source` pouze
+definuje vytvořené rozhraní; `::ide_generated_form::build .` jej
+výslovně sestaví a vrátí slovník stabilních ID a cest widgetů, na které
+můžete připojit vlastní callbacky. Otevření návrhu ani samotný export
+v IDE vygenerovaný program nespustí.
+
+Opakovaný identický export soubor nepřepisuje. V aktuální relaci lze
+regenerovat předchozí výstup pouze pokud se jeho uložené bajty nezměnily.
+Cizí, ručně upravený nebo neznámý soubor se odmítne; exportujte do nového
+souboru. Doprovodná ručně psaná logika zůstává mimo výstup. Jde o
+omezený nativní GUI adaptér; drag/drop, další adaptéry a přímé mapování
+událostí z modelu zůstávají dalšími etapami.

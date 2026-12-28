@@ -155,4 +155,69 @@ test gui-events-designer-4 {Native notebook, paned, geometry and disabled contro
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {{A [page]} 2 pack disabled place 0 disabled}
+test gui-events-designer-5 {Explicit export builds actual standalone native Tk in a plain Tcl interpreter} -setup {
+    set dir [::tcltest::makeDirectory designer-export-native]
+    set ::qa_export_path [file join $dir generated.tcl]
+    set run [file join $dir standalone-test.tcl]
+    rename ::tk_getSaveFile ::qa_export_old_save
+    proc ::tk_getSaveFile {args} {return $::qa_export_path}
+    set c [open $run wb]
+    fconfigure $c -encoding utf-8 -translation lf
+    puts $c {
+set generated [lindex $argv 0]
+set argv0 $generated
+set ::qa_form_ran 0
+source -encoding utf-8 $generated
+update
+set widgets $::ide_generated_form::widgets
+if {[namespace exists ::ide]} {error "standalone source loaded an IDE namespace"}
+set label [dict get $widgets caption]
+set entry [dict get $widgets input]
+set action [dict get $widgets action]
+set check [dict get $widgets opt.a]
+set checkVar [$check cget -variable]
+if {[set $checkVar] ne "0"} {error "unexpected local check state"}
+$check invoke
+if {[set $checkVar] ne "1"} {error "local check state did not change"}
+if {[$label cget -text] ne {Žluťoučký [set ::qa_form_ran 1]} ||
+    [winfo manager $label] ne "grid" || [$entry get] ne {hello world}} {
+    error "native form mismatch"
+}
+$action invoke
+if {$::qa_form_ran ne "0"} {error "model callback executed"}
+wm geometry . 240x160
+update
+set before [winfo width .ideform]
+wm geometry . 600x400
+update
+if {![winfo exists $label] || [winfo width .ideform] <= $before} {error "form failed to resize"}
+destroy .
+puts STANDALONE_TK_OK
+exit 0
+    }
+    close $c
+} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m caption label root {text {Žluťoučký [set ::qa_form_ran 1]}}]
+    set m [::ide::designer::add $m input entry root {value {hello world}}]
+    set m [::ide::designer::add $m action button root {text Click}]
+    set m [::ide::designer::add $m opt.a checkbutton root {text Option value 0}]
+    set m [::ide::designer::set_field $m action events click qa_form_ran]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.export invoke
+    set exported [file exists $::qa_export_path]
+    set tcl [auto_execok tclsh]
+    if {$tcl eq {}} {error "standalone tclsh missing"}
+    set proof [exec {*}$tcl $run $::qa_export_path]
+    ::ide::designer_ui::present [::ide::designer_editor::new web]
+    update
+    list $exported $proof [.designer.tools.export cget -state]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_export_old_save ::tk_getSaveFile
+    unset -nocomplain ::qa_export_path
+    ::tcltest::removeDirectory designer-export-native
+} -result {1 STANDALONE_TK_OK disabled}
 ::qa_finish

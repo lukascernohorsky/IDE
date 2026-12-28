@@ -21,6 +21,8 @@ source -encoding utf-8 [file join $::ide::library core tasks.tcl]
 source -encoding utf-8 [file join $::ide::library core designer.tcl]
 source -encoding utf-8 [file join $::ide::library core designer-editor.tcl]
 source -encoding utf-8 [file join $::ide::library core designer-tk.tcl]
+source -encoding utf-8 [file join $::ide::library core designer-tk-runtime.tcl]
+source -encoding utf-8 [file join $::ide::library core designer-tk-export.tcl]
 if {!$::ide::headless} {
     source -encoding utf-8 [file join $::ide::library ui main.tcl]
     source -encoding utf-8 [file join $::ide::library ui indentation.tcl]

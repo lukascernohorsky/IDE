@@ -343,6 +343,76 @@ test designer-tk-7 {Unsupported fields are counted without changing the model} -
     set n [lindex [::ide::designer_tk::plan $m] end]
     list [dict get $n ignored] [dict get $n properties placeholder] [dict get $n properties value]
 } -result {2 hint text}
+test designer-export-1 {Deterministic portable source, no evaluation and no Tk load on source} -setup {
+    set dir [::tcltest::makeDirectory designer-export-source]
+    set path [file join $dir generated.tcl]
+    set i [interp create]
+} -body {
+    set m [::ide::designer::new gui]
+    set literal "Žluťoučký 🐈 \n\[set ::qa_form_ran 1\] \$value ; \\"
+    set m [::ide::designer::add $m caption label root [dict create text $literal]]
+    set m [::ide::designer::set_field $m caption events click qa_callback]
+    set m [::ide::designer::set_field $m caption metadata raw {never evaluate}]
+    set a [::ide::designer_tk_export::script $m]
+    set b [::ide::designer_tk_export::script $m]
+    ::ide::designer_tk_export::write $m $path
+    interp eval $i {set argv0 not-generated.tcl; set ::qa_form_ran 0}
+    interp eval $i [list source -encoding utf-8 $path]
+    set plan [interp eval $i {set ::ide_generated_form::plan}]
+    list [expr {$a eq $b}] [expr {[string is ascii -strict $a] && [string first "\r" $a]<0}] \
+        [expr {$plan eq [::ide::designer_tk::plan $m]}] \
+        [interp eval $i {set ::qa_form_ran}] \
+        [interp eval $i {llength [info commands winfo]}] \
+        [expr {[string first qa_callback $a]<0 && [string first {never evaluate} $a]<0}]
+} -cleanup {
+    interp delete $i
+    ::tcltest::removeDirectory designer-export-source
+} -result {1 1 1 0 0 1}
+test designer-export-2 {Existing handwritten file is never silently replaced} -setup {
+    set dir [::tcltest::makeDirectory designer-export-existing]
+    set path [file join $dir app.tcl]
+    set c [open $path wb]; puts -nonewline $c {# handwritten}; close $c
+} -body {
+    set m [::ide::designer::new gui]
+    list [catch {::ide::designer_tk_export::write $m $path}] [::ide::designer_tk_export::read_bytes $path]
+} -cleanup {::tcltest::removeDirectory designer-export-existing} -result {1 {# handwritten}}
+test designer-export-3 {Remembered generated output regenerates, exact external change refuses overwrite} -setup {
+    set dir [::tcltest::makeDirectory designer-export-replace]
+    set path [file join $dir form.tcl]
+    set behavior [file join $dir behavior.tcl]
+    set c [open $behavior wb]; puts -nonewline $c {# user code}; close $c
+} -body {
+    set m [::ide::designer::new gui]
+    set record [::ide::designer_tk_export::write $m $path]
+    set m2 [::ide::designer::add $m caption label root {text Hello}]
+    set newRecord [::ide::designer_tk_export::write $m2 $path $record]
+    set unchangedRecord [::ide::designer_tk_export::write $m2 $path]
+    set c [open $path ab]; puts -nonewline $c {# external edit}; close $c
+    set changed [::ide::designer_tk_export::read_bytes $path]
+    list [expr {[dict get $record bytes] ne [dict get $newRecord bytes]}] \
+        [expr {$newRecord eq $unchangedRecord}] \
+        [catch {::ide::designer_tk_export::write $m $path $newRecord}] \
+        [expr {$changed eq [::ide::designer_tk_export::read_bytes $path]}] \
+        [::ide::designer_tk_export::read_bytes $behavior]
+} -cleanup {::tcltest::removeDirectory designer-export-replace} -result {1 1 1 1 {# user code}}
+test designer-export-4 {Non-GUI and invalid filename exports have no side effects} -setup {
+    set dir [::tcltest::makeDirectory designer-export-invalid]
+    set path [file join $dir web.tcl]
+    set other [file join $dir form.ideui]
+} -body {
+    list [catch {::ide::designer_tk_export::write [::ide::designer::new web] $path}] \
+        [file exists $path] [catch {::ide::designer_tk_export::write [::ide::designer::new gui] $other}] [file exists $other]
+} -cleanup {::tcltest::removeDirectory designer-export-invalid} -result {1 0 1 0}
+test designer-export-5 {A different unrecognized generated file is not overwritten} -setup {
+    set dir [::tcltest::makeDirectory designer-export-unrecognized]
+    set path [file join $dir form.tcl]
+} -body {
+    set m [::ide::designer::new gui]
+    set record [::ide::designer_tk_export::write $m $path]
+    set changed [::ide::designer::add $m caption label root {text New}]
+    list [catch {::ide::designer_tk_export::write $changed $path}] \
+        [expr {[dict get $record bytes] eq [::ide::designer_tk_export::read_bytes $path]}]
+} -cleanup {::tcltest::removeDirectory designer-export-unrecognized} -result {1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}
