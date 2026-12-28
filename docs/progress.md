@@ -1607,3 +1607,15 @@ input, single-character backspace, resize state preservation and clean
 restoration. A C locale must refuse a Latin form before terminal
 takeover. Hosted native qualification is pending; general Unicode
 width, other terminal backends and browser rendering remain open.
+
+## 2026-12-28 — coordinated libai #105 and native scrollbar candidate
+
+Libai #105 exact proof checkout
+`3e75ef5b504db1c3ae2bdf722847e05bc4080414d702385e742690077054cbbf`
+(tree `1a1efce954fddacd8cc17aa4d45a75b8bce002695f8c177c93cf689efdd151a9`)
+passed Native Make #156 and C17 #262 (3/3).
+The native AI-on workflow now pins that exact proof. Actual GNU/BSD
+make passed designer 77/77 in all four local AI-on/off combinations;
+CMake passed 10/10 off and 28/28 on with physically relocated libai #105.
+No local graphical qualification is claimed; native Linux and Windows
+scrollbar and standalone runtime tests still require coordinated CI.

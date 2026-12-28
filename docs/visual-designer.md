@@ -350,3 +350,12 @@ previous vertical default and no command. Existing 'name' and 'value'
 properties are not reinterpreted. Both preview and standalone Tcl/Tk
 export use the same reciprocal native scrolling callbacks and remain
 inert with respect to user-supplied scripts.
+
+The coordinated qualification candidate uses libai #105 (proven checkout
+`3e75ef5b504db1c3ae2bdf722847e05bc4080414d702385e742690077054cbbf`,
+tree `1a1efce954fddacd8cc17aa4d45a75b8bce002695f8c177c93cf689efdd151a9`)
+in the AI-on lanes only. Local GNU and BSD make each passed 77/77
+designer cases in both AI modes; CMake passed 10/10 with AI off and
+28/28 with the physically relocated #105 package. The real graphical
+scrollbar interaction and standalone generated Tk runtime remain
+pending hosted qualification; the headless tests do not replace them.

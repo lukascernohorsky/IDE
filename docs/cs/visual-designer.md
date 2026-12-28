@@ -223,3 +223,12 @@ Nepřipojený posuvník zachovává původní svislou orientaci bez příkazu;
 staré vlastnosti name a value se neinterpretují novým způsobem.
 Náhled i samostatný Tcl/Tk export používají tytéž obousměrné nativní
 vazby bez vyhodnocování uživatelských skriptů.
+
+Koordinovaný kandidát používá libai #105 (ověřený checkout
+`3e75ef5b504db1c3ae2bdf722847e05bc4080414d702385e742690077054cbbf`,
+strom `1a1efce954fddacd8cc17aa4d45a75b8bce002695f8c177c93cf689efdd151a9`)
+pouze v režimu s AI. Lokální GNU i BSD make prošly v obou režimech
+všemi 77/77 testy návrháře; CMake prošlo 10/10 bez AI a 28/28 s fyzicky
+přemístěným balíčkem #105. Skutečné grafické ovládání posuvníků a
+samostatný vygenerovaný Tk program ještě čekají na hostované ověření;
+testy bez zobrazení je nenahrazují.
