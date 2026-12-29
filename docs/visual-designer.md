@@ -320,6 +320,32 @@ browser has yet been qualified for this candidate; no automatic browser
 launch, JavaScript output, assets, import, full DOM/style editing or
 drag-and-drop is claimed. Issue #13 and milestone 0.6 remain open.
 
+### Typed semantic web form controls
+
+Set `inputtype` on an `input` to `text` (default), `search`, `email`,
+`tel`, `url` or `checkbox`. The default text input remains unchanged.
+These are native HTML controls, not simulated Tk widgets. `value` and
+`placeholder` are literal strings; checkboxes instead accept boolean
+`checked` (0 or 1) and use `on` when their value is absent. `required`
+(0 or 1) applies to input, textarea and select; `readonly` applies only
+to the text-like inputs or textarea. Readonly and required cannot both
+be enabled. `enabled=0` disables native controls, including inherited
+container state. No file, hidden, image, button or submit input types
+are accepted by this property.
+
+Add a `select` with `items` as a literal list of 1–32 unique nonempty
+single-line labels of at most 120 characters, such as `Praha {Brno okolí}`.
+A matching `value` chooses one item; an absent or empty value selects
+its first item. The literal label is also the escaped option value.
+Complete the list before review or export. A `label` can name a sibling
+select, input or textarea ID through `name`; visible labels may not
+refer to hidden controls. When no visible nonblank label is associated,
+the adapter supplies the accessible name from text, title, name or ID.
+All text and attributes remain escaped data with the restrictive CSP;
+no form action, navigation, script, resource or network submission is
+created. Review HTML is source-only and export is standalone UTF-8;
+actual browser rendering and native validation are not yet qualified.
+
 ### Adaptive native GUI grid
 
 The GUI layout inspector accepts independent integer `rowweight` and

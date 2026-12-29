@@ -195,6 +195,33 @@ Skutečné vykreslení v prohlížeči, klávesnicová přístupnost při různ�
 šířkách, editor stylů, import HTML, lokální zdroje, JavaScript a drag/drop
 zůstávají dalšími etapami. #13 se zatím neuzavírá.
 
+### Typované sémantické webové ovládací prvky
+
+U prvku `input` nastavte `inputtype` na `text` (výchozí), `search`,
+`email`, `tel`, `url` nebo `checkbox`. Výchozí textové pole zůstává
+nezměněné. Jde o nativní prvky HTML, nikoli náhražku v Tk.
+`value` a `placeholder` jsou doslovné řetězce; checkbox místo
+placeholderu přijímá logické `checked` (0 nebo 1) a bez `value` má
+hodnotu `on`. `required` (0 nebo 1) platí pro input, textarea a select;
+`readonly` pouze pro textová pole a textarea. Obě vlastnosti nemohou
+být současně zapnuté. `enabled=0` zakáže nativní prvek včetně zděděného
+stavu rodiče. Typy soubor, skrytý prvek, obrázek, tlačítko a odeslání
+nejsou povolené.
+
+Prvek `select` používá `items`: doslovný seznam 1–32 jedinečných
+neprázdných jednořádkových popisků o maximálně 120 znacích, např.
+`Praha {Brno okolí}`. Shodné `value` vybere jednu položku, bez hodnoty
+nebo s prázdnou hodnotou se vybere první položka. Popisek je zároveň
+escapovanou hodnotou položky. Seznam musí být doplněn před exportem.
+Vlastnost `name` prvku `label` odkazuje na ID sourozeneckého select,
+input či textarea; viditelný popisek nesmí odkazovat na skrytý prvek.
+Bez viditelného neprázdného popisku vznikne přístupný název podle
+textu, titulu, jména nebo ID. Obsah a atributy se exportují pouze jako
+escapovaná data se stávající omezující CSP, bez akcí formuláře,
+navigace, skriptů, zdrojů či odesílání do sítě. Review HTML zobrazuje
+pouze zdroj a export je samostatný soubor UTF-8; skutečné vykreslení a
+nativní validace v prohlížeči zatím nejsou kvalifikovány.
+
 ### Adaptivní mřížka nativního GUI
 
 V inspektoru layoutu GUI lze nastavit nezávislé celočíselné hodnoty

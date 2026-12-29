@@ -9,8 +9,9 @@ header, nav, main, section, article, footer, div, form, ul, li, table { min-widt
 .ide-flex { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
 .ide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
 .ide-flex > *, .ide-grid > * { min-width: 0; max-width: 100%; }
-input, textarea, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
-input, textarea { width: min(100%, 24rem); }
+input, textarea, select, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
+input, textarea, select { width: min(100%, 24rem); }
+input[type=checkbox] { width: auto; }
 textarea { min-height: 5rem; }
 :focus-visible { outline: 3px solid #185abc; outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -39,6 +40,7 @@ proc ::ide::designer_web::plan {model} {
         set id [dict get $node id]; set type [dict get $node type]; set parent [dict get $node parent]
         set props [dict get $node properties]; set layout [dict get $node layout]
         if {$type eq "input" && [regexp {[\r\n]} [get $props value]]} {error "Single-line input $id cannot contain line breaks"}
+        if {$type eq "select" && ![dict exists $props items]} {error "Select $id requires an items list"}
         dict set byid $id $node
         if {![get $props visible 1] || [dict exists $hidden $parent]} {dict set hidden $id 1}
         if {$type eq "heading" && $firstHeading eq {} && ![dict exists $hidden $id]} {set firstHeading $id}
@@ -66,9 +68,14 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label button heading text image link input textarea item cell}) ||
-                ($key in {value placeholder} && $type in {input textarea}) ||
-                ($key eq "name" && $type in {input textarea label})} {continue}
+                ($key eq "text" && $type in {label button heading text image link input textarea select item cell}) ||
+                ($key eq "value" && $type in {input textarea select}) ||
+                ($key eq "placeholder" && $type in {input textarea}) ||
+                ($key eq "items" && $type eq "select") ||
+                ($key in {inputtype checked} && $type eq "input") ||
+                ($key eq "readonly" && $type in {input textarea}) ||
+                ($key eq "required" && $type in {input textarea select}) ||
+                ($key eq "name" && $type in {input textarea select label})} {continue}
             incr ignored
         }
         foreach key {events metadata} {incr ignored [dict size [dict get $node $key]]}
@@ -83,10 +90,10 @@ proc ::ide::designer_web::plan {model} {
         set props [dict get $node properties]
         if {[dict get $node type] ne "label" || ![dict exists $props name]} {continue}
         set ref [dict get $props name]
-        if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea} ||
+        if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select} ||
             [dict get $byid $ref parent] ne [dict get $node parent] ||
             (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1])} {
-            error "Label $id must name a visible sibling input or textarea"
+            error "Label $id must name a visible sibling input, textarea or select"
         }
     }
     return [dict create root [dict get $model root] byid $byid children $children ignored $ignored language $language firstHeading $firstHeading]
@@ -111,7 +118,7 @@ proc ::ide::designer_web::attrs {node disabled} {
     if {[llength $styles]} {append result " style=\"[join $styles {; }]\""}
     if {$type ne "document" && [dict exists $props title]} {append result " title=\"[escape [dict get $props title]]\""}
     if {$disabled} {
-        if {$type in {button input textarea}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
+        if {$type in {button input textarea select}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
 }
@@ -142,11 +149,11 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                 set tag label; append a " for=\"ide-[escape [dict get $props name]]\""
             } else {set tag span}
         }
-        input - textarea {
+        input - textarea - select {
             set tag $type
             set name [get $props name $id]
             set label [get $props text [get $props title $name]]
-            if {$label eq {}} {set label $id}
+            if {[string trim $label] eq {}} {set label $id}
             # A real associated label supplies the accessible name. Otherwise
             # supply a literal label instead of relying on the placeholder.
             set associated 0
@@ -154,13 +161,33 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                 set s [dict get $plan byid $sibling]
                 if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
                     [get [dict get $s properties] name] eq $id &&
-                    [get [dict get $s properties] text] ne {}} {set associated 1}
+                    [string trim [get [dict get $s properties] text]] ne {}} {set associated 1}
             }
             if {!$associated} {append a " aria-label=\"[escape $label]\""}
             append a " name=\"[escape $name]\""
+            if {[get $props required 0]} {append a { required}}
+            if {[get $props readonly 0]} {append a { readonly}}
             if {[dict exists $props placeholder]} {append a " placeholder=\"[escape [dict get $props placeholder]]\""}
             set text [escape [get $props value {}]]
-            if {$type eq "input"} {return "$indent<input$a type=\"text\" value=\"$text\">\n"}
+            if {$type eq "input"} {
+                set inputtype [get $props inputtype text]
+                if {$inputtype eq "checkbox" && [get $props checked 0]} {append a { checked}}
+                if {$inputtype eq "checkbox" && ![dict exists $props value]} {set text on}
+                return "$indent<input$a type=\"$inputtype\" value=\"$text\">\n"
+            }
+            if {$type eq "select"} {
+                set choice [::ide::designer::choices $props]
+                set result "$indent<select$a>\n"
+                set i 0
+                foreach item [dict get $choice items] {
+                    set literal [escape $item]
+                    set selected [expr {$i == [dict get $choice selected] ? " selected" : ""}]
+                    append result "$indent  <option value=\"$literal\"$selected>$literal</option>\n"
+                    incr i
+                }
+                append result "$indent</select>\n"
+                return $result
+            }
         }
         default {set tag $type; set text {}}
     }

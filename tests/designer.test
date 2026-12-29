@@ -1077,6 +1077,75 @@ test designer-numeric-controls-2 {Reject malformed, out-of-range and nonnative n
     lappend r [catch {::ide::designer::parse_json [string map [list {"maximum":50} {"maximum":"50"}] $json]}]
     list [llength $r] [expr {1 ni $r ? 0 : [lsearch -not -exact $r 1] == -1}] $::qa_number_eval
 } -cleanup {unset -nocomplain ::qa_number_eval} -result {28 1 0}
+test designer-web-forms-1 {Typed semantic controls, label associations and single-choice state survive JSON} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m mailLabel label form {name mail text Email}]
+    set m [::ide::designer::add $m mail input form {inputtype email required 1 name address value a@example.invalid}]
+    set m [::ide::designer::add $m consent input form {inputtype checkbox checked 1 required 1 text Consent}]
+    set m [::ide::designer::add $m locked div form {enabled 0}]
+    set m [::ide::designer::add $m choiceLabel label locked {name choice text Region}]
+    set labels [list Praha {Brno & okolí} {A < B "quoted" [set ::qa_web_ran 1]}]
+    set m [::ide::designer::add $m choice select locked [dict create items $labels value {Brno & okolí} required 1]]
+    set m [::ide::designer::add $m fallback select form {items {One Two} text Fallback}]
+    set m [::ide::designer::add $m notes textarea form {readonly 1 value {Read-only}}]
+    set m [::ide::designer::add $m legacy input form {value Legacy}]
+    set ::qa_web_ran 0
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<label id="ide-mailLabel" for="ide-mail">Email</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-mail" name="address" required type="email" value="a@example.invalid">} $html]>=0}] \
+        [expr {[string first {<input id="ide-consent" aria-label="Consent" name="consent" required checked type="checkbox" value="on">} $html]>=0}] \
+        [expr {[string first {<label id="ide-choiceLabel" aria-disabled="true" for="ide-choice">Region</label>} $html]>=0}] \
+        [expr {[string first {<select id="ide-choice" disabled name="choice" required>} $html]>=0}] \
+        [expr {[string first {<option value="Brno &amp; okolí" selected>Brno &amp; okolí</option>} $html]>=0}] \
+        [expr {[string first {<option value="A &lt; B &quot;quoted&quot; [set ::qa_web_ran 1]">A &lt; B &quot;quoted&quot; [set ::qa_web_ran 1]</option>} $html]>=0}] \
+        [expr {[string first {<select id="ide-fallback" aria-label="Fallback" name="fallback">} $html]>=0 && [string first {<option value="One" selected>One</option>} $html]>=0}] \
+        [expr {[string first {<textarea id="ide-notes" aria-label="notes" name="notes" readonly>} $html]>=0}] \
+        [expr {[string first {<input id="ide-legacy" aria-label="legacy" name="legacy" type="text" value="Legacy">} $html]>=0}] \
+        [expr {[string first {form-action 'none'} $html]>=0 && [string first {action=} $html]<0 && [string first {<script} $html]<0 && [string first {href=} $html]<0}] \
+        [dict get [::ide::designer_web::plan $m] ignored] $::qa_web_ran
+} -cleanup {unset -nocomplain ::qa_web_ran} -result {1 1 1 1 1 1 1 1 1 1 1 1 0 0}
+test designer-web-forms-2 {Invalid form properties, unsupported semantics and ambiguous choices are rejected} -body {
+    set m [::ide::designer::new web]
+    set results {}
+    foreach {type properties} {input {inputtype file} input {inputtype submit} input {inputtype hidden} input {inputtype image}
+        input {inputtype {text"}} input {inputtype {[set ::qa_web_ran 1]}} input {checked 1} input {inputtype checkbox readonly 0}
+        input {inputtype checkbox placeholder Nope} input {required 1 readonly 1} textarea {inputtype text}
+        textarea {checked 0} textarea {required 1 readonly 1} select {readonly 0} select {placeholder Nope}
+        select {items {A A}} select {items {A B} value C} select {items {}} select {items {"" B}}
+        button {required 1} label {checked 0} input {required true}} {
+        lappend results [catch {::ide::designer::add $m control $type root $properties}]
+    }
+    foreach target {gui tui} {
+        foreach key {required readonly checked inputtype} {lappend results [catch {::ide::designer::set_field [::ide::designer::new $target] root properties $key 1}]}
+    }
+    set missing [::ide::designer::add $m choice select root]
+    lappend results [catch {::ide::designer_web::html $missing}]
+    set m [::ide::designer::add $m choice select root {items {A B} required 1}]
+    set m [::ide::designer::add $m label label root {name choice text Choose}]
+    lappend results [catch {::ide::designer_web::html [::ide::designer::set_field $m choice properties visible 0]}]
+    set m [::ide::designer::add $m div div root]
+    lappend results [catch {::ide::designer_web::html [::ide::designer::move $m choice div]}]
+    set json [::ide::designer::serialize_json $m]
+    lappend results [catch {::ide::designer::parse_json [string map [list {"required":true} {"required":"true"}] $json]}]
+    list [llength $results] [expr {[lsearch -not -exact $results 1] == -1}]
+} -result {34 1}
+test designer-web-forms-3 {Textual input choices and blank or hidden label fallback} -body {
+    set m [::ide::designer::new web]
+    foreach kind {search tel url text} {
+        set m [::ide::designer::add $m $kind input root [dict create inputtype $kind text " $kind " readonly 1]]
+    }
+    set m [::ide::designer::add $m unlabeled select root {items {Red Blue} text {  }}]
+    set m [::ide::designer::add $m blank label root {name unlabeled text {  }}]
+    set m [::ide::designer::add $m hidden label root {name tel text Phone visible 0}]
+    set html [::ide::designer_web::html $m]
+    set results {}
+    foreach kind {search tel url text} {lappend results [expr {[string first "readonly type=\"$kind\" value=\"\"" $html]>=0}]}
+    list $results [expr {[string first {<select id="ide-unlabeled" aria-label="unlabeled"} $html]>=0}] \
+        [expr {[string first {<input id="ide-tel" aria-label=" tel "} $html]>=0}] \
+        [expr {[string first {ide-hidden} $html]<0}]
+} -result {{1 1 1 1} 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

@@ -1660,3 +1660,21 @@ Strict C17 GNU and BSD Make passed in both AI modes, each with designer
 #105 SDK. Separate real native preview/standalone tests 19 and 20 were
 added without changing the existing weighted-grid fixture. Native
 hosted GUI qualification remains pending; there was no local display.
+
+## 2026-12-29 — typed semantic web form controls
+
+The web designer now exports native allowlisted input types, required,
+readonly and checked booleans, and single selects with bounded literal
+choice lists. Existing text inputs retain their default. Stable sibling
+label associations include selects; blank or hidden labels use the
+existing accessible-name fallback. Disabled states propagate; values
+remain escaped data. The restrictive CSP, non-submitting button behavior,
+no external resources and no callbacks remain unchanged.
+
+Strict C17 GNU and BSD Make passed in both AI modes, each with designer
+91/91; CMake passed 10/10 without AI and 28/28 against the qualified
+libai #105 SDK. The actual native headless fixture exported typed controls
+and a local independent HTML parser verified types, booleans, associated
+label, escaped options and CSP. This is not browser qualification.
+Native Tk source-review and standalone export test 21 is a separate
+fixture; local display unavailable, hosted qualification pending.

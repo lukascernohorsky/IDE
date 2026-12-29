@@ -854,4 +854,36 @@ exit 0
     ::tcltest::removeDirectory designer-export-numeric
 } -result STANDALONE_NUMERIC_OK
 
+test gui-events-designer-21 {Native web form review exports exact typed controls and invalidates on change} -setup {
+    set dir [::tcltest::makeDirectory designer-web-controls]
+    set ::qa_web_control_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_control_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_control_path}
+} -body {
+    set m [::ide::designer::add [::ide::designer::new web] form form root]
+    set m [::ide::designer::add $m caption label form {name choice text Region}]
+    set m [::ide::designer::add $m choice select form {items {Praha {Brno & okolí}} value {Brno & okolí} required 1}]
+    set m [::ide::designer::add $m confirmed input form {inputtype checkbox checked 1 text Confirmed}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $m]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set typed [expr {[string first {<select id="ide-choice" name="choice" required>} $expected]>=0 &&
+        [string first {<option value="Brno &amp; okolí" selected>} $expected]>=0 &&
+        [string first {checked type="checkbox" value="on"} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_control_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $reviewed $typed $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_control_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_control_path
+    ::tcltest::removeDirectory designer-web-controls
+} -result {1 1 1 1}
 ::qa_finish
