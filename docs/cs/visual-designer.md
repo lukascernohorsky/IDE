@@ -301,3 +301,21 @@ sdílenou proměnnou vlastností Tk `-variable`. Názvy skupin nejsou názvy
 proměnných Tcl: klíč vychází z číselných slotů a cest nativních
 kontejnerů. Hodnoty zůstávají doslovným textem Unicode, bez spuštění
 modelových callbacků.
+
+### Nativní číselné ovládací prvky
+
+Katalog GUI obsahuje nativní `spinbox` s volitelnými vlastnostmi
+`minimum` (0), `maximum` (100), `increment` (1) a `value` (výchozí
+minimum), dále `width`, `enabled` a `tabstop`. Zadávají se nezáporná
+celá čísla 0 až 65535 bez úvodních nul. Minimum je menší než maximum,
+krok se vejde do rozsahu a výchozí hodnota leží uvnitř mezí.
+Nativní režim pouze pro čtení umožňuje změny šipkami bez přetáčení;
+zakázaný prvek uživatel nemůže měnit.
+
+Nativní ukazatel průběhu `progressbar` přijímá `maximum` (100),
+`value` (0), `orientation` (horizontal nebo vertical, výchozí horizontal)
+a `length` (1–1024 pixelů, výchozí 100). Svislý ukazatel používá
+výchozí grid sticky ns, vodorovný ew. Náhled i samostatný export používají
+stejný nativní renderer; nové vykreslení obnoví hodnoty modelu. Ve
+vygenerované aplikaci lze prvky měnit vlastním aplikačním kódem.
+Model nevyvolává callbacky a nejsou nutné další závislosti.

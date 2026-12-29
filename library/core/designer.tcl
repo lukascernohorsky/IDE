@@ -6,7 +6,7 @@ namespace eval ::ide::designer {
     variable maxNodes 512
     variable maxDepth 64
     variable catalogs [dict create \
-        gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox treeview canvas scrollbar} \
+        gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox spinbox progressbar treeview canvas scrollbar} \
         tui {screen panel form label button entry checkbox radio list table menu progress status} \
         web {document header nav main section article footer div form label button input textarea list item heading text image link table row cell}]
     variable containers [dict create \
@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -170,8 +170,31 @@ proc ::ide::designer::node {value target} {
             }
         }
     }
+    # Numeric native controls use bounded decimal coordinates. Keep the
+    # common value property a string for compatibility with existing forms.
+    foreach {key supported} {minimum spinbox maximum {spinbox progressbar} increment spinbox length progressbar} {
+        if {[dict exists $normalizedProperties $key] &&
+            ($target ne "gui" || $type ni $supported)} {fail "$key requires a supported native numeric control"}
+    }
+    if {$target eq "gui" && $type in {spinbox progressbar}} {
+        set min [expr {[dict exists $normalizedProperties minimum] ? [dict get $normalizedProperties minimum] : 0}]
+        set max [expr {[dict exists $normalizedProperties maximum] ? [dict get $normalizedProperties maximum] : 100}]
+        set step [expr {[dict exists $normalizedProperties increment] ? [dict get $normalizedProperties increment] : 1}]
+        set initial $min
+        if {[dict exists $normalizedProperties value]} {set initial [dict get $normalizedProperties value]}
+        typed uint $initial $target
+        if {$min >= $max || $step > $max-$min || $initial < $min || $initial > $max} {
+            fail "numeric control value or increment outside range"
+        }
+        if {$type eq "progressbar"} {
+            if {[dict exists $normalizedProperties orientation] &&
+                [dict get $normalizedProperties orientation] ni {horizontal vertical}} {fail "invalid progressbar orientation"}
+            if {[dict exists $normalizedProperties length] &&
+                [dict get $normalizedProperties length] > 1024} {fail "progressbar length exceeds limit"}
+        }
+    }
     if {[dict exists $normalizedProperties tabstop] &&
-        ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox treeview} ||
+        ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox spinbox treeview} ||
          ($type eq "treeview" && ![dict exists $normalizedProperties columns]))} {
         fail "tabstop requires an interactive native GUI control"
     }

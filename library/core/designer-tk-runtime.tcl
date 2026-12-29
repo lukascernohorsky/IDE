@@ -121,6 +121,19 @@ proc ::ide_tk_runtime::widget {path item} {
             if {$enabled && [dict exists $p items]} {set state readonly}
             $path configure -state $state
         }
+        spinbox {
+            set min [get $p minimum 0]
+            ttk::spinbox $path -width $width -from $min -to [get $p maximum 100] \
+                -increment [get $p increment 1] -wrap 0
+            $path set [get $p value $min]
+            # Read-only native entry prevents typing an unchecked number;
+            # users may still change it using the spin arrows.
+            $path configure -state [expr {$enabled ? "readonly" : "disabled"}]
+        }
+        progressbar {
+            ttk::progressbar $path -mode determinate -orient [get $p orientation horizontal] \
+                -length [get $p length 100] -maximum [get $p maximum 100] -value [get $p value 0]
+        }
         treeview {
             if {![dict exists $p columns]} {
                 ttk::treeview $path -height $height -show tree -selectmode browse

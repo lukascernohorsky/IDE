@@ -26,7 +26,8 @@ proc ::ide::designer_tk::plan {model} {
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
         checkbutton {visible text enabled value} radiobutton {visible text enabled value radiogroup selected} \
         text {visible enabled width height value} listbox {visible enabled width height value items} \
-        combobox {visible enabled width value items} treeview {visible height} canvas {visible width height} scrollbar {visible orientation scrolltarget}]
+        combobox {visible enabled width value items} spinbox {visible enabled width value minimum maximum increment} \
+        progressbar {visible value maximum orientation length} treeview {visible height} canvas {visible width height} scrollbar {visible orientation scrolltarget}]
     foreach n $nodes {
         set id [dict get $n id]; set parent [dict get $n parent]
         set type [dict get $n type]; set p [dict get $n properties]; set l [dict get $n layout]
@@ -59,7 +60,7 @@ proc ::ide::designer_tk::plan {model} {
                         set rowweight [get $l rowweight [get $l weight 0]]
                         set columnweight [get $l columnweight [get $l weight 0]]
                         set sticky [get $l sticky [expr {$type in {frame labelframe notebook paned} ? "nsew" : "ew"}]]
-                        if {$type eq "separator" && ![dict exists $l sticky] && [get $p orientation horizontal] eq "vertical"} {set sticky ns}
+                        if {$type in {separator progressbar} && ![dict exists $l sticky] && [get $p orientation horizontal] eq "vertical"} {set sticky ns}
                         set opts [list -row [get $l row $rank] -column [get $l column 0] \
                             -rowspan [get $l rowspan 1] -columnspan [get $l colspan 1] \
                             -padx [get $l padx 2] -pady [get $l pady 2] -sticky $sticky]

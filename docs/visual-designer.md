@@ -431,3 +431,21 @@ handwritten application code may access the shared native variable
 through a radio's `-variable` option. Group names are not Tcl variable
 names; numeric widget slots and native container paths form the variable
 key. Values remain literal Unicode text, with no model callback execution.
+
+### Native numeric controls
+
+The GUI catalog includes a native `spinbox` with optional `minimum` (0),
+`maximum` (100), `increment` (1) and `value` (initially the minimum),
+plus `width`, `enabled`, and `tabstop`. Enter canonical nonnegative
+integers between 0 and 65535. Minimum must be below maximum; increment
+must fit the range and the initial value must be within its bounds.
+The native readonly control accepts arrow changes without wraparound;
+a disabled spinbox does not accept user changes.
+
+A native determinate `progressbar` accepts `maximum` (100), `value` (0),
+`orientation` (horizontal or vertical, default horizontal) and `length`
+(1–1024 pixels, default 100). A vertical bar defaults to grid sticky ns;
+horizontal defaults to ew. Both controls share the native preview and
+standalone export renderer. Rebuilding restores the initial model values;
+handwritten application code may explicitly update the generated widgets.
+No model callback is executed and no new dependency is required.

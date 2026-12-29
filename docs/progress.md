@@ -1645,3 +1645,18 @@ standalone radio export test 18 verifies native exclusivity, disabled
 controls, initial Unicode value, literal values and separate group.
 The isolated model and ASCII export preflight passed. Native
 requalification remains pending.
+
+## 2026-12-29 — native spinbox and progress bar
+
+The shared designer model and renderer now support bounded integer
+spinboxes and determinate progress bars in native Tk preview and exported
+forms. Validation checks range, increment, initial value, orientation,
+length and the proper control-specific properties. Spinbox uses readonly
+or disabled native state and no wrapping. Values reset on rebuild. No
+model callback is executed and no new dependency is introduced.
+
+Strict C17 GNU and BSD Make passed in both AI modes, each with designer
+88/88. CMake passed 10/10 without AI and 28/28 against the qualified libai
+#105 SDK. Separate real native preview/standalone tests 19 and 20 were
+added without changing the existing weighted-grid fixture. Native
+hosted GUI qualification remains pending; there was no local display.

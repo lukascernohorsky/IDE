@@ -778,4 +778,80 @@ exit 0
     ::tcltest::removeDirectory designer-export-radio
 } -result STANDALONE_RADIO_OK
 
+test gui-events-designer-19 {Native numeric controls use bounded readonly spin events and determinate values} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m spin spinbox root {minimum 2 maximum 8 increment 3 value 5 tabstop 1}]
+    set m [::ide::designer::add $m locked spinbox root {value 7 enabled 0}]
+    set m [::ide::designer::add $m bar progressbar root {maximum 200 value 77 length 180 orientation vertical}]
+    set m [::ide::designer::add $m default spinbox root]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set root .designer.preview.body.w1
+    set spin $root.w2
+    set locked $root.w3
+    set bar $root.w4
+    set default $root.w5
+    set before [list [expr {[$spin get] == 5}] [$spin instate readonly] [$locked instate disabled] \
+        [expr {[$default get] == 0}] [expr {[$bar cget -value] == 77 && [$bar cget -maximum] == 200}] \
+        [$bar cget -orient] [$bar cget -mode]]
+    event generate $spin <<Increment>>
+    event generate $spin <<Increment>>
+    event generate $locked <<Increment>>
+    update
+    set upper [expr {[$spin get] == 8 && [$locked get] == 7}]
+    foreach step {1 2 3} {event generate $spin <<Decrement>>}
+    update
+    set lower [expr {[$spin get] == 2}]
+    ::ide::designer_preview::clear
+    .designer.tools.preview invoke
+    update
+    list $before $upper $lower [expr {[$spin get] == 5}] \
+        [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {{1 1 1 1 1 vertical determinate} 1 1 1 1}
+test gui-events-designer-20 {Separate standalone export renders actual Tk numeric controls} -setup {
+    set dir [::tcltest::makeDirectory designer-export-numeric]
+    set generated [file join $dir generated.tcl]
+    set run [file join $dir standalone-test.tcl]
+    set c [open $run wb]
+    fconfigure $c -encoding utf-8 -translation lf
+    puts $c {
+set generated [lindex $argv 0]
+set argv0 $generated
+source -encoding utf-8 $generated
+update
+if {[namespace exists ::ide]} {error "standalone source loaded an IDE namespace"}
+set spin [dict get $::ide_generated_form::widgets spin]
+set progress [dict get $::ide_generated_form::widgets progress]
+if {![$spin instate readonly] || [$spin get] != 4 ||
+    [$progress cget -value] != 18 || [$progress cget -maximum] != 40 ||
+    [$progress cget -orient] ne "horizontal"} {error "standalone numeric initial value"}
+event generate $spin <<Increment>>
+update
+if {[$spin get] != 6} {error "native increment failed"}
+$progress configure -value 21
+if {[$progress cget -value] != 21} {error "standalone progress update failed"}
+destroy .
+puts STANDALONE_NUMERIC_OK
+exit 0
+    }
+    close $c
+} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m spin spinbox root {minimum 2 maximum 8 increment 2 value 4}]
+    set m [::ide::designer::add $m progress progressbar root {maximum 40 value 18}]
+    ::ide::designer_tk_export::write $m $generated
+    set f [open $run rb]; try {set raw [read $f]} finally {close $f}
+    if {![string is ascii -strict $raw]} {error "standalone numeric runner must be ASCII"}
+    set tcl [auto_execok tclsh]
+    if {$tcl eq {}} {error "standalone tclsh missing"}
+    exec {*}$tcl $run $generated
+} -cleanup {
+    ::tcltest::removeDirectory designer-export-numeric
+} -result STANDALONE_NUMERIC_OK
+
 ::qa_finish
