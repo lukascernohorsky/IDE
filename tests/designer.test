@@ -1347,6 +1347,81 @@ test designer-web-access-3 {Optional native minimum/maximum length does not rewr
     list [regexp -all {minlength="2" maxlength="3"} $html] [regexp -all {value="Longer"} $html] \
         [expr {[string first {ide-hidden} $html]<0}]
 } -result {5 5 1}
+test designer-web-numeric-1 {Native number and range inputs with explicit bounds, defaults and descriptions} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m caption label f {name quantity text Quantity}]
+    set m [::ide::designer::add $m help text f {text {Choose a multiple of 3}}]
+    set m [::ide::designer::add $m quantity input f {inputtype number minimum 2 maximum 20 increment 3 value 8 required 1 describedby help}]
+    set m [::ide::designer::add $m slider input f {inputtype range minimum 10 maximum 50 increment 5 value 35 text Volume}]
+    set m [::ide::designer::add $m defaultNum input f {inputtype number}]
+    set m [::ide::designer::add $m defaultRange input f {inputtype range minimum 20}]
+    set m [::ide::designer::add $m disabled input f {inputtype number value 0 enabled 0 readonly 1}]
+    set m [::ide::designer::add $m boundary input f {inputtype range maximum 65535 value 65535}]
+    set m [::ide::designer::add $m old input f {value {01}}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<label id="ide-caption" for="ide-quantity">Quantity</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-quantity" aria-describedby="ide-help" name="quantity" required min="2" max="20" step="3" type="number" value="8">} $html]>=0}] \
+        [expr {[string first {<input id="ide-slider" aria-label="Volume" name="slider" min="10" max="50" step="5" type="range" value="35">} $html]>=0}] \
+        [expr {[string first {min="0" max="100" step="1" type="number" value="0"} $html]>=0}] \
+        [expr {[string first {min="20" max="100" step="1" type="range" value="20"} $html]>=0}] \
+        [expr {[string first {disabled aria-label="disabled" name="disabled" readonly min="0" max="100" step="1"} $html]>=0}] \
+        [expr {[string first {min="0" max="65535" step="1" type="range" value="65535"} $html]>=0}] \
+        [expr {[string first {name="old" type="text" value="01"} $html]>=0}] [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 1 0}
+test designer-web-numeric-2 {Reject malformed values, unsupported attributes and inconsistent native bounds} -body {
+    set m [::ide::designer::new web]
+    set results {}
+    set ::qa_web_numeric_ran 0
+    foreach kind {number range} {
+        foreach props {
+            {minimum 1 maximum 1} {minimum 30 maximum 20} {minimum -1}
+            {maximum 65536} {increment 0} {maximum 1 increment 2}
+            {minimum 2 value 1} {maximum 5 value 6} {increment 2 value 3}
+            {value 001} {value 1.5} {value 1e2} {value -1} {value {}}
+            {value {[set ::qa_web_numeric_ran 1]}} {maxlength 10} {minlength 0}
+            {checked 0} {length 10}
+        } {
+            lappend results [catch {::ide::designer::add $m x input root [dict merge [dict create inputtype $kind] $props]}]
+        }
+    }
+    foreach props {{required 0} {readonly 0} {placeholder Help}} {
+        lappend results [catch {::ide::designer::add $m x input root [dict merge {inputtype range} $props]}]
+    }
+    foreach {type props} {input {maximum 10} input {inputtype email minimum 1} textarea {increment 2} select {maximum 10}
+        input {inputtype number required 1 readonly 1}} {
+        lappend results [catch {::ide::designer::add $m x $type root $props}]
+    }
+    set m [::ide::designer::add $m n input root {inputtype number maximum 40 value 10}]
+    lappend results [catch {::ide::designer::set_field $m n properties inputtype text}]
+    lappend results [catch {::ide::designer::parse_json [string map [list {"maximum":40} {"maximum":"40"}] [::ide::designer::serialize_json $m]]}]
+    list [llength $results] [expr {[lsearch -not -exact $results 1] == -1}] $::qa_web_numeric_ran
+} -cleanup {unset -nocomplain ::qa_web_numeric_ran} -result {48 1 0}
+test designer-web-numeric-3 {Exhaustive small integer domain matches independent expected alignment} -body {
+    set m [::ide::designer::new web]
+    set n 0; set mismatch 0
+    foreach kind {number range} {
+        for {set low 0} {$low<4} {incr low} {
+            for {set high 1} {$high<6} {incr high} {
+                for {set step 1} {$step<5} {incr step} {
+                    # Derive legal grid independently by enumerating the
+                    # values starting at the minimum, not using modulo.
+                    set allowed {}
+                    if {$high>$low && $step<=$high-$low} {
+                        for {set v $low} {$v<=$high} {incr v $step} {lappend allowed $v}
+                    }
+                    for {set v 0} {$v<7} {incr v} {
+                        set ok [expr {![catch {::ide::designer::add $m x input root [dict create inputtype $kind minimum $low maximum $high increment $step value $v]}]}]
+                        if {$ok != ($v in $allowed)} {incr mismatch}
+                        incr n
+                    }
+                }
+            }
+        }
+    }
+    list $n $mismatch
+} -result {1120 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

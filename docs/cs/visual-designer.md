@@ -409,3 +409,28 @@ uloženou počáteční hodnotu a nezaručuje její platnost dle pravidel
 prohlížeče. Nezavádí odesílání formuláře. Tyto vlastnosti se odmítnou
 pro checkbox, radio, select a jiné cíle; prvek bez omezení zachovává
 své dosavadní výchozí chování.
+
+### Nativní číselné vstupy a posuvníky
+
+U webového vstupu nastavte `inputtype` na `number` nebo `range`.
+Druhý typ je nativní posuvník prohlížeče. Použijte celočíselné
+vlastnosti `minimum` (výchozí 0), `maximum` (výchozí 100) a
+`increment` (výchozí 1); počáteční hodnota je ve výchozím stavu
+minimum. Výslovná hodnota zůstává řetězcem v návrhu, musí však být
+kanonickým nezáporným desetinným celým číslem 0 až 65535. Meze musí
+být vzestupné, krok nesmí překročit interval a počáteční hodnota musí
+ležet mezi mezemi a odpovídat kroku od minima. Export vytváří nativní
+atributy min/max/step/value; počáteční hodnota se automaticky
+nezaokrouhluje ani neořezává. Záporné a desetinné hodnoty tato etapa
+zatím nepodporuje.
+
+Číselný vstup podporuje dosavadní popisky, nápovědu, required a readonly.
+Posuvník podporuje popisky, nápovědu a vypnutí, ale odmítá required,
+readonly a placeholder (nativní range je nepodporuje). Číselné vstupy
+nepodporují checked ani textová omezení délky. Chování dřívějších GUI
+spinbox a progressbar ani běžného webového textového vstupu se nemění.
+Při úpravě typu a hodnoty se neplatné mezistavy odmítají.
+
+Kontrola webu zůstává pasivním výpisem HTML. Samostatný export používá
+nativní prvky bez skriptu, externích zdrojů či odesílání formuláře.
+Ověření skutečným prohlížečem a asistivní technologií je samostatný krok.

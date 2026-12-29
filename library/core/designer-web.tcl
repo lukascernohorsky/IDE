@@ -109,6 +109,7 @@ proc ::ide::designer_web::plan {model} {
                 ($key in {minlength maxlength} && $type in {input textarea}) ||
                 ($key eq "headerscope" && $type eq "headercell") ||
                 ($key in {inputtype checked} && $type eq "input") ||
+                ($key in {minimum maximum increment} && $type eq "input" && [get $props inputtype] in {number range}) ||
                 ($key eq "readonly" && $type in {input textarea}) ||
                 ($key in {textrows textcolumns} && $type eq "textarea") ||
                 ($key eq "required" && $type in {input textarea select}) ||
@@ -254,6 +255,13 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                 set inputtype [get $props inputtype text]
                 if {$inputtype in {checkbox radio} && [get $props checked 0]} {append a { checked}}
                 if {$inputtype eq "checkbox" && ![dict exists $props value]} {set text on}
+                if {$inputtype in {number range}} {
+                    set numeric [::ide::designer::web_numeric $props]
+                    foreach key {min max step} {
+                        append a " $key=\"[dict get $numeric $key]\""
+                    }
+                    set text [dict get $numeric value]
+                }
                 return "$indent<input$a type=\"$inputtype\" value=\"$text\">\n"
             }
             if {$type eq "textarea"} {

@@ -990,4 +990,36 @@ test gui-events-designer-24 {Native review and export preserves field help and e
     unset -nocomplain ::qa_web_access_path
     ::tcltest::removeDirectory designer-web-access
 } -result {1 1 1 1}
+test gui-events-designer-25 {Native web source review and export of typed numeric inputs} -setup {
+    set dir [::tcltest::makeDirectory designer-web-numeric]
+    set ::qa_web_numeric_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_numeric_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_numeric_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m caption label form {name quantity text Quantity}]
+    set m [::ide::designer::add $m quantity input form {inputtype number minimum 2 maximum 20 increment 3 value 8 required 1}]
+    set m [::ide::designer::add $m volume input form {inputtype range minimum 10 maximum 50 increment 5 value 35 text Volume}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $m]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<input id="ide-quantity" name="quantity" required min="2" max="20" step="3" type="number" value="8">} $expected]>=0 &&
+        [string first {<input id="ide-volume" aria-label="Volume" name="volume" min="10" max="50" step="5" type="range" value="35">} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_numeric_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_numeric_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_numeric_path
+    ::tcltest::removeDirectory designer-web-numeric
+} -result {1 1 1 1}
 ::qa_finish

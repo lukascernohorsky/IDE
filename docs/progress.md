@@ -1731,3 +1731,22 @@ HTML parsing confirmed help associations, lengths, accessible button
 fallback, native form/table structure and restrictive CSP. Native Tk
 source-review/export test 24 is prepared for hosted GUI qualification;
 an actual browser and local display were not available.
+
+### Native bounded web numeric controls
+
+The passive web designer now exports native number and range inputs,
+using typed minimum, maximum and increment with a canonical unsigned
+decimal initial value. Bounds and step alignment are validated; no
+silent correction is made. Inapplicable properties are refused, existing
+GUI numeric behavior and web text defaults remain unchanged, and no
+active code or external form submission is added.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 103/103 designer tests in all four cases, including 1,120 small
+domain comparisons against an independent allowed-value enumeration.
+CMake/CTest passed 10/10 without AI and 28/28 with AI. The actual native
+headless launcher exported the fixture; independent standard-library
+HTML parsing confirmed numeric input types and native attributes,
+associated labels and help, unchanged form/table semantics and CSP.
+Native Tk source-review/export test 25 is prepared; local display and an
+actual browser were not used.

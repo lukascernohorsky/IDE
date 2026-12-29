@@ -540,3 +540,29 @@ not trim the stored initial value or promise that it satisfies browser
 validation, and no submit action is generated. Checkbox, radio, select,
 other targets and malformed bounds reject these properties. Existing
 controls without constraints retain their defaults.
+
+### Native numeric inputs and sliders
+
+Set a web input's `inputtype` to `number` or `range`. The latter
+is a native browser slider. Reuse the integer properties `minimum`
+(default 0), `maximum` (default 100) and `increment` (default 1);
+the initial value defaults to the minimum. The explicit value remains
+a string in the design file, but must be a canonical decimal unsigned
+integer, from 0 to 65535. Bounds must increase, the increment must fit
+the interval, and the initial value must be within the bounds and on
+the step grid starting at the minimum. The exporter emits native
+min/max/step/value attributes; it never silently clamps or rounds the
+initial value. Negative or fractional values are not supported in this
+initial numeric stage.
+
+A number input supports the existing label, help, required and readonly
+properties. A range input supports labels, help and disabled state but
+rejects required, readonly and placeholder (unsupported by native
+range elements). Neither numeric input supports checked or textual
+length constraints. Existing GUI spinbox and progress bar semantics
+and default web text input behavior remain unchanged. Set type and
+value deliberately; editing invalid intermediate combinations is refused.
+
+Web review stays a read-only HTML snapshot. The standalone export uses
+native controls, with no script, external resource or submission action.
+Actual browser and assistive-technology qualification remain separate.

@@ -134,6 +134,21 @@ proc ::ide::designer::normalize_map {value schema target {kind string}} {
     }
     return $out
 }
+# Canonical unsigned integer domain for native HTML number/range.
+# Keep the string value in the document; compute explicit HTML defaults.
+proc ::ide::designer::web_numeric {p} {
+    set min [expr {[dict exists $p minimum] ? [dict get $p minimum] : 0}]
+    set max [expr {[dict exists $p maximum] ? [dict get $p maximum] : 100}]
+    set step [expr {[dict exists $p increment] ? [dict get $p increment] : 1}]
+    set initial $min
+    if {[dict exists $p value]} {set initial [dict get $p value]}
+    typed uint $initial web
+    if {$min >= $max || $step > $max-$min || $initial < $min ||
+        $initial > $max || ($initial-$min)%$step != 0} {
+        fail "web numeric control requires in-range, step-aligned value"
+    }
+    return [dict create min $min max $max step $step value $initial]
+}
 proc ::ide::designer::node {value target} {
     variable catalogs; variable properties; variable layoutFields
     set fields {id type parent properties layout events metadata}
@@ -172,9 +187,13 @@ proc ::ide::designer::node {value target} {
     }
     # Numeric native controls use bounded decimal coordinates. Keep the
     # common value property a string for compatibility with existing forms.
+    set webNumeric [expr {$target eq "web" && $type eq "input" &&
+        [dict exists $normalizedProperties inputtype] &&
+        [dict get $normalizedProperties inputtype] in {number range}}]
     foreach {key supported} {minimum spinbox maximum {spinbox progressbar} increment spinbox length progressbar} {
         if {[dict exists $normalizedProperties $key] &&
-            ($target ne "gui" || $type ni $supported)} {fail "$key requires a supported native numeric control"}
+            ($target ne "gui" || $type ni $supported) &&
+            (!$webNumeric || $key eq "length")} {fail "$key requires a supported native numeric control"}
     }
     if {$target eq "gui" && $type in {spinbox progressbar}} {
         set min [expr {[dict exists $normalizedProperties minimum] ? [dict get $normalizedProperties minimum] : 0}]
@@ -200,9 +219,15 @@ proc ::ide::designer::node {value target} {
     }
     if {$target eq "web" && $type in {input textarea select}} {
         set inputtype [expr {[dict exists $normalizedProperties inputtype] ? [dict get $normalizedProperties inputtype] : "text"}]
-        if {$inputtype ni {text search email tel url checkbox radio}} {fail "unsupported web input type"}
+        if {$inputtype ni {text search email tel url checkbox radio number range}} {fail "unsupported web input type"}
         if {$inputtype in {checkbox radio} && ([dict exists $normalizedProperties readonly] ||
             [dict exists $normalizedProperties placeholder])} {fail "$inputtype does not support readonly or placeholder"}
+        if {$inputtype eq "range"} {
+            foreach key {required readonly placeholder} {
+                if {[dict exists $normalizedProperties $key]} {fail "range does not support $key"}
+            }
+        }
+        if {$webNumeric} {web_numeric $normalizedProperties}
         if {[dict exists $normalizedProperties checked] && $inputtype ni {checkbox radio}} {fail "checked requires a checkbox or radio"}
         if {[dict exists $normalizedProperties required] && [dict get $normalizedProperties required] &&
             [dict exists $normalizedProperties readonly] && [dict get $normalizedProperties readonly]} {
@@ -217,7 +242,7 @@ proc ::ide::designer::node {value target} {
         # rather than truncating or rewriting the model's literal value.
         foreach key {minlength maxlength} {
             if {[dict exists $normalizedProperties $key] &&
-                ($inputtype in {checkbox radio} || [dict get $normalizedProperties $key]>4096)} {
+                ($inputtype in {checkbox radio number range} || [dict get $normalizedProperties $key]>4096)} {
                 fail "$key requires a textual control and length at most 4096"
             }
         }
