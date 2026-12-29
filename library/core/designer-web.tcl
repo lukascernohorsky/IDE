@@ -8,7 +8,9 @@ header, nav, main, section, article, footer, div, form, fieldset, ul, li, table 
 fieldset { min-inline-size: 0; }
 .ide-flow { display: block; }
 .ide-flex { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
+.ide-flex-column { flex-direction: column; }
 .ide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.ide-grid-fixed { grid-template-columns: repeat(var(--ide-column-count), minmax(0, 1fr)); }
 .ide-flex > *, .ide-grid > * { min-width: 0; max-width: 100%; }
 input, textarea, select, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
 input, textarea, select { width: min(100%, 24rem); }
@@ -21,7 +23,7 @@ th { text-align: start; background: #edf2f7; }
 caption { text-align: start; font-weight: bold; }
 .ide-image { display: inline-block; padding: .5rem; border: 1px dashed #77838e; }
 [aria-disabled=true] { color: #586571; }
-@media (max-width: 36rem) { body { padding: .5rem; } .ide-grid { grid-template-columns: minmax(0, 1fr); } .ide-flex > * { flex-basis: 100%; } }
+@media (max-width: 36rem) { body { padding: .5rem; } .ide-grid { grid-template-columns: minmax(0, 1fr); } .ide-flex > * { flex-basis: 100%; } .ide-flex-column > * { flex-basis: auto; } }
 }
 }
 proc ::ide::designer_web::get {d k {fallback {}}} {
@@ -93,7 +95,7 @@ proc ::ide::designer_web::plan {model} {
             error "Layout manager requires a flow container at $id"
         }
         foreach key [dict keys $layout] {
-            if {$key ni {manager width height padx pady}} {incr ignored}
+            if {$key ni {manager width height padx pady webcolumns webgap webalign webdirection webjustify}} {incr ignored}
             if {$key in {width height padx pady} && [dict get $layout $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {padx pady} && [dict get $layout $key]>64} {error "Web padding exceeds 64 pixels at $id"}
         }
@@ -155,6 +157,8 @@ proc ::ide::designer_web::attrs {node disabled} {
     set classes {}
     if {$type in {document header nav main section article footer div form fieldset}} {
         lappend classes "ide-[get $layout manager flow]"
+        if {[dict exists $layout webcolumns]} {lappend classes ide-grid-fixed}
+        if {[get $layout webdirection] eq "column"} {lappend classes ide-flex-column}
     }
     if {$type eq "image"} {lappend classes ide-image}
     if {[llength $classes]} {append result " class=\"[join $classes { }]\""}
@@ -164,6 +168,19 @@ proc ::ide::designer_web::attrs {node disabled} {
         } elseif {[dict exists $props $key]} {set n [dict get $props $key]
         } else {continue}
         if {$key eq "width"} {lappend styles "max-width:min(100%,${n}px)"} else {lappend styles "$css:${n}px"}
+    }
+    if {[dict exists $layout webcolumns]} {
+        lappend styles "--ide-column-count:[dict get $layout webcolumns]"
+    }
+    if {[dict exists $layout webgap]} {lappend styles "gap:[dict get $layout webgap]px"}
+    if {[dict exists $layout webalign]} {
+        set align [dict get $layout webalign]
+        if {[get $layout manager] eq "flex" && $align in {start end}} {set align "flex-$align"}
+        lappend styles "align-items:$align"
+    }
+    if {[dict exists $layout webjustify]} {
+        set justify [dict get {start flex-start center center end flex-end between space-between around space-around evenly space-evenly} [dict get $layout webjustify]]
+        lappend styles "justify-content:$justify"
     }
     if {[llength $styles]} {append result " style=\"[join $styles {; }]\""}
     if {$type ne "document" && [dict exists $props title]} {append result " title=\"[escape [dict get $props title]]\""}

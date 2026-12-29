@@ -1750,3 +1750,22 @@ HTML parsing confirmed numeric input types and native attributes,
 associated labels and help, unchanged form/table semantics and CSP.
 Native Tk source-review/export test 25 is prepared; local display and an
 actual browser were not used.
+
+### Responsive web designer container settings
+
+Grid containers can now select 1–6 equal tracks or keep auto-fit.
+Flex containers can select row/column direction and main-axis
+distribution; both support bounded gaps and cross-axis alignment.
+The original narrow-viewport single-column rule remains effective
+and column flex no longer uses the mobile row-basis rule. Typed
+layout fields reject incompatible managers and arbitrary CSS;
+DOM order, accessible associations and passive export are unchanged.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 106/106 designer tests in all four cases; CMake/CTest passed
+10/10 without AI and 28/28 with AI. The actual native headless launcher
+exported the expanded fixture. Independent standard-library HTML
+parsing confirmed the responsive classes, bounded style attributes,
+legacy form/table semantics and restrictive CSP; browser layout itself
+is not qualified. Native Tk inspector/apply/refusal/review/export test
+26 is prepared; local display and an actual browser were not available.

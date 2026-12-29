@@ -566,3 +566,32 @@ value deliberately; editing invalid intermediate combinations is refused.
 Web review stays a read-only HTML snapshot. The standalone export uses
 native controls, with no script, external resource or submission action.
 Actual browser and assistive-technology qualification remain separate.
+
+### Responsive web container layout controls
+
+Select a flow container (e.g. main, section, div or form), switch the
+inspector to **layout**, and first set manager to grid or flex. Then
+apply these optional layout fields:
+
+| Field | Applies to | Values |
+| --- | --- | --- |
+| webcolumns | grid | 1–6 equal-width columns, otherwise auto-fit |
+| webgap | grid, flex | 0–64 pixels of gap |
+| webalign | grid, flex | start, center, end, stretch (cross-axis alignment) |
+| webdirection | flex | row or column; default row |
+| webjustify | flex | start, center, end, between, around, evenly (main-axis distribution) |
+
+The generated CSS uses fixed classes and bounded values, not arbitrary
+CSS supplied by the designer. Explicit grid columns use equal tracks;
+all grids, including explicit ones, collapse to a single column at the
+existing viewport breakpoint (36rem). Column-oriented flex avoids the
+wide-row child basis at that breakpoint. The default auto-fit grid and
+wrapping flex continue to work when fields are absent. These settings
+never reorder DOM nodes or alter label associations, and nested
+containers retain independent settings. Actual behavior at differing
+viewport and container widths needs browser qualification.
+
+Remove incompatible fields before changing the manager; the inspector
+rejects invalid intermediate combinations without changing the model.
+The source review remains passive and export adds no scripts,
+external resources, or submission destinations.

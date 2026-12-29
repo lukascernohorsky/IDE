@@ -434,3 +434,30 @@ Při úpravě typu a hodnoty se neplatné mezistavy odmítají.
 Kontrola webu zůstává pasivním výpisem HTML. Samostatný export používá
 nativní prvky bez skriptu, externích zdrojů či odesílání formuláře.
 Ověření skutečným prohlížečem a asistivní technologií je samostatný krok.
+
+### Responzivní rozvržení webových kontejnerů
+
+Vyberte kontejner (např. main, section, div či form), v inspektoru
+přepněte na **layout** a nejprve nastavte manager na grid nebo flex.
+Poté lze použít tyto volitelné vlastnosti rozvržení:
+
+| Vlastnost | Použití | Hodnoty |
+| --- | --- | --- |
+| webcolumns | grid | 1–6 stejně širokých sloupců, jinak auto-fit |
+| webgap | grid, flex | mezery 0–64 pixelů |
+| webalign | grid, flex | start, center, end, stretch (příčná osa) |
+| webdirection | flex | row nebo column; výchozí row |
+| webjustify | flex | start, center, end, between, around, evenly (hlavní osa) |
+
+Generované CSS používá pevné třídy a omezené hodnoty, nikoli libovolný
+CSS kód. Výslovný počet sloupců vytváří stejně široké sloupce; všechny
+gridy včetně tohoto se při dosavadní šířce okna 36rem přepnou na jediný
+sloupec. Sloupcový flex při této šířce nepoužívá šířku řádkového flexu.
+Bez nových vlastností fungují dosavadní auto-fit grid a zalamující flex.
+Nastavení nemění pořadí uzlů DOM ani vazby popisků a vnořené kontejnery
+mají nezávislé nastavení. Skutečné chování při různých šířkách okna
+a kontejneru vyžaduje ověření prohlížečem.
+
+Před změnou manageru odstraňte nekompatibilní vlastnosti; inspektor
+neplatné mezistavy odmítá bez změny modelu. Kontrola zdroje zůstává
+pasivní, export nepřidává skripty, externí zdroje ani cíle odesílání.

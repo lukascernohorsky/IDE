@@ -16,7 +16,7 @@ namespace eval ::ide::designer {
     variable roots [dict create gui window tui screen web document]
     variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
-    variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
+    variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
 proc ::ide::designer::fail {message} {return -code error "invalid designer model: $message"}
 proc ::ide::designer::literal {v {limit 4096}} {
@@ -272,9 +272,30 @@ proc ::ide::designer::node {value target} {
          ($type eq "treeview" && ![dict exists $normalizedProperties columns]))} {
         fail "tabstop requires an interactive native GUI control"
     }
+    set normalizedLayout [normalize_map [dict get $n layout] $layoutFields $target]
+    # Responsive web controls belong to the container, not its children.
+    # No arbitrary CSS strings are accepted; a finite enum or bounded
+    # positive/unsigned integer is converted to fixed CSS by the exporter.
+    set manager [expr {[dict exists $normalizedLayout manager] ? [dict get $normalizedLayout manager] : "flow"}]
+    foreach {key supported} {webcolumns grid webgap {grid flex} webalign {grid flex} webdirection flex webjustify flex} {
+        if {[dict exists $normalizedLayout $key] &&
+            ($target ne "web" || $type ni {document header nav main section article footer div form fieldset} || $manager ni $supported)} {
+            fail "$key requires a supported web container layout"
+        }
+    }
+    foreach {key limit} {webcolumns 6 webgap 64} {
+        if {[dict exists $normalizedLayout $key] && [dict get $normalizedLayout $key]>$limit} {
+            fail "$key exceeds limit"
+        }
+    }
+    foreach {key choices} {webalign {start center end stretch} webdirection {row column} webjustify {start center end between around evenly}} {
+        if {[dict exists $normalizedLayout $key] && [dict get $normalizedLayout $key] ni $choices} {
+            fail "$key has an unsupported value"
+        }
+    }
     return [dict create id $id type $type parent $parent \
         properties $normalizedProperties \
-        layout [normalize_map [dict get $n layout] $layoutFields $target] \
+        layout $normalizedLayout \
         events [normalize_map [dict get $n events] {} $target identifier] \
         metadata [normalize_map [dict get $n metadata] {} $target]]
 }

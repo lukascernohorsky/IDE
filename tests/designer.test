@@ -1422,6 +1422,89 @@ test designer-web-numeric-3 {Exhaustive small integer domain matches independent
     }
     list $n $mismatch
 } -result {1120 0}
+test designer-web-layout-1 {Responsive fixed grid and oriented flex containers retain semantic order} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m main main root]
+    set m [::ide::designer::set_field $m main layout manager grid]
+    foreach {key val} {webcolumns 3 webgap 12 webalign stretch padx 6 width 900} {
+        set m [::ide::designer::set_field $m main layout $key $val]
+    }
+    set m [::ide::designer::add $m first section main]
+    set m [::ide::designer::add $m second section main]
+    set m [::ide::designer::set_field $m first layout manager flex]
+    foreach {key val} {webdirection column webgap 0 webalign start webjustify between} {
+        set m [::ide::designer::set_field $m first layout $key $val]
+    }
+    set m [::ide::designer::set_field $m second layout manager grid]
+    set m [::ide::designer::add $m before label first {text Before}]
+    set m [::ide::designer::add $m after input first {text After}]
+    set m [::ide::designer::add $m auto label second {text Auto}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<main id="ide-main" class="ide-grid ide-grid-fixed" style="max-width:min(100%,900px); padding-inline:6px; --ide-column-count:3; gap:12px; align-items:stretch">} $html]>=0}] \
+        [expr {[string first {<section id="ide-first" class="ide-flex ide-flex-column" style="gap:0px; align-items:flex-start; justify-content:space-between">} $html]>=0}] \
+        [expr {[string first {<section id="ide-second" class="ide-grid">} $html]>=0}] \
+        [expr {[string first {id="ide-before"} $html] < [string first {id="ide-after"} $html]}] \
+        [expr {[string first {.ide-grid-fixed { grid-template-columns: repeat(var(--ide-column-count), minmax(0, 1fr)); }} $html]>=0}] \
+        [expr {[string first {.ide-flex-column { flex-direction: column; }} $html]>=0}] \
+        [expr {[string first {.ide-grid { grid-template-columns: minmax(0, 1fr); }} $html]>=0 && [string first {.ide-flex-column > * { flex-basis: auto; }} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 0}
+test designer-web-layout-2 {Reject arbitrary CSS, scope, range and invalid manager combinations atomically} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m grid div root]
+    set m [::ide::designer::set_field $m grid layout manager grid]
+    set m [::ide::designer::add $m flex div root]
+    set m [::ide::designer::set_field $m flex layout manager flex]
+    set m [::ide::designer::add $m leaf input root]
+    set ::qa_web_style_ran 0
+    set r {}
+    foreach {id key val} {
+        grid webcolumns 0 grid webcolumns 7 grid webcolumns 01 grid webcolumns 1.5
+        grid webgap 65 grid webgap -1 grid webgap {4px} grid webalign baseline
+        grid webdirection row grid webjustify between flex webcolumns 2
+        flex webdirection row-reverse flex webjustify {space-between} flex webjustify {center;}
+        flex webalign {[set ::qa_web_style_ran 1]} root webgap 2 leaf webgap 2 leaf webcolumns 1
+        flex webdirection {column;} grid webalign {stretch;}
+    } {
+        lappend r [catch {::ide::designer::set_field $m $id layout $key $val}]
+    }
+    foreach target {gui tui} {
+        foreach {key val} {webcolumns 1 webgap 1 webalign start webdirection row webjustify start} {
+            lappend r [catch {::ide::designer::set_field [::ide::designer::new $target] root layout $key $val}]
+        }
+    }
+    set m [::ide::designer::set_field $m grid layout webcolumns 3]
+    lappend r [catch {::ide::designer::set_field $m grid layout manager flex}]
+    lappend r [catch {::ide::designer::parse_json [string map [list {"webcolumns":3} {"webcolumns":"3"}] [::ide::designer::serialize_json $m]]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}] $::qa_web_style_ran
+} -cleanup {unset -nocomplain ::qa_web_style_ran} -result {32 1 0}
+test designer-web-layout-3 {Each bounded style maps to fixed CSS; no reordering or legacy style changes} -body {
+    set base [::ide::designer::new web]
+    set base [::ide::designer::add $base f div root]
+    set base [::ide::designer::set_field $base f layout manager flex]
+    set ok 1; set checks 0
+    foreach {justify expected} {start flex-start center center end flex-end between space-between around space-around evenly space-evenly} {
+        set m [::ide::designer::set_field $base f layout webjustify $justify]
+        if {[string first "justify-content:$expected" [::ide::designer_web::html $m]]<0} {set ok 0}
+        incr checks
+    }
+    foreach {align expected} {start flex-start end flex-end center center stretch stretch} {
+        set m [::ide::designer::set_field $base f layout webalign $align]
+        if {[string first "align-items:$expected" [::ide::designer_web::html $m]]<0} {set ok 0}
+        incr checks
+    }
+    set base [::ide::designer::set_field $base f layout manager grid]
+    for {set cols 1} {$cols<=6} {incr cols} {
+        set m [::ide::designer::set_field $base f layout webcolumns $cols]
+        if {[string first "--ide-column-count:$cols" [::ide::designer_web::html $m]]<0} {set ok 0}
+        incr checks
+    }
+    set m [::ide::designer::set_field $base f layout webgap 64]
+    set m [::ide::designer::set_field $m f layout webalign end]
+    list $checks $ok [expr {[string first {style="gap:64px; align-items:end"} [::ide::designer_web::html $m]]>=0}] \
+        [expr {[string first {<div id="ide-f" class="ide-grid">} [::ide::designer_web::html $base]]>=0}]
+} -result {16 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

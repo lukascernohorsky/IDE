@@ -1022,4 +1022,50 @@ test gui-events-designer-25 {Native web source review and export of typed numeri
     unset -nocomplain ::qa_web_numeric_path
     ::tcltest::removeDirectory designer-web-numeric
 } -result {1 1 1 1}
+test gui-events-designer-26 {Native web inspector edits responsive layout, rejects invalid change, then reviews and exports} -setup {
+    set dir [::tcltest::makeDirectory designer-web-layout]
+    set ::qa_web_layout_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_layout_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_layout_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m section section root]
+    set m [::ide::designer::set_field $m section layout manager grid]
+    set m [::ide::designer::add $m a label section {text First}]
+    set m [::ide::designer::add $m b input section {text Second}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.body.left.tree selection set section
+    update
+    set ::ide::designer_ui::field layout
+    foreach {key val} {webcolumns 3 webgap 12 webalign stretch} {
+        set ::ide::designer_ui::key $key
+        set ::ide::designer_ui::value $val
+        .designer.body.right.inspect.apply invoke
+        update
+    }
+    set edited [dict get $::ide::designer_ui::state model]
+    set ::ide::designer_ui::key webcolumns
+    set ::ide::designer_ui::value 7
+    .designer.body.right.inspect.apply invoke
+    update
+    set refused [expr {$edited eq [dict get $::ide::designer_ui::state model]}]
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $edited]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set layout [expr {[string first {<section id="ide-section" class="ide-grid ide-grid-fixed" style="--ide-column-count:3; gap:12px; align-items:stretch">} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_layout_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $refused $reviewed $layout $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_layout_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_layout_path
+    ::tcltest::removeDirectory designer-web-layout
+} -result {1 1 1 1 1}
 ::qa_finish
