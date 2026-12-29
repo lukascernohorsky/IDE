@@ -1636,3 +1636,12 @@ Strict local C17 GNU and BSD Make checks passed, including designer
 independent Tcl/Tk export event tests are prepared; there was no local
 GUI display, so hosted native qualification remains pending.
 No additional runtime dependency or release readiness is claimed.
+
+Native #303: model tests passed 86/86 and native radio test 17 passed,
+but all five jobs failed standalone test 5 at the existing weighted-grid
+resize check after the fixture's natural size grew with the added radios.
+The original weighted-grid test is restored byte-for-byte; independent
+standalone radio export test 18 verifies native exclusivity, disabled
+controls, initial Unicode value, literal values and separate group.
+The isolated model and ASCII export preflight passed. Native
+requalification remains pending.

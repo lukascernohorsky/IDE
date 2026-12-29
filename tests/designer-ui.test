@@ -231,16 +231,6 @@ set reversed [$table children {}]
 if {$ordered eq $reversed || [$table children {}] ne {r1 r2} ||
     [$table selection] ne {r1} || [$table heading c0 -text] ne {Item name} ||
     $::qa_form_ran!=0} {error "native standalone sorting mismatch"}
-set radioA [dict get $widgets radioA]
-set radioB [dict get $widgets radioB]
-set radioVar [$radioA cget -variable]
-if {[$radioB cget -variable] ne $radioVar || ![$radioB instate selected] ||
-    [$radioA instate selected] || [set $radioVar] ne "\u010caj"} {error "standalone radio initial selection"}
-$radioA invoke
-if {![$radioA instate selected] || [$radioB instate selected] ||
-    [set $radioVar] ne {[set ::qa_form_ran 1]} || $::qa_form_ran!=0} {
-    error "standalone exclusive radio selection"
-}
 set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
@@ -304,8 +294,6 @@ exit 0
     set m [::ide::designer::add $m upper frame split]
     set m [::ide::designer::add $m lower frame split]
     set m [::ide::designer::set_field $m lower layout weight 4]
-    set m [::ide::designer::add $m radioA radiobutton lower {radiogroup mode text Alpha value {[set ::qa_form_ran 1]}}]
-    set m [::ide::designer::add $m radioB radiobutton lower {radiogroup mode text Beta value Čaj selected 1}]
     set m [::ide::designer::set_field $m inputScroll layout row 1]
     set m [::ide::designer::set_field $m inputScroll layout column 1]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
@@ -739,4 +727,55 @@ test gui-events-designer-17 {Native radio exclusivity, disabled control, parent 
     catch {destroy .designer}
     unset -nocomplain ::qa_radio_eval
 } -result {{1 1 0 1 0 {Čaj [set ::qa_radio_eval 1]}} {1 0 0 1 1 a} 1 1 0 0 0 1}
+test gui-events-designer-18 {Independent standalone export renders exclusive radio groups} -setup {
+    set dir [::tcltest::makeDirectory designer-export-radio]
+    set generated [file join $dir generated.tcl]
+    set run [file join $dir standalone-test.tcl]
+    set c [open $run wb]
+    fconfigure $c -encoding utf-8 -translation lf
+    puts $c {
+set generated [lindex $argv 0]
+set argv0 $generated
+set ::qa_form_ran 0
+source -encoding utf-8 $generated
+update
+if {[namespace exists ::ide]} {error "standalone source loaded an IDE namespace"}
+set widgets $::ide_generated_form::widgets
+set radioA [dict get $widgets radioA]
+set radioB [dict get $widgets radioB]
+set locked [dict get $widgets locked]
+set other [dict get $widgets other]
+set radioVar [$radioA cget -variable]
+set otherVar [$other cget -variable]
+if {[$radioB cget -variable] ne $radioVar || [$locked cget -variable] ne $radioVar ||
+    $otherVar eq $radioVar || ![$radioB instate selected] || [$radioA instate selected] ||
+    [$other instate selected] || [set $radioVar] ne "\u010caj"} {error "standalone radio initial selection"}
+$radioA invoke
+$locked invoke
+$other invoke
+if {![$radioA instate selected] || [$radioB instate selected] || [$locked instate selected] ||
+    ![$other instate selected] || [set $radioVar] ne {[set ::qa_form_ran 1]} ||
+    [set $otherVar] ne "other" || $::qa_form_ran!=0} {error "standalone exclusive radio selection"}
+destroy .
+puts STANDALONE_RADIO_OK
+exit 0
+    }
+    close $c
+} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m radioA radiobutton root {radiogroup mode text Alpha value {[set ::qa_form_ran 1]}}]
+    set m [::ide::designer::add $m radioB radiobutton root {radiogroup mode text Beta value Čaj selected 1}]
+    set m [::ide::designer::add $m locked radiobutton root {radiogroup mode value locked enabled 0}]
+    set m [::ide::designer::add $m other radiobutton root {radiogroup other value other}]
+    set m [::ide::designer::set_field $m radioA events click qa_form_ran]
+    ::ide::designer_tk_export::write $m $generated
+    set f [open $run rb]; try {set raw [read $f]} finally {close $f}
+    if {![string is ascii -strict $raw]} {error "standalone radio runner must be ASCII"}
+    set tcl [auto_execok tclsh]
+    if {$tcl eq {}} {error "standalone tclsh missing"}
+    exec {*}$tcl $run $generated
+} -cleanup {
+    ::tcltest::removeDirectory designer-export-radio
+} -result STANDALONE_RADIO_OK
+
 ::qa_finish
