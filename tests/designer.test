@@ -1606,6 +1606,71 @@ test designer-web-options-4 {Bounded explicit inventory and group values remain 
         [catch {::ide::designer_web::html $excess}] \
         [catch {::ide::designer_web::html [::ide::designer::set_field $m o1 properties value v0]}]
 } -cleanup {unset -nocomplain ::qa_option_ran} -result {32 1 0 1 1}
+test designer-web-disclosure-1 {Native local disclosures preserve editable initial expansion and form semantics} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m advanced details form {expanded 1}]
+    set m [::ide::designer::add $m summary summary advanced {text {Advanced & details}}]
+    set m [::ide::designer::add $m nested details advanced]
+    set m [::ide::designer::add $m nestedSummary summary nested {text {Additional fields}}]
+    set m [::ide::designer::add $m label label nested {text Name name name}]
+    set m [::ide::designer::add $m name input nested {value {A " B}}]
+    set m [::ide::designer::add $m paragraph text advanced {text {More information}}]
+    set m [::ide::designer::add $m disabled details form {enabled 0 expanded 0}]
+    set m [::ide::designer::add $m disSummary summary disabled {text Unavailable}]
+    set m [::ide::designer::add $m disInput input disabled {value Literal}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<details id="ide-advanced" open>} $html]>=0}] \
+        [expr {[string first {<summary id="ide-summary">Advanced &amp; details</summary>} $html]>=0}] \
+        [expr {[string first {<details id="ide-nested">} $html]>=0}] \
+        [expr {[string first {<summary id="ide-nestedSummary">Additional fields</summary>} $html]>=0}] \
+        [expr {[string first {<label id="ide-label" for="ide-name">Name</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-name" name="name" type="text" value="A &quot; B">} $html]>=0}] \
+        [expr {[string first {<details id="ide-disabled">} $html]>=0 && [string first {<summary id="ide-disSummary">Unavailable</summary>} $html]>=0}] \
+        [expr {[string first {<input id="ide-disInput" disabled aria-label="disInput" name="disInput"} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 1 0}
+test designer-web-disclosure-2 {Refuse malformed, inaccessible and incompatible disclosure trees} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m d details root]
+    set r {}
+    lappend r [catch {::ide::designer_web::html $m}]
+    foreach {id type parent p} {
+        s summary root {text Bad} s summary d {text { }} s summary d {text Help visible 0}
+        s summary d {} s summary d {text "Two\nlines"} s text d {text NotSummary}
+    } {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m $id $type $parent $p]}]
+    }
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m s summary d [dict create text [string repeat x 121]]]}]
+    lappend r [catch {::ide::designer::add $m s summary d {text Help enabled 0}}]
+    set m [::ide::designer::add $m s summary d {text Help}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m other summary d {text Duplicate}]}]
+    lappend r [catch {::ide::designer::add $m child input s {}}]
+    set m [::ide::designer::add $m child input d {}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::move $m s d end]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::set_field $m d layout manager flex]}]
+    lappend r [catch {::ide::designer::set_field $m d properties expanded yes}]
+    lappend r [catch {::ide::designer::set_field $m s properties expanded 1}]
+    lappend r [catch {::ide::designer::set_field [::ide::designer::new gui] root properties expanded 1}]
+    set m [::ide::designer::set_field $m d properties expanded 1]
+    lappend r [catch {::ide::designer::parse_json [string map [list {"expanded":true} {"expanded":1}] [::ide::designer::serialize_json $m]]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {17 1}
+test designer-web-disclosure-3 {Hidden and nested disclosure visibility plus literal summary never evaluates events} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m hidden details root {visible 0 expanded 1}]
+    set m [::ide::designer::add $m hiddenLabel summary hidden {text Hidden}]
+    set m [::ide::designer::add $m d details root {expanded 1}]
+    set m [::ide::designer::add $m s summary d {text {Help [set ::qa_disclosure_ran 1]}}]
+    set m [::ide::designer::set_field $m s events click qa_disclosure_callback]
+    set ::qa_disclosure_ran 0
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {ide-hidden} $html]<0}] \
+        [expr {[string first {<summary id="ide-s">Help [set ::qa_disclosure_ran 1]</summary>} $html]>=0}] \
+        [expr {[string first {qa_disclosure_callback} $html]<0}] \
+        [dict get [::ide::designer_web::plan $m] ignored] $::qa_disclosure_ran
+} -cleanup {unset -nocomplain ::qa_disclosure_ran} -result {1 1 1 1 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

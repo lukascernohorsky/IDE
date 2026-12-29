@@ -1787,3 +1787,21 @@ HTML parsing confirmed option/optgroup parentage, selected/disabled
 attributes, escaped values and labels, previous form/layout semantics,
 and restrictive CSP. Native Tk builder/review/export test 27 is
 prepared; local display and an actual browser were not available.
+
+### Native web disclosure containers
+
+The web designer supports native details/summary widgets for optional
+form content, with a typed initial expansion value, mandatory visible
+first summary, and nested ordinary content. Disabling the group disables
+contained form controls without falsely disabling the local toggle.
+The passive source review and standalone export introduce no scripts,
+callbacks, external resources or submission.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 113/113 designer tests in all four cases; CMake/CTest passed
+10/10 without AI and 28/28 with AI. The actual native headless launcher
+exported an expanded/nested disclosure fixture. Independent
+standard-library HTML parsing confirmed hierarchy, initial open state,
+escaped summary and nested form labels, retained prior form semantics,
+and restrictive CSP. Native Tk inspector/review/export test 28 is
+prepared; local display and an actual browser were not available.

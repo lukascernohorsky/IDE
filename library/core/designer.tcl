@@ -8,13 +8,13 @@ namespace eval ::ide::designer {
     variable catalogs [dict create \
         gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox spinbox progressbar treeview canvas scrollbar} \
         tui {screen panel form label button entry checkbox radio list table menu progress status} \
-        web {document header nav main section article footer div form fieldset legend label button input textarea select optgroup option list item heading text image link table caption row cell headercell}]
+        web {document header nav main section article footer div form fieldset legend details summary label button input textarea select optgroup option list item heading text image link table caption row cell headercell}]
     variable containers [dict create \
         gui {window frame labelframe notebook paned} \
         tui {screen panel form} \
-        web {document header nav main section article footer div form fieldset select optgroup list item table row cell}]
+        web {document header nav main section article footer div form fieldset details select optgroup list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
@@ -260,6 +260,14 @@ proc ::ide::designer::node {value target} {
                 [dict get $normalizedProperties multiple]} {fail "multiple select requires explicit options"}
             if {[dict exists $normalizedProperties items]} {choices $normalizedProperties}
         }
+    }
+    if {[dict exists $normalizedProperties expanded] && ($target ne "web" || $type ne "details")} {
+        fail "expanded requires a native web disclosure"
+    }
+    # Summary is the native local toggle, not a disabled form control.
+    if {$target eq "web" && $type eq "summary" &&
+        [dict exists $normalizedProperties enabled] && ![dict get $normalizedProperties enabled]} {
+        fail "summary cannot be disabled"
     }
     # Semantic HTML heading levels and simple table header scope.
     foreach {key supported} {headinglevel heading headerscope headercell} {

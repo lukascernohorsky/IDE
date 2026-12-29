@@ -4,8 +4,10 @@ namespace eval ::ide::designer_web {
     variable css {
 * { box-sizing: border-box; }
 body { margin: 0 auto; padding: 1rem; max-width: 80rem; font: 1rem/1.5 system-ui, sans-serif; color: #17212b; background: #fff; overflow-wrap: anywhere; }
-header, nav, main, section, article, footer, div, form, fieldset, ul, li, table { min-width: 0; }
+header, nav, main, section, article, footer, div, form, fieldset, details, ul, li, table { min-width: 0; }
 fieldset { min-inline-size: 0; }
+details { border: 1px solid #aeb8c2; padding: .5rem; }
+summary { cursor: pointer; font-weight: bold; }
 .ide-flow { display: block; }
 .ide-flex { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
 .ide-flex-column { flex-direction: column; }
@@ -120,6 +122,16 @@ proc ::ide::designer_web::plan {model} {
                 }
                 dict set legends $parent $id
             }
+            if {$type eq "summary"} {
+                if {$pt ne "details" || [dict exists $children $parent]} {
+                    error "Summary $id must be the first direct child of a disclosure"
+                }
+                set label [get $props text]
+                if {![get $props visible 1] || [string trim $label] eq {} ||
+                    [string length $label]>120 || [regexp {[\x00-\x1f\x7f]} $label]} {
+                    error "Summary $id requires a visible nonblank single-line label"
+                }
+            }
             if {$type eq "caption" && [dict exists $children $parent]} {
                 error "Caption $id must be the first direct child of a table"
             }
@@ -157,10 +169,11 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label legend button heading text image link input textarea select option optgroup item cell caption headercell}) ||
+                ($key eq "text" && $type in {label legend summary button heading text image link input textarea select option optgroup item cell caption headercell}) ||
                 ($key eq "value" && $type in {input textarea select option}) ||
                 ($key in {multiple selectrows} && $type eq "select") ||
                 ($key eq "optionselected" && $type eq "option") ||
+                ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key eq "headinglevel" && $type eq "heading") ||
@@ -185,6 +198,12 @@ proc ::ide::designer_web::plan {model} {
     # Validate option structures only after all children are known.
     set selections {}
     dict for {id node} $byid {
+        if {[dict get $node type] eq "details"} {
+            set kids [get $children $id]
+            if {![llength $kids] || [dict get $byid [lindex $kids 0] type] ne "summary"} {
+                error "Disclosure $id requires a first direct summary"
+            }
+        }
         if {[dict get $node type] eq "select"} {
             foreach chosen [choice_selection $byid $children $id] {dict set selections $chosen 1}
         }
@@ -251,7 +270,9 @@ proc ::ide::designer_web::attrs {node disabled} {
     if {[dict exists $props describedby]} {
         append result " aria-describedby=\"ide-[escape [dict get $props describedby]]\""
     }
-    if {$disabled} {
+    # Disclosures are native local toggles. Keep their accessibility
+    # state truthful even when the contained form controls are disabled.
+    if {$disabled && $type ni {details summary}} {
         if {$type in {button input textarea select fieldset option optgroup}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
@@ -289,6 +310,11 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             return "$indent<span$a role=\"img\" aria-label=\"$label\">$label</span>\n"
         }
         link {set tag a}
+        details {
+            set tag details; set text {}
+            if {[get $props expanded 0]} {append a { open}}
+        }
+        summary {set tag summary}
         legend {set tag legend}
         fieldset {
             set tag fieldset; set text {}

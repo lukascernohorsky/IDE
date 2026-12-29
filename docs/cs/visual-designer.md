@@ -492,3 +492,24 @@ před kontrolou/exportem, neúplný či smíšený strom bude odmítnut.
 Vazby popisků a nápovědy zůstávají na vnějším selectu. Export je
 datový HTML bez odesílání, skriptů či externích zdrojů. Interaktivní
 chování v prohlížeči a přístupnost vyžadují další ověření.
+
+### Nativní rozbalovací skupiny pro volitelný obsah
+
+Přidejte kontejner `details` pro volitelnou nápovědu, pokročilá
+nastavení či vedlejší pole rozsáhlého formuláře. Jeho prvním přímým
+potomkem musí být `summary` s viditelným neprázdným jednořádkovým
+textem (1–120 znaků); summary je pouze textový prvek bez potomků.
+Za ním následuje běžný obsah stromu, včetně vnořených details a
+formulářových polí. Vlastnost details `expanded` nastavte na 1 pro
+počáteční rozbalení, jinak ji ponechte nenastavenou nebo nastavte 0.
+Rozbalování poskytuje nativní prvek prohlížeče bez skriptů, callbacků,
+externích zdrojů či odesílání formuláře.
+
+Summary nelze zakázat ani samostatně skrýt. Zakázání details či jeho
+předka zakáže formulářové prvky uvnitř, ale nativní rozbalování zůstane
+dostupné pro prohlédnutí obsahu. Skrytí details vynechá celý podstrom.
+Přímé nastavení layout manageru pro details není podporováno; použijte
+vnořený div s rozvržením flow, flex nebo grid. Neplatný či neúplný
+summary se při kontrole/exportu odmítne. Rozbalení je pouze počáteční
+doslovná vlastnost; lokální změny v prohlížeči se neukládají do IDE.
+Ověření klávesnicí a asistivní technologií je samostatný krok.

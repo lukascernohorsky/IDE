@@ -628,3 +628,26 @@ refused. Stable labels/help remain associated to the outer select.
 Native browser controls are generated as data-only HTML; there is no
 submission action, script, or external resource. Interactive browser
 and accessibility behavior are not yet qualified.
+
+### Native local disclosures for optional information
+
+Add a `details` container for optional help, advanced settings, or a
+long form's secondary fields. Its first direct child must be a
+`summary` with a visible, nonblank one-line text label (1–120
+characters); the summary is text-only. Content follows it in the
+normal tree, including nested details and ordinary form controls.
+Set the details property `expanded` to 1 for an initially expanded
+section, or leave it unset / set 0 for an initially closed section.
+The browser's native details/summary widget provides local toggling;
+no script, callback, external resource or submission action is added.
+
+The summary cannot be disabled or individually hidden. Disabling a
+details container or an ancestor disables contained form controls,
+but the native disclosure toggle remains usable so the content can
+still be inspected. Hiding the details container omits the entire
+subtree. Layout manager fields do not apply directly to details;
+use an inner div with flow, flex or grid for custom content layout.
+Malformed or incomplete summaries are refused during review/export.
+The expansion state is an initial literal property only; browser-local
+changes are not written back to the IDE. Browser keyboard and
+assistive-technology qualification remain separate.
