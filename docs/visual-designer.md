@@ -405,3 +405,29 @@ For `paned`, `orientation` accepts `horizontal` (the unchanged default) or
 (0–100; default 1), including zero for a pane that does not receive additional
 space. Model data is not evaluated as Tcl. Preview and standalone export use
 the same validated numeric widget slots and native ttk controls.
+
+### Native radio groups
+
+For a native `radiobutton`, optionally set `value` to a nonempty
+literal string, then set `radiogroup` in the properties inspector to
+a bounded identifier (for example `mode`). Radios with the same group
+under the same immediate parent share a local native Tk variable.
+Use different values for all members, including hidden ones. Optional
+`selected` is a boolean (0 or 1); at most one member may be initially
+selected, and it may not be individually hidden. A group with no
+selected member starts with no selection. A disabled radio may be
+initially selected, but cannot be chosen interactively while disabled.
+A hidden ancestor still omits the whole subtree. Use separate group
+names for multiple independent groups in one container; identical group
+names under different containers are independent.
+
+Remove `selected` before removing or emptying `radiogroup` to return
+to the previous independent-radio behavior. That behavior remains the
+default for existing models. Preview/export reject contradictory group
+values or selections before creating widgets. Interaction updates only
+the rendered form, never the saved design; reopening preview restores
+the initial selection. Standalone forms use the same renderer, and
+handwritten application code may access the shared native variable
+through a radio's `-variable` option. Group names are not Tcl variable
+names; numeric widget slots and native container paths form the variable
+key. Values remain literal Unicode text, with no model callback execution.

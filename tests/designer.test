@@ -994,6 +994,46 @@ test designer-page-layout-2 {Reject malformed, missing, moved and hidden page ch
     list $r $::qa_page_eval [dict exists [lindex $hidden 1] selectslot] \
         [dict exists [lindex $default 1] selectslot] [dict exists [lindex $empty 1] selectslot]
 } -cleanup {unset -nocomplain ::qa_page_eval} -result {{1 1 1 1 1 1 1 1 1 1 1} 0 0 0 0}
+test designer-radio-groups-1 {Native group uses visible numeric leader; initial selection is a literal later value} -body {
+    set ::qa_radio_evaluated 0
+    set literal {Žluťoučký [set ::qa_radio_evaluated 1]}
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m hidden radiobutton root {radiogroup mode value hidden visible 0}]
+    set m [::ide::designer::add $m first radiobutton root {radiogroup mode value first}]
+    set m [::ide::designer::add $m selected radiobutton root [dict create radiogroup mode value $literal selected 1 enabled 0]]
+    set m [::ide::designer::add $m frame frame root]
+    set m [::ide::designer::add $m other radiobutton frame {radiogroup mode value first}]
+    set m [::ide::designer::add $m legacy radiobutton root {value first}]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set plan [::ide::designer_tk::plan $restored]
+    set byid {}
+    foreach item $plan {dict set byid [dict get $item id] $item}
+    list [expr {$restored eq $m}] \
+        [dict exists $byid hidden groupslot] [dict get $byid first groupslot] [dict get $byid selected groupslot] \
+        [expr {[dict get $byid first groupinitial] eq $literal}] \
+        [dict get $byid other groupslot] [dict get $byid other groupinitial] \
+        [dict exists $byid legacy groupslot] [lmap item $plan {dict get $item ignored}] \
+        [string is ascii -strict [::ide::designer_tk_export::script $m]] $::qa_radio_evaluated
+} -cleanup {unset -nocomplain ::qa_radio_evaluated} -result {1 0 3 3 1 6 {} 0 {0 0 0 0 0 0 0} 1 0}
+test designer-radio-groups-2 {Reject malformed properties and group conflicts; hidden parent omits group} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] first radiobutton root {radiogroup mode value first selected 1}]
+    set m [::ide::designer::add $m second radiobutton root {radiogroup mode value second}]
+    set results {}
+    foreach fields {{radiogroup mode} {selected 1 value third} {radiogroup {a;b} value third} {radiogroup mode value third selected yes}} {
+        lappend results [catch {::ide::designer::add $m bad radiobutton root $fields}]
+    }
+    lappend results [catch {::ide::designer::add $m bad entry root {radiogroup mode value third}}]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m second properties value first]}]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m second properties selected 1]}]
+    lappend results [catch {::ide::designer_tk::plan [::ide::designer::set_field $m first properties visible 0]}]
+    foreach target {tui web} {
+        lappend results [catch {::ide::designer::set_field [::ide::designer::new $target] root properties selected 1}]
+    }
+    set json [::ide::designer::serialize_json $m]
+    lappend results [catch {::ide::designer::parse_json [string map [list {"selected":true} {"selected":1}] $json]}]
+    set hidden [::ide::designer_tk::plan [::ide::designer::set_field $m root properties visible 0]]
+    list $results [dict exists [lindex $hidden 1] groupslot] [dict exists [lindex $hidden 2] groupslot]
+} -result {{1 1 1 1 1 1 1 1 1 1 1} 0 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

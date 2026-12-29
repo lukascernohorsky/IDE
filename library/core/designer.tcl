@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -157,6 +157,18 @@ proc ::ide::designer::node {value target} {
         }
         set selected [dict get $normalizedProperties selectedtab]
         if {$selected ne {}} {identifier $selected}
+    }
+    if {[dict exists $normalizedProperties radiogroup] || [dict exists $normalizedProperties selected]} {
+        if {$target ne "gui" || $type ne "radiobutton"} {fail "radio grouping requires a native radiobutton"}
+        set group [expr {[dict exists $normalizedProperties radiogroup] ? [dict get $normalizedProperties radiogroup] : {}}]
+        if {$group eq {}} {
+            if {[dict exists $normalizedProperties selected]} {fail "selected requires a radio group"}
+        } else {
+            identifier $group
+            if {![dict exists $normalizedProperties value] || [dict get $normalizedProperties value] eq {}} {
+                fail "grouped radio requires a nonempty value"
+            }
+        }
     }
     if {[dict exists $normalizedProperties tabstop] &&
         ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox treeview} ||

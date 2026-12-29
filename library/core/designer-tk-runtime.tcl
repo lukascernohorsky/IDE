@@ -93,8 +93,9 @@ proc ::ide_tk_runtime::widget {path item} {
             ttk::checkbutton $path -text $text -variable ::ide_tk_runtime::values($path) -state $state
         }
         radiobutton {
-            set values($path) {}
-            ttk::radiobutton $path -text $text -value $value -variable ::ide_tk_runtime::values($path) -state $state
+            set key [get $item groupkey $path]
+            if {![dict exists $item groupkey]} {set values($key) {}}
+            ttk::radiobutton $path -text $text -value $value -variable ::ide_tk_runtime::values($key) -state $state
         }
         text {
             text $path -width $width -height $height -wrap [expr {[get $item scrollx 0] ? "none" : "word"}]
@@ -190,6 +191,14 @@ proc ::ide_tk_runtime::render {container plan} {
         set parent [dict get $paths [dict get $item parent]]
         set path $parent.w$slot
         dict set paths $slot $path
+        if {[dict exists $item groupslot]} {
+            variable values
+            # This path-like key is scoped to the live container and
+            # derived solely from validated numeric slots.
+            set key $parent.radio[dict get $item groupslot]
+            dict set item groupkey $key
+            if {[dict exists $item groupinitial]} {set values($key) [dict get $item groupinitial]}
+        }
         widget $path $item
         dict set widgets [dict get $item id] $path
         set opts [dict get $item options]

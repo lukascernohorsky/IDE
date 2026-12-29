@@ -231,6 +231,16 @@ set reversed [$table children {}]
 if {$ordered eq $reversed || [$table children {}] ne {r1 r2} ||
     [$table selection] ne {r1} || [$table heading c0 -text] ne {Item name} ||
     $::qa_form_ran!=0} {error "native standalone sorting mismatch"}
+set radioA [dict get $widgets radioA]
+set radioB [dict get $widgets radioB]
+set radioVar [$radioA cget -variable]
+if {[$radioB cget -variable] ne $radioVar || ![$radioB instate selected] ||
+    [$radioA instate selected] || [set $radioVar] ne "\u010caj"} {error "standalone radio initial selection"}
+$radioA invoke
+if {![$radioA instate selected] || [$radioB instate selected] ||
+    [set $radioVar] ne {[set ::qa_form_ran 1]} || $::qa_form_ran!=0} {
+    error "standalone exclusive radio selection"
+}
 set checkVar [$check cget -variable]
 if {[set $checkVar] ne "0"} {error "unexpected local check state"}
 $check invoke
@@ -294,6 +304,8 @@ exit 0
     set m [::ide::designer::add $m upper frame split]
     set m [::ide::designer::add $m lower frame split]
     set m [::ide::designer::set_field $m lower layout weight 4]
+    set m [::ide::designer::add $m radioA radiobutton lower {radiogroup mode text Alpha value {[set ::qa_form_ran 1]}}]
+    set m [::ide::designer::add $m radioB radiobutton lower {radiogroup mode text Beta value Čaj selected 1}]
     set m [::ide::designer::set_field $m inputScroll layout row 1]
     set m [::ide::designer::set_field $m inputScroll layout column 1]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
@@ -684,4 +696,47 @@ test gui-events-designer-16 {Initial native notebook page and pane direction/wei
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {1 vertical 0 3 horizontal 1 1}
+test gui-events-designer-17 {Native radio exclusivity, disabled control, parent scope and preview reset} -body {
+    set ::qa_radio_eval 0
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m hidden radiobutton root {radiogroup mode value hidden visible 0}]
+    set m [::ide::designer::add $m a radiobutton root {radiogroup mode value a}]
+    set m [::ide::designer::add $m b radiobutton root {radiogroup mode value {Čaj [set ::qa_radio_eval 1]} selected 1}]
+    set m [::ide::designer::add $m lock radiobutton root {radiogroup mode value lock enabled 0}]
+    set m [::ide::designer::add $m frame labelframe root]
+    set m [::ide::designer::add $m local radiobutton frame {radiogroup mode value a}]
+    set m [::ide::designer::add $m legacy radiobutton root {value a}]
+    set m [::ide::designer::set_field $m a events click qa_radio_eval]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set root .designer.preview.body.w1
+    set a $root.w3
+    set b $root.w4
+    set lock $root.w5
+    set local $root.w6.w7
+    set legacy $root.w8
+    set var [$a cget -variable]
+    set before [list [expr {$var eq [$b cget -variable] && $var eq [$lock cget -variable]}] \
+        [expr {$var ne [$local cget -variable] && $var ne [$legacy cget -variable]}] \
+        [$a instate selected] [$b instate selected] [$local instate selected] [set $var]]
+    $a invoke
+    $lock invoke
+    $local invoke
+    $legacy invoke
+    update
+    set after [list [$a instate selected] [$b instate selected] [$lock instate selected] \
+        [$local instate selected] [$legacy instate selected] [set $var]]
+    ::ide::designer_preview::clear
+    set cleared [expr {![info exists $var]}]
+    .designer.tools.preview invoke
+    update
+    list $before $after $cleared [$b instate selected] [$local instate selected] \
+        [winfo exists $root.w2] $::qa_radio_eval [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    unset -nocomplain ::qa_radio_eval
+} -result {{1 1 0 1 0 {Čaj [set ::qa_radio_eval 1]}} {1 0 0 1 1 a} 1 1 0 0 0 1}
 ::qa_finish

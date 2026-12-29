@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: optional sibling-scoped native radio groups with unique literal values and a typed initial selection; actual exclusive local Tk state is shared by preview and standalone export without changing legacy independent radios or running model callbacks.
 - Visual designer: bounded terminal list viewports with keyboard scrolling, initial selection visibility, retained viewport and full off-screen text validation.
 - Visual designer: bounded literal choice lists in native Tk listboxes/comboboxes and standalone terminal forms; initial selection, arrow navigation and local selection retention without executing model callbacks.
 - Visual designer: bounded precomposed Latin terminal cells (including Czech accents), locale-independent UTF-8 dumps and actual wide ncurses input with one-cell width validation.

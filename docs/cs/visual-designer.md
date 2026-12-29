@@ -276,3 +276,28 @@ U `paned` přijímá `orientation` hodnoty `horizontal` (původní výchozí) a
 `layout.weight` (0–100, výchozí 1), včetně nuly pro panel, který nezískává
 další prostor. Hodnoty modelu se nevyhodnocují jako Tcl; náhled i export
 používají stejné ověřené číselné cesty a nativní prvky ttk.
+
+### Nativní skupiny radiovoleb
+
+Nativnímu `radiobutton` nastavte nejprve neprázdnou doslovnou hodnotu
+`value` a poté v inspektoru volitelnou vlastnost `radiogroup` na
+identifikátor (například `mode`). Radiovolby stejné skupiny pod stejným
+přímým rodičem sdílejí lokální nativní proměnnou Tk. Každý člen skupiny
+má odlišnou hodnotu, i když je skrytý. Volitelné `selected` je logická
+hodnota 0 nebo 1; nejvýše jeden člen smí být výchozí volbou a nesmí být
+samostatně skrytý. Pokud není vybrán žádný člen, skupina začíná bez
+výběru. Zakázaný člen může být výchozí volbou, ale nelze jej vybrat
+interaktivně, dokud je zakázaný. Skrytý předek stále skryje celý podstrom.
+Různé názvy skupin u téhož rodiče nebo stejné názvy u různých rodičů
+zachovávají nezávislé výběry.
+
+Před odebráním nebo vyprázdněním `radiogroup` odeberte `selected`;
+tím se obnoví dosavadní nezávislé chování radiovoleb, které zůstává
+výchozí. Náhled/export odmítne rozporné hodnoty či výchozí výběr před
+vytvářením prvků. Interakce mění jen vykreslený formulář, nikoli uložený
+návrh; opětovné otevření náhledu obnoví počáteční výběr. Samostatný
+export používá stejný renderer a vlastní aplikační kód může získat
+sdílenou proměnnou vlastností Tk `-variable`. Názvy skupin nejsou názvy
+proměnných Tcl: klíč vychází z číselných slotů a cest nativních
+kontejnerů. Hodnoty zůstávají doslovným textem Unicode, bez spuštění
+modelových callbacků.

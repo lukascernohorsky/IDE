@@ -1619,3 +1619,20 @@ make passed designer 77/77 in all four local AI-on/off combinations;
 CMake passed 10/10 off and 28/28 on with physically relocated libai #105.
 No local graphical qualification is claimed; native Linux and Windows
 scrollbar and standalone runtime tests still require coordinated CI.
+
+## 2026-12-29 — optional native radio groups
+
+Based on #151 (`1084cb939b67a8a8dbaf031d202d857062189151`). A
+native radio may opt into a named sibling-local group using
+`radiogroup`, unique nonempty literal `value`, and optional boolean
+`selected`. The inert plan validates all members before creation and
+assigns numeric leader slots. The shared renderer and standalone
+export use one native Tk variable per group. Legacy independent radio
+controls stay unchanged. No model callback or resource is run.
+
+Strict local C17 GNU and BSD Make checks passed, including designer
+86/86 in both AI-off and AI-on configurations with the exact libai
+#105 SDK. CMake passed 10/10 off and 28/28 on. Native GUI and
+independent Tcl/Tk export event tests are prepared; there was no local
+GUI display, so hosted native qualification remains pending.
+No additional runtime dependency or release readiness is claimed.

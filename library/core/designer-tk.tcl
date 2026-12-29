@@ -24,7 +24,7 @@ proc ::ide::designer_tk::plan {model} {
     set items {}; set next 0
     set propertyMap [dict create window {visible title} frame {visible title text} labelframe {visible title text labelanchor} separator {visible orientation} notebook {visible selectedtab} paned {visible orientation} \
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
-        checkbutton {visible text enabled value} radiobutton {visible text enabled value} \
+        checkbutton {visible text enabled value} radiobutton {visible text enabled value radiogroup selected} \
         text {visible enabled width height value} listbox {visible enabled width height value items} \
         combobox {visible enabled width value items} treeview {visible height} canvas {visible width height} scrollbar {visible orientation scrolltarget}]
     foreach n $nodes {
@@ -104,7 +104,7 @@ proc ::ide::designer_tk::plan {model} {
         lappend items [dict create id $id slot $slot parent $parentSlot type $type visible $show \
             properties $p ignored $ignored manager $manager options $opts weight [get $l weight 0] rowweight $rowweight columnweight $columnweight]
     }
-    return [notebook_selections [scrollbars $items]]
+    return [radio_groups [notebook_selections [scrollbars $items]]]
 }
 # Resolve stable IDs only after the complete layout has been validated.
 # Numeric slots, not model strings, form the eventual Tk command paths.
@@ -169,6 +169,45 @@ proc ::ide::designer_tk::notebook_selections {items} {
         if {![dict get $book visible]} {continue}
         dict set book selectslot [dict get $page slot]
         lset items $i $book
+    }
+    return $items
+}
+
+
+# A group is local to one parent container. Validate all declared members
+# before renderer creation; each visible group gets a numeric leader slot.
+# Values remain literal data and never become variable or command names.
+proc ::ide::designer_tk::radio_groups {items} {
+    set groups {}
+    for {set i 0} {$i<[llength $items]} {incr i} {
+        set item [lindex $items $i]
+        if {[dict get $item type] ne "radiobutton"} {continue}
+        set p [dict get $item properties]
+        set name [get $p radiogroup {}]
+        if {$name eq {}} {continue}
+        set key [list [dict get $item parent] $name]
+        set value [dict get $p value]
+        set id [dict get $item id]
+        if {[dict exists $groups $key values $value]} {error "Preview: duplicate radio value in group $name"}
+        dict set groups $key values $value 1
+        if {[get $p selected 0]} {
+            if {![get $p visible 1]} {error "Preview: $id selected radio is hidden"}
+            if {[dict exists $groups $key initial]} {error "Preview: multiple selected radios in group $name"}
+            dict set groups $key initial $value
+        }
+        if {[dict get $item visible]} {
+            if {![dict exists $groups $key leader]} {dict set groups $key leader [dict get $item slot]}
+            dict set item groupslot [dict get $groups $key leader]
+            lset items $i $item
+        }
+    }
+    # Initial selection may be specified on a later sibling.
+    for {set i 0} {$i<[llength $items]} {incr i} {
+        set item [lindex $items $i]
+        if {![dict exists $item groupslot] || [dict get $item slot]!=[dict get $item groupslot]} {continue}
+        set key [list [dict get $item parent] [dict get $item properties radiogroup]]
+        dict set item groupinitial [get [dict get $groups $key] initial {}]
+        lset items $i $item
     }
     return $items
 }
