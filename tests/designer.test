@@ -1992,6 +1992,79 @@ test designer-web-color-3 {Representative full byte-channel domain and text pres
     set html [::ide::designer_web::html $m]
     list $tested $failures [expr {[string first {type="text" value="#ABCDEF"} $html]>=0}]
 } -result {768 0 1}
+test designer-web-result-1 {Native static outputs and local reset retain form ownership, labels and literal values} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m group fieldset f]
+    set m [::ide::designer::add $m legend legend group {text Options}]
+    set m [::ide::designer::add $m qty input group {inputtype number value 8}]
+    set m [::ide::designer::add $m city input f {value Praha}]
+    set m [::ide::designer::add $m help text f {text Help}]
+    set m [::ide::designer::add $m label label f {text Result name result}]
+    set m [::ide::designer::add $m result output f {name summary outputfor {qty city} value {A & B} describedby help}]
+    set m [::ide::designer::add $m default output f {title Preview value Literal}]
+    set m [::ide::designer::add $m reset button f {buttonmode reset text {Reset values}}]
+    set m [::ide::designer::add $m normal button f {text Other}]
+    set m [::ide::designer::add $m disabled button f {buttonmode reset enabled 0 title Disabled}]
+    set m [::ide::designer::add $m outside input root {value Independent}]
+    set m [::ide::designer::add $m standalone output root {outputfor outside text {Local result} value Standalone}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<label id="ide-label" for="ide-result">Result</label>} $html]>=0}] \
+        [expr {[string first {<output id="ide-result" aria-describedby="ide-help" name="summary" for="ide-qty ide-city">A &amp; B</output>} $html]>=0}] \
+        [expr {[string first {<output id="ide-default" title="Preview" aria-label="Preview" name="default">Literal</output>} $html]>=0}] \
+        [expr {[string first {<button id="ide-reset" type="reset">Reset values</button>} $html]>=0}] \
+        [expr {[string first {<button id="ide-normal" type="button">Other</button>} $html]>=0}] \
+        [expr {[string first {<button id="ide-disabled" title="Disabled" disabled type="reset" aria-label="Disabled">} $html]>=0}] \
+        [expr {[string first {<output id="ide-standalone" aria-label="Local result" name="standalone" for="ide-outside">Standalone</output>} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 0}
+test designer-web-result-2 {Refuse reset outside form, submit modes and incompatible output references} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m g form root]
+    set m [::ide::designer::add $m a input f {}]
+    set m [::ide::designer::add $m b input g {}]
+    set m [::ide::designer::add $m hidden div f {visible 0}]
+    set m [::ide::designer::add $m h input hidden {}]
+    set m [::ide::designer::add $m wrong text f {text Wrong}]
+    set m [::ide::designer::add $m u input root {}]
+    set r {}
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m invalid button root {buttonmode reset}]}]
+    foreach p {{buttonmode submit} {buttonmode {}} {buttonmode {reset;}}} {
+        lappend r [catch {::ide::designer::add $m invalid button f $p}]
+    }
+    lappend r [catch {::ide::designer::add $m invalid input f {buttonmode reset}}]
+    lappend r [catch {::ide::designer::add [::ide::designer::new gui] invalid button root {buttonmode reset}}]
+    foreach refs {{} {a a} {a 1bad} {a {space id}} {a b c d e f g h i}} {
+        lappend r [catch {::ide::designer::add $m invalid output f [dict create outputfor $refs]}]
+    }
+    lappend r [catch {::ide::designer::add $m invalid input f {outputfor a}}]
+    foreach refs {missing b h wrong u invalid} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m invalid output f [dict create outputfor $refs]]}]
+    }
+    set m [::ide::designer::add $m div div root]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m invalid output div {outputfor u}]}]
+    lappend r [catch {::ide::designer::add $m invalid output f {required 1}}]
+    lappend r [catch {::ide::designer::add $m invalid output f {readonly 1}}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {21 1}
+test designer-web-result-3 {Literal output value and ignored callback remain inert; hidden references omit subtree} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m a input f {visible 0}]
+    set m [::ide::designer::add $m hidden output f {visible 0 outputfor a value Hidden}]
+    set m [::ide::designer::add $m out output f {value {Result [set ::qa_output_ran 1]}}]
+    set m [::ide::designer::add $m reset button f {buttonmode reset}]
+    set m [::ide::designer::set_field $m reset events click qa_output_callback]
+    set ::qa_output_ran 0
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {ide-hidden} $html]<0}] \
+        [expr {[string first {Result [set ::qa_output_ran 1]} $html]>=0}] \
+        [expr {[string first {qa_output_callback} $html]<0}] \
+        [expr {[string first {type="submit"} $html]<0}] \
+        [dict get [::ide::designer_web::plan $m] ignored] $::qa_output_ran
+} -cleanup {unset -nocomplain ::qa_output_ran} -result {1 1 1 1 1 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

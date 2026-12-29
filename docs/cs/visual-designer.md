@@ -615,3 +615,27 @@ Jde pouze o místní nativní editaci prohlížečem bez externího
 vyhledávání, skriptů či odesílání formuláře. Kontrola zdroje zůstává
 pasivní. Vzhled výběru a dostupnost návrhů barev závisí na prohlížeči
 a vyžadují samostatné ověření prohlížečem a asistivní technologií.
+
+### Nativní místní obnovení formuláře a výsledek
+
+Volitelná vlastnost webového tlačítka `buttonmode` může být `button`
+(dosavadní výchozí režim bez vlastní akce) nebo `reset`. Reset musí
+být uvnitř formuláře. Nativní reset prohlížeče obnoví výchozí hodnoty
+prvků daného formuláře, nikdy formulář neodešle ani nezmění model IDE.
+Režim submit se odmítne. Text, přístupný popisek a vypnutí tlačítka
+fungují beze změny.
+
+Přidejte prvek `output` pro statický výsledek nebo souhrn formuláře.
+Zobrazuje doslovnou hodnotu value, volitelný text/title je přístupný
+název, pokud na něj neodkazuje sourozenecký label. Výchozí name je ID
+prvku. Volitelný doslovný seznam Tcl `outputfor` uvádí 1–8 jedinečných
+stabilních ID prvků input, textarea nebo select ve stejném formuláři,
+i v různých skupinách; mimo formulář musí jít o sourozence. Viditelný
+výsledek nesmí odkazovat na skryté prvky návrhu. Export vytváří
+nativní atribut HTML for; běžné popisky a describedby nápověda zůstávají.
+Vazba výsledek nepočítá ani nezavádí obsluhu událostí. Hodnota output
+zůstává statická i při úpravě vstupů v prohlížeči.
+
+Kontrola zdroje zůstává pouze pro čtení. Export nepřidává skripty,
+externí zdroje, síťové dotazy ani odesílání. Nativní reset, klávesnicové
+ovládání a asistivní technologie vyžadují samostatné ověření prohlížečem.

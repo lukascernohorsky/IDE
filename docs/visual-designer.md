@@ -754,3 +754,29 @@ This is native local browser editing only, with no external lookups,
 scripts or form submission. The source review is passive. The visual
 picker and availability of datalist color suggestions depend on the
 browser and need independent browser/assistive-technology qualification.
+
+### Native local form reset and result output
+
+A web button's optional `buttonmode` may be `button` (the unchanged
+default, no authored behavior) or `reset`. A reset button must be
+inside a form. The browser's native reset resets that form's controls
+to their initial values; it never submits a form or updates the IDE
+model. Submit mode is not accepted. The button's text/accessibility
+label and disabled state work as before.
+
+Add an `output` widget to display a static form result or summary.
+Its literal value is displayed, and its optional text/title is the
+accessible name if no sibling label refers to it. Its name defaults
+to the widget ID. The optional `outputfor` literal Tcl list names
+1–8 unique stable IDs of input, textarea or select controls in the
+same form, even in different groups; outside forms the referenced
+controls must be siblings. A visible output cannot refer to
+designer-hidden controls. The exporter generates the native HTML
+for attribute; ordinary labels and describedby help remain supported.
+The association does not compute a result or install an event handler.
+The output value remains static even if a browser user edits inputs.
+
+The source review remains read-only. Export generates no scripts,
+external resources, network requests or submission actions. Native
+reset behavior, keyboard navigation and assistive-technology behavior
+require independent browser qualification.

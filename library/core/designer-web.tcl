@@ -192,17 +192,19 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label legend summary button heading text image link input textarea select option optgroup progress meter item cell caption headercell}) ||
-                ($key eq "value" && $type in {input textarea select option progress meter}) ||
+                ($key eq "text" && $type in {label legend summary button heading text image link input textarea select option optgroup progress meter output item cell caption headercell}) ||
+                ($key eq "value" && $type in {input textarea select option progress meter output}) ||
                 ($key in {multiple selectrows} && $type eq "select") ||
                 ($key eq "optionselected" && $type eq "option") ||
                 ($key eq "suggestions" && $type eq "input") ||
+                ($key eq "buttonmode" && $type eq "button") ||
+                ($key eq "outputfor" && $type eq "output") ||
                 ($key in {temporalmin temporalmax} && $type eq "input" && [get $props inputtype] in {date time month week datetime-local}) ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key eq "headinglevel" && $type eq "heading") ||
-                ($key eq "describedby" && $type in {input textarea select button progress meter}) ||
+                ($key eq "describedby" && $type in {input textarea select button progress meter output}) ||
                 ($key eq "maximum" && $type in {progress meter}) ||
                 ($key in {minimum meterlow meterhigh meteroptimum} && $type eq "meter") ||
                 ($key in {minlength maxlength} && $type in {input textarea}) ||
@@ -212,7 +214,7 @@ proc ::ide::designer_web::plan {model} {
                 ($key eq "readonly" && $type in {input textarea}) ||
                 ($key in {textrows textcolumns} && $type eq "textarea") ||
                 ($key eq "required" && $type in {input textarea select}) ||
-                ($key eq "name" && $type in {input textarea select label})} {continue}
+                ($key eq "name" && $type in {input textarea select label output})} {continue}
             incr ignored
         }
         foreach key {events metadata} {incr ignored [dict size [dict get $node $key]]}
@@ -239,6 +241,21 @@ proc ::ide::designer_web::plan {model} {
     # Label associations refer to stable IDs, never HTML supplied by the user.
     dict for {id node} $byid {
         set props [dict get $node properties]
+        set type [dict get $node type]
+        if {$type eq "button" && [get $props buttonmode button] eq "reset" && [get $forms $id] eq {}} {
+            error "Reset button $id requires an enclosing form"
+        }
+        if {$type eq "output" && [dict exists $props outputfor]} {
+            set owner [get $forms $id]
+            foreach ref [dict get $props outputfor] {
+                if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select} ||
+                    [get $forms $ref] ne $owner ||
+                    ($owner eq {} && [dict get $byid $ref parent] ne [dict get $node parent]) ||
+                    ([dict exists $hidden $ref] && ![dict exists $hidden $id])} {
+                    error "Output $id must reference visible controls in its form or sibling controls outside forms"
+                }
+            }
+        }
         # Descriptions reference an ordinary, nonblank sibling paragraph,
         # not arbitrary strings or external IDs. Validate all references,
         # including hidden controls; visible controls need visible help.
@@ -272,7 +289,7 @@ proc ::ide::designer_web::plan {model} {
         }
         if {[dict get $node type] ne "label" || ![dict exists $props name]} {continue}
         set ref [dict get $props name]
-            if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select progress meter} ||
+            if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select progress meter output} ||
             [dict get $byid $ref parent] ne [dict get $node parent] ||
             (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1])} {
             error "Label $id must name a visible sibling labelable web control"
@@ -323,6 +340,18 @@ proc ::ide::designer_web::attrs {node disabled} {
         if {$type in {button input textarea select fieldset option optgroup}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
+}
+# Native labelable controls rely on a genuine visible, nonblank label
+# where supplied. Otherwise their adapters emit a literal name fallback.
+proc ::ide::designer_web::has_label {plan node} {
+    set id [dict get $node id]
+    foreach sibling [get [dict get $plan children] [dict get $node parent]] {
+        set s [dict get $plan byid $sibling]
+        if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
+            [get [dict get $s properties] name] eq $id &&
+            [string trim [get [dict get $s properties] text]] ne {}} {return 1}
+    }
+    return 0
 }
 proc ::ide::designer_web::render {plan id depth disabled} {
     set node [dict get $plan byid $id]; set type [dict get $node type]; set props [dict get $node properties]
@@ -380,7 +409,7 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             }
         }
         button {
-            set tag button; append a { type="button"}
+            set tag button; append a " type=\"[get $props buttonmode button]\""
             if {[string trim [get $props text]] eq {}} {
                 set label [get $props title $id]
                 if {[string trim $label] eq {}} {set label $id}
@@ -396,18 +425,28 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             set tag $type
             set nums [::ide::designer::web_indicator $type $props]
             dict for {key n} $nums {append a " $key=\"$n\""}
-            set associated 0
-            foreach sibling [get [dict get $plan children] [dict get $node parent]] {
-                set s [dict get $plan byid $sibling]
-                if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
-                    [get [dict get $s properties] name] eq $id &&
-                    [string trim [get [dict get $s properties] text]] ne {}} {set associated 1}
-            }
+            set associated [has_label $plan $node]
             if {!$associated} {
                 set label [get $props text [get $props title $id]]
                 if {[string trim $label] eq {}} {set label $id}
                 append a " aria-label=\"[escape $label]\""
             }
+        }
+        output {
+            set tag output
+            set name [get $props name $id]
+            if {![has_label $plan $node]} {
+                set label [get $props text [get $props title $name]]
+                if {[string trim $label] eq {}} {set label $id}
+                append a " aria-label=\"[escape $label]\""
+            }
+            append a " name=\"[escape $name]\""
+            if {[dict exists $props outputfor]} {
+                set refs {}
+                foreach ref [dict get $props outputfor] {lappend refs "ide-[escape $ref]"}
+                append a " for=\"[join $refs { }]\""
+            }
+            set text [escape [get $props value {}]]
         }
         input - textarea - select {
             set tag $type
@@ -416,13 +455,7 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             if {[string trim $label] eq {}} {set label $id}
             # A real associated label supplies the accessible name. Otherwise
             # supply a literal label instead of relying on the placeholder.
-            set associated 0
-            foreach sibling [get [dict get $plan children] [dict get $node parent]] {
-                set s [dict get $plan byid $sibling]
-                if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
-                    [get [dict get $s properties] name] eq $id &&
-                    [string trim [get [dict get $s properties] text]] ne {}} {set associated 1}
-            }
+            set associated [has_label $plan $node]
             if {!$associated} {append a " aria-label=\"[escape $label]\""}
             append a " name=\"[escape $name]\""
             if {[get $props required 0]} {append a { required}}

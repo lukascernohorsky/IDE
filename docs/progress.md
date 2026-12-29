@@ -1889,3 +1889,23 @@ standard-library HTML parsing verified the canonical values, local
 datalist association, label/help, previous controls and restrictive
 CSP. Native Tk inspector/invalid edit/review/export test 33 is
 prepared; local display and an actual browser were not available.
+
+### Native local form reset and static result output
+
+The web designer supports explicit local reset-only buttons in forms
+and native static output widgets, including bounded stable input
+associations within a form, accessible label/help and escaped literal
+result values. Submit mode is refused and no calculation or event
+handler is generated. Existing button semantics and other controls
+remain unchanged; passive source review/export introduces no scripts,
+external resources or network/submission actions.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 131/131 designer tests in all four cases, including 21 invalid
+mode/reference cases. CMake/CTest passed 10/10 without AI and 28/28
+with AI. The actual native headless launcher exported a form result
+fixture; independent standard-library HTML parsing verified native
+output association and literal value, local reset-only button, previous
+controls and restrictive CSP. Native Tk inspector/invalid mode/review/
+export test 34 is prepared; local display and an actual browser
+were not available.

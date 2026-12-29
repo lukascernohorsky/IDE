@@ -1391,4 +1391,55 @@ test gui-events-designer-33 {Native color inspector edits canonical RGB and pres
     unset -nocomplain ::qa_web_color_path
     ::tcltest::removeDirectory designer-web-color
 } -result {1 1 1 1 1}
+test gui-events-designer-34 {Native form output references and reset-only button via inspector and export} -setup {
+    set dir [::tcltest::makeDirectory designer-web-result]
+    set ::qa_web_result_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_result_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_result_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m a input f {value A}]
+    set m [::ide::designer::add $m b input f {value B}]
+    set m [::ide::designer::add $m result output f {text Result value {A & B}}]
+    set m [::ide::designer::add $m reset button f {text Reset}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.body.left.tree selection set result
+    update
+    set ::ide::designer_ui::field properties
+    set ::ide::designer_ui::key outputfor
+    set ::ide::designer_ui::value {a b}
+    .designer.body.right.inspect.apply invoke
+    update
+    .designer.body.left.tree selection set reset
+    update
+    set ::ide::designer_ui::key buttonmode
+    set ::ide::designer_ui::value reset
+    .designer.body.right.inspect.apply invoke
+    update
+    set edited [dict get $::ide::designer_ui::state model]
+    set ::ide::designer_ui::value submit
+    .designer.body.right.inspect.apply invoke
+    update
+    set refused [expr {$edited eq [dict get $::ide::designer_ui::state model]}]
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $edited]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<output id="ide-result" aria-label="Result" name="result" for="ide-a ide-b">A &amp; B</output>} $expected]>=0 &&
+        [string first {<button id="ide-reset" type="reset">Reset</button>} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_result_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $refused $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_result_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_result_path
+    ::tcltest::removeDirectory designer-web-result
+} -result {1 1 1 1 1}
 ::qa_finish
