@@ -359,3 +359,17 @@ designer cases in both AI modes; CMake passed 10/10 with AI off and
 28/28 with the physically relocated #105 package. The real graphical
 scrollbar interaction and standalone generated Tk runtime remain
 pending hosted qualification; the headless tests do not replace them.
+
+### Native keyboard tab stops
+
+Set the optional boolean `tabstop` property to `0` to skip an
+interactive GUI control during Tab/Shift-Tab traversal, or `1` to include
+it when enabled and visible. It is supported for buttons, entries,
+check/radio buttons, text, lists, comboboxes and table treeviews. Omit
+the property to preserve native Tk defaults. Native traversal follows
+the generated widget hierarchy and sibling order; it skips hidden
+controls and disabled controls even when the flag is set. This applies
+both to preview and standalone Tcl/Tk export. It does not install custom
+key bindings, change text widget editing keys, move current focus, or
+execute callbacks from model text. The property is not supported on
+noninteractive widgets, placeholder treeviews, TUI or web forms.

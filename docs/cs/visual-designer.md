@@ -232,3 +232,16 @@ všemi 77/77 testy návrháře; CMake prošlo 10/10 bez AI a 28/28 s fyzicky
 přemístěným balíčkem #105. Skutečné grafické ovládání posuvníků a
 samostatný vygenerovaný Tk program ještě čekají na hostované ověření;
 testy bez zobrazení je nenahrazují.
+
+### Nativní ovládání klávesou Tab
+
+Volitelná logická vlastnost `tabstop` s hodnotou `0` vynechá
+interaktivní GUI prvek při pohybu Tab/Shift-Tab, hodnota `1` jej zařadí,
+pokud je aktivní a viditelný. Podporována jsou tlačítka, vstupní pole,
+zaškrtávací a přepínací tlačítka, text, seznamy, comboboxy a tabulky
+treeview. Bez vlastnosti se zachová výchozí chování Tk. Nativní pořadí
+odpovídá hierarchii a pořadí sourozenců; skryté a deaktivované prvky
+se vynechají. Platí pro náhled i samostatný Tcl/Tk export.
+Nejde o vlastní klávesové vazby, přesun aktuálního fokusu ani spouštění
+modelového textu. Vlastnost není podporována pro neinteraktivní prvky,
+prázdný zástupný treeview, TUI a webové formuláře.

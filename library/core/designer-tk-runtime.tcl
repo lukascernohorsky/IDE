@@ -57,6 +57,14 @@ proc ::ide_tk_runtime::table_sort {path column} {
     set selected [$path selection]
     if {[llength $selected]} {$path see [lindex $selected 0]}
 }
+# Fixed callback for explicitly enabled traversal. Unlike Tk -takefocus 1,
+# this also respects changing widget state and hidden notebook pages.
+proc ::ide_tk_runtime::tab_focus {path} {
+    if {![winfo exists $path] || ![winfo viewable $path]} {return 0}
+    if {![catch {$path instate disabled} disabled]} {return [expr {!$disabled}]}
+    if {![catch {$path cget -state} state]} {return [expr {$state ne "disabled"}]}
+    return 0
+}
 proc ::ide_tk_runtime::widget {path item} {
     variable values
     set p [dict get $item properties]; set type [dict get $item type]
@@ -140,6 +148,9 @@ proc ::ide_tk_runtime::widget {path item} {
         canvas {canvas $path -width [expr {$width*8}] -height [expr {$height*16}] -highlightthickness 1}
         scrollbar {ttk::scrollbar $path -orient [get $p orientation vertical]}
         default {error "Unsupported native preview widget"}
+    }
+    if {[dict exists $p tabstop]} {
+        $path configure -takefocus [expr {[dict get $p tabstop] ? "::ide_tk_runtime::tab_focus" : "0"}]
     }
 }
 # Track demands are local to a container. A spanning widget contributes

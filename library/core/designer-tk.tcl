@@ -94,6 +94,7 @@ proc ::ide::designer_tk::plan {model} {
             dict set p rows [dict get $table rows]
             lappend modeled columns rows enabled
         }
+        if {[dict exists $p tabstop]} {lappend modeled tabstop}
         if {$type eq "frame" && $manager ne "notebook"} {set modeled {visible}}
         set ignored 0
         foreach key [dict keys $p] {if {$key ni $modeled} {incr ignored}}

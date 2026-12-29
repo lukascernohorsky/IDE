@@ -866,6 +866,51 @@ test designer-scrollbar-3 {Horizontal entry is supported; vertical entry refused
         [catch {::ide::designer_tk::plan [::ide::designer::set_field $m b properties scrolltarget {[set ::designer_unexpected 1]}]}] \
         $::designer_unexpected
 } -result {x 1 1 0}
+test designer-tabstop-1 {Optional typed tabstop on interactive native controls; omitted default remains absent} -body {
+    set m [::ide::designer::new gui]
+    foreach type {button entry checkbutton radiobutton text listbox combobox} {
+        set m [::ide::designer::add $m $type $type root {tabstop 1}]
+    }
+    set m [::ide::designer::add $m table treeview root {columns {Item} tabstop 0}]
+    set m [::ide::designer::add $m legacy entry root]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set plan [::ide::designer_tk::plan $restored]
+    set supported [lrange $plan 1 8]
+    list [expr {$restored eq $m}] \
+        [lmap item $supported {dict get $item properties tabstop}] \
+        [lmap item $supported {dict get $item ignored}] \
+        [dict exists [lindex $plan end] properties tabstop] \
+        [string is ascii -strict [::ide::designer_tk_export::script $m]]
+} -result {1 {1 1 1 1 1 1 1 0} {0 0 0 0 0 0 0 0} 0 1}
+test designer-tabstop-2 {Reject scripted values, non-focusable and non-native controls} -body {
+    set ::designer_unexpected 0
+    set results {}
+    set m [::ide::designer::add [::ide::designer::new gui] e entry root {tabstop 1}]
+    foreach bad {2 yes {1;set ::designer_unexpected 1}} {
+        lappend results [catch {::ide::designer::set_field $m e properties tabstop $bad}]
+    }
+    foreach type {label frame canvas scrollbar treeview} {
+        lappend results [catch {::ide::designer::add $m rejected $type root {tabstop 1}}]
+    }
+    foreach target {tui web} {
+        set other [::ide::designer::new $target]
+        lappend results [catch {::ide::designer::add $other rejected button root {tabstop 1}}]
+    }
+    list $results $::designer_unexpected [dict get [lindex [::ide::designer_tk::plan $m] end] properties tabstop]
+} -cleanup {unset -nocomplain ::designer_unexpected} -result {{1 1 1 1 1 1 1 1 1 1} 0 1}
+test designer-tabstop-3 {Preserve hierarchy order and visibility; JSON must use actual booleans} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] first entry root {tabstop 1}]
+    set m [::ide::designer::add $m next button root {tabstop 1}]
+    set m [::ide::designer::add $m hidden frame root {visible 0}]
+    set m [::ide::designer::add $m child entry hidden {tabstop 1}]
+    set moved [::ide::designer::move $m next root 0]
+    set p [::ide::designer_tk::plan $moved]
+    set json [::ide::designer::serialize_json $moved]
+    list [lmap item $p {dict get $item id}] [dict get [lindex $p end] visible] \
+        [dict get [lindex $p end] properties tabstop] \
+        [catch {::ide::designer::parse_json [string map [list {"tabstop":true} {"tabstop":1}] $json]}] \
+        [expr {[::ide::designer::parse_json $json] eq $moved}]
+} -result {{root next first hidden child} 0 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -141,8 +141,14 @@ proc ::ide::designer::node {value target} {
     set id [identifier [dict get $n id]]; set type [dict get $n type]
     if {$type ni [dict get $catalogs $target]} {fail "unsupported widget type"}
     set parent [dict get $n parent]; if {$parent ne {}} {identifier $parent}
+    set normalizedProperties [normalize_map [dict get $n properties] $properties $target]
+    if {[dict exists $normalizedProperties tabstop] &&
+        ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox treeview} ||
+         ($type eq "treeview" && ![dict exists $normalizedProperties columns]))} {
+        fail "tabstop requires an interactive native GUI control"
+    }
     return [dict create id $id type $type parent $parent \
-        properties [normalize_map [dict get $n properties] $properties $target] \
+        properties $normalizedProperties \
         layout [normalize_map [dict get $n layout] $layoutFields $target] \
         events [normalize_map [dict get $n events] {} $target identifier] \
         metadata [normalize_map [dict get $n metadata] {} $target]]
