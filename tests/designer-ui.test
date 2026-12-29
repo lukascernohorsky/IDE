@@ -175,6 +175,13 @@ set label [dict get $widgets caption]
 set entry [dict get $widgets input]
 set action [dict get $widgets action]
 set check [dict get $widgets opt.a]
+set group [dict get $widgets group]
+set divider [dict get $widgets divider]
+if {[winfo class $group] ne "TLabelframe" || [$group cget -text] ne "Group \u010caj" ||
+    [$group cget -labelanchor] ne "sw" || [winfo class $divider] ne "TSeparator" ||
+    [$divider cget -orient] ne "vertical" || [winfo parent $divider] ne $group} {
+    error "standalone native label frame or separator mismatch"
+}
 if {[$entry cget -takefocus] ne "::ide_tk_runtime::tab_focus" ||
     [$action cget -takefocus] ne "0" || [tk_focusNext $entry] ne $check ||
     [tk_focusPrev $check] ne $entry} {error "standalone native tabstop/traversal mismatch"}
@@ -269,6 +276,8 @@ exit 0
     set rows [list [list "\u010caj" {[set ::qa_form_ran 1]}] [list second {}]]
     set m [::ide::designer::add $m dataTable treeview root [dict create columns {{Item name} Value} rows $rows height 2]]
     set m [::ide::designer::add $m inputScroll scrollbar root {orientation horizontal scrolltarget input}]
+    set m [::ide::designer::add $m group labelframe root {title {Group Čaj} labelanchor sw}]
+    set m [::ide::designer::add $m divider separator group {orientation vertical}]
     set m [::ide::designer::set_field $m inputScroll layout row 1]
     set m [::ide::designer::set_field $m inputScroll layout column 1]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
@@ -604,4 +613,28 @@ test gui-events-designer-14 {Explicit focus follows actual notebook visibility a
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {{1 0} 0 {0 1} 0 1}
+test gui-events-designer-15 {Native label frames and separators are real widgets; hidden children omitted} -body {
+    set ::qa_group_ran 0
+    set m [::ide::designer::add [::ide::designer::new gui] g labelframe root {title {Žluťoučký [set ::qa_group_ran 1]} labelanchor ne}]
+    set m [::ide::designer::add $m h separator g]
+    set m [::ide::designer::add $m v separator g {orientation vertical}]
+    set m [::ide::designer::add $m input entry g {value Sample tabstop 1}]
+    set m [::ide::designer::add $m hidden labelframe root {visible 0}]
+    set m [::ide::designer::add $m hiddenChild entry hidden]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    set palette [expr {"labelframe" in [.designer.body.right.add.type cget -values] && "separator" in [.designer.body.right.add.type cget -values]}]
+    .designer.tools.preview invoke
+    update
+    set root .designer.preview.body.w1
+    set group $root.w2
+    list $palette [winfo class $group] [$group cget -text] [$group cget -labelanchor] \
+        [winfo class $group.w3] [$group.w3 cget -orient] [$group.w4 cget -orient] \
+        [dict get [grid info $group.w4] -sticky] [winfo parent $group.w5] \
+        [winfo exists $root.w6] $::qa_group_ran [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    unset -nocomplain ::qa_group_ran
+} -result {1 TLabelframe {Žluťoučký [set ::qa_group_ran 1]} ne TSeparator horizontal vertical ns .designer.preview.body.w1.w2 0 0 1}
 ::qa_finish

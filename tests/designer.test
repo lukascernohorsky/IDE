@@ -911,6 +911,44 @@ test designer-tabstop-3 {Preserve hierarchy order and visibility; JSON must use 
         [catch {::ide::designer::parse_json [string map [list {"tabstop":true} {"tabstop":1}] $json]}] \
         [expr {[::ide::designer::parse_json $json] eq $moved}]
 } -result {{root next first hidden child} 0 1 1 1}
+test designer-groups-1 {Native labeled groups and separators round-trip with nested local tracks} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] group labelframe root {title {Nastavení [literal]} labelanchor ne}]
+    set m [::ide::designer::add $m line separator group]
+    set m [::ide::designer::add $m vertical separator group {orientation vertical}]
+    set m [::ide::designer::add $m input entry group {tabstop 1}]
+    set m [::ide::designer::set_field $m input layout columnweight 3]
+    set m [::ide::designer::add $m hidden labelframe group {visible 0}]
+    set m [::ide::designer::add $m inner entry hidden]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set p [::ide::designer_tk::plan $restored]
+    list [expr {$restored eq $m}] [lmap item $p {dict get $item type}] \
+        [lmap item [lrange $p 1 3] {dict get $item options -sticky}] \
+        [dict get [lindex $p 4] columnweight] [dict get [lindex $p end] visible] \
+        [lmap item $p {dict get $item ignored}] \
+        [string is ascii -strict [::ide::designer_tk_export::script $m]]
+} -result {1 {window labelframe separator separator entry labelframe entry} {nsew ew ns} 3 0 {0 0 0 0 0 0 0} 1}
+test designer-groups-2 {Validate group anchors and separator orientation; preserve plain frame policy} -body {
+    set ::group_eval 0
+    set m [::ide::designer::add [::ide::designer::new gui] frame frame root]
+    set m [::ide::designer::add $m group labelframe frame {text Group}]
+    set m [::ide::designer::add $m line separator group]
+    set r {}
+    foreach anchor {center {n;set ::group_eval 1} 0} {
+        lappend r [catch {::ide::designer::set_field $m group properties labelanchor $anchor}]
+    }
+    foreach orient {diagonal {horizontal;set ::group_eval 1}} {
+        lappend r [catch {::ide::designer::set_field $m line properties orientation $orient}]
+    }
+    lappend r [catch {::ide::designer::set_field $m frame properties labelanchor n}]
+    lappend r [catch {::ide::designer::add $m child entry line}]
+    lappend r [catch {::ide::designer::set_field $m line properties tabstop 1}]
+    foreach target {tui web} {
+        foreach type {labelframe separator} {
+            lappend r [catch {::ide::designer::add [::ide::designer::new $target] rejected $type root}]
+        }
+    }
+    list $r $::group_eval [dict get [lindex [::ide::designer_tk::plan $m] 1] type]
+} -cleanup {unset -nocomplain ::group_eval} -result {{1 1 1 1 1 1 1 1 1 1 1 1} 0 frame}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

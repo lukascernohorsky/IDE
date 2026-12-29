@@ -77,6 +77,8 @@ proc ::ide_tk_runtime::widget {path item} {
     set state [expr {$enabled ? "normal" : "disabled"}]
     switch -- $type {
         window - frame {ttk::frame $path -padding 4}
+        labelframe {ttk::labelframe $path -padding 4 -text [get $p title $text] -labelanchor [get $p labelanchor nw]}
+        separator {ttk::separator $path -orient [get $p orientation horizontal]}
         notebook {ttk::notebook $path}
         paned {ttk::panedwindow $path -orient horizontal}
         label {ttk::label $path -text $text}

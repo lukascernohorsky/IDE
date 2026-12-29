@@ -22,7 +22,7 @@ proc ::ide::designer_tk::plan {model} {
         if {$parent ne {} && [dict exists $l manager]} {dict set managers $parent [dict get $l manager]}
     }
     set items {}; set next 0
-    set propertyMap [dict create window {visible title} frame {visible title text} notebook {visible} paned {visible} \
+    set propertyMap [dict create window {visible title} frame {visible title text} labelframe {visible title text labelanchor} separator {visible orientation} notebook {visible} paned {visible} \
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
         checkbutton {visible text enabled value} radiobutton {visible text enabled value} \
         text {visible enabled width height value} listbox {visible enabled width height value items} \
@@ -58,7 +58,8 @@ proc ::ide::designer_tk::plan {model} {
                         }
                         set rowweight [get $l rowweight [get $l weight 0]]
                         set columnweight [get $l columnweight [get $l weight 0]]
-                        set sticky [get $l sticky [expr {$type in {frame notebook paned} ? "nsew" : "ew"}]]
+                        set sticky [get $l sticky [expr {$type in {frame labelframe notebook paned} ? "nsew" : "ew"}]]
+                        if {$type eq "separator" && ![dict exists $l sticky] && [get $p orientation horizontal] eq "vertical"} {set sticky ns}
                         set opts [list -row [get $l row $rank] -column [get $l column 0] \
                             -rowspan [get $l rowspan 1] -columnspan [get $l colspan 1] \
                             -padx [get $l padx 2] -pady [get $l pady 2] -sticky $sticky]

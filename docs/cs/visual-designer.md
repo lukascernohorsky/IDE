@@ -245,3 +245,18 @@ se vynechají. Platí pro náhled i samostatný Tcl/Tk export.
 Nejde o vlastní klávesové vazby, přesun aktuálního fokusu ani spouštění
 modelového textu. Vlastnost není podporována pro neinteraktivní prvky,
 prázdný zástupný treeview, TUI a webové formuláře.
+
+### Nativní skupiny s nadpisem a oddělovače
+
+Prvek `labelframe` seskupuje ovládací prvky do rámečku s vlastním
+rozvržením a vahami mřížky. Nadpis je `title`, případně `text`, jinak ID.
+Volitelná vlastnost `labelanchor` určuje polohu nadpisu na okraji
+(nw, n, ne, en, e, es, se, s, sw, ws, w, wn; výchozí nw). Skupina se
+roztahuje jako frame a může obsahovat vnořené prvky a skupiny.
+Notebook a paned nadále vyžadují potomky typu frame; skupinu vložte
+uvnitř stránky. Samostatný `separator` je oddělovač, vlastnost
+`orientation` je horizontal (výchozí) nebo vertical. V grid je výchozí
+sticky ew vodorovně, ns svisle; lze jej změnit. Náhled i samostatný export
+použijí skutečné ttk prvky. Skrytá skupina skryje celý podstrom. Nadpis
+je doslovný text Unicode, žádné modelové callbacky se nespouštějí.
+Bez dalších runtime závislostí.

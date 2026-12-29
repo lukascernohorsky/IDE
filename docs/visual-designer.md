@@ -373,3 +373,18 @@ both to preview and standalone Tcl/Tk export. It does not install custom
 key bindings, change text widget editing keys, move current focus, or
 execute callbacks from model text. The property is not supported on
 noninteractive widgets, placeholder treeviews, TUI or web forms.
+
+### Native labeled groups and separators
+
+Use `labelframe` in a GUI form to group controls visually while retaining
+independent child layout and grid weights. The heading uses `title`, then
+`text`, then the widget ID; optional `labelanchor` positions it around the
+border (nw, n, ne, en, e, es, se, s, sw, ws, w, wn; default nw). The
+container expands like a frame and can contain nested controls or groups.
+Notebook and paned pages still require ordinary `frame` children; place
+a label frame inside a page. Use `separator` as a leaf control with
+`orientation` horizontal (default) or vertical. In grid, default sticky
+is ew for horizontal and ns for vertical; explicit sticky overrides it.
+Both elements are actual ttk widgets in preview and standalone export.
+Hidden groups hide their entire subtree. Captions are literal Unicode
+text and no model callback is executed. No new runtime dependency.
