@@ -1284,6 +1284,69 @@ test designer-web-semantic-3 {Caption-only and hidden caption tables preserve le
         [expr {[string first {<h1 id="ide-first">First</h1>} $html]>=0 && [string first {<h2 id="ide-second">Second</h2>} $html]>=0}] \
         [expr {[string first {<td id="ide-c">Data</td>} $html]>=0}]
 } -result {1 1 1 1}
+test designer-web-access-1 {Literal help descriptions, native length attributes and accessible empty buttons} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m nameLabel label form {name name text Name}]
+    set m [::ide::designer::add $m name input form {describedby help minlength 2 maxlength 40 value {A & B}}]
+    set m [::ide::designer::add $m help text form {text {Choose & review.}}]
+    set m [::ide::designer::add $m notes textarea form {describedby help minlength 0 maxlength 4096 value "First\nSecond"}]
+    set m [::ide::designer::add $m pick select form {describedby help items {A B}}]
+    set m [::ide::designer::add $m next button form {text Continue describedby help}]
+    set m [::ide::designer::add $m blank button form {text { } title {Save & close}}]
+    set m [::ide::designer::add $m noTitle button form {}]
+    set m [::ide::designer::add $m legacy input form {value Legacy}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<label id="ide-nameLabel" for="ide-name">Name</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-name" aria-describedby="ide-help" name="name" minlength="2" maxlength="40" type="text" value="A &amp; B">} $html]>=0}] \
+        [expr {[string first {<p id="ide-help">Choose &amp; review.</p>} $html]>=0}] \
+        [expr {[string first {<textarea id="ide-notes" aria-describedby="ide-help" aria-label="notes" name="notes" minlength="0" maxlength="4096">} $html]>=0}] \
+        [expr {[string first {<select id="ide-pick" aria-describedby="ide-help" aria-label="pick" name="pick">} $html]>=0}] \
+        [expr {[string first {<button id="ide-next" aria-describedby="ide-help" type="button">Continue</button>} $html]>=0}] \
+        [expr {[string first {<button id="ide-blank" title="Save &amp; close" type="button" aria-label="Save &amp; close"> } $html]>=0}] \
+        [expr {[string first {<button id="ide-noTitle" type="button" aria-label="noTitle">} $html]>=0}] \
+        [expr {[string first {<input id="ide-legacy" aria-label="legacy" name="legacy" type="text" value="Legacy">} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 1 1 0}
+test designer-web-access-2 {Refuse wrong, missing, blank, hidden and non-sibling descriptions and invalid bounds} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m good text f {text Help}]
+    set m [::ide::designer::add $m blank text f {text { }}]
+    set m [::ide::designer::add $m hidden text f {text Invisible visible 0}]
+    set m [::ide::designer::add $m label label f {text Wrong}]
+    set m [::ide::designer::add $m elsewhere text root {text Other}]
+    set r {}
+    foreach ref {missing blank hidden label elsewhere control} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m control input f [dict create describedby $ref]]}]
+    }
+    foreach {type props} {
+        text {describedby good} input {describedby {two ids}} input {describedby {}} input {minlength -1}
+        input {maxlength 0} input {maxlength 4097} input {minlength 4097} textarea {minlength 01}
+        textarea {maxlength 1.5} textarea {minlength 3 maxlength 2} select {maxlength 1}
+        button {minlength 1} input {inputtype checkbox minlength 0} input {inputtype radio maxlength 1}
+    } {
+        lappend r [catch {::ide::designer::add $m invalid $type f $props}]
+    }
+    lappend r [catch {::ide::designer::add [::ide::designer::new gui] e entry root {maxlength 7}}]
+    set m [::ide::designer::add $m e input f {describedby good maxlength 9}]
+    lappend r [catch {::ide::designer::parse_json [string map [list {"maxlength":9} {"maxlength":"9"}] [::ide::designer::serialize_json $m]]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::remove $m good]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {23 1}
+test designer-web-access-3 {Optional native minimum/maximum length does not rewrite initial literal text} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    foreach kind {text search email tel url} {
+        set m [::ide::designer::add $m $kind input f [dict create inputtype $kind minlength 2 maxlength 3 value Longer]]
+    }
+    set m [::ide::designer::add $m hidden text f {text Help visible 0}]
+    set m [::ide::designer::add $m hiddenInput input f {describedby hidden visible 0}]
+    set html [::ide::designer_web::html $m]
+    list [regexp -all {minlength="2" maxlength="3"} $html] [regexp -all {value="Longer"} $html] \
+        [expr {[string first {ide-hidden} $html]<0}]
+} -result {5 5 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

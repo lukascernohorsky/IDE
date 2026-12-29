@@ -390,3 +390,22 @@ další h2. Pro vlastní hierarchii nastavte požadované úrovně výslovně.
 Hierarchii a záhlaví je nutné zkontrolovat z hlediska přístupnosti;
 nejde o ověření skutečným prohlížečem či asistivní technologií. Kontrola
 HTML zůstává pasivní a export nepřidává skripty ani externí požadavky.
+
+### Přístupná nápověda u polí a omezení délky textu
+
+Vedle prvku input, textarea, select či button vytvořte neprázdný textový
+prvek `text` a vlastnost `describedby` ovládacího prvku nastavte na jeho
+stabilní ID. Export vytvoří odkaz aria-describedby na příslušný odstavec.
+Jde o doplňující nápovědu, nikoli náhradu přístupného názvu prvku.
+Chybějící, prázdný nebo nesourozenecký popis se odmítne; viditelný prvek
+nesmí odkazovat na samostatně skrytý odstavec. Popis nemůže být libovolný
+fragment HTML ani URL. Tlačítko bez textu dostane přístupný název podle
+vlastnosti title nebo ID.
+
+U textových vstupů (text, search, email, tel a url) a textarea lze zadat
+celá čísla `minlength` (0–4096) a `maxlength` (1–4096). Minimum nesmí být
+vyšší než maximum. Export používá nativní atributy prohlížeče, nemění
+uloženou počáteční hodnotu a nezaručuje její platnost dle pravidel
+prohlížeče. Nezavádí odesílání formuláře. Tyto vlastnosti se odmítnou
+pro checkbox, radio, select a jiné cíle; prvek bez omezení zachovává
+své dosavadní výchozí chování.

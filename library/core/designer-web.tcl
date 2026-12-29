@@ -105,6 +105,8 @@ proc ::ide::designer_web::plan {model} {
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key eq "headinglevel" && $type eq "heading") ||
+                ($key eq "describedby" && $type in {input textarea select button}) ||
+                ($key in {minlength maxlength} && $type in {input textarea}) ||
                 ($key eq "headerscope" && $type eq "headercell") ||
                 ($key in {inputtype checked} && $type eq "input") ||
                 ($key eq "readonly" && $type in {input textarea}) ||
@@ -123,6 +125,18 @@ proc ::ide::designer_web::plan {model} {
     # Label associations refer to stable IDs, never HTML supplied by the user.
     dict for {id node} $byid {
         set props [dict get $node properties]
+        # Descriptions reference an ordinary, nonblank sibling paragraph,
+        # not arbitrary strings or external IDs. Validate all references,
+        # including hidden controls; visible controls need visible help.
+        if {[dict exists $props describedby]} {
+            set ref [dict get $props describedby]
+            if {![dict exists $byid $ref] || [dict get $byid $ref type] ne "text" ||
+                [dict get $byid $ref parent] ne [dict get $node parent] ||
+                [string trim [get [dict get $byid $ref properties] text]] eq {} ||
+                (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1])} {
+                error "Description of $id must name a nonblank visible sibling text"
+            }
+        }
         if {[dict get $node type] ne "label" || ![dict exists $props name]} {continue}
         set ref [dict get $props name]
         if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select} ||
@@ -152,6 +166,9 @@ proc ::ide::designer_web::attrs {node disabled} {
     }
     if {[llength $styles]} {append result " style=\"[join $styles {; }]\""}
     if {$type ne "document" && [dict exists $props title]} {append result " title=\"[escape [dict get $props title]]\""}
+    if {[dict exists $props describedby]} {
+        append result " aria-describedby=\"ide-[escape [dict get $props describedby]]\""
+    }
     if {$disabled} {
         if {$type in {button input textarea select fieldset}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
@@ -197,7 +214,14 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                 append a " aria-label=\"[escape $label]\""
             }
         }
-        button {set tag button; append a { type="button"}}
+        button {
+            set tag button; append a { type="button"}
+            if {[string trim [get $props text]] eq {}} {
+                set label [get $props title $id]
+                if {[string trim $label] eq {}} {set label $id}
+                append a " aria-label=\"[escape $label]\""
+            }
+        }
         label {
             if {[dict exists $props name]} {
                 set tag label; append a " for=\"ide-[escape [dict get $props name]]\""
@@ -222,6 +246,9 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             if {[get $props required 0]} {append a { required}}
             if {[get $props readonly 0]} {append a { readonly}}
             if {[dict exists $props placeholder]} {append a " placeholder=\"[escape [dict get $props placeholder]]\""}
+            foreach key {minlength maxlength} {
+                if {[dict exists $props $key]} {append a " $key=\"[dict get $props $key]\""}
+            }
             set text [escape [get $props value {}]]
             if {$type eq "input"} {
                 set inputtype [get $props inputtype text]

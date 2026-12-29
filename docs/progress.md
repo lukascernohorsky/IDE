@@ -1713,3 +1713,21 @@ heading tags, caption escaping, legacy form semantics and restrictive
 CSP using a local standard-library HTML parser. Native Tk review/export
 test 23 is prepared for hosted GUI qualification; local display and an
 actual browser were not used.
+
+### Accessible web form help and text constraints
+
+Controls can now refer to a literal nonblank sibling paragraph through
+a stable aria-describedby association. Empty buttons receive an
+accessible title/ID fallback. Native bounded text length attributes
+preserve initial values and existing defaults, with strict applicability
+and range checks. No external resources, scripts or form submission
+were introduced.
+
+Strict GNU and BSD Make passed with AI disabled and enabled against
+libai #105 (100/100 designer tests in all four cases); CMake/CTest
+passed 10/10 without AI and 28/28 with AI. The actual native headless
+launcher exported the expanded web fixture. Independent standard-library
+HTML parsing confirmed help associations, lengths, accessible button
+fallback, native form/table structure and restrictive CSP. Native Tk
+source-review/export test 24 is prepared for hosted GUI qualification;
+an actual browser and local display were not available.

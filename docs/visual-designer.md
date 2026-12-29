@@ -521,3 +521,22 @@ later h2 rule; set the desired levels explicitly for an authored outline.
 Review your hierarchy and table headers for accessibility; this does not
 constitute browser or assistive-technology qualification. HTML review
 remains passive and export introduces no script or external requests.
+
+### Accessible field help and text limits
+
+Add a nonblank `text` node as a sibling of an input, textarea, select
+or button, then set the control's `describedby` to that text node's stable
+ID. The exporter generates an aria-describedby reference to the
+paragraph. This supplies additional help, not a replacement for the
+control's accessible label. Missing, blank or non-sibling descriptions
+are rejected; visible controls cannot refer to an individually hidden
+paragraph. The description cannot be an arbitrary HTML fragment or URL.
+An otherwise unnamed button gets an accessible name from its title or ID.
+
+Textual inputs (text, search, email, tel and url) and textarea may specify
+integer `minlength` (0–4096) and `maxlength` (1–4096), with minimum no
+greater than maximum. These map to native browser attributes. They do
+not trim the stored initial value or promise that it satisfies browser
+validation, and no submit action is generated. Checkbox, radio, select,
+other targets and malformed bounds reject these properties. Existing
+controls without constraints retain their defaults.

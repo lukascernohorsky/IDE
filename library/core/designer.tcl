@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -194,7 +194,7 @@ proc ::ide::designer::node {value target} {
         }
     }
     # Web form properties are typed and specific to labelable controls.
-    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input textrows textarea textcolumns textarea} {
+    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input textrows textarea textcolumns textarea describedby {input textarea select button} minlength {input textarea} maxlength {input textarea}} {
         if {[dict exists $normalizedProperties $key] &&
             ($target ne "web" || $type ni $supported)} {fail "$key requires a supported web form control"}
     }
@@ -212,6 +212,19 @@ proc ::ide::designer::node {value target} {
             if {[dict exists $normalizedProperties $key] && [dict get $normalizedProperties $key]>$limit} {
                 fail "$key exceeds limit"
             }
+        }
+        # Native length hints: these describe interactive editing limits
+        # rather than truncating or rewriting the model's literal value.
+        foreach key {minlength maxlength} {
+            if {[dict exists $normalizedProperties $key] &&
+                ($inputtype in {checkbox radio} || [dict get $normalizedProperties $key]>4096)} {
+                fail "$key requires a textual control and length at most 4096"
+            }
+        }
+        if {[dict exists $normalizedProperties minlength] &&
+            [dict exists $normalizedProperties maxlength] &&
+            [dict get $normalizedProperties minlength]>[dict get $normalizedProperties maxlength]} {
+            fail "minlength exceeds maxlength"
         }
         if {$type eq "select"} {
             if {[dict exists $normalizedProperties placeholder]} {fail "select does not support placeholder"}
