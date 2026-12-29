@@ -22,7 +22,7 @@ proc ::ide::designer_tk::plan {model} {
         if {$parent ne {} && [dict exists $l manager]} {dict set managers $parent [dict get $l manager]}
     }
     set items {}; set next 0
-    set propertyMap [dict create window {visible title} frame {visible title text} labelframe {visible title text labelanchor} separator {visible orientation} notebook {visible} paned {visible} \
+    set propertyMap [dict create window {visible title} frame {visible title text} labelframe {visible title text labelanchor} separator {visible orientation} notebook {visible selectedtab} paned {visible orientation} \
         label {visible text} button {visible text enabled} entry {visible enabled width value} \
         checkbutton {visible text enabled value} radiobutton {visible text enabled value} \
         text {visible enabled width height value} listbox {visible enabled width height value items} \
@@ -104,7 +104,7 @@ proc ::ide::designer_tk::plan {model} {
         lappend items [dict create id $id slot $slot parent $parentSlot type $type visible $show \
             properties $p ignored $ignored manager $manager options $opts weight [get $l weight 0] rowweight $rowweight columnweight $columnweight]
     }
-    return [scrollbars $items]
+    return [notebook_selections [scrollbars $items]]
 }
 # Resolve stable IDs only after the complete layout has been validated.
 # Numeric slots, not model strings, form the eventual Tk command paths.
@@ -143,6 +143,32 @@ proc ::ide::designer_tk::scrollbars {items} {
             dict set target scrollx 1
             lset items $j $target
         }
+    }
+    return $items
+}
+
+# Resolve only a direct, visible frame page after every slot is known.
+# An absent/empty choice leaves native first-visible-page selection unchanged.
+proc ::ide::designer_tk::notebook_selections {items} {
+    set index {}
+    for {set i 0} {$i < [llength $items]} {incr i} {
+        dict set index [dict get [lindex $items $i] id] $i
+    }
+    for {set i 0} {$i < [llength $items]} {incr i} {
+        set book [lindex $items $i]
+        if {[dict get $book type] ne "notebook"} {continue}
+        set target [get [dict get $book properties] selectedtab {}]
+        if {$target eq {}} {continue}
+        set id [dict get $book id]
+        if {![dict exists $index $target]} {error "Preview: $id selected tab is missing"}
+        set page [lindex $items [dict get $index $target]]
+        if {[dict get $page type] ne "frame" || [dict get $page parent] != [dict get $book slot]} {
+            error "Preview: $id selected tab must be a direct frame page"
+        }
+        if {![get [dict get $page properties] visible 1]} {error "Preview: $id selected tab is hidden"}
+        if {![dict get $book visible]} {continue}
+        dict set book selectslot [dict get $page slot]
+        lset items $i $book
     }
     return $items
 }

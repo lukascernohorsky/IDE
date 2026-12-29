@@ -949,6 +949,51 @@ test designer-groups-2 {Validate group anchors and separator orientation; preser
     }
     list $r $::group_eval [dict get [lindex [::ide::designer_tk::plan $m] 1] type]
 } -cleanup {unset -nocomplain ::group_eval} -result {{1 1 1 1 1 1 1 1 1 1 1 1} 0 frame}
+test designer-page-layout-1 {Selection resolves stable page IDs after reorder; pane orientation and weights round-trip} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] book notebook root {selectedtab second}]
+    set m [::ide::designer::add $m first frame book {title First}]
+    set m [::ide::designer::add $m second frame book {title Second}]
+    set m [::ide::designer::add $m split paned second {orientation vertical}]
+    set m [::ide::designer::add $m top frame split]
+    set m [::ide::designer::add $m bottom frame split]
+    set m [::ide::designer::set_field $m top layout weight 0]
+    set m [::ide::designer::set_field $m bottom layout weight 3]
+    set m [::ide::designer::move $m second book 0]
+    set m [::ide::designer::add $m legacy paned root]
+    set restored [::ide::designer::parse_json [::ide::designer::serialize_json $m]]
+    set plan [::ide::designer_tk::plan $restored]
+    set byid {}
+    foreach i $plan {dict set byid [dict get $i id] $i}
+    list [expr {$restored eq $m}] [dict get $byid book selectslot] [dict get $byid second slot] \
+        [dict get $byid split properties orientation] [dict get $byid top options -weight] \
+        [dict get $byid bottom options -weight] [dict exists $byid legacy properties orientation] \
+        [lmap item $plan {dict get $item ignored}] [string is ascii -strict [::ide::designer_tk_export::script $m]]
+} -result {1 3 3 vertical 0 3 0 {0 0 0 0 0 0 0 0} 1}
+test designer-page-layout-2 {Reject malformed, missing, moved and hidden page choices; no default binding or callback evaluation} -body {
+    set ::qa_page_eval 0
+    set m [::ide::designer::add [::ide::designer::new gui] book notebook root]
+    set m [::ide::designer::add $m page frame book]
+    set m [::ide::designer::add $m other frame root]
+    set m [::ide::designer::add $m nested frame page]
+    set m [::ide::designer::add $m panes paned root]
+    set r {}
+    foreach target {missing other book nested {[set ::qa_page_eval 1]}} {
+        lappend r [catch {::ide::designer_tk::plan [::ide::designer::set_field $m book properties selectedtab $target]}]
+    }
+    lappend r [catch {::ide::designer::set_field $m other properties selectedtab page}]
+    lappend r [catch {::ide::designer::set_field $m panes properties orientation {vertical;set ::qa_page_eval 1}}]
+    set setpage [::ide::designer::set_field $m book properties selectedtab page]
+    lappend r [catch {::ide::designer_tk::plan [::ide::designer::set_field $setpage page properties visible 0]}]
+    lappend r [catch {::ide::designer_tk::plan [::ide::designer::move $setpage page root]}]
+    set hidden [::ide::designer_tk::plan [::ide::designer::set_field $setpage book properties visible 0]]
+    set default [::ide::designer_tk::plan $m]
+    set empty [::ide::designer_tk::plan [::ide::designer::set_field $setpage book properties selectedtab {}]]
+    foreach kind {tui web} {
+        lappend r [catch {::ide::designer::set_field [::ide::designer::new $kind] root properties selectedtab page}]
+    }
+    list $r $::qa_page_eval [dict exists [lindex $hidden 1] selectslot] \
+        [dict exists [lindex $default 1] selectslot] [dict exists [lindex $empty 1] selectslot]
+} -cleanup {unset -nocomplain ::qa_page_eval} -result {{1 1 1 1 1 1 1 1 1 1 1} 0 0 0 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

@@ -175,6 +175,15 @@ set label [dict get $widgets caption]
 set entry [dict get $widgets input]
 set action [dict get $widgets action]
 set check [dict get $widgets opt.a]
+set pages [dict get $widgets pages]
+set extra [dict get $widgets extra]
+set split [dict get $widgets split]
+set upper [dict get $widgets upper]
+set lower [dict get $widgets lower]
+if {[$pages select] ne $extra || [$split cget -orient] ne "vertical" ||
+    [$split panes] ne [list $upper $lower] || [$split pane $lower -weight] != 4} {
+    error "standalone initial notebook page or pane orientation mismatch"
+}
 set group [dict get $widgets group]
 set divider [dict get $widgets divider]
 if {[winfo class $group] ne "TLabelframe" || [$group cget -text] ne "Group \u010caj" ||
@@ -278,6 +287,13 @@ exit 0
     set m [::ide::designer::add $m inputScroll scrollbar root {orientation horizontal scrolltarget input}]
     set m [::ide::designer::add $m group labelframe root {title {Group Čaj} labelanchor sw}]
     set m [::ide::designer::add $m divider separator group {orientation vertical}]
+    set m [::ide::designer::add $m pages notebook group {selectedtab extra}]
+    set m [::ide::designer::add $m first frame pages {title First}]
+    set m [::ide::designer::add $m extra frame pages {title Extra}]
+    set m [::ide::designer::add $m split paned extra {orientation vertical}]
+    set m [::ide::designer::add $m upper frame split]
+    set m [::ide::designer::add $m lower frame split]
+    set m [::ide::designer::set_field $m lower layout weight 4]
     set m [::ide::designer::set_field $m inputScroll layout row 1]
     set m [::ide::designer::set_field $m inputScroll layout column 1]
     set m [::ide::designer::set_field $m action events click qa_form_ran]
@@ -637,4 +653,35 @@ test gui-events-designer-15 {Native label frames and separators are real widgets
     catch {destroy .designer}
     unset -nocomplain ::qa_group_ran
 } -result {1 TLabelframe {Žluťoučký [set ::qa_group_ran 1]} ne TSeparator horizontal vertical ns .designer.preview.body.w1.w2 0 0 1}
+test gui-events-designer-16 {Initial native notebook page and pane direction/weights work without changing model} -body {
+    set m [::ide::designer::add [::ide::designer::new gui] book notebook root {selectedtab second}]
+    set m [::ide::designer::add $m first frame book {title First}]
+    set m [::ide::designer::add $m second frame book {title Second}]
+    set m [::ide::designer::add $m split paned second {orientation vertical}]
+    set m [::ide::designer::add $m a frame split]
+    set m [::ide::designer::add $m b frame split]
+    set m [::ide::designer::set_field $m a layout weight 0]
+    set m [::ide::designer::set_field $m b layout weight 3]
+    set m [::ide::designer::add $m legacy paned first]
+    set m [::ide::designer::add $m c frame legacy]
+    set m [::ide::designer::add $m d frame legacy]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new gui] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set book .designer.preview.body.w1.w2
+    lassign [$book tabs] first second
+    set pane [lindex [winfo children $second] 0]
+    set legacy [lindex [winfo children $first] 0]
+    lassign [$pane panes] top bottom
+    set before [list [expr {[$book select] eq $second}] [$pane cget -orient] \
+        [$pane pane $top -weight] [$pane pane $bottom -weight] [$legacy cget -orient]]
+    $book select $first
+    update
+    list {*}$before [expr {[$book select] eq $first}] \
+        [expr {[dict get $::ide::designer_ui::state model] eq $m}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {1 vertical 0 3 horizontal 1 1}
 ::qa_finish

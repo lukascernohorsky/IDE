@@ -80,7 +80,7 @@ proc ::ide_tk_runtime::widget {path item} {
         labelframe {ttk::labelframe $path -padding 4 -text [get $p title $text] -labelanchor [get $p labelanchor nw]}
         separator {ttk::separator $path -orient [get $p orientation horizontal]}
         notebook {ttk::notebook $path}
-        paned {ttk::panedwindow $path -orient horizontal}
+        paned {ttk::panedwindow $path -orient [get $p orientation horizontal]}
         label {ttk::label $path -text $text}
         button {ttk::button $path -text $text -state $state}
         entry {
@@ -211,6 +211,13 @@ proc ::ide_tk_runtime::render {container plan} {
         if {$axis ni {x y}} {error "Invalid scrollbar axis"}
         $bar configure -command [list $target ${axis}view]
         $target configure -${axis}scrollcommand [list $bar set]
+    }
+    # Select a resolved numeric page only after creating all children.
+    foreach item $plan {
+        if {![dict exists $item selectslot]} {continue}
+        set book [dict get $paths [dict get $item slot]]
+        set page [dict get $paths [dict get $item selectslot]]
+        $book select $page
     }
     dict for {slot axes} [grid_tracks $plan] {
         set parent [dict get $paths $slot]

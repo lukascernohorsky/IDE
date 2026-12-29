@@ -260,3 +260,19 @@ sticky ew vodorovně, ns svisle; lze jej změnit. Náhled i samostatný export
 použijí skutečné ttk prvky. Skrytá skupina skryje celý podstrom. Nadpis
 je doslovný text Unicode, žádné modelové callbacky se nespouštějí.
 Bez dalších runtime závislostí.
+
+### Výchozí záložka a orientace děleného okna
+
+Nativnímu `notebook` nastavte v inspektoru vlastnost `selectedtab` na ID
+existujícího přímého potomka typu `frame`, nikoli jeho popisek či pořadí.
+Náhled i samostatně exportovaný formulář při vykreslení zvolí tuto záložku.
+Změna pořadí výběr zachová. Chybějící, přesunutou, nevhodnou nebo samostatně
+skrytou záložku náhled/export odmítne; odebráním vlastnosti nebo nastavením
+prázdné hodnoty zůstane výchozí první viditelná záložka. Skrytý `notebook`
+nevykreslí celý podstrom. Pozdější přepnutí záložky v náhledu nemění model.
+
+U `paned` přijímá `orientation` hodnoty `horizontal` (původní výchozí) a
+`vertical`. Každý přímý potomek typu `frame` zachovává dosavadní
+`layout.weight` (0–100, výchozí 1), včetně nuly pro panel, který nezískává
+další prostor. Hodnoty modelu se nevyhodnocují jako Tcl; náhled i export
+používají stejné ověřené číselné cesty a nativní prvky ttk.

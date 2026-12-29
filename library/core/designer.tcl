@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -147,9 +147,16 @@ proc ::ide::designer::node {value target} {
          [dict get $normalizedProperties labelanchor] ni {nw n ne en e es se s sw ws w wn})} {
         fail "labelanchor requires a native label frame and a valid anchor"
     }
-    if {$type eq "separator" && [dict exists $normalizedProperties orientation] &&
+    if {$target eq "gui" && $type in {separator paned} && [dict exists $normalizedProperties orientation] &&
         [dict get $normalizedProperties orientation] ni {horizontal vertical}} {
-        fail "separator requires horizontal or vertical orientation"
+        fail "$type requires horizontal or vertical orientation"
+    }
+    if {[dict exists $normalizedProperties selectedtab]} {
+        if {$target ne "gui" || $type ne "notebook"} {
+            fail "selectedtab requires a native notebook"
+        }
+        set selected [dict get $normalizedProperties selectedtab]
+        if {$selected ne {}} {identifier $selected}
     }
     if {[dict exists $normalizedProperties tabstop] &&
         ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox treeview} ||

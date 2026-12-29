@@ -109,7 +109,7 @@ window. Edits, undo/redo, opening a different form or closing the editor
 invalidate the preview. This section describes the GUI adapter; see the TUI milestone below. Web source review and initial export are described below; real browser preview remains planned.
 
 The preview supports the bounded native catalog, nested frames, notebook
-pages and horizontally arranged paned frames. Normal container children
+pages and horizontal/vertical paned frames. Normal container children
 inherit their explicit sibling geometry manager (default grid). The
 implemented subset is grid row/column/span/weight/padding, vertical pack
 with padding and place x/y/width/height in pixels; notebook/paned children
@@ -388,3 +388,20 @@ is ew for horizontal and ns for vertical; explicit sticky overrides it.
 Both elements are actual ttk widgets in preview and standalone export.
 Hidden groups hide their entire subtree. Captions are literal Unicode
 text and no model callback is executed. No new runtime dependency.
+
+### Notebook startup page and split orientation
+
+For a native `notebook`, set `selectedtab` in the properties inspector to
+an existing direct `frame` child ID, not its title or position. The preview
+and generated standalone form select that page when rendered. Reordering
+pages preserves the choice. Missing, moved, non-page or individually hidden
+choices are rejected by preview/export; remove the property or set it to an
+empty value to keep the native first-visible-page default. A hidden notebook
+still omits its whole subtree. Later interactive tab switching is local to
+the rendered form and does not edit the model.
+
+For `paned`, `orientation` accepts `horizontal` (the unchanged default) or
+`vertical`. Each direct frame child retains its existing `layout.weight`
+(0–100; default 1), including zero for a pane that does not receive additional
+space. Model data is not evaluated as Tcl. Preview and standalone export use
+the same validated numeric widget slots and native ttk controls.
