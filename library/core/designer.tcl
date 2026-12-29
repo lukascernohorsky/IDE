@@ -8,13 +8,13 @@ namespace eval ::ide::designer {
     variable catalogs [dict create \
         gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox spinbox progressbar treeview canvas scrollbar} \
         tui {screen panel form label button entry checkbox radio list table menu progress status} \
-        web {document header nav main section article footer div form fieldset legend details summary label button input textarea select optgroup option list item heading text image link table caption row cell headercell}]
+        web {document header nav main section article footer div form fieldset legend details summary label button input textarea select optgroup option progress meter list item heading text image link table caption row cell headercell}]
     variable containers [dict create \
         gui {window frame labelframe notebook paned} \
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset details select optgroup list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
@@ -149,6 +149,35 @@ proc ::ide::designer::web_numeric {p} {
     }
     return [dict create min $min max $max step $step value $initial]
 }
+proc ::ide::designer::web_indicator {type p} {
+    set max [expr {[dict exists $p maximum] ? [dict get $p maximum] : 100}]
+    if {$type eq "progress"} {
+        set out [dict create max $max]
+        if {[dict exists $p value]} {
+            set v [typed uint [dict get $p value] web]
+            if {$v>$max} {fail "web progress value exceeds maximum"}
+            dict set out value $v
+        }
+        return $out
+    }
+    set min [expr {[dict exists $p minimum] ? [dict get $p minimum] : 0}]
+    set v $min
+    if {[dict exists $p value]} {set v [dict get $p value]}
+    typed uint $v web
+    if {$min >= $max || $v < $min || $v > $max} {fail "web meter value outside range"}
+    set low [expr {[dict exists $p meterlow] ? [dict get $p meterlow] : $min}]
+    set high [expr {[dict exists $p meterhigh] ? [dict get $p meterhigh] : $max}]
+    if {$low < $min || $low > $high || $high > $max} {fail "web meter thresholds outside range"}
+    set out [dict create min $min max $max value $v]
+    foreach {key name} {meterlow low meterhigh high meteroptimum optimum} {
+        if {[dict exists $p $key]} {
+            set n [dict get $p $key]
+            if {$n<$min || $n>$max} {fail "web meter threshold outside range"}
+            dict set out $name $n
+        }
+    }
+    return $out
+}
 proc ::ide::designer::node {value target} {
     variable catalogs; variable properties; variable layoutFields
     set fields {id type parent properties layout events metadata}
@@ -193,8 +222,16 @@ proc ::ide::designer::node {value target} {
     foreach {key supported} {minimum spinbox maximum {spinbox progressbar} increment spinbox length progressbar} {
         if {[dict exists $normalizedProperties $key] &&
             ($target ne "gui" || $type ni $supported) &&
+            !($target eq "web" && (($key eq "minimum" && $type eq "meter") ||
+                ($key eq "maximum" && $type in {progress meter}))) &&
             (!$webNumeric || $key eq "length")} {fail "$key requires a supported native numeric control"}
     }
+    foreach key {meterlow meterhigh meteroptimum} {
+        if {[dict exists $normalizedProperties $key] && ($target ne "web" || $type ne "meter")} {
+            fail "$key requires a native web meter"
+        }
+    }
+    if {$target eq "web" && $type in {progress meter}} {web_indicator $type $normalizedProperties}
     if {$target eq "gui" && $type in {spinbox progressbar}} {
         set min [expr {[dict exists $normalizedProperties minimum] ? [dict get $normalizedProperties minimum] : 0}]
         set max [expr {[dict exists $normalizedProperties maximum] ? [dict get $normalizedProperties maximum] : 100}]
@@ -213,7 +250,7 @@ proc ::ide::designer::node {value target} {
         }
     }
     # Web form properties are typed and specific to labelable controls.
-    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input textrows textarea textcolumns textarea describedby {input textarea select button} minlength {input textarea} maxlength {input textarea} multiple select selectrows select optionselected option} {
+    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input textrows textarea textcolumns textarea describedby {input textarea select button progress meter} minlength {input textarea} maxlength {input textarea} multiple select selectrows select optionselected option} {
         if {[dict exists $normalizedProperties $key] &&
             ($target ne "web" || $type ni $supported)} {fail "$key requires a supported web form control"}
     }

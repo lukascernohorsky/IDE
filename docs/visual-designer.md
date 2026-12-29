@@ -651,3 +651,23 @@ Malformed or incomplete summaries are refused during review/export.
 The expansion state is an initial literal property only; browser-local
 changes are not written back to the IDE. Browser keyboard and
 assistive-technology qualification remain separate.
+
+### Native read-only progress indicators and meters
+
+Add a `progress` element for a task's completion and a `meter` for a
+measured quantity in a bounded range. Both use native HTML elements
+without scripts, requests, form submission, or polling. The values
+are snapshots from the design, not live monitoring data.
+
+For progress, `maximum` defaults to 100. A missing `value` produces
+native indeterminate progress; an explicit value must be an integer
+from 0 to maximum. Meter `minimum` defaults to 0, `maximum` to 100
+and a missing value to minimum. Optional `meterlow`, `meterhigh`
+and `meteroptimum` describe native thresholds. Bounds and values are
+canonical unsigned decimal integers, limited to 65535; inconsistent
+ranges, thresholds and unrelated properties are rejected.
+
+Use a sibling `label` linked by name to the indicator ID, or provide
+`text` or `title` for its accessible name. An ordinary sibling help
+paragraph may be linked with `describedby`. These display-only elements
+remain readable inside disabled groups and are omitted when hidden.

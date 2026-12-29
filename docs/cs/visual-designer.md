@@ -513,3 +513,22 @@ vnořený div s rozvržením flow, flex nebo grid. Neplatný či neúplný
 summary se při kontrole/exportu odmítne. Rozbalení je pouze počáteční
 doslovná vlastnost; lokální změny v prohlížeči se neukládají do IDE.
 Ověření klávesnicí a asistivní technologií je samostatný krok.
+
+### Nativní ukazatele průběhu a měřené hodnoty
+
+Prvek `progress` ukazuje dokončení úlohy a `meter` měřenou
+hodnotu v omezeném rozsahu. Export používá nativní HTML bez skriptů,
+síťových požadavků, odesílání formulářů nebo automatického sledování.
+Hodnoty zachycují stav z návrhu, nikoliv živá data.
+
+Výchozí `maximum` průběhu je 100. Bez `value` je průběh neurčitý,
+jinak musí být hodnota celočíselná od 0 do maxima. Měřidlo má
+výchozí `minimum` 0, `maximum` 100 a bez hodnoty použije minimum.
+Volitelné `meterlow`, `meterhigh` a `meteroptimum` určují prahy.
+Všechny hranice a hodnoty používají desítková nezáporná celá čísla
+nejvýše 65535; nesouhlasící rozsahy, prahy a cizí vlastnosti se odmítnou.
+
+Přístupný název poskytne sourozenecký `label` odkazující na ID
+ukazatele, případně `text` či `title`. Popis lze připojit pomocí
+`describedby`. Ukazatele nejsou interaktivní, zůstanou čitelné uvnitř
+zakázané skupiny a skrytý ukazatel se neexportuje.

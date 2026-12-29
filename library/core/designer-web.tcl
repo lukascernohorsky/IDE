@@ -169,15 +169,17 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label legend summary button heading text image link input textarea select option optgroup item cell caption headercell}) ||
-                ($key eq "value" && $type in {input textarea select option}) ||
+                ($key eq "text" && $type in {label legend summary button heading text image link input textarea select option optgroup progress meter item cell caption headercell}) ||
+                ($key eq "value" && $type in {input textarea select option progress meter}) ||
                 ($key in {multiple selectrows} && $type eq "select") ||
                 ($key eq "optionselected" && $type eq "option") ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key eq "headinglevel" && $type eq "heading") ||
-                ($key eq "describedby" && $type in {input textarea select button}) ||
+                ($key eq "describedby" && $type in {input textarea select button progress meter}) ||
+                ($key eq "maximum" && $type in {progress meter}) ||
+                ($key in {minimum meterlow meterhigh meteroptimum} && $type eq "meter") ||
                 ($key in {minlength maxlength} && $type in {input textarea}) ||
                 ($key eq "headerscope" && $type eq "headercell") ||
                 ($key in {inputtype checked} && $type eq "input") ||
@@ -225,10 +227,10 @@ proc ::ide::designer_web::plan {model} {
         }
         if {[dict get $node type] ne "label" || ![dict exists $props name]} {continue}
         set ref [dict get $props name]
-        if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select} ||
+            if {![dict exists $byid $ref] || [dict get $byid $ref type] ni {input textarea select progress meter} ||
             [dict get $byid $ref parent] ne [dict get $node parent] ||
             (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1])} {
-            error "Label $id must name a visible sibling input, textarea or select"
+            error "Label $id must name a visible sibling labelable web control"
         }
     }
     return [dict create root [dict get $model root] byid $byid children $children legends $legends selections $selections ignored $ignored language $language firstHeading $firstHeading]
@@ -272,7 +274,7 @@ proc ::ide::designer_web::attrs {node disabled} {
     }
     # Disclosures are native local toggles. Keep their accessibility
     # state truthful even when the contained form controls are disabled.
-    if {$disabled && $type ni {details summary}} {
+    if {$disabled && $type ni {details summary progress meter}} {
         if {$type in {button input textarea select fieldset option optgroup}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
@@ -344,6 +346,23 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             if {[dict exists $props name]} {
                 set tag label; append a " for=\"ide-[escape [dict get $props name]]\""
             } else {set tag span}
+        }
+        progress - meter {
+            set tag $type
+            set nums [::ide::designer::web_indicator $type $props]
+            dict for {key n} $nums {append a " $key=\"$n\""}
+            set associated 0
+            foreach sibling [get [dict get $plan children] [dict get $node parent]] {
+                set s [dict get $plan byid $sibling]
+                if {[dict get $s type] eq "label" && [get [dict get $s properties] visible 1] &&
+                    [get [dict get $s properties] name] eq $id &&
+                    [string trim [get [dict get $s properties] text]] ne {}} {set associated 1}
+            }
+            if {!$associated} {
+                set label [get $props text [get $props title $id]]
+                if {[string trim $label] eq {}} {set label $id}
+                append a " aria-label=\"[escape $label]\""
+            }
         }
         input - textarea - select {
             set tag $type

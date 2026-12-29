@@ -1805,3 +1805,11 @@ standard-library HTML parsing confirmed hierarchy, initial open state,
 escaped summary and nested form labels, retained prior form semantics,
 and restrictive CSP. Native Tk inspector/review/export test 28 is
 prepared; local display and an actual browser were not available.
+
+### Native web progress and meter elements
+
+The web designer supports native passive progress and meter indicators,
+including indeterminate progress, bounded decimal values, optional
+meter thresholds, linked labels and descriptions. The model rejects
+out-of-range values before export. Existing form semantics, literal
+escaping and no-script/no-network export remain unchanged.

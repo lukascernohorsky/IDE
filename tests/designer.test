@@ -1671,6 +1671,51 @@ test designer-web-disclosure-3 {Hidden and nested disclosure visibility plus lit
         [expr {[string first {qa_disclosure_callback} $html]<0}] \
         [dict get [::ide::designer_web::plan $m] ignored] $::qa_disclosure_ran
 } -cleanup {unset -nocomplain ::qa_disclosure_ran} -result {1 1 1 1 0}
+test designer-web-indicator-1 {Native progress and meter are passive, labelled and roundtrip} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m p progress root {maximum 250 value 75 text {Build & tests}}]
+    set m [::ide::designer::add $m lab label root {name p text Build}]
+    set m [::ide::designer::add $m pending progress root {title Waiting}]
+    set m [::ide::designer::add $m gauge meter root {minimum 10 maximum 90 value 55 meterlow 20 meterhigh 70 meteroptimum 40 text {Disk & memory} describedby help}]
+    set m [::ide::designer::add $m help text root {text Description}]
+    set html [::ide::designer_web::html $m]
+    list [expr {[::ide::designer::parse_json [::ide::designer::serialize_json $m]] eq $m}] \
+        [expr {[string first {<progress id="ide-p" max="250" value="75">Build &amp; tests</progress>} $html]>=0}] \
+        [expr {[string first {for="ide-p"} $html]>=0}] \
+        [expr {[string first {<progress id="ide-pending" title="Waiting" max="100" aria-label="Waiting">} $html]>=0}] \
+        [expr {[string first {min="10" max="90" value="55" low="20" high="70" optimum="40" aria-label="Disk &amp; memory"} $html]>=0}] \
+        [expr {[string first {aria-describedby="ide-help"} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 0}
+test designer-web-indicator-2 {Invalid indicator ranges, text or unrelated properties refuse atomically} -body {
+    set m [::ide::designer::new web]
+    set r {}
+    foreach {type props} {
+        progress {minimum 1} progress {maximum 0} progress {maximum 10 value 11}
+        progress {value 0005} progress {value -1} progress {value 1.5}
+        progress {value {1e3}} progress {increment 2} progress {meterlow 2}
+        meter {minimum 10 maximum 5} meter {minimum 10 maximum 20 value 9}
+        meter {maximum 50 value 51} meter {maximum 50 meterlow 40 meterhigh 30}
+        meter {maximum 50 meteroptimum 51} meter {minimum 10 maximum 20 meterlow 9}
+        meter {minimum 10 maximum 20 meterhigh 21} input {meterlow 1}
+    } {
+        lappend r [catch {::ide::designer::add $m w $type root $props}]
+    }
+    lappend r [catch {::ide::designer::set_field [::ide::designer::new gui] root properties meterlow 0}]
+    lappend r [expr {$m eq [::ide::designer::new web]}]
+    list [llength $r] [expr {0 ni $r}]
+} -result {19 1}
+test designer-web-indicator-3 {Indicators do not export active behavior, and hidden indicators disappear} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m p progress root {value 20 visible 0}]
+    set m [::ide::designer::add $m g meter root {value 20 text {Literal [set ::qa_indicator_ran 1]}}]
+    set m [::ide::designer::set_field $m g events click qa_indicator_callback]
+    set ::qa_indicator_ran 0
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {ide-p} $html]<0}] \
+        [expr {[string first {Literal [set ::qa_indicator_ran 1]} $html]>=0}] \
+        [expr {[string first qa_indicator_callback $html]<0}] $::qa_indicator_ran
+} -cleanup {unset -nocomplain ::qa_indicator_ran} -result {1 1 1 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}
