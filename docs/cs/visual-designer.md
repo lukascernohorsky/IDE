@@ -532,3 +532,25 @@ Přístupný název poskytne sourozenecký `label` odkazující na ID
 ukazatele, případně `text` či `title`. Popis lze připojit pomocí
 `describedby`. Ukazatele nejsou interaktivní, zůstanou čitelné uvnitř
 zakázané skupiny a skrytý ukazatel se neexportuje.
+
+### Nativní lokální návrhy hodnot ve vstupu
+
+Přidejte `datalist` jako sourozence textového vstupu (text, search,
+email, tel nebo url). Přidejte 1–32 přímých potomků `option`; každý
+má neprázdný jednořádkový text a volitelnou doslovnou hodnotu (výchozí
+je text). Hodnoty musí být neprázdné a jedinečné, popisky i hodnoty
+nejvýše 120 znaků. Skryté možnosti se neexportují, zakázané mají
+příznak disabled a seznam musí obsahovat nejméně jeden viditelný
+povolený návrh. Datalist nepodporuje stav vybrání ani optgroup:
+jde o návrhy, nikoli výběrový seznam. Vlastnost vstupu `suggestions`
+nastavte na stabilní ID datalistu. Export vytvoří nativní atribut
+list; viditelný vstup musí odkazovat na viditelného povoleného
+sourozence. Více sourozeneckých vstupů může použít stejný datalist.
+Datalist skrytý v návrhu se neexportuje (běžný nativní datalist
+není sám viditelný, dokud prohlížeč nezobrazí návrhy).
+
+Počáteční hodnota vstupu zůstává stejná a nemusí být v seznamu.
+Nativní typová omezení a zobrazení návrhů se liší dle prohlížeče;
+nejde o vzdálené vyhledávání ani vynucený výběr. Kontrola zdroje
+zůstává pasivní bez skriptů, externích zdrojů či odesílání formuláře.
+Ověření skutečným prohlížečem a asistivní technologií je samostatný krok.

@@ -1813,3 +1813,23 @@ including indeterminate progress, bounded decimal values, optional
 meter thresholds, linked labels and descriptions. The model rejects
 out-of-range values before export. Existing form semantics, literal
 escaping and no-script/no-network export remain unchanged.
+
+### Native local datalist suggestions
+
+Textual web inputs can now refer to sibling datalist widgets with
+explicit static option children, preserving their initial value and
+ordinary editable behavior. References, bounded unique nonempty values,
+visibility and native disabled options are validated. Datalists have no
+initial selection and never perform a remote lookup. Existing select
+widgets and all native GUI/TUI behavior remain unchanged.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 119/119 designer tests in all four cases, including 26 invalid
+datalist structures/references and the 32-option boundary.
+CMake/CTest passed 10/10 without AI and 28/28 with AI. The actual
+native headless launcher exported a datalist fixture; an independent
+standard-library HTML parser verified stable list associations, literal
+values, disabled unselected options, unchanged initial values,
+prior form/indicator semantics and restrictive CSP. Native Tk builder/
+inspector/review/export test 30 is prepared; local display and an
+actual browser were not available.

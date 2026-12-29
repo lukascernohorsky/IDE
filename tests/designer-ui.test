@@ -1204,4 +1204,60 @@ test gui-events-designer-29 {Native progress and meter inspector edits bounded v
     unset -nocomplain ::qa_web_indicator_path
     ::tcltest::removeDirectory designer-web-indicator
 } -result {1 1 1 1 1}
+test gui-events-designer-30 {Native datalist builder and inspector associates static suggestions with text input} -setup {
+    set dir [::tcltest::makeDirectory designer-web-datalist]
+    set ::qa_web_datalist_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_datalist_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_datalist_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m i input root {value Other text City}]
+    set m [::ide::designer::add $m d datalist root]
+    set m [::ide::designer::add $m a option d {text Praha}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.body.left.tree selection set d
+    update
+    set ::ide::designer_ui::widgetId b
+    set ::ide::designer_ui::widgetType option
+    set ::ide::designer_ui::parentId d
+    .designer.body.right.add.add invoke
+    update
+    set ::ide::designer_ui::field properties
+    set ::ide::designer_ui::key text
+    set ::ide::designer_ui::value {Brno & okolí}
+    .designer.body.right.inspect.apply invoke
+    update
+    .designer.body.left.tree selection set i
+    update
+    set ::ide::designer_ui::field properties
+    set ::ide::designer_ui::key suggestions
+    set ::ide::designer_ui::value d
+    .designer.body.right.inspect.apply invoke
+    update
+    set edited [dict get $::ide::designer_ui::state model]
+    set ::ide::designer_ui::value {bad id}
+    .designer.body.right.inspect.apply invoke
+    update
+    set refused [expr {$edited eq [dict get $::ide::designer_ui::state model]}]
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $edited]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<input id="ide-i" aria-label="City" name="i" list="ide-d" type="text" value="Other">} $expected]>=0 &&
+        [string first {<datalist id="ide-d">} $expected]>=0 &&
+        [string first {<option id="ide-b" value="Brno &amp; okolí">Brno &amp; okolí</option>} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_datalist_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $refused $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_datalist_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_datalist_path
+    ::tcltest::removeDirectory designer-web-datalist
+} -result {1 1 1 1 1}
 ::qa_finish

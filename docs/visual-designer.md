@@ -671,3 +671,27 @@ Use a sibling `label` linked by name to the indicator ID, or provide
 `text` or `title` for its accessible name. An ordinary sibling help
 paragraph may be linked with `describedby`. These display-only elements
 remain readable inside disabled groups and are omitted when hidden.
+
+### Native local input suggestions
+
+Add a `datalist` sibling of a textual input (text, search, email, tel
+or url). Add 1–32 direct `option` children; each has a nonblank
+single-line text label and optional literal value (defaults to text).
+Values must be nonempty and unique, labels and values at most 120
+characters. Hidden options are omitted, disabled options are marked
+disabled, and the list must contain at least one visible enabled
+suggestion. Selection state and optgroup are not supported in a
+datalist: it is a collection of suggestions, not a select widget.
+Set the input's property `suggestions` to the datalist's stable ID.
+The exporter associates it with the native HTML list attribute; a
+visible input must reference a visible enabled sibling datalist.
+Multiple sibling inputs can share it. A designer-hidden datalist is
+not emitted (the normal native datalist is itself non-visible until
+the browser displays suggestions).
+
+The initial input value is unchanged and need not equal a suggestion.
+Native browser type-specific constraints and actual suggestion
+availability vary by browser; there is no remote lookup or forced
+selection. Source review remains passive with no scripts, external
+resources or submission destinations. Browser usability and assistive
+technology qualification remain separate.

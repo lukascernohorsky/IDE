@@ -1716,6 +1716,88 @@ test designer-web-indicator-3 {Indicators do not export active behavior, and hid
         [expr {[string first {Literal [set ::qa_indicator_ran 1]} $html]>=0}] \
         [expr {[string first qa_indicator_callback $html]<0}] $::qa_indicator_ran
 } -cleanup {unset -nocomplain ::qa_indicator_ran} -result {1 1 1 0}
+test designer-web-datalist-1 {Native local suggestions share stable sibling references without changing input values} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m label label f {text City name city}]
+    set m [::ide::designer::add $m city input f {value Other suggestions cities}]
+    set m [::ide::designer::add $m help text f {text {Search freely}}]
+    set m [::ide::designer::add $m query input f {inputtype search suggestions cities describedby help}]
+    set m [::ide::designer::add $m cities datalist f]
+    set m [::ide::designer::add $m a option cities {text Praha}]
+    set m [::ide::designer::add $m b option cities {text {Brno & okolí} value {A " B}}]
+    set m [::ide::designer::add $m c option cities {text Disabled enabled 0}]
+    set m [::ide::designer::add $m d option cities {text Invisible visible 0}]
+    set m [::ide::designer::add $m select select f {items {A B} value B}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<input id="ide-city" name="city" list="ide-cities" type="text" value="Other">} $html]>=0}] \
+        [expr {[string first {<input id="ide-query" aria-describedby="ide-help" aria-label="query" name="query" list="ide-cities" type="search" value="">} $html]>=0}] \
+        [expr {[string first {<datalist id="ide-cities">} $html]>=0}] \
+        [expr {[string first {<option id="ide-a" value="Praha">Praha</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-b" value="A &quot; B">Brno &amp; okolí</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-c" disabled value="Disabled">Disabled</option>} $html]>=0}] \
+        [expr {[string first {ide-d"} $html]<0}] \
+        [expr {[string first {<option value="B" selected>B</option>} $html]>=0}] \
+        [regexp -all { selected>} $html] [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 1 1 0}
+test designer-web-datalist-2 {Reject malformed list placement, inventory and references} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m d datalist f]
+    set r {}
+    lappend r [catch {::ide::designer_web::html $m}]
+    foreach {id type parent p} {
+        bad text d {text Bad} group optgroup d {text Group}
+        bad option d {text { }} bad option d {text X value {}}
+        bad option d {text X value "A\nB"} bad option d {text X optionselected 0}
+        bad option d {text X visible 0} bad option d {text X enabled 0}
+    } {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m $id $type $parent $p]}]
+    }
+    set m [::ide::designer::add $m a option d {text Choice value choice}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m b option d {text Duplicate value choice visible 0}]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m b option d [dict create text X value [string repeat x 121]]]}]
+    set m [::ide::designer::add $m paragraph text f {text Wrong}]
+    foreach ref {missing paragraph a} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m i input f [dict create suggestions $ref]]}]
+    }
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m i input root {suggestions d}]}]
+    set m [::ide::designer::add $m i input f {suggestions d}]
+    foreach key {visible enabled} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::set_field $m d properties $key 0]}]
+    }
+    lappend r [catch {::ide::designer_web::html [::ide::designer::remove $m d]}]
+    foreach {type p} {
+        textarea {suggestions d} select {suggestions d} input {suggestions {two ids}}
+        input {inputtype checkbox suggestions d} input {inputtype radio suggestions d}
+        input {inputtype number suggestions d} input {inputtype range suggestions d}
+    } {
+        lappend r [catch {::ide::designer::add $m invalid $type f $p}]
+    }
+    lappend r [catch {::ide::designer::add [::ide::designer::new gui] e entry root {suggestions d}}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {26 1}
+test designer-web-datalist-3 {Textual types and bounded literal suggestions remain independent of current values} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m d datalist root]
+    set ::qa_suggestion_ran 0
+    set m [::ide::designer::add $m literal option d {text {[set ::qa_suggestion_ran 1]}}]
+    for {set i 1} {$i<32} {incr i} {
+        set m [::ide::designer::add $m o$i option d [dict create text "Suggested $i" value "v$i"]]
+    }
+    foreach kind {text search email tel url} {
+        set m [::ide::designer::add $m $kind input root [dict create inputtype $kind suggestions d value Other]]
+    }
+    set html [::ide::designer_web::html $m]
+    set excess [::ide::designer::add $m excess option d {text Excess}]
+    set hidden [::ide::designer::set_field $m d properties visible 0]
+    foreach kind {text search email tel url} {set hidden [::ide::designer::set_field $hidden $kind properties visible 0]}
+    list [regexp -all {<option } $html] [regexp -all {list="ide-d"} $html] \
+        [regexp -all {value="Other"} $html] [expr {[string first {value="[set ::qa_suggestion_ran 1]"} $html]>=0}] \
+        $::qa_suggestion_ran [catch {::ide::designer_web::html $excess}] \
+        [expr {[string first {ide-d"} [::ide::designer_web::html $hidden]]<0}]
+} -cleanup {unset -nocomplain ::qa_suggestion_ran} -result {32 5 5 1 0 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

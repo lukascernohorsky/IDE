@@ -92,6 +92,28 @@ proc ::ide::designer_web::choice_selection {byid children select} {
     }
     return $selected
 }
+# Datalists are static suggestions, not selection widgets. Their
+# options are local literal data and never impose a selected value.
+proc ::ide::designer_web::validate_datalist {byid children datalist} {
+    set kids [get $children $datalist]
+    if {![llength $kids] || [llength $kids]>32} {
+        error "Datalist $datalist requires 1 to 32 explicit options"
+    }
+    set values {}; set available 0
+    foreach id $kids {
+        set p [dict get $byid $id properties]
+        set text [get $p text]; set value [get $p value $text]
+        if {[string trim $text] eq {} || [string trim $value] eq {} ||
+            [string length $text]>120 || [string length $value]>120 ||
+            [regexp {[\x00-\x1f\x7f]} $text] || [regexp {[\x00-\x1f\x7f]} $value] ||
+            $value in $values || [dict exists $p optionselected]} {
+            error "Suggestion $id requires a nonblank single-line label and unique nonempty value, without selected state"
+        }
+        lappend values $value
+        if {[get $p visible 1] && [get $p enabled 1]} {incr available}
+    }
+    if {!$available} {error "Datalist $datalist requires one available suggestion"}
+}
 proc ::ide::designer_web::plan {model} {
     set model [::ide::designer::normalize $model]
     if {[dict get $model target] ne "web"} {error "Web adapter requires a web design"}
@@ -110,7 +132,7 @@ proc ::ide::designer_web::plan {model} {
                 ($pt eq "table" && $type ni {caption row}) || ($type in {row caption} && $pt ne "table") ||
                 ($pt eq "row" && $type ni {cell headercell}) || ($type in {cell headercell} && $pt ne "row") ||
                 ($pt eq "select" && $type ni {option optgroup}) || ($type eq "optgroup" && $pt ne "select") ||
-                ($pt eq "optgroup" && $type ne "option") || ($type eq "option" && $pt ni {select optgroup})} {
+                ($pt in {optgroup datalist} && $type ne "option") || ($type eq "option" && $pt ni {select optgroup datalist})} {
                 error "Invalid web list/table/select structure at $id"
             }
             # A legend is a direct first child only; it is a leaf in the
@@ -173,6 +195,7 @@ proc ::ide::designer_web::plan {model} {
                 ($key eq "value" && $type in {input textarea select option progress meter}) ||
                 ($key in {multiple selectrows} && $type eq "select") ||
                 ($key eq "optionselected" && $type eq "option") ||
+                ($key eq "suggestions" && $type eq "input") ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
@@ -206,6 +229,7 @@ proc ::ide::designer_web::plan {model} {
                 error "Disclosure $id requires a first direct summary"
             }
         }
+        if {[dict get $node type] eq "datalist"} {validate_datalist $byid $children $id}
         if {[dict get $node type] eq "select"} {
             foreach chosen [choice_selection $byid $children $id] {dict set selections $chosen 1}
         }
@@ -216,6 +240,17 @@ proc ::ide::designer_web::plan {model} {
         # Descriptions reference an ordinary, nonblank sibling paragraph,
         # not arbitrary strings or external IDs. Validate all references,
         # including hidden controls; visible controls need visible help.
+        # A native list reference must match a sibling datalist, not an
+        # arbitrary HTML ID. Multiple local inputs may share the same list.
+        if {[dict exists $props suggestions]} {
+            set ref [dict get $props suggestions]
+            if {![dict exists $byid $ref] || [dict get $byid $ref type] ne "datalist" ||
+                [dict get $byid $ref parent] ne [dict get $node parent] ||
+                (![get [dict get $byid $ref properties] visible 1] && [get $props visible 1]) ||
+                ![get [dict get $byid $ref properties] enabled 1]} {
+                error "Suggestions of $id must name a visible enabled sibling datalist"
+            }
+        }
         if {[dict exists $props describedby]} {
             set ref [dict get $props describedby]
             if {![dict exists $byid $ref] || [dict get $byid $ref type] ne "text" ||
@@ -389,6 +424,9 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             set text [escape [get $props value {}]]
             if {$type eq "input"} {
                 set inputtype [get $props inputtype text]
+                if {[dict exists $props suggestions]} {
+                    append a " list=\"ide-[escape [dict get $props suggestions]]\""
+                }
                 if {$inputtype in {checkbox radio} && [get $props checked 0]} {append a { checked}}
                 if {$inputtype eq "checkbox" && ![dict exists $props value]} {set text on}
                 if {$inputtype in {number range}} {
