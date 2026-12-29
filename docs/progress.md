@@ -1696,3 +1696,20 @@ fixture, and an independent local HTML parser verified first legend,
 radio form ownership and checked states, textarea dimensions, escaped
 values and CSP. Browser operation is not claimed. A separate native Tk
 source-review/export test 22 is prepared; local display unavailable.
+
+### Semantic web table and document outline stage
+
+The web designer now exports literal table captions as direct table
+children, scoped native header cells, and explicit heading levels 1–6.
+Existing data cells and automatic heading levels retain their behavior.
+Invalid parent/order, scope and level are rejected; the passive source
+review and standalone export introduce no scripts or external requests.
+
+Strict GNU and BSD Make passed in each AI mode (97/97 designer tests);
+CMake/CTest passed 10/10 without AI and 28/28 against the qualified
+libai #105 SDK. The actual native headless launcher exported a standalone
+fixture, independently checked for valid table hierarchy, semantic
+heading tags, caption escaping, legacy form semantics and restrictive
+CSP using a local standard-library HTML parser. Native Tk review/export
+test 23 is prepared for hosted GUI qualification; local display and an
+actual browser were not used.

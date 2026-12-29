@@ -16,7 +16,9 @@ input[type=checkbox], input[type=radio] { width: auto; }
 textarea { min-height: 5rem; }
 :focus-visible { outline: 3px solid #185abc; outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-td { border: 1px solid #aeb8c2; padding: .5rem; overflow-wrap: anywhere; }
+th, td { border: 1px solid #aeb8c2; padding: .5rem; overflow-wrap: anywhere; }
+th { text-align: start; background: #edf2f7; }
+caption { text-align: start; font-weight: bold; }
 .ide-image { display: inline-block; padding: .5rem; border: 1px dashed #77838e; }
 [aria-disabled=true] { color: #586571; }
 @media (max-width: 36rem) { body { padding: .5rem; } .ide-grid { grid-template-columns: minmax(0, 1fr); } .ide-flex > * { flex-basis: 100%; } }
@@ -48,8 +50,8 @@ proc ::ide::designer_web::plan {model} {
         if {$parent ne {}} {
             set pt [dict get $byid $parent type]
             if {($pt eq "list" && $type ne "item") || ($type eq "item" && $pt ne "list") ||
-                ($pt eq "table" && $type ne "row") || ($type eq "row" && $pt ne "table") ||
-                ($pt eq "row" && $type ne "cell") || ($type eq "cell" && $pt ne "row")} {
+                ($pt eq "table" && $type ni {caption row}) || ($type in {row caption} && $pt ne "table") ||
+                ($pt eq "row" && $type ni {cell headercell}) || ($type in {cell headercell} && $pt ne "row")} {
                 error "Invalid web list/table structure at $id"
             }
             # A legend is a direct first child only; it is a leaf in the
@@ -60,6 +62,9 @@ proc ::ide::designer_web::plan {model} {
                     error "Legend $id must be the first direct child of a fieldset"
                 }
                 dict set legends $parent $id
+            }
+            if {$type eq "caption" && [dict exists $children $parent]} {
+                error "Caption $id must be the first direct child of a table"
             }
             dict lappend children $parent $id
             set owner [get $forms $parent]
@@ -95,10 +100,12 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label legend button heading text image link input textarea select item cell}) ||
+                ($key eq "text" && $type in {label legend button heading text image link input textarea select item cell caption headercell}) ||
                 ($key eq "value" && $type in {input textarea select}) ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
+                ($key eq "headinglevel" && $type eq "heading") ||
+                ($key eq "headerscope" && $type eq "headercell") ||
                 ($key in {inputtype checked} && $type eq "input") ||
                 ($key eq "readonly" && $type in {input textarea}) ||
                 ($key in {textrows textcolumns} && $type eq "textarea") ||
@@ -163,7 +170,9 @@ proc ::ide::designer_web::render {plan id depth disabled} {
         item {set tag li}
         row {set tag tr; set text {}}
         cell {set tag td}
-        heading {set tag [expr {$id eq [dict get $plan firstHeading] ? "h1" : "h2"}]}
+        caption {set tag caption}
+        headercell {set tag th; append a " scope=\"[get $props headerscope col]\""}
+        heading {set tag h[get $props headinglevel [expr {$id eq [dict get $plan firstHeading] ? 1 : 2}]]}
         text {set tag p}
         image {
             set label [escape [get $props text [get $props title {Image placeholder}]]]
@@ -247,9 +256,21 @@ proc ::ide::designer_web::render {plan id depth disabled} {
         return "$indent<$tag$a>$text</$tag>\n"
     }
     set result "$indent<$tag$a>$text\n"
-    if {$type eq "table"} {append result "$indent  <tbody>\n"; incr depth}
-    foreach child $kids {append result [render $plan $child [expr {$depth+1}] $disabled]}
-    if {$type eq "table"} {append result "$indent  </tbody>\n"}
+    if {$type eq "table"} {
+        # Caption is a direct child, outside tbody. Do not emit an empty
+        # row group when the table contains only a caption.
+        if {[dict get $plan byid [lindex $kids 0] type] eq "caption"} {
+            append result [render $plan [lindex $kids 0] [expr {$depth+1}] $disabled]
+            set kids [lrange $kids 1 end]
+        }
+        if {[llength $kids]} {
+            append result "$indent  <tbody>\n"
+            foreach child $kids {append result [render $plan $child [expr {$depth+2}] $disabled]}
+            append result "$indent  </tbody>\n"
+        }
+    } else {
+        foreach child $kids {append result [render $plan $child [expr {$depth+1}] $disabled]}
+    }
     append result "$indent</$tag>\n"
     return $result
 }

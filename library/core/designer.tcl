@@ -8,13 +8,13 @@ namespace eval ::ide::designer {
     variable catalogs [dict create \
         gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox spinbox progressbar treeview canvas scrollbar} \
         tui {screen panel form label button entry checkbox radio list table menu progress status} \
-        web {document header nav main section article footer div form fieldset legend label button input textarea select list item heading text image link table row cell}]
+        web {document header nav main section article footer div form fieldset legend label button input textarea select list item heading text image link table caption row cell headercell}]
     variable containers [dict create \
         gui {window frame labelframe notebook paned} \
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -217,6 +217,17 @@ proc ::ide::designer::node {value target} {
             if {[dict exists $normalizedProperties placeholder]} {fail "select does not support placeholder"}
             if {[dict exists $normalizedProperties items]} {choices $normalizedProperties}
         }
+    }
+    # Semantic HTML heading levels and simple table header scope.
+    foreach {key supported} {headinglevel heading headerscope headercell} {
+        if {[dict exists $normalizedProperties $key] &&
+            ($target ne "web" || $type ne $supported)} {fail "$key requires a supported web semantic element"}
+    }
+    if {[dict exists $normalizedProperties headinglevel] && [dict get $normalizedProperties headinglevel]>6} {
+        fail "headinglevel requires a level from 1 to 6"
+    }
+    if {[dict exists $normalizedProperties headerscope] && [dict get $normalizedProperties headerscope] ni {row col}} {
+        fail "headerscope must be row or col"
     }
     if {[dict exists $normalizedProperties tabstop] &&
         ($target ne "gui" || $type ni {button entry checkbutton radiobutton text listbox combobox spinbox treeview} ||

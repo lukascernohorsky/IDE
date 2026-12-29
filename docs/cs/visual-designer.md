@@ -371,3 +371,22 @@ výchozí grid sticky ns, vodorovný ew. Náhled i samostatný export používaj
 stejný nativní renderer; nové vykreslení obnoví hodnoty modelu. Ve
 vygenerované aplikaci lze prvky měnit vlastním aplikačním kódem.
 Model nevyvolává callbacky a nejsou nutné další závislosti.
+
+### Sémantické popisky tabulek, záhlaví a úrovně nadpisů
+
+Volitelný textový prvek `caption` vložte jako prvního přímého potomka
+webové tabulky `table`, před její řádky `row`. V řádku vyberte prvek
+`headercell` pro jednoduché záhlaví a `cell` pro data. Výchozí záhlaví
+je nativní `th scope="col"`; pro řádkové záhlaví nastavte `headerscope`
+na `row`. Popisky a záhlaví jsou textové listy bez potomků; neplatná
+kombinace rodiče a pořadí se při exportu odmítne. Popisek leží mimo
+generované tbody. Pokročilé slučování buněk a výslovné odkazy na záhlaví
+pomocí ID zatím nejsou implementovány. Dřívější tabulky s datovými
+buňkami zůstávají platné a používají původní nativní td.
+
+U nadpisu lze výslovně nastavit celé číslo `headinglevel` 1–6 a získat
+h1–h6. Bez nastavení zůstává dřívější pravidlo: první viditelný nadpis h1,
+další h2. Pro vlastní hierarchii nastavte požadované úrovně výslovně.
+Hierarchii a záhlaví je nutné zkontrolovat z hlediska přístupnosti;
+nejde o ověření skutečným prohlížečem či asistivní technologií. Kontrola
+HTML zůstává pasivní a export nepřidává skripty ani externí požadavky.

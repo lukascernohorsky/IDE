@@ -502,3 +502,22 @@ horizontal defaults to ew. Both controls share the native preview and
 standalone export renderer. Rebuilding restores the initial model values;
 handwritten application code may explicitly update the generated widgets.
 No model callback is executed and no new dependency is required.
+
+### Semantic table captions, headers and heading levels
+
+Use an optional literal `caption` as the first direct child of a web
+`table`, before its `row` nodes. Within each row choose `headercell`
+for a simple header and `cell` for data. The header uses native
+`th scope="col"` by default; set `headerscope` to `row` for a row
+header. Captions and header cells are text-only leaves, and invalid
+parent/order combinations are rejected at export. Captions sit outside
+the generated tbody. Advanced spanning and explicit ID-linked headers
+are not implemented. Existing tables containing only data cells remain
+valid and retain their native td elements.
+
+A heading may explicitly set integer `headinglevel` to 1–6, yielding
+h1–h6. Unspecified headings preserve the original first-visible h1 /
+later h2 rule; set the desired levels explicitly for an authored outline.
+Review your hierarchy and table headers for accessibility; this does not
+constitute browser or assistive-technology qualification. HTML review
+remains passive and export introduces no script or external requests.

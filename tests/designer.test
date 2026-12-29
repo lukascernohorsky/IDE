@@ -1217,6 +1217,73 @@ test designer-web-groups-3 {Blank and hidden legend fallback, hidden ancestor om
         [expr {[string first {title="Fallback group" aria-label="Fallback group">} $html]>=0 && [string first {ide-legend} $html]<0}] \
         [expr {[string first {<fieldset id="ide-other" class="ide-flow" aria-label="other">} $html]>=0}]
 } -result {1 1 1 1}
+test designer-web-semantic-1 {Native table caption and scoped headers plus explicit heading levels} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m h heading root {text First}]
+    foreach level {2 3 4 5 6 1} {
+        set m [::ide::designer::add $m h$level heading root [dict create headinglevel $level text "Level $level"]]
+    }
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m cap caption t {text {A & B}}]
+    set m [::ide::designer::add $m top row t]
+    set m [::ide::designer::add $m column headercell top {text Name}]
+    set m [::ide::designer::add $m qty headercell top {text Quantity headerscope col}]
+    set m [::ide::designer::add $m r row t]
+    set m [::ide::designer::add $m rowName headercell r {text Item headerscope row}]
+    set m [::ide::designer::add $m data cell r {text 7}]
+    set html [::ide::designer_web::html $m]
+    set results {}
+    foreach level {2 3 4 5 6 1} {
+        lappend results [expr {[string first "<h$level id=\"ide-h$level\">Level $level</h$level>" $html]>=0}]
+    }
+    list $results [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<h1 id="ide-h">First</h1>} $html]>=0}] \
+        [expr {[string first {<caption id="ide-cap">A &amp; B</caption>} $html] < [string first {<tbody>} $html] && [string first {<caption id="ide-cap">} $html]>=0}] \
+        [expr {[string first {<th id="ide-column" scope="col">Name</th>} $html]>=0}] \
+        [expr {[string first {<th id="ide-rowName" scope="row">Item</th>} $html]>=0}] \
+        [expr {[string first {<td id="ide-data">7</td>} $html]>=0}] [dict get [::ide::designer_web::plan $m] ignored]
+} -result {{1 1 1 1 1 1} 1 1 1 1 1 1 0}
+test designer-web-semantic-2 {Reject malformed placement and untyped semantic fields} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m cap caption t {text Caption}]
+    set m [::ide::designer::add $m r row t]
+    set results {}
+    foreach {id type parent props} {
+        bad1 caption t {} bad2 caption root {} bad3 caption r {} bad4 headercell root {} bad5 headercell t {}
+        bad6 text r {} bad7 cell t {} bad8 row root {}
+    } {
+        lappend results [catch {::ide::designer_web::html [::ide::designer::add $m $id $type $parent $props]}]
+    }
+    foreach {type props} {heading {headinglevel 0} heading {headinglevel 7} heading {headinglevel 01}
+        heading {headinglevel 2.5} text {headinglevel 1} headercell {headerscope span}
+        cell {headerscope row} headercell {headerscope {}} headercell {headerscope {ROW}}} {
+        lappend results [catch {::ide::designer::add $m invalid $type root $props}]
+    }
+    lappend results [catch {::ide::designer::add $m nested text cap {}}]
+    lappend results [catch {::ide::designer_web::html [::ide::designer::move $m cap t end]}]
+    set m [::ide::designer::add $m h heading root {headinglevel 3}]
+    lappend results [catch {::ide::designer::parse_json [string map [list {"headinglevel":3} {"headinglevel":"3"}] [::ide::designer::serialize_json $m]]}]
+    lappend results [catch {::ide::designer::add [::ide::designer::new gui] h label root {headinglevel 1}}]
+    list [llength $results] [expr {[lsearch -not -exact $results 1] == -1}]
+} -result {21 1}
+test designer-web-semantic-3 {Caption-only and hidden caption tables preserve legal tree and previous defaults} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m old heading root {visible 0 text Hidden}]
+    set m [::ide::designer::add $m first heading root {text First}]
+    set m [::ide::designer::add $m second heading root {text Second}]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m cap caption t {text Caption}]
+    set html [::ide::designer_web::html $m]
+    set captionOnly [expr {[string first {<tbody>} $html]<0 && [string first {<caption id="ide-cap">} $html]>=0}]
+    set m [::ide::designer::set_field $m cap properties visible 0]
+    set m [::ide::designer::add $m r row t]
+    set m [::ide::designer::add $m c cell r {text Data}]
+    set html [::ide::designer_web::html $m]
+    list $captionOnly [expr {[string first {<caption} $html]<0 && [string first {<tbody>} $html]>=0}] \
+        [expr {[string first {<h1 id="ide-first">First</h1>} $html]>=0 && [string first {<h2 id="ide-second">Second</h2>} $html]>=0}] \
+        [expr {[string first {<td id="ide-c">Data</td>} $html]>=0}]
+} -result {1 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

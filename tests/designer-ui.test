@@ -921,4 +921,39 @@ test gui-events-designer-22 {Native web review and export uses grouped form sema
     unset -nocomplain ::qa_web_group_path
     ::tcltest::removeDirectory designer-web-groups
 } -result {1 1 1 1}
+test gui-events-designer-23 {Native source review and export of heading levels and semantic tables} -setup {
+    set dir [::tcltest::makeDirectory designer-web-table]
+    set ::qa_web_table_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_table_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_table_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m heading heading root {headinglevel 3 text Results}]
+    set m [::ide::designer::add $m table table root]
+    set m [::ide::designer::add $m caption caption table {text {A & B}}]
+    set m [::ide::designer::add $m row row table]
+    set m [::ide::designer::add $m th headercell row {text Name headerscope row}]
+    set m [::ide::designer::add $m td cell row {text Data}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $m]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<h3 id="ide-heading">Results</h3>} $expected]>=0 &&
+        [string first {<caption id="ide-caption">A &amp; B</caption>} $expected]>=0 &&
+        [string first {<th id="ide-th" scope="row">Name</th>} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_table_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_table_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_table_path
+    ::tcltest::removeDirectory designer-web-table
+} -result {1 1 1 1}
 ::qa_finish
