@@ -554,3 +554,29 @@ Nativní typová omezení a zobrazení návrhů se liší dle prohlížeče;
 nejde o vzdálené vyhledávání ani vynucený výběr. Kontrola zdroje
 zůstává pasivní bez skriptů, externích zdrojů či odesílání formuláře.
 Ověření skutečným prohlížečem a asistivní technologií je samostatný krok.
+
+### Nativní vstupy místního data a času
+
+U webového vstupu nastavte `inputtype` na `date` nebo `time`.
+Neprázdné datum musí mít kanonický formát YYYY-MM-DD (roky 0001–9999)
+a platný gregoriánský měsíc/den včetně přestupných roků. Neprázdný
+čas má formát HH:MM v místním 24hodinovém dni (00:00–23:59).
+Sekundy, časová pásma a místní formáty hodnot tato etapa nepodporuje.
+Pro nevyplněný vstup ponechte hodnotu nenastavenou nebo prázdnou,
+i u povinného pole. Validace nevyužívá aktuální hodiny, časové pásmo
+ani místní nastavení.
+
+Volitelné řetězce `temporalmin` a `temporalmax` mají stejný formát
+jako typ vstupu. Lze nastavit jednu nebo obě meze; minimum nesmí
+převýšit maximum a neprázdná počáteční hodnota musí ležet včetně mezí
+uvnitř intervalu. Časový interval nepřechází přes půlnoc. Export
+vytváří nativní atributy min/max a doslovnou hodnotu bez převodu
+či automatické opravy. Dosavadní přístupné popisky, nápověda,
+required, readonly a vypnutí fungují beze změny; placeholder,
+checked, suggestions a textová omezení délky se na tyto typy nevztahují.
+Běžné webové textové a číselné vstupy zůstávají beze změny.
+
+Prohlížeč poskytuje vlastní lokální ovládání data/času; vzhled a
+interaktivní chování závisí na prohlížeči a lokalizaci a vyžadují
+samostatné ověření. Kontrola zdroje zůstává pasivní bez JavaScriptu,
+externích zdrojů, síťových dotazů či odesílání.

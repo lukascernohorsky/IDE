@@ -196,6 +196,7 @@ proc ::ide::designer_web::plan {model} {
                 ($key in {multiple selectrows} && $type eq "select") ||
                 ($key eq "optionselected" && $type eq "option") ||
                 ($key eq "suggestions" && $type eq "input") ||
+                ($key in {temporalmin temporalmax} && $type eq "input" && [get $props inputtype] in {date time}) ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
@@ -435,6 +436,15 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                         append a " $key=\"[dict get $numeric $key]\""
                     }
                     set text [dict get $numeric value]
+                }
+                if {$inputtype in {date time}} {
+                    set temporal [::ide::designer::web_temporal $inputtype $props]
+                    foreach key {min max} {
+                        if {[dict exists $temporal $key]} {
+                            append a " $key=\"[dict get $temporal $key]\""
+                        }
+                    }
+                    set text [dict get $temporal value]
                 }
                 return "$indent<input$a type=\"$inputtype\" value=\"$text\">\n"
             }

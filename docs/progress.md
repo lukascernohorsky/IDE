@@ -1833,3 +1833,24 @@ values, disabled unselected options, unchanged initial values,
 prior form/indicator semantics and restrictive CSP. Native Tk builder/
 inspector/review/export test 30 is prepared; local display and an
 actual browser were not available.
+
+### Native canonical local date and time fields
+
+The web designer supports native date and time inputs with canonical
+Gregorian dates and minute-precision local times, optional inclusive
+bounds, explicit unfilled initial state and existing accessible labels
+and readonly/required semantics. Invalid dates, bounds, minute values
+and inapplicable properties are refused; validation is independent of
+the host clock, locale and timezone. The passive export introduces no
+scripts, network requests or submission actions.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 122/122 designer tests in all four cases, including 48 invalid
+cases and 1,933 Gregorian/month and minute-boundary comparisons.
+CMake/CTest passed 10/10 without AI and 28/28 with AI. The actual
+native headless launcher exported a date/time fixture; independent
+standard-library HTML parsing and date/time checks verified canonical
+values, inclusive bounds, stable labels/help, required/readonly,
+prior controls and restrictive CSP. Native Tk inspector/invalid
+edit/review/export test 31 is prepared; local display and an actual
+browser were not available.

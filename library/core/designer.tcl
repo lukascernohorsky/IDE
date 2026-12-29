@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset details select optgroup datalist list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier temporalmin string temporalmax string]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
@@ -149,6 +149,59 @@ proc ::ide::designer::web_numeric {p} {
     }
     return [dict create min $min max $max step $step value $initial]
 }
+# Validate canonical local Gregorian dates and minute-precision times
+# without relying on the host locale, wall clock or timezone. Keep the
+# original literal string, rather than normalizing it to a timestamp.
+proc ::ide::designer::web_temporal_value {type value} {
+    if {$type eq "date"} {
+        if {[string length $value]!=10 ||
+            ![regexp {^([0-9]{4})-([0-9]{2})-([0-9]{2})$} $value all year month day]} {
+            fail "date requires YYYY-MM-DD"
+        }
+        scan $year %d y
+        scan $month %d m
+        scan $day %d d
+        if {$y<1 || $m<1 || $m>12 || $d<1} {fail "invalid Gregorian date"}
+        set days [lindex {31 28 31 30 31 30 31 31 30 31 30 31} [expr {$m-1}]]
+        if {$m==2 && $y%4==0 && ($y%100!=0 || $y%400==0)} {incr days}
+        if {$d>$days} {fail "invalid Gregorian date"}
+    } elseif {$type eq "time"} {
+        if {[string length $value]!=5 ||
+            ![regexp {^([0-9]{2}):([0-9]{2})$} $value all hour minute]} {
+            fail "time requires HH:MM"
+        }
+        scan $hour %d h
+        scan $minute %d m
+        if {$h>23 || $m>59} {fail "invalid time"}
+    } else {fail "unsupported temporal type"}
+    return $value
+}
+proc ::ide::designer::web_temporal {type p} {
+    set out {}
+    foreach {key name} {temporalmin min temporalmax max} {
+        if {[dict exists $p $key]} {
+            dict set out $name [web_temporal_value $type [dict get $p $key]]
+        }
+    }
+    # Fixed-width canonical values sort chronologically using ASCII.
+    if {[dict exists $out min] && [dict exists $out max] &&
+        [string compare [dict get $out min] [dict get $out max]]>0} {
+        fail "temporal minimum exceeds maximum"
+    }
+    set v {}
+    if {[dict exists $p value]} {set v [dict get $p value]}
+    # Empty value is a valid unfilled initial state even when required;
+    # the native input's required validation concerns user interaction.
+    if {$v ne {}} {
+        web_temporal_value $type $v
+        if {([dict exists $out min] && [string compare $v [dict get $out min]]<0) ||
+            ([dict exists $out max] && [string compare $v [dict get $out max]]>0)} {
+            fail "temporal value outside bounds"
+        }
+    }
+    dict set out value $v
+    return $out
+}
 proc ::ide::designer::web_indicator {type p} {
     set max [expr {[dict exists $p maximum] ? [dict get $p maximum] : 100}]
     if {$type eq "progress"} {
@@ -260,9 +313,17 @@ proc ::ide::designer::node {value target} {
           [dict get $normalizedProperties inputtype] ni {text search email tel url}))} {
         fail "suggestions requires a textual web input"
     }
+    set webTemporal [expr {$target eq "web" && $type eq "input" &&
+        [dict exists $normalizedProperties inputtype] &&
+        [dict get $normalizedProperties inputtype] in {date time}}]
+    foreach key {temporalmin temporalmax} {
+        if {[dict exists $normalizedProperties $key] && !$webTemporal} {
+            fail "$key requires a date or time web input"
+        }
+    }
     if {$target eq "web" && $type in {input textarea select}} {
         set inputtype [expr {[dict exists $normalizedProperties inputtype] ? [dict get $normalizedProperties inputtype] : "text"}]
-        if {$inputtype ni {text search email tel url checkbox radio number range}} {fail "unsupported web input type"}
+        if {$inputtype ni {text search email tel url checkbox radio number range date time}} {fail "unsupported web input type"}
         if {$inputtype in {checkbox radio} && ([dict exists $normalizedProperties readonly] ||
             [dict exists $normalizedProperties placeholder])} {fail "$inputtype does not support readonly or placeholder"}
         if {$inputtype eq "range"} {
@@ -271,6 +332,10 @@ proc ::ide::designer::node {value target} {
             }
         }
         if {$webNumeric} {web_numeric $normalizedProperties}
+        if {$webTemporal} {
+            if {[dict exists $normalizedProperties placeholder]} {fail "$inputtype does not support placeholder"}
+            web_temporal $inputtype $normalizedProperties
+        }
         if {[dict exists $normalizedProperties checked] && $inputtype ni {checkbox radio}} {fail "checked requires a checkbox or radio"}
         if {[dict exists $normalizedProperties required] && [dict get $normalizedProperties required] &&
             [dict exists $normalizedProperties readonly] && [dict get $normalizedProperties readonly]} {
@@ -285,7 +350,7 @@ proc ::ide::designer::node {value target} {
         # rather than truncating or rewriting the model's literal value.
         foreach key {minlength maxlength} {
             if {[dict exists $normalizedProperties $key] &&
-                ($inputtype in {checkbox radio number range} || [dict get $normalizedProperties $key]>4096)} {
+                ($inputtype in {checkbox radio number range date time} || [dict get $normalizedProperties $key]>4096)} {
                 fail "$key requires a textual control and length at most 4096"
             }
         }

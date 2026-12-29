@@ -695,3 +695,28 @@ availability vary by browser; there is no remote lookup or forced
 selection. Source review remains passive with no scripts, external
 resources or submission destinations. Browser usability and assistive
 technology qualification remain separate.
+
+### Native local date and time inputs
+
+Set a web input's `inputtype` to `date` or `time`. A nonempty
+date value must be canonical YYYY-MM-DD (years 0001–9999), with valid
+Gregorian month/day and leap-year rules. A nonempty time is canonical
+HH:MM in a local 24-hour day (00:00–23:59). Seconds, timezones and
+locale-specific value strings are not supported in this initial stage.
+Leave the value unset or empty for an unfilled input, including a
+required input. Validation uses no current clock, timezone or locale.
+
+Use optional `temporalmin` and `temporalmax` string properties in the
+same format as the input type. One or both may be set; the minimum
+cannot exceed the maximum and a nonempty initial value must be inside
+the inclusive bounds. A time range cannot wrap across midnight.
+The source renderer emits native min/max attributes and the literal
+value, without conversion or correction. Existing accessible labels,
+help, required, readonly and disabled state work as before; placeholder,
+checked, suggestions and textual length constraints do not apply.
+The regular web text and numeric input types remain unchanged.
+
+The browser provides its native local date/time editing UI; appearance
+and interactive behavior depend on browser/locale and require separate
+qualification. Source review stays passive: no JavaScript, external
+resources, network lookups or submission destinations.
