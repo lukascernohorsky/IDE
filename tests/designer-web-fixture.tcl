@@ -44,6 +44,10 @@ set m [::ide::designer::add $m inactive option choices {text Inactive enabled 0}
 set m [::ide::designer::add $m dateLabel label form {name date text Date}]
 set m [::ide::designer::add $m date input form {inputtype date value 2000-02-29 temporalmin 1999-12-31 temporalmax 2000-03-01 required 1 describedby help}]
 set m [::ide::designer::add $m time input form {inputtype time value 08:09 temporalmin 00:00 temporalmax 23:59 text Time readonly 1}]
+set m [::ide::designer::add $m month input form {inputtype month value 2024-02 temporalmin 2023-12 temporalmax 2024-12 text Month}]
+set m [::ide::designer::add $m week input form {inputtype week value 2020-W53 temporalmin 2020-W01 temporalmax 2021-W01 text Week}]
+set m [::ide::designer::add $m meeting input form {inputtype datetime-local value 2024-02-29T08:09 temporalmin 2024-02-29T00:00 temporalmax 2024-03-01T00:00 required 1 text Meeting}]
+
 set m [::ide::designer::add $m consent input form {inputtype checkbox checked 1 text Consent}]
 set m [::ide::designer::add $m readOnly textarea form {value {Read-only note} readonly 1}]
 set m [::ide::designer::add $m group fieldset form]

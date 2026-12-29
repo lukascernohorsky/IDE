@@ -720,3 +720,14 @@ The browser provides its native local date/time editing UI; appearance
 and interactive behavior depend on browser/locale and require separate
 qualification. Source review stays passive: no JavaScript, external
 resources, network lookups or submission destinations.
+
+
+### Additional native calendar inputs
+
+Use `month` (YYYY-MM), `week` (ISO YYYY-Www) or `datetime-local`
+(YYYY-MM-DDTHH:MM), with years 0001–9999. ISO week 53 is accepted only
+in a year that actually contains it. The same optional inclusive bounds
+and unfilled initial state apply; datetime-local has no offset or time
+zone conversion. Labels, help, required and readonly behave as for
+date/time. The exported controls are static native HTML inputs, with
+no scripts, network or form submission behavior.

@@ -1872,6 +1872,67 @@ test designer-web-temporal-3 {Known Gregorian dates and all minute values verify
     }
     list $checks $bad
 } -result {1933 0}
+
+test designer-web-calendar-1 {Native month, week and datetime-local preserve canonical literals and bounds} -body {
+    set m [::ide::designer::new web]
+    foreach {id props} {
+        m {inputtype month value 0001-01 temporalmin 0001-01 temporalmax 9999-12 text Month}
+        w {inputtype week value 2020-W53 temporalmin 2020-W01 temporalmax 2021-W01 required 1 text Week}
+        dt {inputtype datetime-local value 2000-02-29T23:59 temporalmin 2000-02-29T00:00 temporalmax 2000-03-01T00:00 readonly 1 text Date-time}
+        blank {inputtype week required 1 temporalmin 2026-W01}
+    } {
+        set m [::ide::designer::add $m $id input root $props]
+    }
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {min="0001-01" max="9999-12" type="month" value="0001-01"} $html]>=0}] \
+        [expr {[string first {required min="2020-W01" max="2021-W01" type="week" value="2020-W53"} $html]>=0}] \
+        [expr {[string first {readonly min="2000-02-29T00:00" max="2000-03-01T00:00" type="datetime-local" value="2000-02-29T23:59"} $html]>=0}] \
+        [expr {[string first {required min="2026-W01" type="week" value=""} $html]>=0}]
+} -result {1 1 1 1}
+test designer-web-calendar-2 {Calendar value and property rejection is atomic} -body {
+    set m [::ide::designer::new web]
+    set results {}
+    foreach {type values} {
+        month {0000-01 10000-01 2026-00 2026-13 2026-1 2026/01 2026-01-01 {2026-01 }}
+        week {0000-W01 10000-W01 2026-W00 2026-W54 2021-W53 2020-W1 2020-w01 {2020-W01 } 2020-01}
+        datetime-local {0000-01-01T00:00 1900-02-29T00:00 2024-04-31T12:00 2024-01-01T24:00 2024-01-01T00:60 2024-01-01T08:09Z {2024-01-01 08:09} 2024-01-01T08:09:00}
+    } {
+        foreach value $values {
+            lappend results [catch {::ide::designer::add $m d input root [dict create inputtype $type value $value]}]
+        }
+    }
+    foreach {type props} {
+        month {temporalmin 2024-03 temporalmax 2024-02}
+        week {temporalmin 2021-W53}
+        datetime-local {temporalmin 2024-01-01T00:00 temporalmax 2024-01-01T00:01 value 2024-01-01T00:02}
+        week {value 2020-W53 temporalmax 2020-W52}
+        month {value 2024-01 temporalmin 2024-02}
+        month {placeholder Month}
+        week {maxlength 10}
+        datetime-local {suggestions local}
+        week {minimum 1}
+        datetime-local {checked 1}
+        month {required 1 readonly 1}
+    } {
+        lappend results [catch {::ide::designer::add $m d input root [dict merge [dict create inputtype $type] $props]}]
+    }
+    set m [::ide::designer::add $m d input root {inputtype week value 2020-W53}]
+    lappend results [catch {::ide::designer::set_field $m d properties inputtype month}]
+    list [llength $results] [expr {[lsearch -not -exact $results 1] == -1}]
+} -result {37 1}
+test designer-web-calendar-3 {Known ISO 53-week years and all years of a Gregorian cycle} -body {
+    set bad 0; set checked 0; set count53 0
+    foreach {year valid} {0001 0 0004 1 0096 0 1900 0 1998 1 1999 0 2004 1 2009 1 2015 1 2020 1 2021 0 2026 1 2032 1 2100 0 2400 0 9999 0} {
+        if {![catch {::ide::designer::web_temporal_value week "$year-W53"}] != $valid} {incr bad}
+        incr checked
+    }
+    for {set year 2000} {$year<2400} {incr year} {
+        if {![catch {::ide::designer::web_temporal_value week [format "%04d-W53" $year]}]} {incr count53}
+        if {[catch {::ide::designer::web_temporal_value week [format "%04d-W52" $year]}]} {incr bad}
+        incr checked 2
+    }
+    list $checked $count53 $bad
+} -result {816 71 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

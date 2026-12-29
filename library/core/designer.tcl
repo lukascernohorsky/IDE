@@ -149,7 +149,7 @@ proc ::ide::designer::web_numeric {p} {
     }
     return [dict create min $min max $max step $step value $initial]
 }
-# Validate canonical local Gregorian dates and minute-precision times
+# Validate canonical local Gregorian calendar and minute-precision values
 # without relying on the host locale, wall clock or timezone. Keep the
 # original literal string, rather than normalizing it to a timestamp.
 proc ::ide::designer::web_temporal_value {type value} {
@@ -173,6 +173,36 @@ proc ::ide::designer::web_temporal_value {type value} {
         scan $hour %d h
         scan $minute %d m
         if {$h>23 || $m>59} {fail "invalid time"}
+    } elseif {$type eq "month"} {
+        if {[string length $value]!=7 ||
+            ![regexp {^([0-9]{4})-([0-9]{2})$} $value all year month]} {
+            fail "month requires YYYY-MM"
+        }
+        scan $year %d y
+        scan $month %d m
+        if {$y<1 || $m<1 || $m>12} {fail "invalid Gregorian month"}
+    } elseif {$type eq "week"} {
+        if {[string length $value]!=8 ||
+            ![regexp {^([0-9]{4})-W([0-9]{2})$} $value all year week]} {
+            fail "week requires YYYY-Www"
+        }
+        scan $year %d y
+        scan $week %d w
+        if {$y<1 || $w<1} {fail "invalid ISO week"}
+        # Gregorian weekday of January 1 (Monday=0). ISO years have
+        # 53 weeks exactly when January 1 is Thursday, or Wednesday
+        # during a leap year; no locale or host clock is involved.
+        set prev [expr {$y-1}]
+        set jan1 [expr {($prev+$prev/4-$prev/100+$prev/400)%7}]
+        set leap [expr {$y%4==0 && ($y%100!=0 || $y%400==0)}]
+        set weeks [expr {52+($jan1==3 || ($jan1==2 && $leap))}]
+        if {$w>$weeks} {fail "invalid ISO week"}
+    } elseif {$type eq "datetime-local"} {
+        if {[string length $value]!=16 || [string index $value 10] ne "T"} {
+            fail "datetime-local requires YYYY-MM-DDTHH:MM"
+        }
+        web_temporal_value date [string range $value 0 9]
+        web_temporal_value time [string range $value 11 15]
     } else {fail "unsupported temporal type"}
     return $value
 }
@@ -315,15 +345,15 @@ proc ::ide::designer::node {value target} {
     }
     set webTemporal [expr {$target eq "web" && $type eq "input" &&
         [dict exists $normalizedProperties inputtype] &&
-        [dict get $normalizedProperties inputtype] in {date time}}]
+        [dict get $normalizedProperties inputtype] in {date time month week datetime-local}}]
     foreach key {temporalmin temporalmax} {
         if {[dict exists $normalizedProperties $key] && !$webTemporal} {
-            fail "$key requires a date or time web input"
+            fail "$key requires a temporal web input"
         }
     }
     if {$target eq "web" && $type in {input textarea select}} {
         set inputtype [expr {[dict exists $normalizedProperties inputtype] ? [dict get $normalizedProperties inputtype] : "text"}]
-        if {$inputtype ni {text search email tel url checkbox radio number range date time}} {fail "unsupported web input type"}
+        if {$inputtype ni {text search email tel url checkbox radio number range date time month week datetime-local}} {fail "unsupported web input type"}
         if {$inputtype in {checkbox radio} && ([dict exists $normalizedProperties readonly] ||
             [dict exists $normalizedProperties placeholder])} {fail "$inputtype does not support readonly or placeholder"}
         if {$inputtype eq "range"} {
@@ -350,7 +380,7 @@ proc ::ide::designer::node {value target} {
         # rather than truncating or rewriting the model's literal value.
         foreach key {minlength maxlength} {
             if {[dict exists $normalizedProperties $key] &&
-                ($inputtype in {checkbox radio number range date time} || [dict get $normalizedProperties $key]>4096)} {
+                ($inputtype in {checkbox radio number range date time month week datetime-local} || [dict get $normalizedProperties $key]>4096)} {
                 fail "$key requires a textual control and length at most 4096"
             }
         }

@@ -580,3 +580,14 @@ Prohlížeč poskytuje vlastní lokální ovládání data/času; vzhled a
 interaktivní chování závisí na prohlížeči a lokalizaci a vyžadují
 samostatné ověření. Kontrola zdroje zůstává pasivní bez JavaScriptu,
 externích zdrojů, síťových dotazů či odesílání.
+
+
+### Další nativní kalendářní vstupy
+
+Použijte `month` (YYYY-MM), `week` (ISO YYYY-Www) nebo `datetime-local`
+(YYYY-MM-DDTHH:MM), roky 0001–9999. Týden 53 je povolen jen v roce,
+který jej skutečně obsahuje. Platí stejné volitelné inkluzivní meze
+a možnost prázdné výchozí hodnoty; datum s časem se nepřevádí mezi
+časovými pásmy. Popisy, nápověda, povinnost a režim pouze pro čtení
+fungují stejně jako u data a času. Export obsahuje statické nativní
+HTML vstupy bez skriptů, síťových požadavků nebo odesílání formuláře.

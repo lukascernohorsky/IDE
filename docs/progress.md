@@ -1854,3 +1854,18 @@ values, inclusive bounds, stable labels/help, required/readonly,
 prior controls and restrictive CSP. Native Tk inspector/invalid
 edit/review/export test 31 is prepared; local display and an actual
 browser were not available.
+
+### Native month, ISO week and local date-time fields
+
+The web designer supports canonical months, ISO week-year/month boundaries
+and local date-time values to minute precision. Years remain bounded to
+0001–9999, and week 53 is admitted only in a corresponding ISO week-year.
+The prior temporal bounds and passive export semantics are unchanged.
+All four strict GNU/BSD Make AI OFF/ON configurations passed 125/125
+designer tests, including 37 rejected calendar/property combinations and
+816 week-boundary comparisons. An independent standard-library check of
+all 9,999 year results agreed exactly. CMake/CTest passed 10/10 without AI
+and 28/28 against installed libai #106. Native launcher export was parsed
+independently for all three new input types, bounds, and no script.
+Native Tk inspector/review/export test 32 is prepared for hosted display;
+the local tests did not execute a browser or GUI display.
