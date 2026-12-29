@@ -1769,3 +1769,21 @@ parsing confirmed the responsive classes, bounded style attributes,
 legacy form/table semantics and restrictive CSP; browser layout itself
 is not qualified. Native Tk inspector/apply/refusal/review/export test
 26 is prepared; local display and an actual browser were not available.
+
+### Native grouped and multiple-choice web selection
+
+The web designer supports explicit native option and optgroup nodes,
+literal unique values, bounded option inventories and optional
+multi-selection/size. Initial selection and visibility are validated
+on export; disabled options/groups use native attributes. Existing
+items/value single-choice mode retains its prior defaults and format.
+No external resources, scripts or form submission were introduced.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 110/110 designer tests in all four cases; CMake/CTest passed
+10/10 without AI and 28/28 with AI. The actual native headless launcher
+exported a grouped multiple-select fixture. Independent standard-library
+HTML parsing confirmed option/optgroup parentage, selected/disabled
+attributes, escaped values and labels, previous form/layout semantics,
+and restrictive CSP. Native Tk builder/review/export test 27 is
+prepared; local display and an actual browser were not available.

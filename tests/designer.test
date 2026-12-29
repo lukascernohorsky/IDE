@@ -1505,6 +1505,107 @@ test designer-web-layout-3 {Each bounded style maps to fixed CSS; no reordering 
     list $checks $ok [expr {[string first {style="gap:64px; align-items:end"} [::ide::designer_web::html $m]]>=0}] \
         [expr {[string first {<div id="ide-f" class="ide-grid">} [::ide::designer_web::html $base]]>=0}]
 } -result {16 1 1 1}
+test designer-web-options-1 {Native grouped options and multi-select preserve labels, values, order and disabled states} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m label label f {name choices text Regions}]
+    set m [::ide::designer::add $m help text f {text Help}]
+    set m [::ide::designer::add $m choices select f {multiple 1 selectrows 5 required 1 describedby help}]
+    set m [::ide::designer::add $m local optgroup choices {text {Nearby & local}}]
+    set m [::ide::designer::add $m a option local {text Praha value prg optionselected 1}]
+    set m [::ide::designer::add $m b option local {text {Brno & okolí} value {A " B} optionselected 1}]
+    set m [::ide::designer::add $m distant optgroup choices {text Distant enabled 0}]
+    set m [::ide::designer::add $m c option distant {text Removed}]
+    set m [::ide::designer::add $m d option choices {text Other enabled 0}]
+    set m [::ide::designer::add $m hidden option choices {text Invisible visible 0}]
+    set m [::ide::designer::add $m legacy select f {items {A B} value B}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<select id="ide-choices" aria-describedby="ide-help" name="choices" required multiple size="5">} $html]>=0}] \
+        [expr {[string first {<label id="ide-label" for="ide-choices">Regions</label>} $html]>=0}] \
+        [expr {[string first {<optgroup id="ide-local" label="Nearby &amp; local">} $html]>=0}] \
+        [expr {[string first {<option id="ide-a" value="prg" selected>Praha</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-b" value="A &quot; B" selected>Brno &amp; okolí</option>} $html]>=0}] \
+        [expr {[string first {<optgroup id="ide-distant" disabled label="Distant">} $html]>=0}] \
+        [expr {[string first {<option id="ide-c" disabled value="Removed">Removed</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-d" disabled value="Other">Other</option>} $html]>=0}] \
+        [expr {[string first {ide-hidden} $html]<0}] \
+        [expr {[string first {<option value="B" selected>B</option>} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 1 1 1 0}
+test designer-web-options-2 {Single select defaults, explicit disabled placeholder and empty multiple selection} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m s select root]
+    set m [::ide::designer::add $m a option s {text Unavailable enabled 0}]
+    set m [::ide::designer::add $m g optgroup s {text Hidden visible 0}]
+    set m [::ide::designer::add $m ignored option g {text Ignored}]
+    set m [::ide::designer::add $m b option s {text Active}]
+    set m [::ide::designer::add $m c option s {text Other}]
+    set m [::ide::designer::add $m none select root {multiple 1}]
+    set m [::ide::designer::add $m n option none {text NotSelected}]
+    set m [::ide::designer::add $m placeholder select root {required 1}]
+    set m [::ide::designer::add $m p option placeholder {text Choose value {} enabled 0 optionselected 1}]
+    set m [::ide::designer::add $m q option placeholder {text Choice value choice}]
+    set m [::ide::designer::add $m allDisabled select root]
+    set m [::ide::designer::add $m d option allDisabled {text Disabled enabled 0}]
+    set html [::ide::designer_web::html $m]
+    set selected [dict get [::ide::designer_web::plan $m] selections]
+    list [lsort [dict keys $selected]] [regexp -all { selected>} $html] \
+        [expr {[string first {<option id="ide-p" disabled value="" selected>Choose</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-n" value="NotSelected">NotSelected</option>} $html]>=0}] \
+        [expr {[string first {ide-ignored} $html]<0}]
+} -result {{b d p} 3 1 1 1}
+test designer-web-options-3 {Reject invalid option structures and conflicting initial values} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m s select root]
+    set r {}
+    lappend r [catch {::ide::designer_web::html $m}]
+    foreach {id type parent p} {
+        invalid option root {text Bad} group optgroup root {text Bad} x text s {text Bad}
+        x option s {} x option s {text { }} x option s {text X value "A\nB"} x optgroup s {text Group}
+    } {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m $id $type $parent $p]}]
+    }
+    set m [::ide::designer::add $m a option s {text A value a optionselected 1}]
+    foreach p {{text Other value a} {text Other value b optionselected 1} {text Hidden value b visible 0 optionselected 1}} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m b option s $p]}]
+    }
+    lappend r [catch {::ide::designer_web::html [::ide::designer::set_field $m s properties value a]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::set_field $m s properties items {A B}]}]
+    set m [::ide::designer::add $m group optgroup s {text Group}]
+    set m [::ide::designer::add $m b option group {text B}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m group2 optgroup s {text Group}]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m nested optgroup group {text Nested}]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m x input group {}]}]
+    set hidden [::ide::designer::set_field $m group properties visible 0]
+    set hidden [::ide::designer::set_field $hidden a properties optionselected 0]
+    set hidden [::ide::designer::set_field $hidden b properties optionselected 1]
+    lappend r [catch {::ide::designer_web::html $hidden}]
+    foreach {type p} {
+        select {multiple {yes}} select {items {A B} multiple 1} select {selectrows 0} select {selectrows 17}
+        input {multiple 1} option {optionselected yes} select {optionselected 1} option {selectrows 1}
+    } {
+        lappend r [catch {::ide::designer::add $m bad $type root $p}]
+    }
+    lappend r [catch {::ide::designer::add [::ide::designer::new gui] b button root {multiple 1}}]
+    set m [::ide::designer::set_field $m s properties multiple 1]
+    lappend r [catch {::ide::designer::parse_json [string map [list {"multiple":true} {"multiple":"true"}] [::ide::designer::serialize_json $m]]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {27 1}
+test designer-web-options-4 {Bounded explicit inventory and group values remain literal} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m s select root {multiple 1 selectrows 16}]
+    set m [::ide::designer::add $m group optgroup s {text {[set ::qa_option_ran 1]}}]
+    set ::qa_option_ran 0
+    for {set i 0} {$i<32} {incr i} {
+        set m [::ide::designer::add $m o$i option group [dict create text "Choice $i" value "v$i"]]
+    }
+    set html [::ide::designer_web::html $m]
+    set excess [::ide::designer::add $m excess option s {text Excess}]
+    list [regexp -all {<option } $html] [expr {[string first {label="[set ::qa_option_ran 1]"} $html]>=0}] $::qa_option_ran \
+        [catch {::ide::designer_web::html $excess}] \
+        [catch {::ide::designer_web::html [::ide::designer::set_field $m o1 properties value v0]}]
+} -cleanup {unset -nocomplain ::qa_option_ran} -result {32 1 0 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

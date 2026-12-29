@@ -36,6 +36,60 @@ proc ::ide::designer_web::escape {value} {
     if {[regexp {[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]} $value]} {error "Web text contains unsupported control characters"}
     return [string map [list & "&amp;" < "&lt;" > "&gt;" \" "&quot;" ' "&#39;" "\r" "&#13;" "\n" "&#10;" "\t" "&#9;"] $value]
 }
+# Explicit option subtrees retain stable IDs and support native grouping
+# and multiple selection. Legacy list mode remains byte-compatible.
+proc ::ide::designer_web::choice_selection {byid children select} {
+    set props [dict get $byid $select properties]
+    set kids [get $children $select]
+    if {[dict exists $props items]} {
+        if {[llength $kids]} {error "Select $select cannot mix items and explicit options"}
+        return {}
+    }
+    if {[dict exists $props value]} {error "Select $select uses optionselected with explicit options"}
+    set entries {}; set groupLabels {}
+    foreach child $kids {
+        set node [dict get $byid $child]; set p [dict get $node properties]
+        if {[dict get $node type] eq "optgroup"} {
+            set label [get $p text]
+            if {[string trim $label] eq {} || [string length $label]>120 ||
+                [regexp {[\x00-\x1f\x7f]} $label] || $label in $groupLabels} {
+                error "Optgroup $child requires a unique nonblank single-line label"
+            }
+            lappend groupLabels $label
+            set options [get $children $child]
+            if {![llength $options]} {error "Optgroup $child requires options"}
+            foreach option $options {lappend entries [list $option [get $p visible 1] [get $p enabled 1]]}
+        } else {
+            lappend entries [list $child 1 1]
+        }
+    }
+    if {![llength $entries] || [llength $entries]>32} {error "Select $select requires 1 to 32 explicit options"}
+    set values {}; set selected {}; set firstVisible {}; set firstEnabled {}
+    foreach entry $entries {
+        lassign $entry id groupVisible groupEnabled
+        set p [dict get $byid $id properties]
+        set text [get $p text]; set value [get $p value $text]
+        if {[string trim $text] eq {} || [string length $text]>120 || [string length $value]>120 ||
+            [regexp {[\x00-\x1f\x7f]} $text] || [regexp {[\x00-\x1f\x7f]} $value] ||
+            $value in $values} {error "Option $id requires a nonblank single-line label and unique literal value"}
+        lappend values $value
+        set visible [expr {$groupVisible && [get $p visible 1]}]
+        if {$visible && $firstVisible eq {}} {set firstVisible $id}
+        if {$visible && $groupEnabled && [get $p enabled 1] && $firstEnabled eq {}} {set firstEnabled $id}
+        if {[get $p optionselected 0]} {
+            if {!$visible} {error "Option $id cannot be initially selected while hidden"}
+            lappend selected $id
+        }
+    }
+    if {$firstVisible eq {}} {error "Select $select requires one visible option"}
+    if {![get $props multiple 0]} {
+        if {[llength $selected]>1} {error "Select $select permits only one initial selection"}
+        if {![llength $selected]} {
+            set selected [list [expr {$firstEnabled eq {} ? $firstVisible : $firstEnabled}]]
+        }
+    }
+    return $selected
+}
 proc ::ide::designer_web::plan {model} {
     set model [::ide::designer::normalize $model]
     if {[dict get $model target] ne "web"} {error "Web adapter requires a web design"}
@@ -45,7 +99,6 @@ proc ::ide::designer_web::plan {model} {
         set id [dict get $node id]; set type [dict get $node type]; set parent [dict get $node parent]
         set props [dict get $node properties]; set layout [dict get $node layout]
         if {$type eq "input" && [regexp {[\r\n]} [get $props value]]} {error "Single-line input $id cannot contain line breaks"}
-        if {$type eq "select" && ![dict exists $props items]} {error "Select $id requires an items list"}
         dict set byid $id $node
         if {![get $props visible 1] || [dict exists $hidden $parent]} {dict set hidden $id 1}
         if {$type eq "heading" && $firstHeading eq {} && ![dict exists $hidden $id]} {set firstHeading $id}
@@ -53,8 +106,10 @@ proc ::ide::designer_web::plan {model} {
             set pt [dict get $byid $parent type]
             if {($pt eq "list" && $type ne "item") || ($type eq "item" && $pt ne "list") ||
                 ($pt eq "table" && $type ni {caption row}) || ($type in {row caption} && $pt ne "table") ||
-                ($pt eq "row" && $type ni {cell headercell}) || ($type in {cell headercell} && $pt ne "row")} {
-                error "Invalid web list/table structure at $id"
+                ($pt eq "row" && $type ni {cell headercell}) || ($type in {cell headercell} && $pt ne "row") ||
+                ($pt eq "select" && $type ni {option optgroup}) || ($type eq "optgroup" && $pt ne "select") ||
+                ($pt eq "optgroup" && $type ne "option") || ($type eq "option" && $pt ni {select optgroup})} {
+                error "Invalid web list/table/select structure at $id"
             }
             # A legend is a direct first child only; it is a leaf in the
             # catalog, so no control can use the HTML disabled-fieldset
@@ -102,8 +157,10 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label legend button heading text image link input textarea select item cell caption headercell}) ||
-                ($key eq "value" && $type in {input textarea select}) ||
+                ($key eq "text" && $type in {label legend button heading text image link input textarea select option optgroup item cell caption headercell}) ||
+                ($key eq "value" && $type in {input textarea select option}) ||
+                ($key in {multiple selectrows} && $type eq "select") ||
+                ($key eq "optionselected" && $type eq "option") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key eq "headinglevel" && $type eq "heading") ||
@@ -123,6 +180,13 @@ proc ::ide::designer_web::plan {model} {
             set language [dict get $node metadata language]
             if {![regexp {^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$} $language]} {error "Invalid document language"}
             incr ignored -1
+        }
+    }
+    # Validate option structures only after all children are known.
+    set selections {}
+    dict for {id node} $byid {
+        if {[dict get $node type] eq "select"} {
+            foreach chosen [choice_selection $byid $children $id] {dict set selections $chosen 1}
         }
     }
     # Label associations refer to stable IDs, never HTML supplied by the user.
@@ -148,7 +212,7 @@ proc ::ide::designer_web::plan {model} {
             error "Label $id must name a visible sibling input, textarea or select"
         }
     }
-    return [dict create root [dict get $model root] byid $byid children $children legends $legends ignored $ignored language $language firstHeading $firstHeading]
+    return [dict create root [dict get $model root] byid $byid children $children legends $legends selections $selections ignored $ignored language $language firstHeading $firstHeading]
 }
 proc ::ide::designer_web::attrs {node disabled} {
     set props [dict get $node properties]; set layout [dict get $node layout]
@@ -188,7 +252,7 @@ proc ::ide::designer_web::attrs {node disabled} {
         append result " aria-describedby=\"ide-[escape [dict get $props describedby]]\""
     }
     if {$disabled} {
-        if {$type in {button input textarea select fieldset}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
+        if {$type in {button input textarea select fieldset option optgroup}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
 }
@@ -206,6 +270,16 @@ proc ::ide::designer_web::render {plan id depth disabled} {
         row {set tag tr; set text {}}
         cell {set tag td}
         caption {set tag caption}
+        optgroup {
+            set tag optgroup
+            append a " label=\"$text\""
+            set text {}
+        }
+        option {
+            set tag option
+            append a " value=\"[escape [get $props value [get $props text]]]\""
+            if {[dict exists $plan selections $id]} {append a { selected}}
+        }
         headercell {set tag th; append a " scope=\"[get $props headerscope col]\""}
         heading {set tag h[get $props headinglevel [expr {$id eq [dict get $plan firstHeading] ? 1 : 2}]]}
         text {set tag p}
@@ -287,8 +361,17 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                 }
             }
             if {$type eq "select"} {
-                set choice [::ide::designer::choices $props]
+                if {[get $props multiple 0]} {append a { multiple}}
+                if {[dict exists $props selectrows]} {append a " size=\"[dict get $props selectrows]\""}
                 set result "$indent<select$a>\n"
+                if {![dict exists $props items]} {
+                    foreach child [get [dict get $plan children] $id] {
+                        append result [render $plan $child [expr {$depth+1}] $disabled]
+                    }
+                    append result "$indent</select>\n"
+                    return $result
+                }
+                set choice [::ide::designer::choices $props]
                 set i 0
                 foreach item [dict get $choice items] {
                     set literal [escape $item]

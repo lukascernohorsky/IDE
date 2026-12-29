@@ -595,3 +595,36 @@ Remove incompatible fields before changing the manager; the inspector
 rejects invalid intermediate combinations without changing the model.
 The source review remains passive and export adds no scripts,
 external resources, or submission destinations.
+
+### Native grouped and multiple selection controls
+
+A web select can use either its original literal `items` list (and
+optional single `value`), or explicit child widgets. To use the latter,
+leave items and the select's value unset. Add `option` directly to
+select, or add an `optgroup` beneath select and its option children.
+Use properties.text for each visible option or group label. An option's
+optional value is the literal submitted-value representation (default:
+its text); values must be unique across all options in the select,
+including hidden options. Empty value is permitted, e.g. for a disabled
+initial placeholder. All group labels must be unique; labels are
+nonblank, and labels/values are single-line, at most 120 characters.
+The explicit tree supports 1–32 options in total.
+
+Set `optionselected` to 1 on an initial choice. With the optional select
+property `multiple` set to 1, any number of visible options may start
+selected, including none. Otherwise at most one explicit selection is
+permitted; absent one, the first visible enabled option (or first
+visible option when all are disabled) is selected. A selected disabled
+option is allowed for a placeholder; hidden initial selections are
+refused. An individually hidden group omits its whole subtree. Use
+`selectrows` 1–16 on either mode to request the native size attribute.
+A disabled choice/group emits native disabled; a disabled select
+disables its explicit descendants. Existing literal list mode remains
+unchanged and does not permit multiple selection.
+
+The palette and tree editor expose option and optgroup; build the
+tree before reviewing/exporting, since incomplete or mixed trees are
+refused. Stable labels/help remain associated to the outer select.
+Native browser controls are generated as data-only HTML; there is no
+submission action, script, or external resource. Interactive browser
+and accessibility behavior are not yet qualified.

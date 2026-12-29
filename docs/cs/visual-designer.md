@@ -461,3 +461,34 @@ a kontejneru vyžaduje ověření prohlížečem.
 Před změnou manageru odstraňte nekompatibilní vlastnosti; inspektor
 neplatné mezistavy odmítá bez změny modelu. Kontrola zdroje zůstává
 pasivní, export nepřidává skripty, externí zdroje ani cíle odesílání.
+
+### Nativní skupiny možností a vícenásobný výběr
+
+Webový select může používat buď původní doslovný seznam `items`
+(s volitelnou jedinou hodnotou `value`), nebo výslovné potomky.
+Ve druhém režimu items a value selectu ponechte nenastavené.
+Přidejte `option` přímo pod select nebo `optgroup` pod select a
+jeho potomky option. Vlastnost text určuje viditelný popisek možnosti
+nebo skupiny. Volitelná hodnota option.value je doslovná reprezentace
+hodnoty (výchozí je text); hodnoty musí být jedinečné v celém selectu
+včetně skrytých možností. Prázdná hodnota je povolena, například pro
+zakázanou počáteční výzvu k výběru. Popisky skupin musí být jedinečné;
+popisky jsou neprázdné a popisky/hodnoty jednořádkové, nejvýše 120 znaků.
+Výslovný strom podporuje celkem 1–32 možností.
+
+Vlastnost `optionselected` nastavte na 1 u počáteční volby. Je-li na
+selectu `multiple` rovno 1, může být vybrán libovolný počet viditelných
+možností včetně žádné. Jinak je povolena nejvýše jedna výslovná volba;
+pokud chybí, vybere se první viditelná povolená možnost (nebo první
+viditelná, pokud jsou všechny zakázané). Vybraná zakázaná možnost může
+sloužit jako výzva; skrytou počáteční volbu export odmítne. Skrytá
+skupina se nevykreslí včetně potomků. `selectrows` 1–16 v obou režimech
+nastavuje nativní size. Zakázaná možnost/skupina má příznak disabled;
+zakázaný select ho dědí na výslovné potomky. Původní režim seznamu
+zůstává beze změny a vícečetný výběr v něm není povolen.
+
+Paleta a stromový editor nabízí option i optgroup; sestavte strom
+před kontrolou/exportem, neúplný či smíšený strom bude odmítnut.
+Vazby popisků a nápovědy zůstávají na vnějším selectu. Export je
+datový HTML bez odesílání, skriptů či externích zdrojů. Interaktivní
+chování v prohlížeči a přístupnost vyžadují další ověření.
