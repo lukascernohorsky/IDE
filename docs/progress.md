@@ -1678,3 +1678,21 @@ and a local independent HTML parser verified types, booleans, associated
 label, escaped options and CSP. This is not browser qualification.
 Native Tk source-review and standalone export test 21 is a separate
 fixture; local display unavailable, hosted qualification pending.
+
+## 2026-12-29 — native web fieldsets and radio groups
+
+Native fieldset with first direct text-only legend, accessible fallback
+and inherited disabled state, native radio groups by literal name and
+form owner (not visual parent), and optional bounded textarea rows and
+cols are supported by the same data-only HTML exporter. Invalid group
+metadata, duplicate selections/values, misplaced legends and out-of-range
+dimensions are refused. Existing default form controls remain unchanged.
+No external resources, form action, evaluated callback or script is added.
+
+Strict C17 GNU and BSD Make passed in both AI modes, each designer 94/94;
+CMake passed 10/10 without AI and 28/28 against the qualified libai #105
+SDK. The actual native headless launcher exported the expanded web
+fixture, and an independent local HTML parser verified first legend,
+radio form ownership and checked states, textarea dimensions, escaped
+values and CSP. Browser operation is not claimed. A separate native Tk
+source-review/export test 22 is prepared; local display unavailable.

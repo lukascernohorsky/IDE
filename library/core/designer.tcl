@@ -8,13 +8,13 @@ namespace eval ::ide::designer {
     variable catalogs [dict create \
         gui {window frame labelframe notebook paned separator label button entry checkbutton radiobutton text listbox combobox spinbox progressbar treeview canvas scrollbar} \
         tui {screen panel form label button entry checkbox radio list table menu progress status} \
-        web {document header nav main section article footer div form label button input textarea select list item heading text image link table row cell}]
+        web {document header nav main section article footer div form fieldset legend label button input textarea select list item heading text image link table row cell}]
     variable containers [dict create \
         gui {window frame labelframe notebook paned} \
         tui {screen panel form} \
-        web {document header nav main section article footer div form list item table row cell}]
+        web {document header nav main section article footer div form fieldset list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky]
 }
@@ -194,19 +194,24 @@ proc ::ide::designer::node {value target} {
         }
     }
     # Web form properties are typed and specific to labelable controls.
-    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input} {
+    foreach {key supported} {inputtype input required {input textarea select} readonly {input textarea} checked input textrows textarea textcolumns textarea} {
         if {[dict exists $normalizedProperties $key] &&
             ($target ne "web" || $type ni $supported)} {fail "$key requires a supported web form control"}
     }
     if {$target eq "web" && $type in {input textarea select}} {
         set inputtype [expr {[dict exists $normalizedProperties inputtype] ? [dict get $normalizedProperties inputtype] : "text"}]
-        if {$inputtype ni {text search email tel url checkbox}} {fail "unsupported web input type"}
-        if {$inputtype eq "checkbox" && ([dict exists $normalizedProperties readonly] ||
-            [dict exists $normalizedProperties placeholder])} {fail "checkbox does not support readonly or placeholder"}
-        if {[dict exists $normalizedProperties checked] && $inputtype ne "checkbox"} {fail "checked requires a checkbox"}
+        if {$inputtype ni {text search email tel url checkbox radio}} {fail "unsupported web input type"}
+        if {$inputtype in {checkbox radio} && ([dict exists $normalizedProperties readonly] ||
+            [dict exists $normalizedProperties placeholder])} {fail "$inputtype does not support readonly or placeholder"}
+        if {[dict exists $normalizedProperties checked] && $inputtype ni {checkbox radio}} {fail "checked requires a checkbox or radio"}
         if {[dict exists $normalizedProperties required] && [dict get $normalizedProperties required] &&
             [dict exists $normalizedProperties readonly] && [dict get $normalizedProperties readonly]} {
             fail "readonly and required cannot both be enabled"
+        }
+        foreach {key limit} {textrows 40 textcolumns 120} {
+            if {[dict exists $normalizedProperties $key] && [dict get $normalizedProperties $key]>$limit} {
+                fail "$key exceeds limit"
+            }
         }
         if {$type eq "select"} {
             if {[dict exists $normalizedProperties placeholder]} {fail "select does not support placeholder"}

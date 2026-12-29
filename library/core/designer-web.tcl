@@ -4,14 +4,15 @@ namespace eval ::ide::designer_web {
     variable css {
 * { box-sizing: border-box; }
 body { margin: 0 auto; padding: 1rem; max-width: 80rem; font: 1rem/1.5 system-ui, sans-serif; color: #17212b; background: #fff; overflow-wrap: anywhere; }
-header, nav, main, section, article, footer, div, form, ul, li, table { min-width: 0; }
+header, nav, main, section, article, footer, div, form, fieldset, ul, li, table { min-width: 0; }
+fieldset { min-inline-size: 0; }
 .ide-flow { display: block; }
 .ide-flex { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-start; }
 .ide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
 .ide-flex > *, .ide-grid > * { min-width: 0; max-width: 100%; }
 input, textarea, select, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
 input, textarea, select { width: min(100%, 24rem); }
-input[type=checkbox] { width: auto; }
+input[type=checkbox], input[type=radio] { width: auto; }
 textarea { min-height: 5rem; }
 :focus-visible { outline: 3px solid #185abc; outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -34,7 +35,7 @@ proc ::ide::designer_web::escape {value} {
 proc ::ide::designer_web::plan {model} {
     set model [::ide::designer::normalize $model]
     if {[dict get $model target] ne "web"} {error "Web adapter requires a web design"}
-    set byid {}; set children {}; set forms {}; set hidden {}; set firstHeading {}; set mains 0; set language en
+    set byid {}; set children {}; set forms {}; set legends {}; set radios {}; set hidden {}; set firstHeading {}; set mains 0; set language en
     set ignored [expr {[dict size [dict get $model resources]]+[dict size [dict get $model metadata]]}]
     foreach node [dict get $model nodes] {
         set id [dict get $node id]; set type [dict get $node type]; set parent [dict get $node parent]
@@ -51,13 +52,39 @@ proc ::ide::designer_web::plan {model} {
                 ($pt eq "row" && $type ne "cell") || ($type eq "cell" && $pt ne "row")} {
                 error "Invalid web list/table structure at $id"
             }
+            # A legend is a direct first child only; it is a leaf in the
+            # catalog, so no control can use the HTML disabled-fieldset
+            # exception for descendants of the first legend.
+            if {$type eq "legend"} {
+                if {$pt ne "fieldset" || [dict exists $children $parent]} {
+                    error "Legend $id must be the first direct child of a fieldset"
+                }
+                dict set legends $parent $id
+            }
             dict lappend children $parent $id
-            set nested [expr {[dict exists $forms $parent] || $pt eq "form"}]
-            if {$nested} {dict set forms $id 1}
-            if {$nested && $type eq "form"} {error "Nested web forms are not supported"}
+            set owner [get $forms $parent]
+            if {$owner ne {} && $type eq "form"} {error "Nested web forms are not supported"}
+            if {$type eq "form"} {set owner $id}
+            if {$owner ne {}} {dict set forms $id $owner}
+        }
+        # Native radios group by name and form owner, not visual container.
+        # Validate even hidden members so editing visibility cannot silently
+        # change which value wins. Use a Tcl list as a collision-free key.
+        if {$type eq "input" && [get $props inputtype text] eq "radio"} {
+            set name [get $props name]; set value [get $props value]
+            if {[string trim $name] eq {} || [string trim $value] eq {} || [regexp {[\x00-\x1f\x7f]} $name]} {
+                error "Radio $id requires an explicit nonempty name and value"
+            }
+            set key [list [get $forms $id] $name]
+            if {[dict exists $radios $key values $value]} {error "Duplicate radio value at $id"}
+            dict set radios $key values $value 1
+            if {[get $props checked 0]} {
+                if {[dict exists $radios $key checked] || ![get $props visible 1]} {error "Radio group has a duplicate or hidden initial selection at $id"}
+                dict set radios $key checked $id
+            }
         }
         if {$type eq "main" && [incr mains]>1} {error "Only one main landmark is supported"}
-        if {[dict exists $layout manager] && $type ni {document header nav main section article footer div form}} {
+        if {[dict exists $layout manager] && $type ni {document header nav main section article footer div form fieldset}} {
             error "Layout manager requires a flow container at $id"
         }
         foreach key [dict keys $layout] {
@@ -68,12 +95,13 @@ proc ::ide::designer_web::plan {model} {
         foreach key [dict keys $props] {
             if {$key in {width height} && [dict get $props $key]>4096} {error "Web dimension exceeds 4096 pixels at $id"}
             if {$key in {visible enabled width height title} ||
-                ($key eq "text" && $type in {label button heading text image link input textarea select item cell}) ||
+                ($key eq "text" && $type in {label legend button heading text image link input textarea select item cell}) ||
                 ($key eq "value" && $type in {input textarea select}) ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
                 ($key eq "items" && $type eq "select") ||
                 ($key in {inputtype checked} && $type eq "input") ||
                 ($key eq "readonly" && $type in {input textarea}) ||
+                ($key in {textrows textcolumns} && $type eq "textarea") ||
                 ($key eq "required" && $type in {input textarea select}) ||
                 ($key eq "name" && $type in {input textarea select label})} {continue}
             incr ignored
@@ -96,14 +124,14 @@ proc ::ide::designer_web::plan {model} {
             error "Label $id must name a visible sibling input, textarea or select"
         }
     }
-    return [dict create root [dict get $model root] byid $byid children $children ignored $ignored language $language firstHeading $firstHeading]
+    return [dict create root [dict get $model root] byid $byid children $children legends $legends ignored $ignored language $language firstHeading $firstHeading]
 }
 proc ::ide::designer_web::attrs {node disabled} {
     set props [dict get $node properties]; set layout [dict get $node layout]
     set id [dict get $node id]; set type [dict get $node type]
     set result " id=\"ide-[escape $id]\""
     set classes {}
-    if {$type in {document header nav main section article footer div form}} {
+    if {$type in {document header nav main section article footer div form fieldset}} {
         lappend classes "ide-[get $layout manager flow]"
     }
     if {$type eq "image"} {lappend classes ide-image}
@@ -118,7 +146,7 @@ proc ::ide::designer_web::attrs {node disabled} {
     if {[llength $styles]} {append result " style=\"[join $styles {; }]\""}
     if {$type ne "document" && [dict exists $props title]} {append result " title=\"[escape [dict get $props title]]\""}
     if {$disabled} {
-        if {$type in {button input textarea select}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
+        if {$type in {button input textarea select fieldset}} {append result " disabled"} else {append result " aria-disabled=\"true\""}
     }
     return $result
 }
@@ -143,6 +171,23 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             return "$indent<span$a role=\"img\" aria-label=\"$label\">$label</span>\n"
         }
         link {set tag a}
+        legend {set tag legend}
+        fieldset {
+            set tag fieldset; set text {}
+            set legend [get [dict get $plan legends] $id]
+            # HTML names a fieldset through its first legend. If absent,
+            # blank or individually hidden, supply a literal group name.
+            set named 0
+            if {$legend ne {}} {
+                set lp [dict get $plan byid $legend properties]
+                set named [expr {[get $lp visible 1] && [string trim [get $lp text]] ne {}}]
+            }
+            if {!$named} {
+                set label [get $props title $id]
+                if {[string trim $label] eq {}} {set label $id}
+                append a " aria-label=\"[escape $label]\""
+            }
+        }
         button {set tag button; append a { type="button"}}
         label {
             if {[dict exists $props name]} {
@@ -171,9 +216,14 @@ proc ::ide::designer_web::render {plan id depth disabled} {
             set text [escape [get $props value {}]]
             if {$type eq "input"} {
                 set inputtype [get $props inputtype text]
-                if {$inputtype eq "checkbox" && [get $props checked 0]} {append a { checked}}
+                if {$inputtype in {checkbox radio} && [get $props checked 0]} {append a { checked}}
                 if {$inputtype eq "checkbox" && ![dict exists $props value]} {set text on}
                 return "$indent<input$a type=\"$inputtype\" value=\"$text\">\n"
+            }
+            if {$type eq "textarea"} {
+                foreach {key attr} {textrows rows textcolumns cols} {
+                    if {[dict exists $props $key]} {append a " $attr=\"[dict get $props $key]\""}
+                }
             }
             if {$type eq "select"} {
                 set choice [::ide::designer::choices $props]

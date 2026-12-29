@@ -198,11 +198,12 @@ zůstávají dalšími etapami. #13 se zatím neuzavírá.
 ### Typované sémantické webové ovládací prvky
 
 U prvku `input` nastavte `inputtype` na `text` (výchozí), `search`,
-`email`, `tel`, `url` nebo `checkbox`. Výchozí textové pole zůstává
+`email`, `tel`, `url`, `checkbox` nebo `radio` (viz skupiny níže).
+Výchozí textové pole zůstává
 nezměněné. Jde o nativní prvky HTML, nikoli náhražku v Tk.
-`value` a `placeholder` jsou doslovné řetězce; checkbox místo
-placeholderu přijímá logické `checked` (0 nebo 1) a bez `value` má
-hodnotu `on`. `required` (0 nebo 1) platí pro input, textarea a select;
+`value` a `placeholder` jsou doslovné řetězce; checkbox a radio místo
+placeholderu přijímají logické `checked` (0 nebo 1); checkbox bez
+`value` má hodnotu `on`. `required` (0 nebo 1) platí pro input, textarea a select;
 `readonly` pouze pro textová pole a textarea. Obě vlastnosti nemohou
 být současně zapnuté. `enabled=0` zakáže nativní prvek včetně zděděného
 stavu rodiče. Typy soubor, skrytý prvek, obrázek, tlačítko a odeslání
@@ -221,6 +222,30 @@ escapovaná data se stávající omezující CSP, bez akcí formuláře,
 navigace, skriptů, zdrojů či odesílání do sítě. Review HTML zobrazuje
 pouze zdroj a export je samostatný soubor UTF-8; skutečné vykreslení a
 nativní validace v prohlížeči zatím nejsou kvalifikovány.
+
+### Nativní webové skupiny a rozměry textové plochy
+
+`fieldset` je sémantická skupina HTML. Volitelný textový prvek
+`legend` musí být jejím prvním přímým potomkem a nemá další potomky.
+Bez viditelného neprázdného legendu má skupina přístupný název podle
+`title` nebo ID. Zakázaný fieldset má nativní příznak disabled a stav
+se dědí na vykreslené ovládací prvky. Fieldset podporuje rozvržení flow,
+flex a grid; skutečné rozvržení v prohlížeči zatím není ověřeno.
+Vnořené formuláře zůstávají zakázané.
+
+Pro `input` s `inputtype=radio` nastavte neprázdné doslovné `name` a
+`value`, volitelně logické `checked` a `required`. Stejné jméno u stejného
+formuláře tvoří jednu nativní skupinu HTML, i mezi různými fieldsety či
+kontejnery. Mimo formulář sdílejí stejné názvy společnou skupinu bez
+vlastníka. Opakovaná hodnota, více výchozích voleb ve skupině nebo
+individuálně skrytá zvolená radiovolba se odmítnou. Skrytý předek
+skryje celý podstrom; ověřují se všichni členové skupiny. Samostatné
+formuláře mohou mít stejné názvy i hodnoty nezávisle. Není zapotřebí
+skript ani callback. U textarea lze volitelně nastavit `textrows` (1–40)
+a `textcolumns` (1–120), což vytvoří nativní atributy rows a cols.
+Dosavadní výchozí hodnoty i víceřádkový doslovný text zůstávají zachovány.
+Export stále neobsahuje akci formuláře, externí zdroj, skript ani síťový
+přenos.
 
 ### Adaptivní mřížka nativního GUI
 

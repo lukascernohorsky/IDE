@@ -1146,6 +1146,77 @@ test designer-web-forms-3 {Textual input choices and blank or hidden label fallb
         [expr {[string first {<input id="ide-tel" aria-label=" tel "} $html]>=0}] \
         [expr {[string first {ide-hidden} $html]<0}]
 } -result {{1 1 1 1} 1 1 1}
+test designer-web-groups-1 {Native fieldsets, scoped radio groups and textarea dimensions} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m formA form root]
+    set m [::ide::designer::add $m group fieldset formA]
+    set m [::ide::designer::add $m caption legend group {text {Region & mode}}]
+    set m [::ide::designer::add $m eastLabel label group {name east text East}]
+    set m [::ide::designer::add $m east input group {inputtype radio name region value east checked 1 required 1}]
+    set m [::ide::designer::add $m other fieldset formA {title {Other options} enabled 0}]
+    set m [::ide::designer::add $m west input other {inputtype radio name region value {West & "literal" [set ::qa_web_ran 1]}}]
+    set m [::ide::designer::add $m formB form root]
+    set m [::ide::designer::add $m second input formB {inputtype radio name region value east checked 1}]
+    set m [::ide::designer::add $m area textarea formB {textrows 8 textcolumns 40 readonly 1 value "A\nB"}]
+    set m [::ide::designer::add $m legacy textarea formB {value Legacy}]
+    set ::qa_web_ran 0
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<fieldset id="ide-group" class="ide-flow">} $html]>=0}] \
+        [expr {[string first {<legend id="ide-caption">Region &amp; mode</legend>} $html]>=0}] \
+        [expr {[string first {<label id="ide-eastLabel" for="ide-east">East</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-east" name="region" required checked type="radio" value="east">} $html]>=0}] \
+        [expr {[string first {<fieldset id="ide-other" class="ide-flow" title="Other options" disabled aria-label="Other options">} $html]>=0}] \
+        [expr {[string first {<input id="ide-west" disabled aria-label="region" name="region" type="radio" value="West &amp; &quot;literal&quot; [set ::qa_web_ran 1]">} $html]>=0}] \
+        [expr {[string first {<input id="ide-second" aria-label="region" name="region" checked type="radio" value="east">} $html]>=0}] \
+        [expr {[string first {<textarea id="ide-area" aria-label="area" name="area" readonly rows="8" cols="40">} $html]>=0}] \
+        [expr {[string first {<textarea id="ide-legacy" aria-label="legacy" name="legacy">} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored] $::qa_web_ran
+} -cleanup {unset -nocomplain ::qa_web_ran} -result {1 1 1 1 1 1 1 1 1 1 0 0}
+test designer-web-groups-2 {Reject malformed legend placement, conflicting radio groups and dimensions} -body {
+    set m [::ide::designer::new web]
+    set r {}
+    foreach {type props} {input {inputtype radio readonly 0} input {inputtype radio placeholder Nope} textarea {textrows 0}
+        textarea {textcolumns 0} textarea {textrows 41} textarea {textcolumns 121} textarea {textrows 01}
+        textarea {textcolumns 1.2} input {textrows 2} select {textcolumns 2} fieldset {textrows 1}} {
+        lappend r [catch {::ide::designer::add $m field $type root $props}]
+    }
+    foreach {type props} {input {inputtype radio} input {inputtype radio name group} input {inputtype radio value A}
+        input {inputtype radio name { } value A} input {inputtype radio name group value { }}
+        input {inputtype radio name group value A checked 1 visible 0}} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m field $type root $props]}]
+    }
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m invalid legend root {text Bad}]}]
+    set m [::ide::designer::add $m group fieldset root]
+    set m [::ide::designer::add $m cap legend group {text Choice}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m second legend group {text Bad}]}]
+    set m [::ide::designer::add $m a input group {inputtype radio name kind value A checked 1}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::move $m cap group end]}]
+    set m [::ide::designer::add $m outside div root]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m b input outside {inputtype radio name kind value B checked 1}]}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m b input outside {inputtype radio name kind value A}]}]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m nested fieldset form]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::add $m again form nested]}]
+    set m [::ide::designer::add $m area textarea form {textrows 5}]
+    lappend r [catch {::ide::designer::parse_json [string map [list {"textrows":5} {"textrows":"5"}] [::ide::designer::serialize_json $m]]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}]
+} -result {24 1}
+test designer-web-groups-3 {Blank and hidden legend fallback, hidden ancestor omission and distinct form ownership} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m hidden fieldset root {visible 0}]
+    set m [::ide::designer::add $m a input hidden {inputtype radio name group value A checked 1}]
+    set m [::ide::designer::add $m b input root {inputtype radio name group value B}]
+    set m [::ide::designer::add $m group fieldset root {title {Fallback group}}]
+    set m [::ide::designer::add $m legend legend group {visible 0 text Hidden}]
+    set m [::ide::designer::add $m other fieldset root]
+    set m [::ide::designer::add $m blank legend other {text {  }}]
+    set html [::ide::designer_web::html $m]
+    list [expr {[string first {ide-hidden} $html]<0 && [string first {ide-a"} $html]<0}] \
+        [expr {[string first {<input id="ide-b" aria-label="group" name="group" type="radio" value="B">} $html]>=0}] \
+        [expr {[string first {title="Fallback group" aria-label="Fallback group">} $html]>=0 && [string first {ide-legend} $html]<0}] \
+        [expr {[string first {<fieldset id="ide-other" class="ide-flow" aria-label="other">} $html]>=0}]
+} -result {1 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

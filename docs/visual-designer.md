@@ -323,10 +323,11 @@ drag-and-drop is claimed. Issue #13 and milestone 0.6 remain open.
 ### Typed semantic web form controls
 
 Set `inputtype` on an `input` to `text` (default), `search`, `email`,
-`tel`, `url` or `checkbox`. The default text input remains unchanged.
+`tel`, `url`, `checkbox` or `radio` (see grouped controls below). The
+default text input remains unchanged.
 These are native HTML controls, not simulated Tk widgets. `value` and
-`placeholder` are literal strings; checkboxes instead accept boolean
-`checked` (0 or 1) and use `on` when their value is absent. `required`
+`placeholder` are literal strings; checkboxes and radios instead accept boolean
+`checked` (0 or 1); checkboxes use `on` when their value is absent. `required`
 (0 or 1) applies to input, textarea and select; `readonly` applies only
 to the text-like inputs or textarea. Readonly and required cannot both
 be enabled. `enabled=0` disables native controls, including inherited
@@ -345,6 +346,32 @@ All text and attributes remain escaped data with the restrictive CSP;
 no form action, navigation, script, resource or network submission is
 created. Review HTML is source-only and export is standalone UTF-8;
 actual browser rendering and native validation are not yet qualified.
+
+### Native web grouping and textarea dimensions
+
+A `fieldset` is a native semantic group. Add an optional `legend`
+as its first direct child; this is a text-only element with no children.
+When its legend is absent, blank or individually hidden, the exported
+fieldset gets an accessible name from its title or ID. A disabled
+fieldset is emitted as native disabled, and the same inherited disabled
+state applies to the whole rendered subtree. Use ordinary child layout
+on the fieldset (flow, flex or grid); actual browser layout is still
+unqualified. Nested forms remain forbidden.
+
+For an `input` with `inputtype=radio`, specify nonempty literal `name`
+and `value`, then optional `checked` and `required` booleans. Radios
+with exactly the same name and form owner belong to the same native
+HTML group, even across different fieldsets or containers. Outside
+forms, equal names share the ownerless group. The adapter refuses
+repeated values, more than one checked member in a group, or an
+individually hidden checked radio. Hidden ancestors omit their subtree;
+all group members are considered in validation. No callback or script
+implements grouping; options are actual radio controls. Separate forms
+may use the same names, values and initial selections independently.
+Use `textrows` (1–40) and `textcolumns` (1–120) on textarea to emit
+native rows and cols. Both are optional; previous defaults and multiline
+literal values remain unchanged. The source-only export still has no
+form action, external resource, script or network transport.
 
 ### Adaptive native GUI grid
 
