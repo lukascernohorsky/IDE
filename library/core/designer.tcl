@@ -149,6 +149,18 @@ proc ::ide::designer::web_numeric {p} {
     }
     return [dict create min $min max $max step $step value $initial]
 }
+# The native color control uses the interoperable simple opaque sRGB
+# representation. No CSS parsing, named colors or alpha values.
+proc ::ide::designer::web_color_value {value} {
+    if {[string length $value]!=7 || ![regexp {^#[0-9a-f]{6}$} $value]} {
+        fail "color requires a canonical lowercase #rrggbb value"
+    }
+    return $value
+}
+proc ::ide::designer::web_color {p} {
+    if {[dict exists $p value]} {return [web_color_value [dict get $p value]]}
+    return #000000
+}
 # Validate canonical local Gregorian calendar and minute-precision values
 # without relying on the host locale, wall clock or timezone. Keep the
 # original literal string, rather than normalizing it to a timestamp.
@@ -340,8 +352,8 @@ proc ::ide::designer::node {value target} {
     if {[dict exists $normalizedProperties suggestions] &&
         ($target ne "web" || $type ne "input" ||
          ([dict exists $normalizedProperties inputtype] &&
-          [dict get $normalizedProperties inputtype] ni {text search email tel url}))} {
-        fail "suggestions requires a textual web input"
+          [dict get $normalizedProperties inputtype] ni {text search email tel url color}))} {
+        fail "suggestions requires a textual or color web input"
     }
     set webTemporal [expr {$target eq "web" && $type eq "input" &&
         [dict exists $normalizedProperties inputtype] &&
@@ -353,14 +365,15 @@ proc ::ide::designer::node {value target} {
     }
     if {$target eq "web" && $type in {input textarea select}} {
         set inputtype [expr {[dict exists $normalizedProperties inputtype] ? [dict get $normalizedProperties inputtype] : "text"}]
-        if {$inputtype ni {text search email tel url checkbox radio number range date time month week datetime-local}} {fail "unsupported web input type"}
+        if {$inputtype ni {text search email tel url checkbox radio number range date time month week datetime-local color}} {fail "unsupported web input type"}
         if {$inputtype in {checkbox radio} && ([dict exists $normalizedProperties readonly] ||
             [dict exists $normalizedProperties placeholder])} {fail "$inputtype does not support readonly or placeholder"}
-        if {$inputtype eq "range"} {
+        if {$inputtype in {range color}} {
             foreach key {required readonly placeholder} {
-                if {[dict exists $normalizedProperties $key]} {fail "range does not support $key"}
+                if {[dict exists $normalizedProperties $key]} {fail "$inputtype does not support $key"}
             }
         }
+        if {$inputtype eq "color"} {web_color $normalizedProperties}
         if {$webNumeric} {web_numeric $normalizedProperties}
         if {$webTemporal} {
             if {[dict exists $normalizedProperties placeholder]} {fail "$inputtype does not support placeholder"}
@@ -380,7 +393,7 @@ proc ::ide::designer::node {value target} {
         # rather than truncating or rewriting the model's literal value.
         foreach key {minlength maxlength} {
             if {[dict exists $normalizedProperties $key] &&
-                ($inputtype in {checkbox radio number range date time month week datetime-local} || [dict get $normalizedProperties $key]>4096)} {
+                ($inputtype in {checkbox radio number range date time month week datetime-local color} || [dict get $normalizedProperties $key]>4096)} {
                 fail "$key requires a textual control and length at most 4096"
             }
         }

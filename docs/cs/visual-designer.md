@@ -591,3 +591,27 @@ a možnost prázdné výchozí hodnoty; datum s časem se nepřevádí mezi
 časovými pásmy. Popisy, nápověda, povinnost a režim pouze pro čtení
 fungují stejně jako u data a času. Export obsahuje statické nativní
 HTML vstupy bez skriptů, síťových požadavků nebo odesílání formuláře.
+
+### Nativní místní výběr barvy a paleta
+
+U webového vstupu nastavte `inputtype` na `color`. Jeho počáteční
+hodnota je kanonická neprůhledná barva sRGB ve formátu `#rrggbb`
+(šest malých šestnáctkových číslic, při nenastavené hodnotě výchozí
+`#000000`). Výslovně prázdná hodnota, zkratka, názvy barev, velká
+písmena, alfa a libovolný CSS řetězec se odmítnou; žádná normalizace
+ani vyhodnocování CSS neprobíhá. Nativní výběr prohlížeče používá
+dosavadní popisky, nápovědu a vypnutí. Required, readonly, placeholder,
+checked a textové omezení délky se nepoužívají, protože prvek má
+vždy barevnou hodnotu.
+
+Barevný vstup může použít existující vlastnost `suggestions` s ID
+sourozeneckého datalistu jako statickou místní paletu. Všechny
+hodnoty možností včetně skrytých/zakázaných musí mít stejný kanonický
+formát neprůhledného RGB; viditelný popisek možnosti může být
+srozumitelným názvem. Aktuální barva nemusí být členem palety.
+Datalist lze sdílet s textovými vstupy bez změny jejich chování.
+
+Jde pouze o místní nativní editaci prohlížečem bez externího
+vyhledávání, skriptů či odesílání formuláře. Kontrola zdroje zůstává
+pasivní. Vzhled výběru a dostupnost návrhů barev závisí na prohlížeči
+a vyžadují samostatné ověření prohlížečem a asistivní technologií.

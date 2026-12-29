@@ -1933,6 +1933,65 @@ test designer-web-calendar-3 {Known ISO 53-week years and all years of a Gregori
     }
     list $checked $count53 $bad
 } -result {816 71 0}
+test designer-web-color-1 {Native color picker and static palette preserve accessible labels and current values} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m f form root]
+    set m [::ide::designer::add $m label label f {text Color name favorite}]
+    set m [::ide::designer::add $m help text f {text {Choose a color}}]
+    set m [::ide::designer::add $m favorite input f {inputtype color value #112233 suggestions palette describedby help}]
+    set m [::ide::designer::add $m plain input f {inputtype color text Default}]
+    set m [::ide::designer::add $m disabled input f {inputtype color value #ffffff enabled 0}]
+    set m [::ide::designer::add $m palette datalist f]
+    set m [::ide::designer::add $m red option palette {text Red value #ff0000}]
+    set m [::ide::designer::add $m blue option palette {text {Blue & cool} value #0000ff}]
+    set m [::ide::designer::add $m black option palette {text #000000 enabled 0}]
+    set m [::ide::designer::add $m shared input f {inputtype text value Other suggestions palette}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<label id="ide-label" for="ide-favorite">Color</label>} $html]>=0}] \
+        [expr {[string first {<input id="ide-favorite" aria-describedby="ide-help" name="favorite" list="ide-palette" type="color" value="#112233">} $html]>=0}] \
+        [expr {[string first {<input id="ide-plain" aria-label="Default" name="plain" type="color" value="#000000">} $html]>=0}] \
+        [expr {[string first {<input id="ide-disabled" disabled aria-label="disabled" name="disabled" type="color" value="#ffffff">} $html]>=0}] \
+        [expr {[string first {<option id="ide-blue" value="#0000ff">Blue &amp; cool</option>} $html]>=0}] \
+        [expr {[string first {<option id="ide-black" disabled value="#000000">#000000</option>} $html]>=0}] \
+        [expr {[string first {list="ide-palette" type="text" value="Other"} $html]>=0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 0}
+test designer-web-color-2 {Reject malformed opaque RGB and inapplicable control properties or palette values} -body {
+    set m [::ide::designer::new web]
+    set r {}
+    set ::qa_color_ran 0
+    foreach value {{} red #fff #12345678 #ABCDEF #abcdefg #abcdex abcdef 0xabcdef #abCdef {#abcdef } { #abcdef} {[set ::qa_color_ran 1]}} {
+        lappend r [catch {::ide::designer::add $m c input root [dict create inputtype color value $value]}]
+    }
+    foreach p {{placeholder Color} {required 0} {readonly 0} {checked 0} {maxlength 7} {minlength 0}
+        {minimum 1} {temporalmin 2026-01-01} {textrows 1}} {
+        lappend r [catch {::ide::designer::add $m c input root [dict merge {inputtype color} $p]}]
+    }
+    set m [::ide::designer::add $m choices datalist root]
+    set m [::ide::designer::add $m valid option choices {text Valid value #abcdef}]
+    set m [::ide::designer::add $m color input root {inputtype color suggestions choices}]
+    foreach p {{text Invalid value red} {text Invalid value #123} {text Invalid value #ABCDEF visible 0} {text Invalid value #12345678 enabled 0}} {
+        lappend r [catch {::ide::designer_web::html [::ide::designer::add $m invalid option choices $p]}]
+    }
+    lappend r [catch {::ide::designer::set_field $m color properties value #xyzxyz}]
+    lappend r [catch {::ide::designer_web::html [::ide::designer::set_field $m color properties suggestions missing]}]
+    list [llength $r] [expr {[lsearch -not -exact $r 1] == -1}] $::qa_color_ran
+} -cleanup {unset -nocomplain ::qa_color_ran} -result {28 1 0}
+test designer-web-color-3 {Representative full byte-channel domain and text preservation} -body {
+    set m [::ide::designer::new web]
+    set tested 0; set failures 0
+    for {set byte 0} {$byte<256} {incr byte} {
+        foreach colors [list [list $byte 0 255] [list 255 $byte 0] [list 0 255 $byte]] {
+            set value [format "#%02x%02x%02x" {*}$colors]
+            if {[catch {::ide::designer::add $m c input root [dict create inputtype color value $value]}]} {incr failures}
+            incr tested
+        }
+    }
+    set m [::ide::designer::add $m old input root {value #ABCDEF}]
+    set html [::ide::designer_web::html $m]
+    list $tested $failures [expr {[string first {type="text" value="#ABCDEF"} $html]>=0}]
+} -result {768 0 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

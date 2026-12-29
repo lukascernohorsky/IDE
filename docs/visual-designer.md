@@ -731,3 +731,26 @@ and unfilled initial state apply; datetime-local has no offset or time
 zone conversion. Labels, help, required and readonly behave as for
 date/time. The exported controls are static native HTML inputs, with
 no scripts, network or form submission behavior.
+
+### Native local color picker and palette
+
+Set a web input's `inputtype` to `color`. Its initial value is a
+canonical opaque sRGB literal `#rrggbb` (six lowercase hexadecimal
+digits, default `#000000` if unset). Explicit empty values, shorthand,
+named colors, uppercase, alpha and arbitrary CSS strings are refused;
+no normalization or CSS evaluation occurs. The native browser color
+picker uses the ordinary label, help and disabled state. Required,
+readonly, placeholder, checked and text length constraints do not
+apply, because this control always has a color value.
+
+A color input may also set the existing `suggestions` property to a
+sibling datalist for a static local palette. All option values,
+including hidden/disabled options, must use the same canonical opaque
+RGB format; the visible option label can be a human-readable name.
+The current color need not be a palette member. A list can be shared
+with textual inputs while retaining their existing behavior.
+
+This is native local browser editing only, with no external lookups,
+scripts or form submission. The source review is passive. The visual
+picker and availability of datalist color suggestions depend on the
+browser and need independent browser/assistive-technology qualification.

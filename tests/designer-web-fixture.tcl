@@ -48,6 +48,11 @@ set m [::ide::designer::add $m month input form {inputtype month value 2024-02 t
 set m [::ide::designer::add $m week input form {inputtype week value 2020-W53 temporalmin 2020-W01 temporalmax 2021-W01 text Week}]
 set m [::ide::designer::add $m meeting input form {inputtype datetime-local value 2024-02-29T08:09 temporalmin 2024-02-29T00:00 temporalmax 2024-03-01T00:00 required 1 text Meeting}]
 
+set m [::ide::designer::add $m colorLabel label form {name accent text Accent}]
+set m [::ide::designer::add $m accent input form {inputtype color value #112233 suggestions palette describedby help}]
+set m [::ide::designer::add $m palette datalist form]
+set m [::ide::designer::add $m blue option palette {text {Blue & cool} value #0000ff}]
+set m [::ide::designer::add $m red option palette {text Red value #ff0000}]
 set m [::ide::designer::add $m consent input form {inputtype checkbox checked 1 text Consent}]
 set m [::ide::designer::add $m readOnly textarea form {value {Read-only note} readonly 1}]
 set m [::ide::designer::add $m group fieldset form]

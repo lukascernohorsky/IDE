@@ -1869,3 +1869,23 @@ and 28/28 against installed libai #106. Native launcher export was parsed
 independently for all three new input types, bounds, and no script.
 Native Tk inspector/review/export test 32 is prepared for hosted display;
 the local tests did not execute a browser or GUI display.
+
+### Native local color editing and static palettes
+
+The web designer supports the native color input with canonical
+opaque lowercase RGB values and optional sibling datalist palette.
+All palette values are validated, initial values remain independent
+of the palette, and unsupported properties are refused. Existing
+labels/help, disabled state, textual datalist and other controls
+remain unchanged. Source review/export introduce no scripts,
+external resources, network requests or submission actions.
+
+Strict GNU/BSD Make with AI disabled and enabled against libai #105
+passed 128/128 designer tests in all four cases, including 28 rejected
+color/palette cases and 768 representative byte-channel combinations.
+CMake/CTest passed 10/10 without AI and 28/28 with AI. The actual
+native headless launcher exported a color/palette fixture; independent
+standard-library HTML parsing verified the canonical values, local
+datalist association, label/help, previous controls and restrictive
+CSP. Native Tk inspector/invalid edit/review/export test 33 is
+prepared; local display and an actual browser were not available.

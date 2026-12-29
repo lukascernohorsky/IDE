@@ -17,6 +17,7 @@ summary { cursor: pointer; font-weight: bold; }
 input, textarea, select, button { font: inherit; max-width: 100%; padding: .35rem .5rem; }
 input, textarea, select { width: min(100%, 24rem); }
 input[type=checkbox], input[type=radio] { width: auto; }
+input[type=color] { width: min(100%, 8rem); min-height: 2.5rem; }
 textarea { min-height: 5rem; }
 :focus-visible { outline: 3px solid #185abc; outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -251,6 +252,14 @@ proc ::ide::designer_web::plan {model} {
                 ![get [dict get $byid $ref properties] enabled 1]} {
                 error "Suggestions of $id must name a visible enabled sibling datalist"
             }
+            # A color input's suggestions are a literal palette of
+            # canonical opaque sRGB values, even for hidden options.
+            if {[get $props inputtype] eq "color"} {
+                foreach option [get $children $ref] {
+                    set op [dict get $byid $option properties]
+                    ::ide::designer::web_color_value [get $op value [get $op text]]
+                }
+            }
         }
         if {[dict exists $props describedby]} {
             set ref [dict get $props describedby]
@@ -446,6 +455,7 @@ proc ::ide::designer_web::render {plan id depth disabled} {
                     }
                     set text [dict get $temporal value]
                 }
+                if {$inputtype eq "color"} {set text [::ide::designer::web_color $props]}
                 return "$indent<input$a type=\"$inputtype\" value=\"$text\">\n"
             }
             if {$type eq "textarea"} {
