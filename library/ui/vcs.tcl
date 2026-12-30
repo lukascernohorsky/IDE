@@ -376,6 +376,7 @@ proc ::ide::vcs_ui::prepare_cli {} {
 }
 proc ::ide::vcs_ui::commit_dialog {} {
     variable preview
+    if {[dict get $preview kind] eq "git"} {::ide::git_ui::commit_window $preview; return}
     toplevel .vcs.commit
     wm title .vcs.commit "Review local commit"
     set isMerge [dict exists $preview merge]

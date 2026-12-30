@@ -62,6 +62,24 @@ diff and clickable graph. Further refinements: improve read-only combo box
 contrast and match the native check-in tool's upper file/message and lower
 patch arrangement more closely, retaining safe explicit Git index review.
 
+Follow-up after all jobs in 52824919819 finished: Windows CTest 12/12,
+headless VCS 20 passed / 7 skipped (BitKeeper absent, Unix mode constraint),
+native Tk VCS 2 passed / 6 skipped / 3 failed. Failure evidence: Windows
+system autocrlf affected direct fixture Git but the IDE intentionally uses
+repository-local configuration; native Tcl text writes produced CRLF and
+Git emitted an LF/CRLF conversion warning which Tcl `exec` treated as an
+error. The GUI fixtures now explicitly configure repository-local autocrlf
+and write deterministic LF, with an independent real committed-CRLF blame
+regression preserving exact bytes. Actual local Tk VCS 11/11 even with
+isolated test HOME global autocrlf=true. No assertions removed.
+
+Actual BitKeeper native GUI and Git Tk screenshots were inspected. Git now
+has a dedicated resizable Citool review with file tree, commit message and
+right-side actions above complete patch, exact file-to-patch navigation,
+themed readonly combo contrast, and parent DAG aligned to actual tree row
+metrics. The staged index remains immutable throughout review. Final local
+cross-build and hosted qualification of this refinement are pending. Headless VCS 28/28 passed, including real CRLF blame.
+
 ## Original Git GUI tools (2026-12-30, IDE-06)
 
 Continues draft PR #177 on `draft/ide-local-vcs-workflow-20261230`, previous

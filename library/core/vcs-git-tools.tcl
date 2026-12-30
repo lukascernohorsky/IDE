@@ -168,7 +168,9 @@ proc ::ide::vcs::git_blame {ctx name} {
         } elseif {[string match {author *} $line]} {set author [string range $line 7 end]
         } elseif {[string match {summary *} $line]} {set summary [string range $line 8 end]
         } elseif {[string index $line 0] eq "\t" && $id ne {}} {
-            lappend rows [dict create id $id number $number author $author subject $summary text [string range $line 1 end]]
+            set body [string range $line 1 end]
+            if {[string index $body end] eq "\r"} {set body [string range $body 0 end-1]}
+            lappend rows [dict create id $id number $number author $author subject $summary text $body]
             set id {}
         }
     }

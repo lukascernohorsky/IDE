@@ -176,13 +176,20 @@ Git Difftool má samostatné nativní Tk okno, dva zarovnané barevné panely,
 původní čísla řádků, synchronizovaný posun, výběr souboru, předchozí/další
 soubor a rozdíl a záložku s původním patchem. Zobrazuje bloky unifikovaného
 diffu, nikoli domyšlený celý soubor. Binární změny a pouhá změna metadat jsou
-označeny zprávou Gitu. Stejný Difftool lze otevřít z potvrzovacího dialogu
-commitu. Revtool zobrazuje klikací graf skutečných rodičovských vazeb, seznam
+označeny zprávou Gitu. Git Citool obsahuje úplný seznam připravených souborů
+a zprávu nad výškově nastavitelným patchem, akce Commit/Difftool/Cancel
+jsou vpravo podle rozvržení nativního BitKeeper citool. Výběr souboru přejde
+na jeho jednoznačnou hlavičku patche; neobvyklé názvy lze zvolit přímo v
+Difftool. Náhled nemění index. Stejný Difftool lze otevřít z potvrzovacího
+dialogu commitu. Revtool zobrazuje klikací graf skutečných rodičovských vazeb, seznam
 revizí, podrobnosti a reference; přerušované hrany značí nezobrazenou historii.
 Changeset má vedle seznamu souborů patch a tlačítko Difftool. Merge nabízí
 synchronizovaný posun vstupů a přechod mezi značkami konfliktů ve výsledku.
 Rozvržení a pracovní postup jsou inspirovány BitKeeperem, nejde o
 pixelově shodnou kopii. Sémantika Gitu zůstává zachována.
+Blame zobrazuje řádky CRLF bez koncového CR, ale nemění bajty souboru.
+Respektuje lokální `core.autocrlf`; globální a systémová konfigurace Gitu je
+záměrně izolována, proto požadovanou politiku konců řádků nastavte v repozitáři.
 
 ### Dokončení již zahájeného merge
 

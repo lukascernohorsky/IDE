@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Fixed
+- Workspace (#6): deterministic repository-local line-ending test policy on Windows, CRLF blame line presentation without file mutation, readable readonly combo boxes in dark themes and revision graph row alignment. The Git Citool now follows the native check-in layout with a selectable staged-file tree, comment/actions and resizable complete patch.
 - Targeted VCS qualification: use the installed Tcl/Tk 9 configuration library filenames (including Tk's Tcl-major prefix), and permit single-platform retries without repeating already verified hosted jobs.
 - Local AI chat: qualify the standalone libai typed non-content response support; Ollama thinking and llama.cpp reasoning_content metadata are never presented or replayed as assistant content.
 - Unix startup: portable C/POSIX or unset locale uses UTF-8 paths rather than silently converting Unicode filenames to literal question marks; inherited environment and explicit other locales are preserved.

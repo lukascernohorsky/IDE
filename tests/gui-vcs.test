@@ -38,7 +38,7 @@ proc qa_vcs_select {name} {
     error "Missing actual status entry $name"
 }
 proc qa_vcs_file {root name} {
-    set f [open [file join $root $name] w]; puts $f "saved text"; close $f
+    set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8 -translation lf; puts $f "saved text"; close $f
 }
 proc qa_vcs_cleanup {dir} {
     catch {destroy .vcs}
@@ -53,6 +53,7 @@ proc qa_vcs_cleanup {dir} {
 test gui-vcs-git-1 {Project menu, actual async status, editor/diff/history and confirmed Git commit} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory gui-vcs-git]]
     exec git -C $root init --quiet 2>@1
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set name {Č GUI file.txt}
@@ -282,6 +283,7 @@ test gui-vcs-bk-native-3 {Real native diff/history/changeset and two/three-way m
 test gui-vcs-git-tools-1 {Git native Tk tools: staging, unstaging, index diff, revision graph, changeset, blame, branch manager} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory gui-git-tools]]
     exec git -C $root init -q -b main
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set name {Č GUI file.txt}
@@ -306,6 +308,11 @@ test gui-vcs-git-tools-1 {Git native Tk tools: staging, unstaging, index diff, r
     qa_vcs_wait
     .vcs.gitbar.review invoke
     qa_vcs_wait
+    set fileTree .vcs.commit.files
+    $fileTree selection set r1
+    event generate $fileTree <<TreeviewSelect>>
+    update
+    set citool [expr {[string match {*Č GUI file.txt*} [.vcs.commit.patchlabel cget -text]] && [string match {*+saved text*} [.vcs.commit.patch get 1.0 end-1c]]}]
     .vcs.commit.buttons.diff invoke
     update
     set reviewDiff [expr {[winfo exists .vcs.diff] && [grab current .vcs.diff] eq ".vcs.diff"}]
@@ -338,12 +345,13 @@ test gui-vcs-git-tools-1 {Git native Tk tools: staging, unstaging, index diff, r
     }
     .vcs.gittool.buttons.switch invoke
     qa_vcs_wait
-    list $patch $unstaged $graph $change $reviewDiff $blame [exec git -C $root branch --show-current]
-} -cleanup {qa_vcs_cleanup gui-git-tools} -result {1 1 1 1 1 {saved text} topic}
+    list $patch $unstaged $graph $change $reviewDiff $citool $blame [exec git -C $root branch --show-current]
+} -cleanup {qa_vcs_cleanup gui-git-tools} -result {1 1 1 1 1 1 {saved text} topic}
 
 test gui-vcs-git-tools-2 {Real three-way conflict, preview, refusal and explicit confirmed application via Tk buttons} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory gui-git-conflict]]
     exec git -C $root init -q -b main
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set name {conflict file.txt}
@@ -380,6 +388,7 @@ test gui-vcs-dual-1 {Real Git and BK in same project: BK first, Git tools on swi
     set root [file normalize [::tcltest::makeDirectory gui-dual-vcs]]
     exec bk setup $root 2>@1
     exec git -C $root init --quiet -b main
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set name {dual file.txt}
@@ -411,6 +420,7 @@ test gui-vcs-dual-1 {Real Git and BK in same project: BK first, Git tools on swi
 test gui-vcs-merge-1 {Real binary and delete conflict choice, exact index review, cancelled and confirmed merge commit} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory gui-git-merge-complete]]
     exec git -C $root init -q -b main
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set bin {Č binary.dat}
@@ -482,12 +492,13 @@ test gui-vcs-merge-1 {Real binary and delete conflict choice, exact index review
 test gui-vcs-bk-style-1 {Actual Git two-file comparison and selectable merge DAG in Tk} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory gui-git-bk-style]]
     exec git -C $root init -q -b main
+    exec git -C $root config core.autocrlf false
     exec git -C $root config user.name GUI
     exec git -C $root config user.email gui@example.invalid
     set name {Č GUI lines.txt}
     set body {}
     for {set n 1} {$n<=50} {incr n} {append body "line $n\n"}
-    set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8; puts -nonewline $f $body; close $f
+    set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8 -translation lf; puts -nonewline $f $body; close $f
     qa_vcs_file $root other.txt
     exec git -C $root add .
     exec git -C $root commit -qm base
@@ -500,10 +511,10 @@ test gui-vcs-bk-style-1 {Actual Git two-file comparison and selectable merge DAG
     exec git -C $root add .
     exec git -C $root commit -qm main
     exec git -C $root merge --no-edit topic
-    set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8
+    set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8 -translation lf
     puts -nonewline $f [string map [list "line 2\n" "changed first\n" "line 42\n" "changed later\nextra\n"] $body]
     close $f
-    set f [open [file join $root other.txt] a]; puts $f "second file"; close $f
+    set f [open [file join $root other.txt] a]; fconfigure $f -encoding utf-8 -translation lf; puts $f "second file"; close $f
     ::ide::files::set_root $root
     ::ide::vcs_ui::open
     qa_vcs_wait

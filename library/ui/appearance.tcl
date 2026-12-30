@@ -43,6 +43,7 @@ proc ::ide::appearance::apply {name} {
     ttk::style configure TNotebook.Tab -background $bar -padding {8 4}
     ttk::style map TNotebook.Tab -background [list selected $bg]
     ttk::style configure TEntry -fieldbackground $bg -foreground $fg -insertcolor $fg
+    ttk::style map TCombobox -fieldbackground [list readonly $bg disabled $panel] -foreground [list readonly $fg disabled $fg]
     paint .
     icons
     if {[llength [info commands ::ide::ui::closeImage]]} {

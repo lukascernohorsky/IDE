@@ -245,12 +245,21 @@ panes, original line numbers, synchronized vertical scrolling, a file selector,
 Previous/Next file and difference controls, and an original-patch tab. These
 are aligned unified-patch hunks, not a reconstruction of omitted full-file
 context. Binary and metadata-only differences remain visible as Git messages.
+Git Citool places the complete staged-file tree and editable commit comment
+above the resizable patch pane, with the Commit/Difftool/Cancel actions on
+the right, following the native BitKeeper check-in layout. Selecting a file
+locates its unique literal patch header; unusually quoted or ambiguous names
+remain selectable in Difftool. Review never changes which entries are staged.
 The commit review offers the same Difftool without bypassing confirmation.
 Revision tool provides a clickable parent DAG with dashed edges to omitted
 history, the revision list and selected metadata/refs; Changeset places files
 beside the patch and can open Difftool. The merge view offers synchronized
 input scrolling, conflict-marker navigation and result preview. The layout
 and interaction follow BitKeeper's workflow, not a pixel-identical copy.
+Blame presents CRLF attribution as line text without changing committed or
+working-file bytes. Repository-local `core.autocrlf` is honored; global and
+system Git configuration remain deliberately isolated, so configure required
+line-ending policies in the selected repository itself.
 
 ### Completing an existing merge
 

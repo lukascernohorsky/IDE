@@ -680,5 +680,21 @@ test vcs-merge-6 {Actual executable mode/content conflict uses the exact selecte
         [file executable [file join $root $name]] [vcs_git $root show :$name]
 } -cleanup {::tcltest::removeDirectory vcs-merge-mode} -result {100755 1 1 topic}
 set failed $::tcltest::numTests(Failed)
+test vcs-git-blame-crlf-1 {Real CRLF committed content: display line text without altering exact file bytes} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-git-blame-crlf]]
+    vcs_git $root init -q
+    vcs_git $root config user.name Test
+    vcs_git $root config user.email test@example.invalid
+    vcs_git $root config core.autocrlf false
+    set name {CRLF Č file.txt}
+    vcs_write $root $name "one\r\ntwo\r\n"
+    vcs_git $root add .
+    vcs_git $root commit -qm crlf
+    set ctx [dict create root $root kind git]
+} -body {
+    set rows [vcs_wait $ctx blame $name]
+    set f [open [file join $root $name] rb]; set bytes [read $f]; close $f
+    list [lmap r $rows {dict get $r text}] [binary encode hex $bytes]
+} -cleanup {::tcltest::removeDirectory vcs-git-blame-crlf} -result {{one two} 6f6e650d0a74776f0d0a}
 ::tcltest::cleanupTests
 exit [expr {$failed!=0}]

@@ -160,6 +160,13 @@ proc ::ide::git_ui::draw_graph {rows} {
     if {![winfo exists $c]} return
     $c delete all
     set lanes {}; set positions {}; set edges {}; set n 0; set width 145
+    set t .vcs.gittool.panes.list.tree
+    update idletasks
+    set rowHeight 22; set heading 24
+    if {[llength $rows] && [llength [$t bbox r1]]==4} {
+        lassign [$t bbox r1] tx heading tw rowHeight
+    }
+    set half [expr {$rowHeight/2}]
     foreach row $rows {
         set id [dict get $row id]
         set lane [lsearch -exact $lanes $id]
@@ -168,7 +175,7 @@ proc ::ide::git_ui::draw_graph {rows} {
             if {$lane<0} {set lane [llength $lanes]; lappend lanes $id} else {lset lanes $lane $id}
         }
         set x [expr {20+24*$lane}]
-        set y [expr {20+26*$n}]
+        set y [expr {$heading+$half+$rowHeight*$n}]
         set width [expr {max($width,$x+24)}]
         dict set positions $id [list $x $y]
         lset lanes $lane {}
@@ -185,7 +192,7 @@ proc ::ide::git_ui::draw_graph {rows} {
         lassign [dict get $positions $child] x y
         if {[dict exists $positions $parent]} {
             lassign [dict get $positions $parent] px py
-            $c create line $x $y $x [expr {$y+10}] $px [expr {$y+16}] $px $py \
+            $c create line $x $y $x [expr {$y+$rowHeight*0.4}] $px [expr {$y+$rowHeight*0.7}] $px $py \
                 -fill #657b95 -width 2 -tags edge
         } else {
             $c create line $x $y $x [expr {$y+20}] -fill #657b95 -dash {3 3} -tags boundary
@@ -201,7 +208,7 @@ proc ::ide::git_ui::draw_graph {rows} {
         dict set graphNodes $item $node
         $c bind $item <Button-1> [list ::ide::git_ui::graph_select $item]
     }
-    $c configure -scrollregion [list 0 0 $width [expr {max(50,26*$n+20)}]]
+    $c configure -scrollregion [list 0 0 $width [expr {max(50,$rowHeight*$n+$heading)}]]
 }
 proc ::ide::git_ui::graph_select {item} {
     set t .vcs.gittool.panes.list.tree
@@ -260,4 +267,103 @@ proc ::ide::git_ui::merge_scroll {side args} {
 proc ::ide::git_ui::merge_wheel {side delta} {
     if {$delta} {merge_scroll $side scroll [expr {$delta>0 ? -3 : 3}] units}
     return -code break
+}
+
+# Git Citool: the staged set and comment are in the upper group with actions
+# on the right, and the complete reviewed patch occupies a resizable lower
+# pane. All controls operate on the existing immutable preview; changing the
+# index requires closing this review and issuing a new explicit operation.
+proc ::ide::git_ui::commit_window {preview} {
+    set w .vcs.commit
+    toplevel $w
+    set merge [dict exists $preview merge]
+    wm title $w [expr {$merge ? "Git Citool — review merge" : "Git Citool — review index"}]
+    wm transient $w .vcs
+    wm geometry $w 850x670
+    wm minsize $w 590 440
+    if {$merge} {
+        lassign [dict get $preview merge parents] first second
+        ttk::label $w.parents -text "Merge parents (in order):\n$first\n$second" -padding 6
+        pack $w.parents -fill x
+    }
+    ttk::panedwindow $w.panes -orient vertical
+    ttk::frame $w.panes.upper -padding 5
+    ttk::frame $w.panes.lower -padding 5
+    set upper $w.panes.upper
+    set lower $w.panes.lower
+    ttk::label $w.label -text {All staged files (including previous staging)}
+    ttk::treeview $w.files -show headings -columns {flags path original} -selectmode browse -height 5 \
+        -yscrollcommand [list $w.filesY set]
+    foreach {column label width} {flags Status 60 path File 310 original {Previous name} 150} {
+        $w.files heading $column -text $label
+        $w.files column $column -width $width -stretch [expr {$column ne "flags"}]
+    }
+    ttk::scrollbar $w.filesY -orient vertical -command [list $w.files yview]
+    set n 0
+    foreach r [dict get $preview staged] {
+        $w.files insert {} end -id r[incr n] -values [list [dict get $r flags] [dict get $r path] [dict get $r original]]
+    }
+    bind $w.files <<TreeviewSelect>> ::ide::git_ui::commit_file
+    ttk::label $w.msglabel -text {Commit message}
+    text $w.message -height 5 -wrap word -undo 1 -yscrollcommand [list $w.messageY set]
+    ttk::scrollbar $w.messageY -orient vertical -command [list $w.message yview]
+    if {$merge} {$w.message insert 1.0 [dict get $preview message]}
+    ttk::frame $w.buttons
+    ttk::button $w.buttons.ok -text [expr {$merge ? "Finish merge" : "Commit"}] -command ::ide::vcs_ui::confirm_commit
+    ttk::button $w.buttons.diff -text Difftool -command [list ::ide::git_diff_ui::open [dict get $preview patch] $w]
+    ttk::button $w.buttons.cancel -text Cancel -command [list destroy $w]
+    foreach b {ok diff cancel} {pack $w.buttons.$b -fill x -pady 2}
+    grid $w.label -in $upper -row 0 -column 0 -columnspan 2 -sticky w
+    grid $w.files -in $upper -row 1 -column 0 -sticky nsew
+    grid $w.filesY -in $upper -row 1 -column 1 -sticky ns
+    grid $w.msglabel -in $upper -row 2 -column 0 -columnspan 2 -sticky w -pady {6 0}
+    grid $w.message -in $upper -row 3 -column 0 -sticky nsew
+    grid $w.messageY -in $upper -row 3 -column 1 -sticky ns
+    grid $w.buttons -in $upper -row 0 -column 2 -rowspan 4 -sticky ne -padx {6 0}
+    grid rowconfigure $upper 1 -weight 1
+    grid columnconfigure $upper 0 -weight 1
+    ttk::label $w.patchlabel -text {Complete reviewed patch}
+    text $w.patch -height 14 -wrap none -font TkFixedFont \
+        -yscrollcommand [list $w.sy set] -xscrollcommand [list $w.sx set]
+    ttk::scrollbar $w.sy -orient vertical -command [list $w.patch yview]
+    ttk::scrollbar $w.sx -orient horizontal -command [list $w.patch xview]
+    set patch [dict get $preview patch]
+    $w.patch insert end $patch
+    if {$merge && $patch eq {}} {$w.patch insert end {No file differences from first parent; the second parent will still be recorded.}}
+    $w.patch configure -state disabled
+    diff_tags $w.patch $patch
+    grid $w.patchlabel -in $lower -row 0 -column 0 -sticky w
+    grid $w.patch -in $lower -row 1 -column 0 -sticky nsew
+    grid $w.sy -in $lower -row 1 -column 1 -sticky ns
+    grid $w.sx -in $lower -row 2 -column 0 -sticky ew
+    grid rowconfigure $lower 1 -weight 1
+    grid columnconfigure $lower 0 -weight 1
+    $w.panes add $upper -weight 2
+    $w.panes add $lower -weight 3
+    pack $w.panes -fill both -expand 1
+    update idletasks
+    grab set $w
+    focus $w.message
+}
+proc ::ide::git_ui::commit_file {} {
+    set w .vcs.commit
+    set item [lindex [$w.files selection] 0]
+    if {$item eq {}} return
+    lassign [$w.files item $item -values] flag path original
+    if {$original eq {}} {set original $path}
+    # Use only an exact, unique patch header. Names requiring Git's C quoting
+    # or ambiguous headers are navigable in the Difftool's literal selector;
+    # never guess a path or change the reviewed patch.
+    set expected "diff --git a/$original b/$path"
+    set matches {}; set n 0
+    foreach line [split [$w.patch get 1.0 end-1c] \n] {
+        incr n
+        if {$line eq $expected} {lappend matches $n}
+    }
+    if {[llength $matches]==1} {
+        $w.patch yview [lindex $matches 0].0
+        $w.patchlabel configure -text "Complete reviewed patch — $path"
+    } else {
+        $w.patchlabel configure -text {Complete reviewed patch — select quoted path in Difftool}
+    }
 }
