@@ -355,3 +355,5 @@ Next/Previous Saved Change (Navigate, F4/Shift+F4) cycles through current saved-
 Revert Saved Change restores a single exact remembered-snapshot region after confirmation, with one Undo and no automatic save. [Guide](docs/workspace.md#restore-one-exact-saved-change) · [Česky](docs/cs/compare-saved.md#obnovení-jedné-uložené-změny).
 
 The project tree also offers a session-local literal filename filter; see [workspace navigation](docs/workspace.md#filter-the-project-tree).
+
+- [Defensive qualification](docs/defensive-qualification.md): optional Linux stack-frame and instrumented regression checks.
