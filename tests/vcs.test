@@ -1,6 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 package require tcltest 2
 namespace import ::tcltest::test
+# The CTest macOS lane runs each explicit fixture separately to keep the
+# existing per-test deadline without losing the complete Make suite.
+if {[info exists ::env(IDE_TEST_VCS_CASE)]} {
+    set ::vcs_case $::env(IDE_TEST_VCS_CASE)
+    if {![regexp {^vcs-[A-Za-z0-9._-]+$} $::vcs_case]} {
+        puts stderr "Invalid VCS case selector"
+        exit 1
+    }
+    set ::vcs_seen {}
+    rename ::test ::vcs_all_test
+    proc ::test {name args} {
+        lappend ::vcs_seen $name
+        if {$name eq $::vcs_case} {tailcall ::vcs_all_test $name {*}$args}
+    }
+    ::tcltest::configure -verbose {start pass error skip}
+}
 proc vcs_wait {ctx op args} {
     unset -nocomplain ::vcs_result
     ::ide::vcs::launch $ctx $op $args vcs_done
@@ -782,5 +798,21 @@ test vcs-git-view-2 {Real oversized full context fails explicitly while compact 
         [expr {$actual eq $changed}] [expr {$compact eq [dict get [vcs_wait $ctx diff_view $spec compact exact] patch]}]
 } -cleanup {::tcltest::removeDirectory vcs-git-view-limit} -result {1 1 1 1 1}
 set failed $::tcltest::numTests(Failed)
+set total $::tcltest::numTests(Total)
+set skipped $::tcltest::numTests(Skipped)
 ::tcltest::cleanupTests
+if {[info exists ::vcs_case]} {
+    if {[info exists ::env(IDE_TEST_VCS_CASE_COUNT)] &&
+        (![string is integer -strict $::env(IDE_TEST_VCS_CASE_COUNT)] ||
+         [llength $::vcs_seen] != $::env(IDE_TEST_VCS_CASE_COUNT) ||
+         [llength [lsort -unique $::vcs_seen]] != [llength $::vcs_seen])} {
+        puts stderr "VCS CTest case inventory does not match the actual suite"
+        exit 1
+    }
+    if {$total != 1} {
+        puts stderr "Expected one VCS test matching $::vcs_case, got $total"
+        exit 1
+    }
+    if {$skipped == 1 && !$failed} {exit 77}
+}
 exit [expr {$failed!=0}]

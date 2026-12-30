@@ -2361,3 +2361,28 @@ core and designer checks passed 151/151 and 147/147 respectively.
 GUI, BSD make and socket-backed AI/provider fixtures were not executed
 locally for this dependency update. Hosted integrated qualification
 with the new pin is still required; no release or promotion asserted.
+
+### Targeted macOS qualification follow-up
+
+After integration into main, all 17 non-macOS CI jobs passed. The native
+macOS job timed out in the aggregate 180-second CTest VCS test; its
+subsequent standalone suite ran the same 32 fixtures, with 26 passing
+and six optional BitKeeper cases skipped. CTest now registers each
+explicit VCS case separately on macOS, with the original 180-second
+deadline per case, independent working directories and the shared
+repository-test resource lock. The selector checks the complete fixture
+inventory and exactly one matching case; a genuinely unmet constraint
+returns CTest's explicit skip status, not a pass. Native Make still runs
+the complete original suite. The standalone Tk resize test on Aqua now
+uses bounded applied-geometry checks and the form's natural size before
+requiring actual frame/listbox growth and the original row/column
+weights. The other platforms retain the existing geometry test.
+Actual Aqua requalification is still needed; no claim of a macOS pass.
+Local GNU Make/Tcl 8.6 full VCS: 26 passed, six expected skips, zero
+failures. A real separate CMake/CTest build with split mode enabled
+registered exactly all 32 fixture names and ran 26 successfully, with
+six explicit optional skips and no failures (81 seconds total).
+The default non-macOS CMake configuration still registers one full VCS
+test. Selected-case validation accepted ordinary real Git and pure
+parser cases, rejected an unknown case and a mismatched inventory, and
+returned 77 only for the missing optional BitKeeper constraint.

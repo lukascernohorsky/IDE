@@ -256,17 +256,57 @@ if {[lindex [$entry xview] 0] <= $first ||
     abs([lindex [$entry xview] 0]-[lindex [$bar get] 0])>0.0001} {error "standalone reciprocal scrollbar did not scroll"}
 $action invoke
 if {$::qa_form_ran ne "0"} {error "model callback executed"}
-wm geometry . 240x160
-update
-set before [winfo width .ideform]
-set beforeChoice [winfo height $choices]
-wm geometry . 600x400
-update
+if {[tk windowingsystem] eq "aqua"} {
+    # Native window managers apply geometry asynchronously. Wait for the
+    # actual mapped window, not simply one update or an arbitrary sleep.
+    proc qa_geometry {w h} {
+        wm geometry . ${w}x${h}
+        set deadline [expr {[clock clicks -milliseconds]+4000}]
+        while {1} {
+            update
+            update idletasks
+            if {[winfo ismapped .] && [winfo width .]==$w && [winfo height .]==$h} {return}
+            if {[clock clicks -milliseconds]>=$deadline} {
+                error "form window geometry not applied: requested ${w}x${h}, actual [winfo width .]x[winfo height .]"
+            }
+            after 10
+        }
+    }
+    update idletasks
+    lassign [wm minsize .] minW minH
+    lassign [wm maxsize .] maxW maxH
+    set maxW [expr {min($maxW,[winfo screenwidth .]-32)}]
+    set maxH [expr {min($maxH,[winfo screenheight .]-64)}]
+    if {$maxW-$minW<80 || $maxH-$minH<80} {error "form resize test requires 80 pixels of native geometry range"}
+    set smallW [expr {max($minW,min([winfo reqwidth .ideform],$maxW-80))}]
+    set smallH [expr {max($minH,min([winfo reqheight .ideform],$maxH-80))}]
+    qa_geometry $smallW $smallH
+    set before [winfo width .ideform]
+    set beforeChoice [winfo height $choices]
+    qa_geometry [expr {$smallW+80}] [expr {$smallH+80}]
+    set deadline [expr {[clock clicks -milliseconds]+4000}]
+    while {1} {
+        update
+        update idletasks
+        if {[winfo width .ideform]>$before && [winfo height $choices]>$beforeChoice} break
+        if {[clock clicks -milliseconds]>=$deadline} {
+            error "form failed to resize weighted grid: frame width $before->[winfo width .ideform], listbox height $beforeChoice->[winfo height $choices], requested [winfo reqheight .ideform], root [winfo width .]x[winfo height .]"
+        }
+        after 10
+    }
+} else {
+    wm geometry . 240x160
+    update
+    set before [winfo width .ideform]
+    set beforeChoice [winfo height $choices]
+    wm geometry . 600x400
+    update
+}
 if {![winfo exists $label] || [winfo width .ideform] <= $before ||
     [winfo height $choices] <= $beforeChoice ||
-    [grid rowconfigure [winfo parent $choices] 4 -weight] != 3 ||
-    [grid columnconfigure [winfo parent $choices] 0 -weight] != 2} {
-    error "form failed to resize weighted grid"
+    [grid rowconfigure [winfo parent $choices] 4 -weight] !=3 ||
+    [grid columnconfigure [winfo parent $choices] 0 -weight] !=2} {
+    error "form weighted grid or required control mismatch"
 }
 destroy .
 puts STANDALONE_TK_OK
