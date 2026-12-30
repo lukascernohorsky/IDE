@@ -26,13 +26,41 @@ metadata using native `merge --quit`. Ref/cleanup failure is explicit; no
 automatic merge, reset, remote operation, history rewrite, hook or signing.
 Octopus, autostash, squash and other sequencer operations are not supported.
 
-Initial actual Debian 13 AMD64 Tcl/Tk 8.6.16 tests: headless VCS 27/27 and
-native Tk VCS 11/11 using installed Git 2.56.1 and BitKeeper CLI and GUI.
-The first headless fixture attempt lacked a required BitKeeper test HOME
-directory; corrected isolated rerun passed all cases. Final cross-build
-qualification and the last GUI refinements are recorded separately after
-execution. Added opt-in targeted Windows, FreeBSD 15.2 and pinned Tcl/Tk 9.0.3
-workflow; not yet executed. No automatic macOS workflow dispatch.
+Exact implementation candidate: local `16ce62f934e4f1e97bdd3e0439a41a7cc4a0db65`,
+published `147cfe4a6d29b51ce5f9176c01357cd2bec880b4`, matching Git tree
+`e695229fff17bb3720491fe51eec659b1ab7bc35`. Isolated source archives were
+tested on Debian 13 AMD64 Tcl/Tk 8.6.16 with actual Git 2.56.1, BitKeeper CLI
+and all seven native BitKeeper GUI applications. Embedded AI mode was checked
+for each build, including the standalone qualified libai installation.
+
+| Local lane | Tcl headless | VCS subset | C native argv/bytes |
+| --- | ---: | ---: | ---: |
+| GNU make, AI off | 474/474 | 27/27 | pass |
+| GNU make, AI on | 474/474 | 27/27 | pass |
+| BSD make, AI off | 474/474 | 27/27 | pass |
+| BSD make, AI on | 474/474 | 27/27 | pass |
+
+Native Tk on both GNU make AI modes: VCS 11/11, GUI events 232/232,
+designer 38/38; zero skipped. Existing `gui-exit.test` 1/1 when invoked
+as prescribed using `tclsh`, not the IDE executable. The first headless
+fixture lacked an isolated BitKeeper HOME directory; corrected rerun passed.
+The 100 MiB document round trip was enabled in every headless lane.
+
+Targeted [CI 52824919819](https://github.com/lukascernohorsky/IDE/actions/runs/52824919819)
+on the exact implementation SHA: FreeBSD 15.2-RELEASE kernel and userland,
+Tcl 8.6.18, CTest 13/13; VCS 21 passed / 6 skipped, native Tk VCS 5 passed /
+6 skipped (BitKeeper absent on runner), zero failures. Windows in progress
+at this record. Tcl/Tk 9.0.3 sources built and installed, but qualification
+stopped before the IDE build because Tk's generated library filename is
+`libtcl9tk9.0.so`, not `libtk9*.so`. The workflow now reads the generated
+Tcl/Tk configuration file names and supports single-platform retry suffixes
+so completed jobs need not be repeated. No macOS dispatch. Hosted results
+qualify the tested implementation commit, not later source modifications.
+
+Visual inspection using actual captured Tk widgets confirms the aligned
+diff and clickable graph. Further refinements: improve read-only combo box
+contrast and match the native check-in tool's upper file/message and lower
+patch arrangement more closely, retaining safe explicit Git index review.
 
 ## Original Git GUI tools (2026-12-30, IDE-06)
 

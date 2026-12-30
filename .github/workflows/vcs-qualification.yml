@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   freebsd-vcs:
+    if: ${{ !endsWith(github.ref_name, '-tcl9-only') && !endsWith(github.ref_name, '-windows-only') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -60,6 +61,7 @@ jobs:
             done
             ./build/ide --script tests/gui-vcs.test
   windows-vcs:
+    if: ${{ !endsWith(github.ref_name, '-tcl9-only') && !endsWith(github.ref_name, '-freebsd-only') }}
     runs-on: windows-2025
     timeout-minutes: 25
     defaults:
@@ -96,6 +98,7 @@ jobs:
           ctest --test-dir build --output-on-failure --verbose
           ./build/ide.exe --script tests/gui-vcs.test
   tcl9-vcs:
+    if: ${{ !endsWith(github.ref_name, '-windows-only') && !endsWith(github.ref_name, '-freebsd-only') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -130,8 +133,16 @@ jobs:
           test -f "$config"
           export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
-          tcllib="$(find "$prefix/lib" -name 'libtcl9*.so' -print -quit)"
-          tklib="$(find "$prefix/lib" -name 'libtk9*.so' -print -quit)"
+          # Tk 9.0.3 encodes both Tcl and Tk major versions in its library
+          # name (libtcl9tk9.0.so). A libtcl9* glob can also select Tk.
+          # Use the generated config files rather than ambiguous globs.
+          tclconfig="$prefix/lib/tclConfig.sh"
+          tkconfig="$prefix/lib/tkConfig.sh"
+          test -f "$tclconfig"
+          test -f "$tkconfig"
+          tcllib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TCL_LIB_FILE"' _ "$tclconfig")"
+          tklib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TK_LIB_FILE"' _ "$tkconfig")"
+          printf 'Tcl library: %s\nTk library: %s\n' "$tcllib" "$tklib"
           test -f "$tcllib"
           test -f "$tklib"
           test -x "$prefix/bin/tclsh9.0"
