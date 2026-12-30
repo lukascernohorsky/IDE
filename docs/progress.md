@@ -1,6 +1,6 @@
 # Development progress
 
-Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
+Last reviewed: 2026-12-30. Current development version: 0.1.0 (unreleased).
 
 ## Local Git and BitKeeper working-copy workflow (2026-12-30, IDE-06)
 
@@ -36,12 +36,45 @@ Initial all four make/AI combinations: 458/459 Tcl cases each with the
 opt-in 100-MiB case skipped, zero failures, and the new native C argv/byte
 fixture passed. Subsequent expanded VCS tests passed 15/15 using both tools
 (SHA-256, staged deletion, BK checkout and stale pending review additionally
-covered). Latest full matrix with large-file coverage being re-run. GUI
-fixture is registered and syntax checked but Xorg cannot establish its local
-listener on this execution host; no claim that real native GUI, Windows,
-FreeBSD or macOS execution has passed on this candidate. No new hosted CI
+covered). The first exact implementation passed the full matrix with large-file coverage: 462/462 Tcl cases per lane and native C process test. The initial Xorg local listener failed; the authenticated TCP display used below subsequently qualified GUI on Linux. Windows, FreeBSD and macOS remain unqualified on this candidate. No new hosted CI
 run requested; draft PR preserves the qualification gate.
 
+
+### Native BitKeeper GUI integration follow-up
+
+The same draft now prefers installed native BitKeeper GUI tools instead of duplicating
+them. Verified manual pages, Wish launch/wait, argument parsers and output handlers
+in source commit `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`. Editor text and tab
+menus, file tree, and VCS panel route to the same adapter. Native citool, difftool,
+revtool, csettool, fmtool, fm3tool and helptool are explicitly opened from the selected
+repository root, with argv-only native subprocess tracking and refresh on exit.
+CLI fallback includes actual BitKeeper ndiff for two files and help -p. No automatic
+commit, merge or remote operations; fm3tool may compute a preview internally.
+Native merge tools require explicitly chosen local inputs and a new output file or
+read-only preview. RESYNC, nested/BAM and future setup/repair/rename tools remain
+unsupported. Native GUI scripts and Wish availability are checked conservatively,
+without starting GUI merely to probe. The Debian package contains the native GUI scripts. A test-only Wish executable
+was linked against the installed Tcl/Tk 8.6.16 libraries from matching upstream
+Tk app-init source (core-8-6-16, `9ce7ed45cf35f91e8d77a0d295069f4e9af297f4`;
+unused private platform header omitted because system X11 development headers
+were absent). The normal Xorg Unix socket listener was unavailable; an isolated,
+authenticated X11 TCP display with the installed dummy driver succeeded. Neither
+Wish nor Xorg setup is a new IDE runtime dependency. Final real-repository
+headless suite: 17/17; complete GNU make and bmake AI OFF/ON matrix with
+IDE_TEST_LARGE=1: 464/464 each (1856/1856 aggregate), zero skipped or failed,
+plus native C argv/byte fixture passed in each lane. AI config 13/13, context,
+bridge and async local HTTP fixtures passed; GUI exit 1/1. Real native Tk
+VCS GUI 6/6 with the opt-in BK tests enabled, zero skipped: actual citool
+selected a Unicode/space filename, entered file and changeset comments,
+confirmed with two native button invocations and verified the committed
+changeset; actual help, diff (two revisions), revision history, changesets,
+two-way merge and read-only three-way merge windows opened and refreshed
+status on exit (no merge output written). Original Tk events 232/232,
+designer UI 38/38, GUI smoke and AI GUI HTTP fixture also passed. Initial
+GUI test attempts uncovered test harness premature close/selection framing
+and transient shared BitKeeper uniqdb lock failures in the execution host.
+The final isolated HOME and BK_DOTBK fixture run passed all six. This
+does not qualify Windows or FreeBSD; hosted CI on exact candidate remains pending.
 
 ## Explicit Ollama model-context information (2026-12-27)
 

@@ -40,7 +40,7 @@ the project. IDE does not install VCS tools or run project-provided executables.
    with a compare-and-swap ref update. A changed index, HEAD or configuration
    before confirmation invalidates the review. A failed ref update does not
    advance the branch (an unreachable commit object may remain).
-5. **BitKeeper:** for a tracked saved file use **BK edit** to acquire a
+5. **BitKeeper (CLI fallback):** for a tracked saved file use **BK edit** to acquire a
    native checkout for editing when needed; this is separately confirmed and
    is refused when the IDE editor has unsaved changes. Select new, modified,
    or pending files and **Prepare / review commit**. Explicitly confirm
@@ -135,3 +135,75 @@ refusal and actual history in both systems. A native display and installed
 VCS tools are required for full qualification; missing prerequisites are not
 successes. See `progress.md` for exact current execution evidence. Windows,
 FreeBSD and macOS support remains subject to their own hosted test results.
+
+## BitKeeper's native Tcl/Tk tools (preferred)
+
+A GUI-capable installation is discovered via the actual installed `bk bin`,
+its package data layout (`.bk-data-path` where present), native tool scripts
+and the bundled or system Wish interpreter. This is a conservative availability
+probe; the installed BitKeeper launcher performs the final display/runtime
+check. Missing tools or launch errors do not silently run a mutating fallback.
+
+The repository panel, editor tab and text context menus, and the file tree
+expose the same local actions:
+
+| Tool | Invocation from repository root |
+| --- | --- |
+| Check-in / commit | `bk citool` or `bk citool ./selected-file …` |
+| Diff / compare | `bk difftool ./file` or `bk difftool -r1.1 -r1.2 ./file` |
+| History | `bk revtool` or `bk revtool ./file` |
+| Changesets | `bk csettool` (browse within the tool) |
+| Two-way merge | `bk fmtool ./left ./right ./new-output` |
+| Three-way merge | `bk fm3tool -n -l1.1 -r1.2 ./file` (read-only), or `bk fm3tool -o ./new-output -l1.1 -r1.2 ./file` |
+| Help | `bk helptool` |
+
+For BitKeeper, the primary Prepare, Diff, Compare and History controls prefer
+these native windows when available; the **BitKeeper tools** menu always retains
+explicit CLI-backed choices. Select a saved file(s), enter numeric revisions in
+From/To where requested and confirm opening the native tool. Citool provides
+its own selection, comments, review and check-in/commit controls. IDE neither
+sends keystrokes to it nor performs a commit on its behalf. For fmtool choose
+two existing files and a new output file inside the selected repository.
+For fm3tool use the selected tracked file and its two file revisions; choose a
+new output file or read-only preview. Fm3tool computes automerged portions in
+its own buffer; only a user-initiated save may write output. IDE never passes
+the force-overwrite option, starts `bk resolve`, or applies a merged file.
+The tools themselves are interactive applications, not sandboxed previews:
+their own explicitly invoked actions (including possible writes) remain
+under the user's control. Do not edit the same saved files concurrently.
+IDE declines to start a native tool while a project editor is modified.
+
+Without GUI, citool falls back to the existing pending-delta review, difftool
+and revtool/csettool to native CLI status/diff/history, helptool to
+`bk help -p citool`, fmtool to read-only `bk ndiff -u` of two selected files,
+and fm3tool to read-only revision diff. No CLI fallback automatically merges
+or overwrites files. Deleted/missing working files use the common CLI pane;
+native tools requiring working files are refused for those paths.
+
+The GUI process is started by the same C17 argv-only bridge from the captured
+repository root, never by constructing shell text. `bk` waits for its Wish
+child (see BitKeeper `src/bk.c:launch_wish`). The interactive command has no
+30-second timeout; diagnostic output stays bounded. When the process exits
+(successfully or not), the project tree and repository status refresh without
+changing editor buffers. The IDE disables competing VCS operations until
+the process exits, not normal editor work. Triggers and legacy upgrade nags
+are disabled (`BK_NO_TRIGGERS=1`, `BK_NEVER_NAG=1`). This integration uses
+the installed native tools, not copies of BitKeeper scripts. The CLI
+conservative standalone-repository gate remains in effect; automatic
+or direct in-place RESYNC conflict resolution, nested/BAM repositories and
+renametool/fixtool/setuptool are not implemented.
+
+Arguments and behavior were checked against the user's BitKeeper source
+commit `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`, including native manual
+pages, Tcl GUI argument parsing, Wish resolution and save handlers.
+`tests/vcs.test` uses real repositories for native adapter routing,
+literal arguments, refusal, CLI fallback, cwd isolation and help.
+`tests/gui-vcs.test` exercises actual Tk panel/context menus on a graphical
+runner. The opt-in native BitKeeper GUI tests require an isolated authenticated X11
+test display and GUI-capable BitKeeper; run on that display with
+`IDE_TEST_BK_GUI=1` and the normal GUI test command. Use a fresh test HOME
+and BK_DOTBK pointing to its .bk directory for isolated BitKeeper fixture
+setup. The tests observe only newly opened Wish windows, verify native citool
+file selection and explicit two-click changeset confirmation, and open
+help, diff, revision history, changeset and both merge tools without saving
+merge output. Each native process exit is followed by a repository refresh.

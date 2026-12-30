@@ -46,6 +46,7 @@ proc ::ide::files::start {} {
     after 1000 ::ide::files::poll
     bind .files.tree <<TreeviewOpen>> ::ide::files::expand
     bind .files.tree <Double-1> {::ide::files::activate [%W identify item %x %y]}
+    bind .files.tree <Button-3> {::ide::vcs_ui::tree_context [%W identify item %x %y] %X %Y}
     bind .files.tree <Return> {::ide::files::activate [%W focus]; break}
 }
 

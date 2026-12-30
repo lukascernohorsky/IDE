@@ -96,7 +96,7 @@ test gui-vcs-bk-1 {BitKeeper primary adapter, actual pending delta and confirmed
     qa_vcs_wait
     set primary $::ide::vcs_ui::kind
     qa_vcs_select $name
-    .vcs.controls.prepare invoke
+    .vcs.controls.native.menu invoke {CLI: Prepare and review}
     qa_vcs_wait
     set patch [.vcs.commit.patch get 1.0 end-1c]
     .vcs.commit.message insert 1.0 {GUI BitKeeper changeset}
@@ -106,11 +106,178 @@ test gui-vcs-bk-1 {BitKeeper primary adapter, actual pending delta and confirmed
     set ::qa_answer yes
     .vcs.commit.buttons.ok invoke
     qa_vcs_wait
-    .vcs.controls.history invoke
+    .vcs.controls.native.menu invoke {CLI: Repository history}
     qa_vcs_wait
     list $primary [string match {*+saved text*} $patch] $retained \
         [string match {*GUI BitKeeper changeset*} [.vcs.pane.detail.text get 1.0 end-1c]]
 } -cleanup {set ::qa_answer yes; qa_vcs_cleanup gui-vcs-bk} -result {bk 1 1 1}
+
+test gui-vcs-bk-2 {Native Tk editor menu and CLI fallback share selected file context} -constraints bk -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-bk-context]]
+    exec bk setup $root 2>@1
+    set name {Č editor file.txt}
+    qa_vcs_file $root $name
+    ::ide::files::set_root $root
+    ::ide::ui::open_file [file join $root $name]
+} -body {
+    set tab [::ide::ui::active]
+    set menu [::ide::ui::build_tab_menu $tab]
+    set has [winfo exists $menu.vcs]
+    # The normal context action queues while the real async VCS probe runs.
+    $menu invoke {Version Control}
+    qa_vcs_wait
+    set captured $::ide::vcs_ui::context_file
+    set initial $::ide::vcs_ui::kind
+    # Deliberately use the CLI action so this test runs on GUI and CLI BK.
+    .vcs.controls.native.menu invoke {CLI: Prepare and review}
+    qa_vcs_wait
+    set got [winfo exists .vcs.commit]
+    .vcs.commit.buttons.cancel invoke
+    list $has $captured $initial $got
+} -cleanup {qa_vcs_cleanup gui-vcs-bk-context} -result {1 {Č editor file.txt} bk 1}
+
+# Opt in only on a real, isolated X11 test display with authenticated Tk
+# send and an installed GUI-capable BitKeeper. Do not send to pre-existing apps.
+::tcltest::testConstraint bkNativeTk [expr {[auto_execok bk] ne {} &&
+    [tk windowingsystem] eq "x11" && [info exists ::env(IDE_TEST_BK_GUI)] &&
+    $::env(IDE_TEST_BK_GUI) eq "1"}]
+test gui-vcs-bk-native-1 {Actual BitKeeper native help window and post-exit repository refresh} -constraints bkNativeTk -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-bk-native]]
+    exec bk setup $root 2>@1
+    qa_vcs_file $root native.txt
+    ::ide::files::set_root $root
+    ::ide::vcs_ui::open
+    qa_vcs_wait
+} -body {
+    if {"helptool" ni $::ide::vcs_ui::caps} {error "GUI-capable BitKeeper with Wish required for this opt-in test"}
+    set before [winfo interps]
+    .vcs.controls.native.menu invoke Help
+    set deadline [expr {[clock milliseconds]+10000}]
+    set app {}
+    while {$::ide::vcs_ui::busy && [clock milliseconds]<$deadline && $app eq {}} {
+        foreach interp [winfo interps] {
+            if {$interp in $before || ![string match *helptool* $interp]} continue
+            if {![catch {send -- $interp {if {[winfo ismapped .] && [winfo exists .menu.done] && [bind . <Destroy>] ne {}} {wm title .} else {return {}}}} title] && [string match -nocase *BitKeeper* $title]} {set app $interp; break}
+        }
+        set ::qa_vcs_tick 0; after 50 {set ::qa_vcs_tick 1}; vwait ::qa_vcs_tick
+    }
+    if {$app eq {}} {error "Native help window not observed on authenticated test display"}
+    set responsive [winfo exists .editor]
+    send -async -- $app {.menu.done invoke}
+    qa_vcs_wait
+    list $responsive [string match {*status refreshed*} $::ide::vcs_ui::status]
+} -cleanup {qa_vcs_cleanup gui-vcs-bk-native} -result {1 1}
+
+
+test gui-vcs-bk-native-2 {Actual citool selection, native two-click confirmation and changeset in temporary repository} -constraints bkNativeTk -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-bk-citool]]
+    exec bk setup $root 2>@1
+    set name {Č native file.txt}
+    qa_vcs_file $root $name
+    ::ide::files::set_root $root
+    ::ide::vcs_ui::open
+    qa_vcs_wait
+} -body {
+    if {"citool" ni $::ide::vcs_ui::caps} {error "GUI-capable BitKeeper with Wish required"}
+    qa_vcs_select $name
+    set before [winfo interps]
+    .vcs.controls.prepare invoke
+    set deadline [expr {[clock milliseconds]+15000}]
+    set app {}
+    set ready [list apply {{name} {
+        expr {[winfo exists .citool] && [winfo ismapped .citool] &&
+            [winfo exists .citool.upper.files] &&
+            [.citool.upper.files exists $name] &&
+            [.citool.upper.files exists ChangeSet]}
+    }} $name]
+    while {$::ide::vcs_ui::busy && [clock milliseconds]<$deadline && $app eq {}} {
+        foreach interp [winfo interps] {
+            if {$interp in $before || ![string match *citool* $interp]} continue
+            if {![catch {send -- $interp $ready} got] && $got eq "1"} {set app $interp; break}
+        }
+        set ::qa_vcs_tick 0; after 50 {set ::qa_vcs_tick 1}; vwait ::qa_vcs_tick
+    }
+    if {$app eq {}} {error "Native citool test window not observed: $::ide::vcs_ui::status"}
+    set dir [send -- $app {pwd}]
+    # Real native widget selection and native text modifications; no
+    # programmatic VCS commit, and the same two button clicks as a user.
+    send -- $app [list apply {{name} {
+        .citool.upper.files selection set [list $name]
+        event generate .citool.upper.files <<TreeviewSelect>>
+        .citool.upper.comments.t delete 1.0 end
+        .citool.upper.comments.t insert 1.0 {Native GUI file comment}
+        .citool.upper.files selection set ChangeSet
+        event generate .citool.upper.files <<TreeviewSelect>>
+        .citool.upper.comments.t delete 1.0 end
+        .citool.upper.comments.t insert 1.0 {Native GUI confirmed changeset}
+        .citool.upper.buttons.checkin invoke
+        return $::citool::confirmation
+    }} $name]
+    set confirmed [send -- $app {set ::citool::confirmation}]
+    # Native first click prepares confirmation, second click creates commit.
+    send -async -- $app {.citool.upper.buttons.checkin invoke}
+    qa_vcs_wait
+    set here [pwd]
+    try {cd $root; set history [exec bk changes -S 2>@1]} finally {cd $here}
+    list [expr {[file normalize $dir] eq $root}] $confirmed \
+        [string match {*Native GUI confirmed changeset*} $history] \
+        [string match {*status refreshed*} $::ide::vcs_ui::status]
+} -cleanup {qa_vcs_cleanup gui-vcs-bk-citool} -result {1 commit 1 1}
+
+
+proc qa_bk_window {tool args} {
+    if {$tool ni $::ide::vcs_ui::caps} {error "Native $tool is unavailable"}
+    set before [winfo interps]
+    ::ide::vcs_ui::start native [list $tool 1 {*}$args]
+    set deadline [expr {[clock milliseconds]+15000}]
+    switch -- $tool {
+        difftool {set ready {expr {[winfo ismapped .] && [winfo exists .menu.quit] && ![string match *Looking* [wm title .]]}}}
+        revtool {set ready {expr {[winfo ismapped .] && [winfo exists .menus.quit] && [string match {revtool:*} [wm title .]]}}}
+        csettool {set ready {expr {[winfo ismapped .] && [winfo exists .menu.quit] && [string match {*viewing*} [wm title .]]}}}
+        fmtool {set ready {expr {[winfo ismapped .] && [winfo exists .merge.menu.quit] && [bind . <Destroy>] ne {}}}}
+        fm3tool {set ready {expr {[winfo ismapped .] && [winfo exists .merge.t] && [wm protocol . WM_DELETE_WINDOW] eq "exit"}}}
+    }
+    set app {}
+    while {$::ide::vcs_ui::busy && [clock milliseconds]<$deadline && $app eq {}} {
+        foreach interp [winfo interps] {
+            if {$interp in $before || ![string match *$tool* $interp]} continue
+            if {![catch {send -- $interp $ready} got] && $got eq "1"} {set app $interp; break}
+        }
+        set ::qa_vcs_tick 0; after 50 {set ::qa_vcs_tick 1}; vwait ::qa_vcs_tick
+    }
+    if {$app eq {}} {error "Native $tool window not observed: $::ide::vcs_ui::status / [.vcs.pane.detail.text get 1.0 end-1c]"}
+    # Quit only the newly observed test app. No merge/save action is invoked.
+    send -async -- $app {exit}
+    qa_vcs_wait
+    if {![string match {*status refreshed*} $::ide::vcs_ui::status]} {error "Missing refresh after $tool"}
+    return $tool
+}
+test gui-vcs-bk-native-3 {Real native diff/history/changeset and two/three-way merge windows; no output written} -constraints bkNativeTk -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-bk-tools]]
+    exec bk setup -Fcheckout=get $root 2>@1
+    set name {Č native history.txt}
+    set other {other local.txt}
+    set here [pwd]
+    try {
+        cd $root
+        qa_vcs_file $root $name
+        exec bk new -q -yinitial ./$name 2>@1
+        exec bk commit -S -yInitial 2>@1
+        if {[exec bk gfiles -l ./$name 2>@1] eq {}} {exec bk edit -q ./$name 2>@1}
+        set f [open $name w]; puts $f "second saved text"; close $f
+        exec bk delta -q -ysecond ./$name 2>@1
+        exec bk commit -S -ySecond 2>@1
+        qa_vcs_file $root $other
+    } finally {cd $here}
+    ::ide::files::set_root $root
+    ::ide::vcs_ui::open
+    qa_vcs_wait
+} -body {
+    list [qa_bk_window difftool $name 1.1 1.2] [qa_bk_window revtool $name] \
+        [qa_bk_window csettool] [qa_bk_window fmtool $name $other {new merge output}] \
+        [qa_bk_window fm3tool $name 1.1 1.2 {}] [file exists [file join $root {new merge output}]]
+} -cleanup {qa_vcs_cleanup gui-vcs-bk-tools} -result {difftool revtool csettool fmtool fm3tool 0}
+
 rename ::tk_messageBox {}
 rename ::qa_real_messageBox ::tk_messageBox
 finishGuiTests

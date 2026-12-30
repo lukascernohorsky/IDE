@@ -10,15 +10,31 @@ namespace eval ::ide::vcs_ui {
     variable preview {}
     variable first {}
     variable second {}
+    variable caps {}
+    variable context_file {}
+    variable queued {}
+    variable native_result {}
 }
-proc ::ide::vcs_ui::open {} {
+proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     variable folder
     variable root
     variable kind
     variable busy
     variable rows
     variable status
-    if {[winfo exists .vcs]} {raise .vcs; return}
+    variable caps
+    variable context_file
+    variable queued
+    variable native_result
+    if {[winfo exists .vcs]} {
+        raise .vcs
+        if {!$busy && $folder eq $::ide::files::root && $path ne {}} {
+            if {[catch {context_path $path} context_file]} {set status $context_file; set context_file {}; return}
+            .vcs.pane.files.list selection set {}
+            if {$action ne {}} {native_action $action}
+        }
+        return
+    }
     set selected $::ide::files::root
     if {[catch {::ide::vcs::discover $selected} repo]} {
         tk_messageBox -icon error -title "Version Control" -message $repo
@@ -30,6 +46,10 @@ proc ::ide::vcs_ui::open {} {
     set folder $selected
     set root $found
     set kind [lindex [dict get $repo types] 0]
+    set caps {}
+    set native_result {}
+    if {[catch {context_path $path} context_file]} {tk_messageBox -icon error -message $context_file; return}
+    set queued $action
     set busy 0
     set rows {}
     set status "Local repository: $root"
@@ -48,9 +68,9 @@ proc ::ide::vcs_ui::open {} {
     foreach {id label cmd} {
         refresh Refresh {::ide::vcs_ui::start status {}}
         info {Repository / branches} {::ide::vcs_ui::start inspect {}}
-        history {Repository history} {::ide::vcs_ui::start history {}}
-        filehistory {File history} {::ide::vcs_ui::file_action history}
-        diff Diff {::ide::vcs_ui::file_action diff}
+        history {Repository history} {::ide::vcs_ui::preferred revtool}
+        filehistory {File history} {::ide::vcs_ui::preferred filehistory}
+        diff Diff {::ide::vcs_ui::preferred difftool}
         editor {Open editor} ::ide::vcs_ui::edit
         checkout {BK edit} ::ide::vcs_ui::checkout
         prepare {Prepare / review commit} ::ide::vcs_ui::prepare
@@ -58,6 +78,16 @@ proc ::ide::vcs_ui::open {} {
         ttk::button .vcs.controls.$id -text $label -command $cmd
         pack .vcs.controls.$id -side left -padx 2
     }
+    ttk::menubutton .vcs.controls.native -text {BitKeeper tools} -menu .vcs.controls.native.menu
+    menu .vcs.controls.native.menu -tearoff 0
+    foreach {tool label} {citool {Check-in and commit} difftool Diff filehistory {File history} revtool {Repository history} csettool Changesets fmtool {Two-way merge} fm3tool {Three-way merge} helptool Help} {
+        .vcs.controls.native.menu add command -label $label -command [list ::ide::vcs_ui::native_action $tool]
+    }
+    .vcs.controls.native.menu add separator
+    foreach {label cmd} {{CLI: Prepare and review} ::ide::vcs_ui::prepare_cli {CLI: Repository history} {::ide::vcs_ui::start history {}} {CLI: File history} {::ide::vcs_ui::file_action history} {CLI: Diff} {::ide::vcs_ui::file_action diff} {CLI: Compare revisions} ::ide::vcs_ui::compare_cli {CLI: Help} {::ide::vcs_ui::start help {citool}}} {
+        .vcs.controls.native.menu add command -label $label -command $cmd
+    }
+    pack .vcs.controls.native -side left -padx 2
     pack .vcs.controls -fill x
     ttk::panedwindow .vcs.pane -orient horizontal
     ttk::frame .vcs.pane.files
@@ -74,7 +104,7 @@ proc ::ide::vcs_ui::open {} {
     grid .vcs.pane.files.sx -row 1 -column 0 -sticky ew
     grid rowconfigure .vcs.pane.files 0 -weight 1
     grid columnconfigure .vcs.pane.files 0 -weight 1
-    bind .vcs.pane.files.list <Double-1> {::ide::vcs_ui::file_action diff}
+    bind .vcs.pane.files.list <Double-1> {::ide::vcs_ui::preferred difftool}
     ttk::frame .vcs.pane.detail
     text .vcs.pane.detail.text -wrap none -state disabled -font TkFixedFont -width 55 \
         -yscrollcommand {.vcs.pane.detail.sy set} -xscrollcommand {.vcs.pane.detail.sx set}
@@ -99,7 +129,7 @@ proc ::ide::vcs_ui::open {} {
     ttk::label .vcs.status -textvariable ::ide::vcs_ui::status -padding 8 -anchor w
     pack .vcs.status -fill x
     set_controls 0
-    start status {}
+    probe
 }
 proc ::ide::vcs_ui::close {} {
     variable busy
@@ -113,7 +143,10 @@ proc ::ide::vcs_ui::set_controls {running} {
     foreach w [winfo children .vcs.controls] {$w configure -state [expr {$running ? "disabled" : "normal"}]}
     .vcs.top.kind configure -state [expr {$running ? "disabled" : "readonly"}]
     .vcs.revs.compare configure -state [expr {$running ? "disabled" : "normal"}]
-    if {$kind ne "bk"} {.vcs.controls.checkout configure -state disabled}
+    if {$kind ne "bk"} {
+        .vcs.controls.checkout configure -state disabled
+        .vcs.controls.native configure -state disabled
+    }
 }
 proc ::ide::vcs_ui::show {text} {
     set w .vcs.pane.detail.text
@@ -125,12 +158,16 @@ proc ::ide::vcs_ui::show {text} {
 proc ::ide::vcs_ui::switch_adapter {} {
     variable rows
     variable preview
+    variable caps
+    variable context_file
+    set caps {}
+    set context_file {}
     set rows {}
     set preview {}
     set t .vcs.pane.files.list
     $t delete [$t children {}]
     show {}
-    start status {}
+    probe
 }
 proc ::ide::vcs_ui::start {operation arguments} {
     variable root
@@ -156,10 +193,26 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
     variable status
     variable preview
     variable kind
+    variable caps
+    variable queued
+    variable native_result
     if {![winfo exists .vcs] || $generation != $serial} return
     set_controls 0
     if {$folder ne $::ide::files::root} {set status "Project changed. Reopen Version Control."; return}
+    if {$operation eq "native_capabilities"} {
+        set caps [expr {$failed ? {} : $result}]
+        start status {}
+        return
+    }
+    if {$operation eq "native"} {
+        set native_result [list $failed $result]
+        if {[winfo exists .files.tree]} {::ide::files::filter_refresh}
+        start status {}
+        return
+    }
     if {$failed} {
+        set queued {}
+        if {$native_result ne {}} {append result "\nNative tool: " [lindex $native_result 1]; set native_result {}}
         set status "Operation failed. Refresh to verify repository state."
         show $result
         return
@@ -176,6 +229,13 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
                 $t insert {} end -id $key -values [list [dict get $row state] [dict get $row path] [dict get $row original] [dict get $row flags]]
             }
             set status "[llength $result] changed / ignored entries ($kind)."
+            if {$native_result ne {}} {
+                lassign $native_result failed output
+                show $output
+                append status [expr {$failed ? " Native tool failed; use CLI fallback." : " Native tool exited; status refreshed."}]
+                set native_result {}
+            }
+            if {$queued ne {}} {set action $queued; set queued {}; after 0 [list ::ide::vcs_ui::native_action $action]}
         }
         prepare {
             set preview $result
@@ -201,7 +261,9 @@ proc ::ide::vcs_ui::selected {} {
 }
 proc ::ide::vcs_ui::file_selection {} {
     variable root
+    variable context_file
     set names [selected]
+    if {![llength $names] && $context_file ne {}} {set names [list $context_file]}
     if {![llength $names]} {
         set tab [::ide::ui::active]
         if {$tab ne {} && [dict exists $::ide::ui::documents $tab path]} {
@@ -218,7 +280,7 @@ proc ::ide::vcs_ui::file_action {operation} {
     if {[llength $names]!=1} {set status "Select one file."; return}
     start $operation $names
 }
-proc ::ide::vcs_ui::compare {} {
+proc ::ide::vcs_ui::compare_cli {} {
     variable first
     variable second
     variable status
@@ -254,13 +316,16 @@ proc ::ide::vcs_ui::checkout {} {
     if {[tk_messageBox -type yesno -icon question -title "BitKeeper edit" -message "Check out the saved file for editing using BitKeeper? The working file permissions and checkout metadata may change."] ne "yes"} return
     start checkout [list $name 1]
 }
-proc ::ide::vcs_ui::prepare {} {
+proc ::ide::vcs_ui::prepare_cli {} {
     variable kind
     variable busy
     variable folder
     if {$busy || $folder ne $::ide::files::root} return
     set names [selected]
+    variable context_file
+    if {![llength $names] && $context_file ne {}} {set names [list $context_file]}
     if {$kind eq "bk"} {
+        if {![llength $names]} {set names [file_selection]}
         if {![llength $names]} {set ::ide::vcs_ui::status "Select one or more BitKeeper files."; return}
         if {[tk_messageBox -type yesno -icon question -title "Prepare BitKeeper deltas" -message "Check in selected saved files as pending BitKeeper deltas? Existing pending deltas are retained. The changeset will require a separate confirmation; no Git staging is involved."] ne "yes"} return
     } elseif {[llength $names] && [tk_messageBox -type yesno -icon question -title "Prepare Git index" \
@@ -310,4 +375,179 @@ proc ::ide::vcs_ui::confirm_commit {} {
         -message "Create the reviewed local commit? No hooks, signing or remote operations will run."] ne "yes"} return
     destroy .vcs.commit
     start commit [list $preview $message 1]
+}
+
+proc ::ide::vcs_ui::probe {} {
+    variable kind
+    if {$kind eq "bk"} {start native_capabilities {}} else {start status {}}
+}
+proc ::ide::vcs_ui::context_path {p} {
+    variable root
+    if {$p eq {}} {return {}}
+    set parts [::ide::project::relative_components $root $p]
+    set rel [join $parts /]
+    ::ide::vcs::path $root $rel 1
+    return $rel
+}
+proc ::ide::vcs_ui::preferred {name} {
+    variable kind
+    if {$kind eq "bk"} {native_action $name; return}
+    switch -- $name {
+        citool {prepare_cli}
+        revtool {start history {}}
+        filehistory {file_action history}
+        difftool {file_action diff}
+        compare {compare_cli}
+    }
+}
+proc ::ide::vcs_ui::prepare {} {preferred citool}
+proc ::ide::vcs_ui::compare {} {preferred compare}
+proc ::ide::vcs_ui::cli_fallback {name} {
+    variable status
+    switch -- $name {
+        citool {prepare_cli}
+        revtool - csettool {start history {}}
+        filehistory {file_action history}
+        difftool {file_action diff}
+        compare - fm3tool {compare_cli}
+        fmtool {
+            variable root
+            set l [tk_getOpenFile -parent .vcs -initialdir $root -title {Select local input file}]
+            if {$l eq {}} return
+            set r [tk_getOpenFile -parent .vcs -initialdir $root -title {Select other input file}]
+            if {$r eq {}} return
+            if {[catch {list [context_path $l] [context_path $r]} args]} {set status $args; return}
+            start file_compare $args
+        }
+        helptool {start help {citool}}
+    }
+}
+proc ::ide::vcs_ui::merge_select {mode} {
+    variable root
+    if {$mode eq "fmtool"} {
+        set l [tk_getOpenFile -parent .vcs -initialdir $root -title "Select local input file"]
+        if {$l eq {}} {return {}}
+        set r [tk_getOpenFile -parent .vcs -initialdir $root -title "Select other input file"]
+        if {$r eq {}} {return {}}
+        set o [tk_getSaveFile -parent .vcs -initialdir $root -title "Select NEW merge output file"]
+        if {$o eq {}} {return {}}
+        return [list [context_path $l] [context_path $r] [merge_output $o]]
+    }
+    variable first
+    variable second
+    set names [file_selection]
+    if {[llength $names]!=1} {error "Select a file and enter its two numeric revisions in From and To."}
+    set answer [tk_messageBox -parent .vcs -type yesnocancel -icon question -title "Three-way merge" \
+        -message "Save a merge to a new file? Yes: choose output. No: read-only native preview. Cancel: do nothing."]
+    if {$answer eq "cancel"} {return {}}
+    set out {}
+    if {$answer eq "yes"} {
+        set p [tk_getSaveFile -parent .vcs -initialdir $root -title "Select NEW merge output file"]
+        if {$p eq {}} {return {}}
+        set out [merge_output $p]
+    }
+    return [list [lindex $names 0] $first $second $out]
+}
+proc ::ide::vcs_ui::merge_output {p} {
+    variable root
+    set name [join [::ide::project::relative_components $root $p] /]
+    ::ide::vcs::bk_native_output [dict create root $root] $name
+    return $name
+}
+proc ::ide::vcs_ui::native_action {name} {
+    variable kind
+    variable caps
+    variable folder
+    variable root
+    variable busy
+    variable status
+    variable first
+    variable second
+    if {$busy || $folder ne $::ide::files::root} return
+    if {$kind ne "bk"} {
+        if {$name in {citool revtool filehistory difftool compare}} {preferred $name}
+        return
+    }
+    set tool $name
+    if {$name eq "filehistory"} {set tool revtool}
+    if {$name eq "compare"} {set tool difftool}
+    if {$tool ni $caps} {cli_fallback $name; return}
+    if {[catch {
+        switch -- $name {
+            citool {
+                set args [selected]
+                if {![llength $args]} {set args [file_selection]}
+            }
+            filehistory - difftool - compare {
+                set args [file_selection]
+                if {[llength $args]!=1} {error "Select one file."}
+                if {$name eq "compare"} {lappend args $first $second}
+            }
+            revtool - csettool - helptool {set args {}}
+            fmtool - fm3tool {
+                set args [merge_select $name]
+                if {$args eq {}} {return}
+            }
+        }
+        ::ide::vcs::bk_native_argv [dict create root $root] $tool {*}$args
+    } msg opts]} {
+        if {[dict get $opts -code]==0} return
+        set status $msg
+        show "$msg\nUse the explicit CLI-backed option if the file is deleted or unavailable."
+        return
+    }
+    # The native GUI may expose explicit write operations. Never flush
+    # editor buffers or launch it over unsaved work without consent.
+    foreach tab [.editor tabs] {
+        if {[$tab.text edit modified] && [dict exists $::ide::ui::documents $tab path] &&
+            [llength [::ide::project::relative_components $root [dict get $::ide::ui::documents $tab path]]]} {
+            set status "Save or close modified editors in this repository before opening a native tool."
+            return
+        }
+    }
+    if {[tk_messageBox -parent .vcs -type yesno -icon question -title "Open BitKeeper $tool" \
+        -message "Open the separate native BitKeeper $tool window in $root? Review any changes and confirm them inside BitKeeper. IDE will not commit, merge or save automatically."] ne "yes"} return
+    start native [list $tool 1 {*}$args]
+}
+
+# The same actions are exposed in the editor and project tree. Resolve
+# the captured file against the selected local project again at invocation.
+proc ::ide::vcs_ui::add_context {menu path} {
+    if {$path eq {} || [catch {::ide::vcs::discover $::ide::files::root} repo]} return
+    set root [dict get $repo root]
+    set name [join [::ide::project::relative_components $root $path] /]
+    if {[catch {::ide::vcs::path $root $name 1}]} return
+    $menu add separator
+    $menu add command -label {Version Control} -command [list ::ide::vcs_ui::open $path]
+    menu $menu.vcs -tearoff 0
+    $menu add cascade -label {VCS file actions} -menu $menu.vcs
+    set actions {difftool Diff filehistory {File history} citool {Review / commit} revtool {Repository history}}
+    if {"bk" in [dict get $repo types]} {
+        lappend actions csettool Changesets fmtool {Two-way merge} fm3tool {Three-way merge} helptool Help
+    }
+    foreach {action label} $actions {
+        $menu.vcs add command -label $label -command [list ::ide::vcs_ui::open $path $action]
+    }
+}
+proc ::ide::vcs_ui::editor_context {tab X Y} {
+    if {![dict exists $::ide::ui::documents $tab path]} return
+    if {[winfo exists .editorcontext]} {destroy .editorcontext}
+    menu .editorcontext -tearoff 0
+    foreach {label event} {Cut <<Cut>> Copy <<Copy>> Paste <<Paste>>} {
+        .editorcontext add command -label $label -command [list event generate $tab.text $event]
+    }
+    add_context .editorcontext [dict get $::ide::ui::documents $tab path]
+    tk_popup .editorcontext $X $Y
+}
+proc ::ide::vcs_ui::tree_context {item X Y} {
+    if {![dict exists $::ide::files::paths $item] ||
+        [dict get $::ide::files::kinds $item] ne "file"} return
+    .files.tree selection set $item
+    .files.tree focus $item
+    if {[winfo exists .treecontext]} {destroy .treecontext}
+    menu .treecontext -tearoff 0
+    set p [dict get $::ide::files::paths $item]
+    .treecontext add command -label Open -command [list ::ide::ui::open_file $p]
+    add_context .treecontext $p
+    tk_popup .treecontext $X $Y
 }

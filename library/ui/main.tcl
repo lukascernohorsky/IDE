@@ -1236,6 +1236,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event {+after idle ::ide::ui::update_status}
     }
+    bind $tab.text <Button-3> [list ::ide::vcs_ui::editor_context $tab %X %Y]
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
@@ -1605,6 +1606,7 @@ proc ::ide::ui::build_tab_menu {tab} {
     .tabmenu add command -label [expr {[tab_is_pinned $tab] ? "Unpin Tab" : "Pin Tab"}] -command [list ::ide::ui::tab_pin_toggle $tab]
     .tabmenu add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
     .tabmenu add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
+    if {[dict exists $::ide::ui::documents $tab path]} {::ide::vcs_ui::add_context .tabmenu [dict get $::ide::ui::documents $tab path]}
     return .tabmenu
 }
 proc ::ide::ui::tab_menu {x y X Y} {

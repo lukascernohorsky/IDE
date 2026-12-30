@@ -89,13 +89,13 @@ proc ::ide::vcs::launch {context operation arguments callback} {
 }
 proc ::ide::vcs::worker {id context operation arguments callback} {
     set rc [catch {
-        if {$operation ni {inspect status history diff compare prepare commit checkout}} {error "Unsupported VCS operation"}
+        if {$operation ni {inspect status history diff compare prepare commit checkout native_capabilities native help file_compare}} {error "Unsupported VCS operation"}
         set root [dict get $context root]
         set kind [dict get $context kind]
         set found [discover $root]
         if {[dict get $found root] ne $root || $kind ni [dict get $found types]} {error "Repository has changed"}
         dict set context exe [tool $kind $root]
-        if {$operation eq "checkout" && $kind ne "bk"} {error "This operation is specific to BitKeeper"}
+        if {$operation in {checkout native_capabilities native help file_compare} && $kind ne "bk"} {error "This operation is specific to BitKeeper"}
         if {$kind eq "git"} {dict set context configSnapshot [git_check $context]} else {bk_check $context}
         set result [${kind}_$operation $context {*}$arguments]
     } result]
@@ -125,7 +125,7 @@ proc ::ide::vcs::timeout {co} {
         catch {::ide::process::stop [dict get $requests $co process] 1}
     }
 }
-proc ::ide::vcs::run {ctx argv {input {}} {allowed {0}}} {
+proc ::ide::vcs::run {ctx argv {input {}} {allowed {0}} {interactive 0}} {
     variable requests
     set co [info coroutine]
     set root [dict get $ctx root]
@@ -136,9 +136,13 @@ proc ::ide::vcs::run {ctx argv {input {}} {allowed {0}}} {
     set sep [expr {$::tcl_platform(platform) eq "windows" ? ";" : ":"}]
     set overrides [dict create PATH [join [trusted_dirs $root] $sep] LC_ALL C GIT_TERMINAL_PROMPT 0 GIT_CONFIG_NOSYSTEM 1 \
         GIT_CONFIG_GLOBAL /dev/null GIT_CONFIG_SYSTEM /dev/null GIT_LITERAL_PATHSPECS 1 \
-        GIT_OPTIONAL_LOCKS 0 GIT_NO_LAZY_FETCH 1 BK_NO_TRIGGERS 1 BK_NO_FILE_GLOB 1 BK_PAGER cat]
+        GIT_OPTIONAL_LOCKS 0 GIT_NO_LAZY_FETCH 1 BK_NO_TRIGGERS 1 BK_NO_FILE_GLOB 1 BK_NEVER_NAG 1 BK_PAGER cat]
+    if {$interactive} {
+        dict unset overrides LC_ALL
+        if {[info exists ::env(LC_ALL)]} {dict set overrides LC_ALL $::env(LC_ALL)}
+    }
     foreach key [array names ::env] {
-        if {[regexp -nocase {^(GIT_|_?BK_|LC_ALL$|PATH$)} $key]} {
+        if {[regexp -nocase {^(GIT_|_?BK_|LC_ALL$|PATH$|TCL_LIBRARY$|TK_LIBRARY$|TCLLIBPATH$|TCL_PACKAGE_PATH$)} $key]} {
             dict set saved $key $::env($key)
             unset ::env($key)
         }
@@ -150,7 +154,11 @@ proc ::ide::vcs::run {ctx argv {input {}} {allowed {0}}} {
         dict for {key value} $overrides {unset -nocomplain ::env($key)}
         dict for {key value} $saved {set ::env($key) $value}
     }
-    dict set requests $co [dict create process $p data {} overflow 0 timer [after 30000 [list ::ide::vcs::timeout $co]]]
+    # Interactive native windows can remain open indefinitely; their
+    # diagnostic output is still bounded and their process is tracked.
+    set timer {}
+    if {!$interactive} {set timer [after 30000 [list ::ide::vcs::timeout $co]]}
+    dict set requests $co [dict create process $p data {} overflow 0 timer $timer]
     if {$input ne {}} {
         if {[catch {::ide::process::raw $p $input; ::ide::process::eof_input $p} msg]} {
             catch {::ide::process::stop $p 1}

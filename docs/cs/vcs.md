@@ -32,7 +32,7 @@ mimo projekt. IDE nástroje neinstaluje a nespouští projektové skripty.
    znamená neplatný náhled. Commit zapisuje přesný strom a posune schválenou
    větev z ověřeného rodiče atomickou podmíněnou aktualizací reference.
    Při zrušení se index automaticky nevrací zpět.
-5. **BitKeeper:** tlačítkem **BK edit** lze po potvrzení připravit sledovaný
+5. **BitKeeper (CLI náhradní varianta):** tlačítkem **BK edit** lze po potvrzení připravit sledovaný
    soubor pro editaci; u neuloženého editoru je operace odmítnuta. Vyberte
    nové, změněné nebo pending soubory a použijte **Prepare / review commit**.
    Potvrzená příprava vytvoří pending delty (`bk new`/`bk delta`) s komentářem
@@ -55,7 +55,7 @@ Společné Tcl rozhraní v `library/core/vcs.tcl` používá stávající nativn
 procesovou vrstvu s jednotlivými argumenty, bez skládání shellových příkazů.
 Adaptéry jsou oddělené v `vcs-git.tcl` a `vcs-bk.tcl`, GUI v `library/ui/vcs.tcl`.
 Nativní procesy obsluhuje smyčka událostí Tk, takže při čekání nezablokují editor.
-Výstup je omezen 512 KiB a 30 sekundami na příkaz. Příprava je omezena na 48
+Výstup CLI je omezen 512 KiB a 30 sekundami na příkaz. Příprava je omezena na 48
 souborů, historie Git na 100 commitů, BK na 20 changesetů. Při více než 48
 pending souborech nebo 64 deltách jednoho souboru BK požaduje menší rozsah.
 Názvy s mezerami, hranatými závorkami a Unicode jsou literální; odmítají se
@@ -87,3 +87,58 @@ bezpečné jen kvůli těmto kontrolám; kontrola souborů a konfigurace je opti
 vůči souběžným externím změnám. Nativní zámky VCS a podmíněný Git ref update
 nenahrazují izolaci celého souborového systému. Detail implementace a testování
 je v [anglickém popisu](../vcs.md), skutečně provedené testy v [progress](../progress.md).
+
+## Přednostní používání nativního GUI BitKeeperu
+
+IDE využívá nainstalovaný BitKeeper a jeho Tcl/Tk nástroje; nekopíruje jejich
+implementaci. Dostupnost kontroluje pomocí skutečného `bk bin`, adresáře dat
+balíčku, skriptů nástrojů a systémového či přibaleného Wish. Konečnou kontrolu
+spuštění a displeje provádí vlastní launcher BitKeeperu.
+
+Stejné akce jsou v panelu **Version Control → BitKeeper tools**, kontextovém
+menu karty/textu editoru i ve stromu souborů:
+
+| Nástroj | Použití |
+| --- | --- |
+| `bk citool [./soubor …]` | Výběr, review, komentář, check-in a commit v nativním okně |
+| `bk difftool ./soubor` | Diff pracovního souboru; pro dvě revize `-r1.1 -r1.2` |
+| `bk revtool [./soubor]` | Historie souboru nebo repozitáře |
+| `bk csettool` | Prohlížení changesetů |
+| `bk fmtool ./levý ./pravý ./nový-výstup` | Ruční dvoucestné sloučení |
+| `bk fm3tool -n -l1.1 -r1.2 ./soubor` | Třícestné porovnání bez zápisu; pro nový výstup `-o ./výstup` místo `-n` |
+| `bk helptool` | Nativní nápověda |
+
+Pro BitKeeper se tlačítka **Prepare / review commit**, **Diff**, **Compare**
+a historie přednostně přesměrují na nativní nástroje. Menu zachovává i výslovné
+CLI volby popsané v předchozí kapitole. Před otevřením IDE požádá o potvrzení;
+v citool vybíráte a potvrzujete vlastní check-in/commit v aplikaci BitKeeperu.
+IDE nespouští commit automaticky ani neposílá klávesové události.
+U fmtool vyberete dva uložené vstupy a nový výstupní soubor uvnitř repozitáře;
+u fm3tool vyberete soubor, vyplníte číselné revize From/To a zvolíte nový výstup
+nebo režim pouze pro čtení. Fm3tool automaticky vypočítá nekonfliktní části
+v náhledu; zápis výsledku vyžaduje uživatelskou akci. IDE nepředává `-f`,
+nespouští `bk resolve` ani nepřepisuje pracovní soubor výsledkem sloučení.
+
+Bez GUI se použije pending workflow pro citool, nativní CLI diff a historie,
+`bk help -p citool` pro nápovědu, `bk ndiff -u` pro porovnání dvou
+vybraných souborů a revizní diff místo fm3tool. CLI varianta nikdy automaticky
+neslučuje. Pro odstraněné či chybějící pracovní soubory použijte společný panel.
+Při chybě spuštění GUI se zobrazí chyba; zápisová CLI operace se sama nespustí.
+
+Nativní proces běží samostatně z kořene vybraného repozitáře s oddělenými
+argumenty. Na rozdíl od CLI není ukončen po 30 sekundách. IDE během jeho práce
+neblokuje editor a po ukončení obnoví strom a stav repozitáře i při chybě.
+Neukládá neuložené editory; nativní nástroj nad repozitářem s neuloženými
+změnami editoru odmítne otevřít. Nativní aplikace může po vaší vlastní akci
+zapisovat, nejde o sandbox. Triggerům a automatickému upgradu je zabráněno
+proměnnými `BK_NO_TRIGGERS=1` a `BK_NEVER_NAG=1` (druhá potlačuje
+kontrolu/nabídku upgradu, nikoli výslovně vyžádaný upgrade).
+
+Argumenty byly ověřeny ve zdrojovém kódu BitKeeperu
+`31a94a6108ddc2aa95f56c71899ccbfd50a50d92`. Přímé dokončování RESYNC,
+nested/BAM a renametool/fixtool/setuptool zůstávají další etapou. Skutečné GUI
+BitKeeperu vyžaduje dostupný Wish a displej. Volitelné testy všech sedmi nativních oken se spouštějí s `IDE_TEST_BK_GUI=1`
+na izolovaném autentizovaném displeji X11 a s testovacím HOME a BK_DOTBK
+(vlastní adresář .bk v tomto HOME). Ověřují i skutečný changeset z citool
+po dvojím potvrzení a zavření nástrojů merge bez zápisu výsledku.
+Přesné výsledky skutečně provedených testů jsou v [progress](../progress.md).

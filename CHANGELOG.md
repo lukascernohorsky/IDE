@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Workspace (#6): prefer installed native BitKeeper citool, difftool, revtool, csettool, fmtool, fm3tool and helptool through the editor, file tree and VCS panel; track interactive subprocess exit, refresh repository, and keep explicit CLI-backed review/diff/history/help alternatives.
 - Workspace (#6): native local Git and BitKeeper Version Control panel, asynchronous argv-only status/history/diff, explicit backend-specific preparation and confirmed exact local commits; Git SHA-1/SHA-256, BitKeeper pending delta selection, hook/trigger suppression and actual temporary repository tests. No remote operations.
 - Workspace: explicit read-only Git and BitKeeper repository-marker information, without opening metadata or starting tools.
 - Visual designer: explicitly rename selected widget IDs across GUI/TUI/web without moving them, preserving root/parent links and known incoming references in one undo/redo step.

@@ -261,3 +261,132 @@ proc ::ide::vcs::bk_commit {ctx preview message confirmed} {
         file delete -- $temp
     }
 }
+
+# Native tools: verified against man/man1/bk-*.1, src/bk.c:launch_wish,
+# src/tclsh.c:bk_findInterpreter and src/gui/{citool,fmtool,fm3tool}.tcl.
+# The installed bk waits for its Wish child; keep the channel until exit.
+proc ::ide::vcs::bk_native_capabilities {ctx} {
+    set root [dict get $ctx root]
+    set bin [string trimright [run $ctx {bin}] "\r\n"]
+    if {[file pathtype $bin] ne "absolute" || ![file isdirectory $bin]} {return {}}
+    set bin [file normalize $bin]
+    set data $bin
+    set descriptor [file join $bin .bk-data-path]
+    if {[file isfile $descriptor]} {
+        set f [open $descriptor rb]
+        try {set raw [read $f 4096]} finally {close $f}
+        if {![regexp {^([A-Za-z0-9_./+\-]+)\n$} $raw -> rel] ||
+            [file pathtype $rel] ne "relative"} {return {}}
+        set data [file normalize [file join $bin $rel]]
+    }
+    foreach dir [list $bin $data] {
+        if {$dir eq $root || [llength [::ide::project::relative_components $root $dir]]} {return {}}
+    }
+    # Current private runtime, Windows portable/system runtime with receipt,
+    # and Unix system Tk installations. The launcher remains authoritative:
+    # this is a conservative availability probe, not a display test.
+    set wish 0
+    foreach name {bk-wish wish.exe} {
+        set p [file join $bin runtime bin $name]
+        if {[file isfile $p] && [file executable $p]} {set wish 1}
+    }
+    if {$::tcl_platform(platform) eq "windows" && [file isfile [file join $bin .bk-installed.json]] &&
+        [file isfile [file join $bin runtime version.txt]]} {set wish 1}
+    if {$::tcl_platform(platform) ne "windows"} {
+        foreach dir [trusted_dirs $root] {
+            foreach name {wish wish9.1 wish9.0 wish8.6} {
+                set p [file join $dir $name]
+                if {[file isfile $p] && [file executable $p]} {set wish 1}
+            }
+        }
+    }
+    if {!$wish} {return {}}
+    set tools {}
+    foreach name {citool difftool revtool csettool fmtool fm3tool helptool} {
+        if {[file isfile [file join $data gui lib $name]]} {lappend tools $name}
+    }
+    return $tools
+}
+proc ::ide::vcs::bk_native_file {ctx name {existing 1}} {
+    set root [dict get $ctx root]
+    set p [path $root $name $existing]
+    # Reject nested repositories even if an arbitrary file has been supplied.
+    if {[dict get [discover [file dirname $p]] root] ne $root} {error "File belongs to another repository"}
+    # Native Tcl/Tk tools contain their own exec calls; never pass a bare
+    # option, pipeline or redirection token to those scripts.
+    if {[regexp {(^|/)([<>]|2>|\|)} $name] || $name in {- &}} {error "Unsupported native-tool filename"}
+    return ./$name
+}
+proc ::ide::vcs::bk_native_output {ctx name} {
+    set arg [bk_native_file $ctx $name 0]
+    set p [path [dict get $ctx root] $name]
+    if {![catch {file lstat $p st}]} {error "Choose a new, non-existing merge output file"}
+    if {![file isdirectory [file dirname $p]]} {error "Merge output directory must exist"}
+    return $arg
+}
+proc ::ide::vcs::bk_native_revision {rev} {
+    if {![regexp {^[0-9]+(\.[0-9]+)+$} $rev]} {error "Enter a numeric BitKeeper revision"}
+    return $rev
+}
+proc ::ide::vcs::bk_native_argv {ctx name args} {
+    switch -- $name {
+        citool {
+            if {[llength $args]>48} {error "Select at most 48 files"}
+            return [linsert [lmap p $args {bk_native_file $ctx $p}] 0 citool]
+        }
+        revtool {
+            if {[llength $args]>1} {error "Select at most one file"}
+            return [linsert [lmap p $args {bk_native_file $ctx $p}] 0 revtool]
+        }
+        csettool {
+            if {[llength $args]>1} {error "Select at most one changeset"}
+            if {[llength $args]} {return [list csettool -r[bk_native_revision [lindex $args 0]]]}
+            return {csettool}
+        }
+        difftool {
+            if {[llength $args]==0} {return {difftool}}
+            if {[llength $args]==1} {return [list difftool [bk_native_file $ctx [lindex $args 0]]]}
+            if {[llength $args]!=3} {error "Select a file and two revisions"}
+            lassign $args file a b
+            return [list difftool -r[bk_native_revision $a] -r[bk_native_revision $b] [bk_native_file $ctx $file]]
+        }
+        fmtool {
+            if {[llength $args]!=3} {error "Select two input files and a new output file"}
+            lassign $args left right out
+            return [list fmtool [bk_native_file $ctx $left] [bk_native_file $ctx $right] [bk_native_output $ctx $out]]
+        }
+        fm3tool {
+            if {[llength $args]!=4} {error "Select a file, two revisions and an optional new output file"}
+            lassign $args file left right out
+            set argv {fm3tool}
+            if {$out eq {}} {lappend argv -n} else {lappend argv -o [bk_native_output $ctx $out]}
+            return [concat $argv [list -l[bk_native_revision $left] -r[bk_native_revision $right] [bk_native_file $ctx $file]]]
+        }
+        helptool {
+            if {[llength $args]>1} {error "Select at most one help topic"}
+            if {![llength $args]} {return {helptool}}
+            set topic [lindex $args 0]
+            if {![regexp {^[a-z][a-z0-9-]*$} $topic]} {error "Invalid help topic"}
+            return [list helptool $topic]
+        }
+        default {error "Unsupported BitKeeper native GUI tool"}
+    }
+}
+proc ::ide::vcs::bk_native {ctx name confirmed args} {
+    if {$confirmed ne "1"} {error "Opening the native tool requires explicit confirmation"}
+    if {$name ni [bk_native_capabilities $ctx]} {error "BitKeeper $name GUI unavailable. Use the local CLI-backed panel instead."}
+    set argv [bk_native_argv $ctx $name {*}$args]
+    # No -f, no automatic commit/merge, no remote command, no trigger execution.
+    # User actions in BitKeeper's own windows remain under their control.
+    run $ctx $argv {} {0} 1
+}
+proc ::ide::vcs::bk_help {ctx {topic {}}} {
+    if {$topic eq {}} {return [run $ctx {help -p}]}
+    set argv [bk_native_argv $ctx helptool $topic]
+    run $ctx [list help -p [lindex $argv 1]]
+}
+# The GUI itself uses BitKeeper's native raw-file differ (src/ndiff.c).
+# Exit 1 denotes differences, not failure; never merge or write either file.
+proc ::ide::vcs::bk_file_compare {ctx left right} {
+    run $ctx [list ndiff -u [bk_native_file $ctx $left] [bk_native_file $ctx $right]] {} {0 1}
+}
