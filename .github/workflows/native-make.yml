@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: fe661da93bf80e23ed9ec10591a0047ab578a746076500974f4c1d899aefa477
+          ref: 87cc5e6ee5f2f48a677f407e3ea1bd2764c182b0e54f7736f3bf88c74b02cd68
           path: .ci-libai
           persist-credentials: false
       - name: Verify the actual qualified libai checkout
@@ -45,8 +45,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C .ci-libai rev-parse HEAD)" = fe661da93bf80e23ed9ec10591a0047ab578a746076500974f4c1d899aefa477
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 5899f79cfe837b0327edf30cdde118c207554013d64b8bda9b62d92e70ebd9b7
+          test "$(git -C .ci-libai rev-parse HEAD)" = 87cc5e6ee5f2f48a677f407e3ea1bd2764c182b0e54f7736f3bf88c74b02cd68
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = bf2f1143d3d5c5c3eda2e85b9ba8a937e19f4dec97e72756ea816a3d8a8d8638
           git -C .ci-libai rev-parse HEAD
           git -C .ci-libai rev-parse 'HEAD^{tree}'
       - name: Build libai
