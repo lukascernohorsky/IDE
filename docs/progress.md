@@ -68,6 +68,31 @@ executable paths. FreeBSD-only and Tcl 9-only qualification retries
 are required; Windows does not compile the Unix restoration path, so
 no repeat Windows/macOS job. No main/master/stable promotion.
 
+Final qualified implementation `177731a7524958b60963f78d3da25f3339e11f75`
+(local `8d60c4574d5fc7b4017473d1ab6f060b15fe0466`, exact matching tree
+`97164698993ce1b3d044b1c935386c7d8f68afd4`): GNU make and bmake,
+AI off/on **480/480 each**, no skipped or failed tests; actual VCS 32/32,
+native C argv/bytes passed; 100 MiB document enabled. Real native Tk VCS
+12/12, events 232/232, designer 38/38 and GUI exit 1/1 in both GNU make
+AI modes, zero skipped; actual installed BitKeeper native GUI tools
+exercised on Debian.
+[FreeBSD-only CI 52836084530](https://github.com/lukascernohorsky/IDE/actions/runs/52836084530)
+passed FreeBSD 15.2-RELEASE kernel and userland, Tcl/Tk 8.6.18 CTest
+13/13, core 150 passed/1 optional large-document skip, VCS 26 passed/6
+BitKeeper-dependent skips, native Tk VCS 6 passed/6 skips. Both locale
+regressions now pass.
+[Tcl 9-only CI 52836065637](https://github.com/lukascernohorsky/IDE/actions/runs/52836065637)
+passed Tcl/Tk 9.0.3 CTest 12/12, core 150 passed/1 optional large-document
+skip, VCS 26 passed/6 skipped, native Tk VCS 6 passed/6 skipped.
+Windows CTest 12/12 still refers to `d9ae195382fa6ac0d5ea41e020598d6c86dcf69d`
+before the Unix-only restoration change. No exact Windows 10 or macOS
+qualification; no release promotion. Documentation-only follow-up does
+not change the qualified executable source. Next: three-way merge
+alignment with per-conflict selection preserving adjacent context,
+literal revision filters and complete-context viewing of fixed reviewed
+trees without altering the immutable commit patch. Remote operations
+and unsupported sequencer shapes remain separately out of scope.
+
 ## BitKeeper-style Git GUI and existing merge completion (2026-12-30, IDE-06)
 
 Continues draft [PR #177](https://github.com/lukascernohorsky/IDE/pull/177)
