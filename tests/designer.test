@@ -2320,6 +2320,80 @@ test designer-duplicate-5 {A full model refuses additional clones before changin
     set m [::ide::designer::normalize $m]
     list [llength [dict get $m nodes]] [catch {::ide::designer::duplicate $m n1} err] [expr {[string first {node count} $err]>=0}]
 } -result {512 1 1}
+test designer-rename-id-1 {Web rename updates all known incoming references, parents and root without rewriting literals} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m label label form {name input text input}]
+    set m [::ide::designer::add $m input input form {name input value input suggestions list describedby help}]
+    set m [::ide::designer::add $m help text form {text Help}]
+    set m [::ide::designer::add $m list datalist form]
+    set m [::ide::designer::add $m option option list {text Option}]
+    set m [::ide::designer::add $m other input form]
+    set m [::ide::designer::add $m out output form {outputfor {input other} value input}]
+    set m [::ide::designer::set_field $m input events change input]
+    set m [::ide::designer::set_field $m input metadata literal input]
+    set d $m
+    foreach {old new} {input field help hint list suggestions form documentForm root documentRoot} {
+        set d [::ide::designer::rename_id $d $old $new]
+    }
+    set p {}; foreach n [dict get $d nodes] {dict set p [dict get $n id] $n}
+    set h [::ide::designer_web::html $d]
+    list [dict get $d root] [::designerTest::ids $d] \
+        [dict get $p documentForm parent] [dict get $p field parent] [dict get $p option parent] \
+        [dict get $p field properties name] [dict get $p field properties value] \
+        [dict get $p field events change] [dict get $p field metadata literal] \
+        [expr {[string first {<label id="ide-label" for="ide-field">input</label>} $h]>=0}] \
+        [expr {[string first {aria-describedby="ide-hint"} $h]>=0 && [string first {list="ide-suggestions"} $h]>=0}] \
+        [expr {[string first {for="ide-field ide-other">input</output>} $h]>=0}] \
+        [expr {$d eq [::ide::designer::parse_json [::ide::designer::serialize_json $d]]}]
+} -result {documentRoot {documentRoot documentForm label field hint suggestions option other out} documentRoot documentForm suggestions input input input input 1 1 1 1}
+test designer-rename-id-2 {GUI notebook and scrollbar reference updates preserve real plan and literal group names} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m book notebook root {selectedtab page}]
+    set m [::ide::designer::add $m page frame book]
+    set m [::ide::designer::add $m doc text page {value doc}]
+    set m [::ide::designer::add $m scroll scrollbar page {scrolltarget doc}]
+    set m [::ide::designer::add $m radio radiobutton page {radiogroup doc value one selected 1}]
+    set d [::ide::designer::rename_id $m page editorPage]
+    set d [::ide::designer::rename_id $d doc contents]
+    set p {}; foreach n [::ide::designer_tk::plan $d] {dict set p [dict get $n id] $n}
+    list [dict get $p book properties selectedtab] [dict get $p scroll properties scrolltarget] \
+        [expr {[dict get $p book selectslot]==[dict get $p editorPage slot]}] \
+        [expr {[dict get $p scroll scrollslot]==[dict get $p contents slot]}] \
+        [dict get $p radio properties radiogroup] [dict get $p contents properties value] \
+        [string is ascii -strict [::ide::designer_tk_export::script $d]]
+} -result {editorPage contents 1 1 doc doc 1}
+test designer-rename-id-3 {TUI rename changes ID not coordinates or native control geometry} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::add $m entry entry root {width 12 value entry}]
+    set before [::ide::designer_tui::plan $m]
+    set renamed [::ide::designer::rename_id $m entry field]
+    set after [::ide::designer_tui::plan $renamed]
+    list [expr {[dict get $before boxes entry] eq [dict get $after boxes field]}] \
+        [dict exists $after boxes entry] [llength [dict get $after controls]] \
+        [string is ascii -strict [::ide::designer_tui_export::source_code $renamed]]
+} -result {1 0 1 1}
+test designer-rename-id-4 {Reject invalid/colliding/unknown IDs; same-name no-op and one history step} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m x text root {text X}]
+    set m [::ide::designer::add $m y text root {text Y}]
+    set bad {}
+    foreach value [list {} {space id} 1first {a/b} {a[set bad]} [string repeat x 65] root y] {
+        lappend bad [catch {::ide::designer::rename_id $m x $value}]
+    }
+    lappend bad [catch {::ide::designer::rename_id $m missing fine}]
+    set state [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    set same [::ide::designer_editor::commit $state [::ide::designer::rename_id $m x x]]
+    set n [string repeat A 64]
+    set renamed [::ide::designer_editor::commit $state [::ide::designer::rename_id $m x $n]]
+    set undone [::ide::designer_editor::step $renamed undo]
+    set redone [::ide::designer_editor::step $undone redo]
+    list [llength $bad] [expr {[lsearch -not -exact $bad 1]==-1}] \
+        [expr {$same eq $state}] [llength [dict get $renamed undo]] \
+        [expr {[dict get $undone model] eq $m}] \
+        [expr {[dict get $redone model] eq [dict get $renamed model]}] \
+        [expr {[lindex [::designerTest::ids [dict get $redone model]] 1] eq $n}]
+} -result {9 1 1 2 1 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

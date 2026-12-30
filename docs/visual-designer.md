@@ -863,3 +863,25 @@ duplicating, and a displayed preview is invalidated as for any
 other edit. Save/reopen round-trip uses the same version-1 JSON
 format; no clipboard, scripts, network or new dependencies are
 involved.
+
+### Rename a widget ID with reference preservation
+
+Select a widget, enter its new unique ID in the **ID** field and
+press **Rename selected to ID**. This explicitly changes the ID
+without moving the widget. Child parent links and the document root
+(if renamed) are updated, and the renamed widget is selected. All
+incoming known stable-ID references across the model are remapped,
+using the same rules as subtree duplication. Literal property
+values, form field names, group labels, events, resources and
+metadata remain unchanged; no text substitution or code execution
+occurs.
+
+The new ID follows the existing identifier rules (1–64 characters,
+starts with an ASCII letter; thereafter ASCII letters, numbers,
+underscore, period or hyphen). Duplicate and invalid IDs are
+refused without affecting the model or history. Renaming to the
+current ID is a no-op. A successful rename is one undo/redo step,
+invalidates an existing preview, and never modifies a saved form or
+an existing export automatically. Save or export explicitly; an
+external handwritten reference to an old exported ID may need
+manual adjustment. The same version-1 JSON format is retained.

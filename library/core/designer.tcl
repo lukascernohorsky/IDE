@@ -650,6 +650,27 @@ proc ::ide::designer::copy_reference {properties key mapping} {
     }
     return $properties
 }
+# Remap only the model's named stable-ID references, never literal data.
+proc ::ide::designer::remap_references {n target mapping} {
+    set props [dict get $n properties]; set type [dict get $n type]
+    if {$target eq "gui"} {
+        if {$type eq "notebook"} {set props [copy_reference $props selectedtab $mapping]}
+        if {$type eq "scrollbar"} {set props [copy_reference $props scrolltarget $mapping]}
+    } elseif {$target eq "web"} {
+        if {$type eq "label"} {set props [copy_reference $props name $mapping]}
+        foreach key {describedby suggestions} {set props [copy_reference $props $key $mapping]}
+        if {[dict exists $props outputfor]} {
+            set refs {}
+            foreach ref [dict get $props outputfor] {
+                if {[dict exists $mapping $ref]} {set ref [dict get $mapping $ref]}
+                lappend refs $ref
+            }
+            dict set props outputfor $refs
+        }
+    }
+    dict set n properties $props
+    return $n
+}
 # Duplicate one complete non-root subtree as the next sibling. The
 # version-1 model has only these named stable-ID reference properties;
 # arbitrary literal names, value text, callbacks and metadata are not IDs.
@@ -683,29 +704,37 @@ proc ::ide::designer::duplicate {model id} {
         set old [dict get $n id]; set parent [dict get $n parent]
         dict set n id [dict get $mapping $old]
         if {[dict exists $mapping $parent]} {dict set n parent [dict get $mapping $parent]}
-        set props [dict get $n properties]; set type [dict get $n type]
-        if {$target eq "gui"} {
-            if {$type eq "notebook"} {set props [copy_reference $props selectedtab $mapping]}
-            if {$type eq "scrollbar"} {set props [copy_reference $props scrolltarget $mapping]}
-        } elseif {$target eq "web"} {
-            if {$type eq "label"} {set props [copy_reference $props name $mapping]}
-            foreach key {describedby suggestions} {set props [copy_reference $props $key $mapping]}
-            if {[dict exists $props outputfor]} {
-                set refs {}
-                foreach ref [dict get $props outputfor] {
-                    if {[dict exists $mapping $ref]} {set ref [dict get $mapping $ref]}
-                    lappend refs $ref
-                }
-                dict set props outputfor $refs
-            }
-        }
-        dict set n properties $props
+        set n [remap_references $n $target $mapping]
         lappend clones $n
     }
     # Normalized preorder makes a subtree contiguous; insert the entire
     # clone after it, preserving every original sibling and child rank.
     dict set model nodes [linsert $nodes [expr {$index+[llength $originals]}] {*}$clones]
     return [dict create model [normalize $model] id [dict get $mapping $id]]
+}
+# An explicit rename preserves node order, children and all known
+# incoming stable-ID references. The root is renameable as well.
+# Never rewrite text, callback identifiers, ordinary names or metadata.
+proc ::ide::designer::rename_id {model old new} {
+    set model [normalize $model]
+    identifier $new
+    set nodes [dict get $model nodes]
+    find $nodes $old
+    if {$old eq $new} {return $model}
+    foreach n $nodes {
+        if {[dict get $n id] eq $new} {fail "duplicate widget ID"}
+    }
+    set target [dict get $model target]
+    set mapping [dict create $old $new]
+    set renamed {}
+    foreach n $nodes {
+        if {[dict get $n id] eq $old} {dict set n id $new}
+        if {[dict get $n parent] eq $old} {dict set n parent $new}
+        lappend renamed [remap_references $n $target $mapping]
+    }
+    if {[dict get $model root] eq $old} {dict set model root $new}
+    dict set model nodes $renamed
+    return [normalize $model]
 }
 proc ::ide::designer::remove {model id} {
     set model [normalize $model]; if {$id eq [dict get $model root]} {fail "cannot remove root"}

@@ -89,7 +89,7 @@ proc ::ide::designer_ui::build {} {
     pack $left.tree -side left -fill both -expand 1
     bind $left.tree <<TreeviewSelect>> ::ide::designer_ui::selected
     set right .designer.body.right
-    ttk::labelframe $right.add -text {Add child / move / duplicate / remove}
+    ttk::labelframe $right.add -text {Widget hierarchy operations}
     foreach {row label id var} {
         0 Type type widgetType
         1 ID id widgetId
@@ -111,6 +111,8 @@ proc ::ide::designer_ui::build {} {
     ttk::button $right.add.duplicate -text {Duplicate selected} -command {::ide::designer_ui::edit duplicate}
     grid $right.add.add $right.add.move -sticky ew -padx 3 -pady 2
     grid $right.add.duplicate $right.add.remove -sticky ew -padx 3 -pady 2
+    ttk::button $right.add.rename -text {Rename selected to ID} -command {::ide::designer_ui::edit rename}
+    grid $right.add.rename -columnspan 2 -sticky ew -padx 3 -pady 2
     grid columnconfigure $right.add 1 -weight 1
     pack $right.add -fill x -padx 4 -pady 3
     ttk::labelframe $right.inspect -text {Selected widget inspector (Apply to commit)}
@@ -215,6 +217,10 @@ proc ::ide::designer_ui::edit {operation} {
                 set result [::ide::designer::duplicate $model $selection]
                 set next [dict get $result model]
                 set nextSelection [dict get $result id]
+            }
+            rename {
+                set next [::ide::designer::rename_id $model $selection $widgetId]
+                set nextSelection $widgetId
             }
             remove {set next [::ide::designer::remove $model $selection]}
             field {set next [::ide::designer::set_field $model $selection $field $key $value]}

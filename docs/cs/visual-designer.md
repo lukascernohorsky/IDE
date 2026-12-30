@@ -717,3 +717,23 @@ dosavadní ověřování cílovým náhledem a exportem. Duplikování nemění
 dříve exportované soubory a ruší zobrazený náhled stejně jako jiné
 úpravy. Uložení a opětovné otevření používají stejný formát JSON
 verze 1, bez schránky, skriptů, sítě či nových závislostí.
+
+### Přejmenování ID prvku se zachováním vazeb
+
+Vyberte prvek v hierarchii, zadejte nové jedinečné ID do pole **ID**
+a stiskněte **Rename selected to ID**. Výslovně se změní ID, nikoli
+umístění prvku. Aktualizují se odkazy potomků na rodiče i identifikátor
+kořene dokumentu, pokud byl přejmenován. Přejmenovaný prvek se vybere.
+Známé příchozí vazby na stabilní ID v celém modelu se přesměrují podle
+stejných pravidel jako při duplikování podstromu. Doslovné hodnoty,
+názvy formulářových polí a skupin, události, zdroje a metadata zůstanou
+beze změny. Neprovádí se nahrazování textu ani spouštění kódu.
+
+Nové ID používá dosavadní pravidla (1–64 znaků, začíná písmenem ASCII;
+dále písmena ASCII, číslice, podtržítko, tečka a pomlčka). Duplicitní
+či neplatné ID se odmítne bez změny modelu a historie. Stejné ID je
+operace bez změny. Úspěšné přejmenování tvoří jeden krok undo/redo,
+ruší otevřený náhled a automaticky nemění uložený návrh ani existující
+export. Uložení či export proveďte výslovně. Ručně napsané vnější vazby
+na staré exportované ID mohou vyžadovat ruční úpravu. Zůstává formát
+JSON verze 1.

@@ -1962,3 +1962,23 @@ IDs, remapped labels, help, datalists and output associations,
 literal field names/values, and no scripts or callbacks.
 Native Tk hierarchy/preview/undo test 37 is prepared but not
 executed locally (no display); hosted qualification remains pending.
+
+### Rename selected widget IDs
+
+The native hierarchy editor supports explicit ID renaming, including
+the root, while preserving tree order, parent links and all known
+incoming stable-ID references across GUI/TUI/web. Duplication and
+rename share the reference mapping semantics. No-op, collision,
+invalid ID and unknown widget failures are atomic; literals and
+external files are unchanged.
+
+Strict GNU/BSD Make with AI OFF/ON against installed exact libai #111
+passed 147/147 designer tests in all four cases. Strict CMake/CTest
+passed the 10/10 AI OFF and 21/21 executed offline AI ON checks
+(seven socket-backed fixtures excluded locally). Native launcher
+exported a renamed web form; independent HTML parsing confirmed
+updated label/help/datalist/output references and preserved literal
+field name/value. Native Tk hierarchy/preview/undo test 38 is
+prepared; the actual local GUI suite was attempted but Xvfb could
+not establish local display sockets. Hosted GUI/browser qualification
+remains pending.

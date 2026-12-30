@@ -1574,4 +1574,41 @@ test gui-events-designer-37 {Native Duplicate selected copies a complete subtree
     catch {::ide::designer_preview::clear}
     catch {destroy .designer}
 } -result {1 1 1 1 1 1 1 1}
+test gui-events-designer-38 {Native rename preserves association, selection, parent, exact undo and refuses collision} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m label label form {text Name name input}]
+    set m [::ide::designer::add $m input input form {value Literal}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    set tree .designer.body.left.tree
+    $tree selection set input
+    update
+    .designer.tools.preview invoke
+    update
+    set ::ide::designer_ui::widgetId label
+    .designer.body.right.add.rename invoke
+    update
+    set refused [expr {[dict get $::ide::designer_ui::state model] eq $m && [winfo exists .designer.preview]}]
+    set ::ide::designer_ui::widgetId field
+    .designer.body.right.add.rename invoke
+    update
+    set renamed [dict get $::ide::designer_ui::state model]
+    set selected [expr {[$tree selection] eq "field" && [$tree parent field] eq "form" && ![$tree exists input]}]
+    set cleared [expr {![winfo exists .designer.preview]}]
+    .designer.tools.preview invoke
+    update
+    set h [.designer.preview.body.source get 1.0 end-1c]
+    set remapped [expr {[string first {<label id="ide-label" for="ide-field">Name</label>} $h]>=0}]
+    .designer.tools.undo invoke
+    update
+    set undone [expr {[$tree exists input] && ![$tree exists field] && [dict get $::ide::designer_ui::state model] eq $m}]
+    .designer.tools.redo invoke
+    update
+    set redone [expr {[dict get $::ide::designer_ui::state model] eq $renamed}]
+    list $refused $selected $cleared $remapped $undone $redone
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {1 1 1 1 1 1}
 ::qa_finish

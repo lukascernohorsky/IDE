@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Visual designer: explicitly rename selected widget IDs across GUI/TUI/web without moving them, preserving root/parent links and known incoming references in one undo/redo step.
 - Visual designer: duplicate selected non-root subtrees across GUI/TUI/web with deterministic fresh IDs, remapped known internal references and one undo/redo step.
 - Visual designer: native web table cell spans with bounded visible-slot geometry validation, native heading scope and unchanged legacy span-free tables.
 - Visual designer: native ordered web lists with five numbering styles, optional start, descending order and validated individual ordinals; legacy unordered lists and passive source review are unchanged.
