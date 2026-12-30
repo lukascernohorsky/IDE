@@ -60,7 +60,7 @@ the project. IDE does not install VCS tools or run project-provided executables.
 6. Refresh to see the new status or select Repository history to verify the
    commit. Errors are shown in the detail pane. A failed/limited operation may
    have completed part of explicit preparation, so inspect the status before
-   retrying. No push, pull, merge, delete, reset, undo, checkout-switch or
+   retrying. No automatic push, pull, merge, delete, reset, undo or
    history rewriting is performed by this UI.
 
 ## Architecture and security boundaries
@@ -94,7 +94,7 @@ the project. IDE does not install VCS tools or run project-provided executables.
   diff/textconv, lazy fetching, protocols, recursive submodule inspection and
   automatic maintenance. `commit-tree` writes the reviewed tree with its
   reviewed parent and `update-ref` advances only the captured branch via CAS;
-  it cannot overwrite another commit's branch update. Merge/rebase/cherry-pick/
+  it cannot overwrite another commit's branch update. Except for the separate manual conflict-resolution tool, merge/rebase/cherry-pick/
   revert/bisect states are explicitly refused for writes. Conflicting status
   entries remain visible. Global Git identity/preferences are not silently
   imported. Pre-existing staged content is explicitly presented in review.
@@ -207,3 +207,75 @@ setup. The tests observe only newly opened Wish windows, verify native citool
 file selection and explicit two-click changeset confirmation, and open
 help, diff, revision history, changeset and both merge tools without saving
 merge output. Each native process exit is followed by a repository refresh.
+
+## IDE-native Git graphical tools
+
+With Git selected, the Git toolbar in the common VCS panel provides the
+following native Tcl/Tk views. The VCS menu and file/editor context menus
+also enter the appropriate installed backend; BitKeeper continues to use its
+native tools first.
+
+| Tool | Operation |
+| --- | --- |
+| Commit | Select changed rows, **Stage** or **Unstage** (each confirmed). **Review index** opens the complete staged diff and explicit commit-message/confirmation dialog. |
+| Diff | Choose **head** (saved files vs HEAD), **worktree** (saved files vs index) or **index** (index vs HEAD). Select one row or clear selection for repository scope. From/To compares full revision IDs. |
+| Revisions | Structured author/date/message/ID list and actual Git topology graph, local branches and tags. Select a revision for a changeset or to fill From/To for comparison. File revisions are available in the context menu. |
+| Changeset | Commit metadata, changed files including rename origins, whole or selected-file patch. Merge commits are compared to their first parent; root commits to the empty tree. |
+| Branches | Local branch names, full IDs, current branch and dirty count; explicitly create at HEAD or switch to a selected existing local branch. |
+| Blame | Committed HEAD line attribution with author and full revision ID; open the selected line's changeset. |
+| Resolve conflict | Three read-only stage-1/base, stage-2/ours and stage-3/theirs views plus editable saved-file result. Choose an input or manually edit, preview changed lines, then explicitly save/stage the result. |
+
+After Git writes, status is refreshed and the project tree/status indicator
+shows the most recently refreshed changes. The main editor buffers remain
+untouched. Branch switching is deliberately conservative: close all open
+repository editors first; the index and working tree must be clean (ignored
+files are never overwritten), the target an existing local branch without
+gitlinks or symlinks. No force-switch, reset, deletion, remote fetch or
+automatic merging. Branch creation is at the current HEAD; no tracking
+branch is configured.
+
+The merge tool does **not** initiate or continue a Git merge. It resolves
+an already-existing three-stage regular UTF-8 text conflict. Before saving it
+rechecks the complete original bytes, HEAD and three index stage identities;
+close the affected editor. Existing encoding/line-ending convention and
+permissions are preserved by the shared document writer. Staging is a
+separate Git operation after the save; if it fails, IDE reports that the
+saved file was already changed. Binary, add/delete (missing stage), conflicting
+mode and oversized files are refused; unresolved conflict markers are refused.
+Completing an externally initiated merge/rebase/cherry-pick commit still
+requires Git outside IDE; the ordinary exact-tree commit path intentionally
+does not consume operation-state files or create merge parents.
+
+All new Git operations use `library/core/vcs-git-tools.tcl`, dispatched
+through the same checked coroutine/argv-only process bridge. The views in
+`library/ui/vcs-git.tcl` reuse the common VCS status, confirmation, commit
+review and native Tk event loop. History is capped at 100 commits, output
+at 512 KiB per command, and conflict text at 512 KiB; the shared line comparison
+can show a coarse changed region for large text. Repository changes during
+an asynchronous operation remain subject to the existing optimistic checks
+and Git locks; not a sandbox against concurrent hostile processes.
+
+### Design provenance and license
+
+The original IDE implementation is Apache-2.0. The functional arrangement
+of separate check-in, diff, revision, changeset and merge views was informed
+by the user's BitKeeper source at
+`31a94a6108ddc2aa95f56c71899ccbfd50a50d92`. The specific files reviewed,
+each with an Apache-2.0 header, are under `src/gui/`:
+
+| File | Copyright in source header (BitMover, Inc) |
+| --- | --- |
+| citool.tcl | 2009–2016 |
+| difftool.tcl | 1999–2006, 2008–2016 |
+| revtool.tcl | 1998–2006, 2008–2016 |
+| csettool.tcl | 1999–2006, 2008–2011, 2013–2016 |
+| fmtool.tcl | 1998–2006, 2011–2012, 2014–2016 |
+| fm3tool.tcl | 2001–2006, 2008–2014 |
+
+The BitKeeper root LICENSE and NOTICE were reviewed; fm3tool also contains
+additional Larry McVoy copyright notices. No source, assets or third-party
+components from any of these scripts were copied or adapted verbatim,
+and no Gitk or git-gui code is incorporated. The IDE copyright/license
+remains unchanged; the upstream BitKeeper installation retains its own
+LICENSE and NOTICE. Future direct reuse must preserve the applicable
+copyright, LICENSE, NOTICE and modified-file notices.

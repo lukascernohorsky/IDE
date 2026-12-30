@@ -1732,6 +1732,12 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
     .menubar.project add command -label "Repository Information" -command ::ide::project_ui::repository_info
     .menubar.project add command -label "Version Control" -command ::ide::vcs_ui::open
+    menu .menubar.vcs -tearoff 0 -postcommand ::ide::vcs_ui::menu_update
+    .menubar add cascade -label VCS -menu .menubar.vcs
+    .menubar.vcs add command -label "Open Version Control" -command ::ide::vcs_ui::open
+    foreach {action label} {citool {Commit tool} difftool {Diff tool} revtool {Revision history} csettool Changesets branches {Branch manager} blame Blame fm3tool {Merge tool}} {
+        .menubar.vcs add command -label $label -command [list ::ide::vcs_ui::open {} $action]
+    }
     .menubar.project add command -label "Save Workspace Layout" -command ::ide::session_ui::save
     .menubar.project add command -label "Open Workspace Layout" -command ::ide::session_ui::restore
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
@@ -1791,6 +1797,7 @@ proc ::ide::ui::start {} {
     .workspace add .editor -weight 1
     ttk::label .status -anchor e -padding {6 3}
     pack .status -side bottom -fill x
+    ttk::label .vcsindicator -anchor w -padding {6 3}
     pack .workspace -fill both -expand 1
     bind . <F7> {::ide::tasks_ui::launch build; break}
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected

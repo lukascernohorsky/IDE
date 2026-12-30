@@ -89,13 +89,14 @@ proc ::ide::vcs::launch {context operation arguments callback} {
 }
 proc ::ide::vcs::worker {id context operation arguments callback} {
     set rc [catch {
-        if {$operation ni {inspect status history diff compare prepare commit checkout native_capabilities native help file_compare}} {error "Unsupported VCS operation"}
+        if {$operation ni {inspect status history diff compare prepare commit checkout native_capabilities native help file_compare stage unstage diff_mode revisions changeset blame branches branch_create branch_switch conflict resolve}} {error "Unsupported VCS operation"}
         set root [dict get $context root]
         set kind [dict get $context kind]
         set found [discover $root]
         if {[dict get $found root] ne $root || $kind ni [dict get $found types]} {error "Repository has changed"}
         dict set context exe [tool $kind $root]
         if {$operation in {checkout native_capabilities native help file_compare} && $kind ne "bk"} {error "This operation is specific to BitKeeper"}
+        if {$operation in {stage unstage diff_mode revisions changeset blame branches branch_create branch_switch conflict resolve} && $kind ne "git"} {error "This operation is specific to Git"}
         if {$kind eq "git"} {dict set context configSnapshot [git_check $context]} else {bk_check $context}
         set result [${kind}_$operation $context {*}$arguments]
     } result]

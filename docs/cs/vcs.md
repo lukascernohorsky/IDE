@@ -142,3 +142,57 @@ na izolovaném autentizovaném displeji X11 a s testovacím HOME a BK_DOTBK
 (vlastní adresář .bk v tomto HOME). Ověřují i skutečný changeset z citool
 po dvojím potvrzení a zavření nástrojů merge bez zápisu výsledku.
 Přesné výsledky skutečně provedených testů jsou v [progress](../progress.md).
+
+## Vlastní nativní Git GUI v IDE
+
+Po výběru Gitu se ve společném VCS panelu zobrazí vlastní nástroje Tcl/Tk.
+Přístup je také z nabídky **VCS** a kontextových nabídek editoru a stromu.
+Pro BitKeeper se stále přednostně používají jeho nativní aplikace.
+
+| Nástroj | Použití |
+| --- | --- |
+| Commit | Označit soubory, potvrdit **Stage** nebo **Unstage**, zvolit **Review index**, zkontrolovat celý index a diff, zadat zprávu a potvrdit lokální commit. |
+| Diff | **head** – uložené soubory proti HEAD, **worktree** – proti indexu, **index** – index proti HEAD. Vyberte jeden soubor nebo zrušte výběr pro celý repozitář. From/To umožňuje porovnat revize. |
+| Revisions | Seznam revizí, autoři, data, zprávy, identifikátory a skutečný graf historie z Gitu, lokální větve a tagy. Vybraný commit otevře Changeset nebo se použije v From/To. Historie souboru je v kontextové nabídce. |
+| Changeset | Metadata commitu, seznam souborů včetně původních názvů, diff celého commitu či zvoleného souboru. Merge commit se porovnává s prvním rodičem, první commit s prázdným stromem. |
+| Branches | Aktuální i ostatní lokální větve, identifikátory a počet změn. Po potvrzení vytvořit větev od HEAD nebo přepnout na existující lokální větev. |
+| Blame | Autorství řádků uložených v commitu HEAD, autor a identifikátor; přechod na changeset vybraného řádku. |
+| Resolve conflict | Tři vstupy přímo z indexu Git: base, ours, theirs. Editovatelný výsledek, volba celé verze, náhled změněných řádků a samostatné potvrzení uložení a stagingu. |
+
+Po zápisu prostřednictvím Gitu se obnoví stav repozitáře, indikátor a strom
+projektu. IDE nepřepisuje živé buffery editorů. Přepnutí větve vyžaduje
+uzavření všech editorů daného repozitáře, čistý index i pracovní strom,
+existující lokální větev bez gitlinků a symbolických odkazů. Ignorované
+soubory nepřepisuje. Neprovádí force switch, reset, mazání, vzdálené operace
+ani automatické slučování.
+
+Řešení konfliktu nespouští ani nedokončuje merge. Upravuje pouze existující
+třístranný konflikt běžného textového UTF-8 souboru. Před zápisem se znovu
+kontrolují původní bajty souboru, HEAD i všechny tři identity v indexu.
+Dotčený editor musí být uzavřený. Společný zapisovač dokumentů zachovává
+kódování, konce řádků a oprávnění. Poté se výslovně připraví pouze daný
+soubor; pokud staging selže, již uložený výsledek se automaticky nemaže.
+Binární konflikty, konflikty přidání/mazání s chybějící verzí, rozdílné
+režimy souboru a neodstraněné značky konfliktu jsou odmítnuty.
+Vytvoření závěrečného merge/rebase/cherry-pick commitu zůstává mimo IDE;
+běžný commit záměrně nemění metadata probíhající operace.
+
+Backend je v `library/core/vcs-git-tools.tcl`, GUI v
+`library/ui/vcs-git.tcl`. Používají stávající C17 asynchronní procesovou
+vrstvu s jednotlivými argumenty, nezávislou na AI. Historie je omezena na
+100 revizí, výstup jednoho příkazu a text konfliktu na 512 KiB. Při velkém
+rozdílu může společný porovnávací algoritmus označit jednu širší oblast.
+Kontroly nenahrazují izolaci před cizím procesem souběžně měnícím repozitář.
+
+### Původ návrhu a licence
+
+Nové Git GUI je původní kód IDE pod Apache-2.0. Funkční členění vychází z
+nástrojů `citool.tcl`, `difftool.tcl`, `revtool.tcl`, `csettool.tcl`,
+`fmtool.tcl` a `fm3tool.tcl` v adresáři `src/gui/` BitKeeperu na commitu
+`31a94a6108ddc2aa95f56c71899ccbfd50a50d92`. Hlavičky všech šesti souborů
+jsou Apache-2.0, byly ověřeny LICENSE a NOTICE; fm3tool navíc obsahuje
+označení copyrightu Larryho McVoye. Přesná označení jsou v [anglické
+dokumentaci](../vcs.md#design-provenance-and-license). Žádný zdrojový kód,
+grafická aktiva ani další komponenty BitKeeperu, Gitk či git-gui nebyly
+převzaty. Při budoucím přímém převzetí je nutné zachovat příslušné copyright,
+LICENSE, NOTICE a označení změn.

@@ -2,6 +2,40 @@
 
 Last reviewed: 2026-12-30. Current development version: 0.1.0 (unreleased).
 
+## Original Git GUI tools (2026-12-30, IDE-06)
+
+Continues draft PR #177 on `draft/ide-local-vcs-workflow-20261230`, previous
+remote head `d33b0a10a4a9cdc5f387fa160f474cd17b771854`. The previous remote
+tree `aba541627dbd73849f366b9957f9f2eb123676f6` matches the local development
+base. Main `3fbd34758138aaf4e1cad5c9ffc881d23b6106d3` last push CI jobs
+were completed/cancelled, not a qualification of this candidate. No main,
+master or stable promotion.
+
+The shared panel now exposes original Apache-2.0 Git staging, unstaging,
+exact index review, HEAD/index/working-tree diff modes, structured revisions
+and topology graph, changeset file/diff drilldown, blame, local branch
+creation/switching and manual three-stage text conflict resolution. All
+operations use the existing asynchronous argv bridge; write operations
+require explicit confirmation, and status is refreshed after completion.
+BitKeeper native tools retain precedence and remain independent. Six
+specific upstream Apache-2.0 BitKeeper GUI headers, LICENSE and NOTICE were
+reviewed: no upstream source or assets copied; no Gitk/git-gui code used.
+See [English](vcs.md#ide-native-git-graphical-tools) and
+[Czech](cs/vcs.md#vlastní-nativní-git-gui-v-ide) documentation.
+
+Real Git tests add unborn-index unstaging, diff mode separation, annotated
+tags and graph, first-parent/root changesets, blame, staging a rename,
+binary diff, branch confirmation/dirty/ignored-file guards, hook suppression
+and conflict refusal/stale snapshots/manual resolution. Native Tk tests
+exercise the new views and both installed backends in one actual repository.
+Initial Debian 13 AMD64 / Tcl/Tk 8.6.16 execution: VCS 20/20, Tk VCS 9/9
+(including all native BitKeeper GUI tools). Full final matrix evidence follows.
+Windows 10+, FreeBSD 15.2-RELEASE, Tcl/Tk 9.x and macOS not yet qualified
+against this candidate. No CI dispatch for macOS. No automatic push/pull,
+merge, reset or history rewrite. Completion of already-started Git
+merge/rebase/cherry-pick commits, non-three-stage/binary conflicts, and
+more permissive repository configurations remain outstanding.
+
 ## Local Git and BitKeeper working-copy workflow (2026-12-30, IDE-06)
 
 Independent draft based on [PR #176](https://github.com/lukascernohorsky/IDE/pull/176),

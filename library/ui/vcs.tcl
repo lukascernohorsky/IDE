@@ -14,6 +14,7 @@ namespace eval ::ide::vcs_ui {
     variable context_file {}
     variable queued {}
     variable native_result {}
+    variable indicator_rows {}
 }
 proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     variable folder
@@ -28,7 +29,7 @@ proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     variable native_result
     if {[winfo exists .vcs]} {
         raise .vcs
-        if {!$busy && $folder eq $::ide::files::root && $path ne {}} {
+        if {!$busy && $folder eq $::ide::files::root && ($path ne {} || $action ne {})} {
             if {[catch {context_path $path} context_file]} {set status $context_file; set context_file {}; return}
             .vcs.pane.files.list selection set {}
             if {$action ne {}} {native_action $action}
@@ -117,6 +118,7 @@ proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     grid columnconfigure .vcs.pane.detail 0 -weight 1
     .vcs.pane add .vcs.pane.files -weight 1
     .vcs.pane add .vcs.pane.detail -weight 2
+    ::ide::git_ui::bar
     pack .vcs.pane -fill both -expand 1 -padx 8
     ttk::frame .vcs.revs -padding 6
     ttk::label .vcs.revs.a -text "From revision"
@@ -143,6 +145,7 @@ proc ::ide::vcs_ui::set_controls {running} {
     foreach w [winfo children .vcs.controls] {$w configure -state [expr {$running ? "disabled" : "normal"}]}
     .vcs.top.kind configure -state [expr {$running ? "disabled" : "readonly"}]
     .vcs.revs.compare configure -state [expr {$running ? "disabled" : "normal"}]
+    ::ide::git_ui::controls $running $kind
     if {$kind ne "bk"} {
         .vcs.controls.checkout configure -state disabled
         .vcs.controls.native configure -state disabled
@@ -153,6 +156,7 @@ proc ::ide::vcs_ui::show {text} {
     $w configure -state normal
     $w delete 1.0 end
     $w insert 1.0 $text
+    ::ide::git_ui::diff_tags $w $text
     $w configure -state disabled
 }
 proc ::ide::vcs_ui::switch_adapter {} {
@@ -166,6 +170,7 @@ proc ::ide::vcs_ui::switch_adapter {} {
     set preview {}
     set t .vcs.pane.files.list
     $t delete [$t children {}]
+    indicators {}
     show {}
     probe
 }
@@ -214,6 +219,13 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
         set queued {}
         if {$native_result ne {}} {append result "\nNative tool: " [lindex $native_result 1]; set native_result {}}
         set status "Operation failed. Refresh to verify repository state."
+        if {[winfo exists .vcs.gittool]} {set ::ide::git_ui::message $result}
+        if {$kind eq "git" && $operation in {stage unstage prepare commit branch_create branch_switch resolve}} {
+            set native_result [list 1 $result]
+            if {[winfo exists .files.tree]} {::ide::files::filter_refresh}
+            start status {}
+            return
+        }
         show $result
         return
     }
@@ -229,10 +241,11 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
                 $t insert {} end -id $key -values [list [dict get $row state] [dict get $row path] [dict get $row original] [dict get $row flags]]
             }
             set status "[llength $result] changed / ignored entries ($kind)."
+            indicators $result
             if {$native_result ne {}} {
                 lassign $native_result failed output
                 show $output
-                append status [expr {$failed ? " Native tool failed; use CLI fallback." : " Native tool exited; status refreshed."}]
+                append status [expr {$kind eq "git" ? ($failed ? " Operation failed; status refreshed." : " Repository refreshed.") : ($failed ? " Native tool failed; use CLI fallback." : " Native tool exited; status refreshed.")}]
                 set native_result {}
             }
             if {$queued ne {}} {set action $queued; set queued {}; after 0 [list ::ide::vcs_ui::native_action $action]}
@@ -247,6 +260,29 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
             set preview {}
             show $result
             set status "Commit completed. Refresh to review the repository."
+            if {$kind eq "git"} {set native_result [list 0 $result]; start status {}}
+        }
+        compare {
+            show $result
+            set status "Comparison completed."
+            if {$kind eq "git" && [winfo exists .vcs.gittool.panes.detail.body.text]} {
+                ::ide::git_ui::put .vcs.gittool.panes.detail.body.text $result
+                ::ide::git_ui::diff_tags .vcs.gittool.panes.detail.body.text $result
+            }
+        }
+        revisions - changeset - branches - blame - conflict {
+            ::ide::git_ui::result $operation $result
+            set status "$operation completed."
+        }
+        stage - unstage - branch_create - branch_switch - resolve {
+            set native_result [list 0 $result]
+            if {[winfo exists .vcs.gittool]} {
+                set ::ide::git_ui::message $result
+                if {$operation eq "resolve"} {destroy .vcs.gittool}
+            }
+            if {[winfo exists .files.tree]} {::ide::files::filter_refresh}
+            if {$operation in {branch_create branch_switch} && [winfo exists .vcs.gittool]} {set queued branches}
+            start status {}
         }
         default {show $result; set status "$operation completed."}
     }
@@ -465,7 +501,14 @@ proc ::ide::vcs_ui::native_action {name} {
     variable second
     if {$busy || $folder ne $::ide::files::root} return
     if {$kind ne "bk"} {
-        if {$name in {citool revtool filehistory difftool compare}} {preferred $name}
+        if {$name in {citool filehistory compare}} {preferred $name}
+        if {$name eq "difftool"} {
+            if {[llength [file_selection]]==1} {preferred difftool} else {::ide::git_ui::diff}
+        }
+        if {$name eq "revtool"} {::ide::git_ui::open revisions}
+        if {$name in {revisions file_revisions branches blame conflict}} {::ide::git_ui::open $name}
+        if {$name eq "csettool"} {::ide::git_ui::open revisions}
+        if {$name in {fmtool fm3tool}} {::ide::git_ui::open conflict}
         return
     }
     set tool $name
@@ -522,6 +565,7 @@ proc ::ide::vcs_ui::add_context {menu path} {
     menu $menu.vcs -tearoff 0
     $menu add cascade -label {VCS file actions} -menu $menu.vcs
     set actions {difftool Diff filehistory {File history} citool {Review / commit} revtool {Repository history}}
+    if {"git" in [dict get $repo types] && ("bk" ni [dict get $repo types] || ([winfo exists .vcs] && $::ide::vcs_ui::kind eq "git"))} {lappend actions blame Blame file_revisions {Git file revisions} branches {Git branches} conflict {Git resolve conflict}}
     if {"bk" in [dict get $repo types]} {
         lappend actions csettool Changesets fmtool {Two-way merge} fm3tool {Three-way merge} helptool Help
     }
@@ -550,4 +594,59 @@ proc ::ide::vcs_ui::tree_context {item X Y} {
     .treecontext add command -label Open -command [list ::ide::ui::open_file $p]
     add_context .treecontext $p
     tk_popup .treecontext $X $Y
+}
+proc ::ide::vcs_ui::indicators {{entries {}}} {
+    variable indicator_rows
+    variable folder
+    variable root
+    variable kind
+    if {![winfo exists .files.tree]} return
+    set t .files.tree
+    set flags {}
+    if {$folder eq $::ide::files::root} {
+        foreach row $entries {dict set flags [dict get $row path] [dict get $row state]}
+        set indicator_rows $flags
+    }
+    dict for {item p} $::ide::files::paths {
+        if {![$t exists $item] || [dict get $::ide::files::kinds $item] ne "file"} continue
+        set rel [join [::ide::project::relative_components $root $p] /]
+        set label [::ide::files::tail_label $p]
+        if {[dict exists $flags $rel]} {append label "  \[[dict get $flags $rel]\]"}
+        $t item $item -text $label
+    }
+    if {[winfo exists .vcsindicator]} {
+        set label {}
+        if {$folder eq $::ide::files::root && [winfo exists .vcs]} {
+            set label "[string toupper $kind]: [llength $entries] changed / ignored"
+            if {$kind eq "git" && ![catch {::ide::project::parse_git_head [::ide::git_head_data $root]} head]} {
+                append label " — [::ide::project::git_head_text $head]"
+            }
+        }
+        .vcsindicator configure -text $label
+        if {$label ne {}} {pack .vcsindicator -side bottom -fill x -before .workspace} else {pack forget .vcsindicator}
+    }
+}
+proc ::ide::vcs_ui::menu_update {} {
+    variable folder
+    variable kind
+    variable busy
+    set current {}
+    if {![catch {::ide::vcs::discover $::ide::files::root} repo]} {
+        set current [lindex [dict get $repo types] 0]
+        if {[winfo exists .vcs] && $folder eq $::ide::files::root} {set current $kind}
+    }
+    foreach label {{Commit tool} {Diff tool} {Revision history} Changesets {Branch manager} Blame {Merge tool}} {
+        set enabled [expr {$current ne {} && !([winfo exists .vcs] && $busy)}]
+        if {$label in {{Branch manager} Blame} && $current ne "git"} {set enabled 0}
+        .menubar.vcs entryconfigure $label -state [expr {$enabled ? "normal" : "disabled"}]
+    }
+}
+proc ::ide::vcs_ui::tree_label {path name} {
+    variable folder
+    variable root
+    variable indicator_rows
+    if {$folder ne $::ide::files::root || $root eq {}} {return $name}
+    set rel [join [::ide::project::relative_components $root $path] /]
+    if {[dict exists $indicator_rows $rel]} {return "$name  \[[dict get $indicator_rows $rel]\]"}
+    return $name
 }

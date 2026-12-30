@@ -11,6 +11,8 @@ namespace eval ::ide::files {
 proc ::ide::files::root_changed {args} {
     variable root_epoch
     incr root_epoch
+    if {[info exists ::ide::vcs_ui::indicator_rows]} {set ::ide::vcs_ui::indicator_rows {}}
+    if {[llength [info commands winfo]] && [winfo exists .vcsindicator]} {.vcsindicator configure -text {}; pack forget .vcsindicator}
     variable filter_draft {}
     variable filter_term {}
     if {[llength [info commands winfo]] && [winfo exists .files.filter.status]} {.files.filter.status configure -text {}}
@@ -152,7 +154,7 @@ proc ::ide::files::populate {item} {
     }
     foreach entry [concat $dirs $files] {
         lassign $entry name full kind
-        set child [$tree insert $item end -text $name]
+        set child [$tree insert $item end -text [expr {$kind eq "file" ? [::ide::vcs_ui::tree_label $full $name] : $name}]]
         dict set paths $child $full
         dict set kinds $child $kind
         if {$kind eq "directory"} {$tree insert $child end -text "Loading..."}
@@ -269,7 +271,9 @@ proc ::ide::files::reconcile {item {opening 0}} {
             set child [dict get $existing $full]
             if {[$tree index $child] != $index} {$tree move $child $item $index}
         } else {
-            set child [$tree insert $item $index -text [tail_label $full]]
+            set label [tail_label $full]
+            if {$kind eq "file"} {set label [::ide::vcs_ui::tree_label $full $label]}
+            set child [$tree insert $item $index -text $label]
             dict set paths $child $full
             dict set kinds $child $kind
             if {$kind eq "directory"} {$tree insert $child end -text "Loading..."}
