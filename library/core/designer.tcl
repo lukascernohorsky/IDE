@@ -896,7 +896,7 @@ proc ::ide::designer::save_file {path model} {
     if {[file extension $path] ne ".ideui" || [file isdirectory $path]} {fail "expected .ideui file"}
     set c [file tempfile tmp [file join [file dirname $path] .ideui-save-XXXXXX]]
     try {
-        fconfigure $c -translation binary -encoding binary
+        fconfigure $c -translation binary
         puts -nonewline $c $bytes
         close $c; set c {}
         file rename -force -- $tmp $path

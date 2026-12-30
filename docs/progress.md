@@ -110,6 +110,18 @@ corrected rerun passed. A Tcl 9-only qualification retry is required, not
 another full hosted matrix. Win/FreeBSD qualification above applies to the
 refined implementation SHA, not this subsequent compatibility fix.
 
+The full local matrix on published `eb334f9d44ce1935cf45c13486405f2b29029a0d`
+(tree `78cab552d308f0f4331f3c1a1d6395831e7733ed`) passed 476/476 Tcl tests
+in each of the four GNU/BSD make AI off/on lanes, with 28/28 actual VCS
+tests and 100 MiB document. Real Tk VCS 11/11, events 232/232, designer
+38/38, and GUI exit 1/1 on both GNU make AI modes.
+[Tcl 9-only CI 52827962303](https://github.com/lukascernohorsky/IDE/actions/runs/52827962303)
+then passed core and VCS (22 passed, 6 BitKeeper-dependent skips),
+11/12 CTest; designer failed nine tests due solely to removed
+`-encoding binary` alias. All three remaining occurrences now use
+portable `-translation binary`; the file-save regression checks exact
+UTF-8 bytes including Czech and astral characters. Retry only Tcl 9.
+
 ## Original Git GUI tools (2026-12-30, IDE-06)
 
 Continues draft PR #177 on `draft/ide-local-vcs-workflow-20261230`, previous

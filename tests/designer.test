@@ -166,13 +166,13 @@ test designer-json-7 {Explicit file save and reopen and invalid model preserves 
     set c [file tempfile tmp]; close $c; file delete -- $tmp; file mkdir $tmp
     set path [file join $tmp sample.ideui]
 } -body {
-    set m [::designerTest::gui]
+    set m [::ide::designer::set_field [::designerTest::gui] label properties text {Příliš žluťoučký 🐈}]
     ::ide::designer::save_file $path $m
     set c [open $path rb]; set before [read $c]; close $c
     set invalid [dict replace $m version 7]
     set rc [catch {::ide::designer::save_file $path $invalid}]
     set c [open $path rb]; set after [read $c]; close $c
-    list [expr {[::ide::designer::load_file $path] eq $m}] $rc [expr {$before eq $after}] \
+    list [expr {[::ide::designer::load_file $path] eq $m}] $rc [expr {$before eq $after && $before eq [encoding convertto utf-8 [::ide::designer::serialize_json $m]]}] \
         [expr {[llength [glob -nocomplain -directory $tmp .ideui-save-*]]==0}]
 } -cleanup {file delete -force -- $tmp} -result {1 1 1 1}
 test designer-json-8 {Sibling and map ordering preserved by deterministic serialization} -body {

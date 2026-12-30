@@ -79,7 +79,7 @@ proc ::ide::designer_tk_export::write_output {path extension bytes previous} {
     }
     set c [file tempfile tmp [file join [file dirname $path] .ide-form-export-XXXXXX]]
     try {
-        fconfigure $c -translation binary -encoding binary
+        fconfigure $c -translation binary
         puts -nonewline $c $bytes
         close $c; set c {}
         if {$replace} {

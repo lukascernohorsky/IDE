@@ -66,7 +66,7 @@ proc ::ide::designer_editor::save {state path} {
     set bytes [encoding convertto utf-8 [::ide::designer::serialize_json [dict get $state model]]]
     set c [file tempfile tmp [file join [file dirname $path] .ideui-editor-XXXXXX]]
     try {
-        fconfigure $c -translation binary -encoding binary
+        fconfigure $c -translation binary
         puts -nonewline $c $bytes
         close $c; set c {}
         if {$existing} {
