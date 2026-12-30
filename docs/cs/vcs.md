@@ -159,6 +159,10 @@ Pro BitKeeper se stále přednostně používají jeho nativní aplikace.
 | Blame | Autorství řádků uložených v commitu HEAD, autor a identifikátor; přechod na changeset vybraného řádku. |
 | Resolve conflict | Tři vstupy přímo z indexu Git: base, ours, theirs. Editovatelný výsledek, volba celé verze, náhled změněných řádků a samostatné potvrzení uložení a stagingu. |
 
+Unstage používá u existujícího HEAD `git restore --staged --source=HEAD`,
+u prázdné větve odstraní pouze vybrané položky indexu příkazem
+`git update-index --force-remove`. Obsah uložených souborů se nemaže.
+
 Po zápisu prostřednictvím Gitu se obnoví stav repozitáře, indikátor a strom
 projektu. IDE nepřepisuje živé buffery editorů. Přepnutí větve vyžaduje
 uzavření všech editorů daného repozitáře, čistý index i pracovní strom,

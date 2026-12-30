@@ -29,12 +29,45 @@ binary diff, branch confirmation/dirty/ignored-file guards, hook suppression
 and conflict refusal/stale snapshots/manual resolution. Native Tk tests
 exercise the new views and both installed backends in one actual repository.
 Initial Debian 13 AMD64 / Tcl/Tk 8.6.16 execution: VCS 20/20, Tk VCS 9/9
-(including all native BitKeeper GUI tools). Full final matrix evidence follows.
+(including all native BitKeeper GUI tools).
 Windows 10+, FreeBSD 15.2-RELEASE, Tcl/Tk 9.x and macOS not yet qualified
 against this candidate. No CI dispatch for macOS. No automatic push/pull,
 merge, reset or history rewrite. Completion of already-started Git
 merge/rebase/cherry-pick commits, non-three-stage/binary conflicts, and
 more permissive repository configurations remain outstanding.
+Qualification of implementation commit `264ddf0990dcc3e82fb0646a363b9056838d42df`
+(local) / `3b7faaeb3b6fe23bc74c998e4e0fcdb3d945e56e` (published),
+exact matching source tree `de0f0d03b24a9e65089742afc4ce02fcfa6ab836`:
+
+| Debian 13 AMD64 local lane | Tcl tests | C argv/byte fixture | VCS subset |
+| --- | ---: | --- | ---: |
+| GNU make, AI off | 467/467 | pass | 20/20 |
+| GNU make, AI on | 467/467 | pass | 20/20 |
+| bmake, AI off | 467/467 | pass | 20/20 |
+| bmake, AI on | 467/467 | pass | 20/20 |
+
+No failed or skipped Tcl tests in those four lanes (including 100 MiB
+coverage, `IDE_TEST_LARGE=1`). The headless core/test sources did not
+change during the four-lane run; final Tk-only menu/indicator/refresh
+refinements were exercised using copies of the final Tcl library with
+both native binaries. Real Git 2.56.1, installed BitKeeper Debian package
+(run 52033414082, artifact 17945102037), qualified libai #114 SDK, installed
+Tcl/Tk 8.6.16. Isolated authenticated X11 TCP display, fresh fixture HOME
+and BK_DOTBK:
+
+- Native Tk VCS: 9/9 AI off, 9/9 AI on (zero skips/failures); all seven
+  BitKeeper native GUI tools and both actual adapters in the same project.
+- GUI smoke exit success, native Tk event regression 232/232, designer
+  UI regression 38/38; zero skips/failures.
+- AI configuration 13/13, AI context, bridge, async and native Tk local
+  HTTP fixture exit success. An initial direct AI GUI invocation lacked
+  the required fixture endpoint; the corrected documented fixture run
+  passed. No external AI provider was contacted.
+- Earlier overlapping local headless/GUI fixture runs emitted harmless
+  tcltest leftover-file warnings; subsequent isolated GUI runs clean.
+- No hosted Windows, FreeBSD, Tcl/Tk 9.x or macOS runs launched by this
+  work; local Debian only. Keep #177 draft pending targeted hosted
+  qualification; no promotion or merge.
 
 ## Local Git and BitKeeper working-copy workflow (2026-12-30, IDE-06)
 

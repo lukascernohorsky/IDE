@@ -225,6 +225,10 @@ native tools first.
 | Blame | Committed HEAD line attribution with author and full revision ID; open the selected line's changeset. |
 | Resolve conflict | Three read-only stage-1/base, stage-2/ours and stage-3/theirs views plus editable saved-file result. Choose an input or manually edit, preview changed lines, then explicitly save/stage the result. |
 
+Unstage uses `git restore --staged --source=HEAD` for an existing HEAD; on
+an unborn branch it removes selected index entries only with
+`git update-index --force-remove`. Neither command discards saved file data.
+
 After Git writes, status is refreshed and the project tree/status indicator
 shows the most recently refreshed changes. The main editor buffers remain
 untouched. Branch switching is deliberately conservative: close all open
