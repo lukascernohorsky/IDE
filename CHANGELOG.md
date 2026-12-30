@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Fixed
+- Unix startup: synchronize Tcl's traced environment array from libc after restoring the temporary UTF-8 LC_ALL hint; verify both inherited environment views (including spawned children) to correct the FreeBSD Tcl 8.6 restoration regression.
 - Workspace (#6): align replacement lines even when Git reports missing final newlines between old/new lines; combined patches remain raw metadata, and the final VCS regression failure count includes every test.
 - Tcl/Tk 9: use actual UTF-8 external byte lengths for VCS and designer limits, and retain the temporary UTF-8 locale hint through Tcl initialization while restoring the exact inherited environment before GUI or user code runs.
 - Workspace (#6): deterministic repository-local line-ending test policy on Windows, CRLF blame line presentation without file mutation, readable readonly combo boxes in dark themes and revision graph row alignment. The Git Citool now follows the native check-in layout with a selectable staged-file tree, comment/actions and resizable complete patch.

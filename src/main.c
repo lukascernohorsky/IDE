@@ -135,22 +135,29 @@ static int restore_inherited_locale(Tcl_Interp *interp, const char *restore)
 {
 #ifndef _WIN32
     /* Tcl_Init can have populated env while LC_ALL held the temporary hint.
-     * Restore its traced array as well as libc's environment. Keep absent
-     * distinct from present-but-empty; preserve LC_CTYPE/LANG untouched. */
-    /* Tcl's env trace performs the libc setenv/unsetenv itself. Calling
-     * unsetenv first leaves a stale Tcl array entry whose read trace fails. */
-    if(restore) {
-        if(!Tcl_SetVar2(interp,"env","LC_ALL",restore,TCL_GLOBAL_ONLY))
-            return report_error(interp);
-    } else {
-        if(Tcl_UnsetVar2(interp,"env","LC_ALL",TCL_GLOBAL_ONLY)!=TCL_OK)
-            return report_error(interp);
+     * Restore through libc: some Tcl 8.6 builds change environ directly,
+     * leaving FreeBSD libc's getenv bookkeeping stale. Then explicitly
+     * resynchronize the whole traced Tcl env array with native environ.
+     * An element unset after libc unsetenv would instead read a stale entry.
+     * Array operations invoke Tcl's environment synchronization trace.
+     * Keep absent distinct from present-but-empty. */
+    if((restore ? setenv("LC_ALL",restore,1) : unsetenv("LC_ALL"))!=0) {
+        perror("Cannot restore inherited LC_ALL");
+        return 1;
     }
+    if(Tcl_EvalEx(interp,"array names ::env LC_ALL",-1,TCL_EVAL_GLOBAL)!=TCL_OK)
+        return report_error(interp);
+    const char *names=Tcl_GetStringResult(interp);
+    int array_matches=restore ? strcmp(names,"LC_ALL")==0 : *names=='\0';
+    const char *value=restore ? Tcl_GetVar2(interp,"env","LC_ALL",TCL_GLOBAL_ONLY) : NULL;
     const char *actual=getenv("LC_ALL");
-    if((restore && (!actual || strcmp(actual,restore)!=0)) || (!restore && actual)) {
+    if(!array_matches ||
+       (restore && (!actual || strcmp(actual,restore)!=0 || !value || strcmp(value,restore)!=0)) ||
+       (!restore && actual)) {
         fprintf(stderr,"Cannot restore inherited LC_ALL exactly.\n");
         return 1;
     }
+    Tcl_ResetResult(interp);
 #else
     (void)interp; (void)restore;
 #endif

@@ -37,10 +37,20 @@ proc qa_locale_fixture {path} {
             foreach key {LC_ALL LC_CTYPE LANG} {
                 lappend envValues [expr {[info exists ::env($key)] ? $::env($key) : "<absent>"}]
             }
+            # Verify what a real child process receives, not just Tcl's
+            # traced view of the environment. Preserve absent versus empty.
+            set childEnv {}
+            foreach line [split [exec env] \n] {
+                if {[regexp {^(LC_ALL|LC_CTYPE|LANG)=(.*)$} $line -> key value]} {dict set childEnv $key $value}
+            }
+            set childValues {}
+            foreach key {LC_ALL LC_CTYPE LANG} {
+                lappend childValues [expr {[dict exists $childEnv $key] ? [dict get $childEnv $key] : "<absent>"}]
+            }
             puts [list [encoding system] $names \
                 [dict get [::ide::document::read $literal] text] \
                 [dict get [::ide::document::read $unicode] text] \
-                $envValues [binary encode hex [encoding convertto utf-8 [file tail [file dirname [info nameofexecutable]]]]]]
+                $envValues [binary encode hex [encoding convertto utf-8 [file tail [file dirname [info nameofexecutable]]]]] $childValues]
         } finally {file delete -force -- $path}
     }
     close $c
@@ -75,7 +85,7 @@ test runtime-locale-1 {C/POSIX/unset locales preserve separate Unicode paths and
         lassign $values all ctype lang
         set observed [qa_locale_run [info nameofexecutable] $fixture [list LC_ALL $all LC_CTYPE $ctype LANG $lang]]
         lappend result [expr {[lrange $observed 0 3] eq {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode} &&
-            [lindex $observed 4] eq $values}]
+            [lindex $observed 4] eq $values && [lindex $observed 6] eq $values}]
     }
     set result
 } -cleanup {::tcltest::removeDirectory runtime-locale} -result {1 1 1 1 1}
@@ -91,9 +101,9 @@ test runtime-locale-2 {Unicode executable and script paths survive startup under
 } -body {
     set observed [qa_locale_run $exe $fixture {LC_ALL C LC_CTYPE <absent> LANG C}]
     list [lindex $observed 0] [lindex $observed 1] [lindex $observed 2] [lindex $observed 3] \
-        [lindex $observed 4] [lindex $observed 5]
+        [lindex $observed 4] [lindex $observed 5] [lindex $observed 6]
 } -cleanup {::tcltest::removeDirectory runtime-locale-exe} \
-    -result {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode {C <absent> C} e4b8ad2d646972}
+    -result {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode {C <absent> C} e4b8ad2d646972 {C <absent> C}}
 # Do not assume a particular UTF-8 locale spelling is installed on BSD/macOS.
 set qa_utf8_alias {}
 if {$::tcl_platform(platform) eq "unix" && ![catch {exec locale -a} available]} {
@@ -112,7 +122,7 @@ test runtime-locale-3 {Explicit installed UTF-8 locale is preserved rather than 
 } -body {
     set observed [qa_locale_run [info nameofexecutable] $fixture [list LC_ALL $qa_utf8_alias LC_CTYPE C LANG C]]
     expr {[lrange $observed 0 3] eq {utf-8 {3f2d66696c652e747874 e4b8ad2d66696c652e747874} literal unicode} &&
-        [lindex $observed 4] eq [list $qa_utf8_alias C C]}
+        [lindex $observed 4] eq [list $qa_utf8_alias C C] && [lindex $observed 6] eq [list $qa_utf8_alias C C]}
 } -cleanup {::tcltest::removeDirectory runtime-locale-explicit} -result 1
 unset qa_utf8_alias
 rename qa_locale_fixture {}

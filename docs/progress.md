@@ -32,9 +32,41 @@ or assets reused; BitKeeper dispatch unchanged.
 Intermediate local Debian 13 AMD64 / Tcl/Tk 8.6.16 / Git 2.56.1: actual
 VCS 30/30 and real Tk VCS 12/12 including installed native BitKeeper
 GUI tools and a 32-revision scroll alignment test. Final exact candidate
-adds newline marker regression and search prefix handling; its complete
-qualification is pending at this source commit. Next: final local
-headless and native Tk plus targeted platform qualification as needed.
+adds newline marker regression, real whitespace/root/oversize context
+regressions and search prefix handling. Exact published implementation
+`d9ae195382fa6ac0d5ea41e020598d6c86dcf69d`, local
+`2a3b77e4e849d3da0e671bd365d2222696c66ab0`, matching tree
+`2706b545be6c369e0da2797527072d50504dbaf6`: all four GNU make/bmake
+AI off/on lanes passed 480/480 (32/32 actual VCS; zero skips or failures),
+C native argv/bytes passed; 100 MiB document exercised. Shared fresh HOME
+for the four concurrent temporary repositories avoids separate BitKeeper
+uniqdb servers fighting the host-global lock. Both GNU make AI modes
+passed real Tk VCS 12/12 (all installed BitKeeper native GUI tools),
+events 232/232, designer 38/38 and GUI exit 1/1. Actual Tk screenshot of
+full text context, whitespace mode and highlighted search inspected.
+
+Targeted [CI 52834902164](https://github.com/lukascernohorsky/IDE/actions/runs/52834902164)
+on that exact implementation: Windows Tcl/Tk 8.6.18 CTest 12/12,
+VCS 25 passed/7 skipped, Tk VCS 6 passed/6 skipped; Tcl/Tk 9.0.3 CTest
+12/12, VCS 26 passed/6 skipped, Tk VCS 6 passed/6 skipped. Hosted
+BitKeeper-dependent tests skip (also Unix mode on Windows). FreeBSD
+15.2-RELEASE VCS 26 passed/6 skipped, CTest 12/13; two existing runtime
+locale tests failed restoring LC_ALL precisely before Tk (native GUI
+step not reached). This exposes a compatibility regression from the
+previous Tcl 9 hint-lifetime repair, rather than a Difftool failure:
+FreeBSD Tcl 8.6 can update environ directly and libc getenv still
+reports the temporary hint after the Tcl env trace. Do not ignore it.
+
+Follow-up fix restores inherited LC_ALL with native setenv/unsetenv
+first, then invokes Tcl's traced array operation to resync env from
+native environ; verifies both views, distinguishing absent/empty.
+This avoids the earlier unsafe sequence of native unsetenv followed
+by an element unset on a stale Tcl array. Regression additionally
+checks the three locale variables in a real child process. Actual
+Debian Tcl/Tk 8.6.16 core 151/151, including 100 MiB document and Unicode
+executable paths. FreeBSD-only and Tcl 9-only qualification retries
+are required; Windows does not compile the Unix restoration path, so
+no repeat Windows/macOS job. No main/master/stable promotion.
 
 ## BitKeeper-style Git GUI and existing merge completion (2026-12-30, IDE-06)
 
