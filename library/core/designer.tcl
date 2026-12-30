@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset details select optgroup datalist list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier temporalmin string temporalmax string buttonmode string outputfor string]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier temporalmin string temporalmax string buttonmode string outputfor string listmode string listnumbering string liststart positive listreversed bool itemordinal positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
@@ -442,6 +442,27 @@ proc ::ide::designer::node {value target} {
         [dict exists $normalizedProperties enabled] && ![dict get $normalizedProperties enabled]} {
         fail "summary cannot be disabled"
     }
+    # Native ordered lists use finite numbering styles and canonical
+    # positive decimal starts/overrides. Unordered lists retain legacy HTML.
+    if {[dict exists $normalizedProperties listmode] &&
+        ($target ne "web" || $type ne "list" || [dict get $normalizedProperties listmode] ni {unordered ordered})} {
+        fail "listmode requires a web list and unordered or ordered"
+    }
+    foreach key {listnumbering liststart listreversed} {
+        if {[dict exists $normalizedProperties $key] &&
+            ($target ne "web" || $type ne "list" ||
+             ![dict exists $normalizedProperties listmode] ||
+             [dict get $normalizedProperties listmode] ne "ordered")} {
+            fail "$key requires an ordered web list"
+        }
+    }
+    if {[dict exists $normalizedProperties listnumbering] &&
+        [dict get $normalizedProperties listnumbering] ni {decimal upper-alpha lower-alpha upper-roman lower-roman}} {
+        fail "unsupported ordered list numbering"
+    }
+    if {[dict exists $normalizedProperties itemordinal] && ($target ne "web" || $type ne "item")} {
+        fail "itemordinal requires a web list item"
+    }
     # Semantic HTML heading levels and simple table header scope.
     foreach {key supported} {headinglevel heading headerscope headercell} {
         if {[dict exists $normalizedProperties $key] &&
@@ -525,6 +546,20 @@ proc ::ide::designer::normalize {model} {
     if {$rootCount != 1} {fail "exactly one root required"}
     foreach parent [dict keys $children] {
         if {![dict exists $byid $parent] || [dict get $byid $parent type] ni [dict get $containers $target]} {fail "missing or noncontainer parent"}
+    }
+    if {$target eq "web"} {
+        # Check parent-dependent ordinal semantics in the model itself,
+        # so moving items or changing list mode cannot silently lose numbers.
+        dict for {id item} $byid {
+            if {![dict exists $item properties itemordinal]} {continue}
+            set parent [dict get $item parent]
+            if {![dict exists $byid $parent] ||
+                [dict get $byid $parent type] ne "list" ||
+                ![dict exists $byid $parent properties listmode] ||
+                [dict get $byid $parent properties listmode] ne "ordered"} {
+                fail "itemordinal requires an ordered parent list"
+            }
+        }
     }
     if {$target eq "gui"} {
         foreach parent [dict keys $children] {

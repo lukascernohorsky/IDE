@@ -639,3 +639,28 @@ zůstává statická i při úpravě vstupů v prohlížeči.
 Kontrola zdroje zůstává pouze pro čtení. Export nepřidává skripty,
 externí zdroje, síťové dotazy ani odesílání. Nativní reset, klávesnicové
 ovládání a asistivní technologie vyžadují samostatné ověření prohlížečem.
+
+### Nativní číslované a sestupné seznamy
+
+Prvek webového návrhu `list` zůstává standardně odrážkovým seznamem.
+Nastavte `listmode` na `ordered` pro nativní číslovaný seznam.
+Vlastností `listnumbering` lze vybrat `decimal`, `upper-alpha`,
+`lower-alpha`, `upper-roman` nebo `lower-roman`. Volitelný
+`liststart` určuje kanonické kladné desítkové počáteční číslo
+(1–65535). Nastavte `listreversed` na 1 pro sestupné číslování
+(výchozí hodnota 0). Bez počátečního čísla platí výchozí pravidla
+HTML, včetně počtu skutečně exportovaných položek u sestupného
+seznamu. Skrytá položka se vůbec neexportuje.
+
+Položka `item` v číslovaném seznamu může mít vlastní `itemordinal`
+(1–65535); další číslování se řídí pravidly HTML. Vnořené seznamy jsou
+nezávislé. Všechny hodnoty jsou omezená doslovná data modelu; export
+negeneruje vlastní HTML značky z uživatelských řetězců, vlastní CSS
+čítače, síťové požadavky ani skripty. Editor odmítne přesun položky
+s vlastním pořadovým číslem do nečíslovaného seznamu i mimo seznam.
+Před změnou režimu na nečíslovaný odstraňte vlastní čísla položek
+a ostatní vlastnosti číslování.
+
+Původní nečíslované seznamy se exportují beze změny. Zdrojová
+kontrola je pouze pro čtení; skutečné číslování a přístupnost vyžadují
+ověření prohlížečem a asistivní technologií.

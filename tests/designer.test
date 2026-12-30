@@ -2065,6 +2065,76 @@ test designer-web-result-3 {Literal output value and ignored callback remain ine
         [expr {[string first {type="submit"} $html]<0}] \
         [dict get [::ide::designer_web::plan $m] ignored] $::qa_output_ran
 } -cleanup {unset -nocomplain ::qa_output_ran} -result {1 1 1 1 1 0}
+test designer-web-ordered-list-1 {Ordered/reversed native lists, explicit ordinals, nested and legacy lists round-trip} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m ordered list root {listmode ordered listnumbering upper-roman liststart 9 listreversed 1}]
+    set m [::ide::designer::add $m first item ordered {text {First & <literal>}}]
+    set m [::ide::designer::add $m hidden item ordered {text Hidden visible 0 itemordinal 4}]
+    set m [::ide::designer::add $m second item ordered {text Second itemordinal 8}]
+    set m [::ide::designer::add $m nested list second]
+    set m [::ide::designer::add $m child item nested {text Child}]
+    set m [::ide::designer::add $m old list root]
+    set m [::ide::designer::add $m olditem item old {text Plain}]
+    set m [::ide::designer::add $m implicit list root {listmode ordered listreversed 1}]
+    set m [::ide::designer::add $m final item implicit {text Final}]
+    set html [::ide::designer_web::html $m]
+    list [expr {$html eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<ol id="ide-ordered" type="I" start="9" reversed>} $html]>=0}] \
+        [expr {[string first {<li id="ide-first">First &amp; &lt;literal&gt;</li>} $html]>=0}] \
+        [expr {[string first {<li id="ide-second" value="8">Second} $html]>=0}] \
+        [expr {[string first {<ul id="ide-nested">} $html]>=0}] \
+        [expr {[string first {<ul id="ide-old">} $html]>=0}] \
+        [expr {[string first {<ol id="ide-implicit" reversed>} $html]>=0}] \
+        [expr {[string first {ide-hidden} $html]<0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 1 1 0}
+test designer-web-ordered-list-2 {Reject malformed modes, bounds, numbering, incompatible properties and parents atomically} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m u list root]
+    set m [::ide::designer::add $m o list root {listmode ordered}]
+    set m [::ide::designer::add $m a item o {itemordinal 2}]
+    set m [::ide::designer::add $m div div root]
+    set failures {}
+    foreach props {{listmode ol} {listmode {}} {listmode {ordered;}} {liststart 2} {listmode unordered listreversed 0} {listmode ordered liststart 0} {listmode ordered liststart 01} {listmode ordered liststart 65536} {listmode ordered listreversed yes} {listmode ordered listnumbering {1}} {listmode ordered listnumbering {upper-alpha;}}} {
+        lappend failures [catch {::ide::designer::add $m bad list root $props}]
+    }
+    foreach props {{itemordinal 0} {itemordinal -1} {itemordinal 003} {itemordinal 65536} {listmode ordered}} {
+        lappend failures [catch {::ide::designer::add $m bad item o $props}]
+    }
+    lappend failures [catch {::ide::designer::add $m bad item u {itemordinal 2}}]
+    lappend failures [catch {::ide::designer::add $m bad item div {itemordinal 2}}]
+    lappend failures [catch {::ide::designer::add $m bad input div {listmode ordered}}]
+    lappend failures [catch {::ide::designer::add $m bad list root {itemordinal 2}}]
+    lappend failures [catch {::ide::designer::add [::ide::designer::new gui] bad listbox root {listmode ordered}}]
+    lappend failures [catch {::ide::designer::add [::ide::designer::new tui] bad list root {listmode ordered}}]
+    lappend failures [catch {::ide::designer::set_field $m o properties listmode unordered}]
+    lappend failures [catch {::ide::designer::unset_field $m o properties listmode}]
+    lappend failures [catch {::ide::designer::move $m a u}]
+    set moved [::ide::designer::move [::ide::designer::unset_field $m a properties itemordinal] a u]
+    list [llength $failures] [expr {[lsearch -not -exact $failures 1]==-1}] [expr {[string first {<li id="ide-a"></li>} [::ide::designer_web::html $moved]]>=0}]
+} -result {25 1 1}
+test designer-web-ordered-list-3 {All numbering variants and boundary starts retain exact native attributes and remain inert} -body {
+    set count 0; set wrong 0
+    foreach {style native} {decimal 1 upper-alpha A lower-alpha a upper-roman I lower-roman i} {
+        foreach start {1 2 999 65535} {
+            foreach reversed {0 1} {
+                set m [::ide::designer::new web]
+                set m [::ide::designer::add $m l list root [dict create listmode ordered listnumbering $style liststart $start listreversed $reversed]]
+                set m [::ide::designer::add $m item item l {text {[set ::qa_ordinal_ran 1]} itemordinal 65535}]
+                set m [::ide::designer::set_field $m item events click qa_ordinal_callback]
+                set ::qa_ordinal_ran 0
+                set h [::ide::designer_web::html $m]
+                set expected [format {<ol id="ide-l" type="%s" start="%s"%s>} $native $start [expr {$reversed ? " reversed" : ""}]]
+                incr count
+                if {[string first $expected $h]<0 ||
+                    [string first {<li id="ide-item" value="65535">[set ::qa_ordinal_ran 1]</li>} $h]<0 ||
+                    [string first qa_ordinal_callback $h]>=0 ||
+                    [string first {<script} $h]>=0 || $::qa_ordinal_ran} {incr wrong}
+            }
+        }
+    }
+    list $count $wrong
+} -cleanup {unset -nocomplain ::qa_ordinal_ran} -result {40 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

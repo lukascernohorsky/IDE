@@ -199,6 +199,8 @@ proc ::ide::designer_web::plan {model} {
                 ($key eq "suggestions" && $type eq "input") ||
                 ($key eq "buttonmode" && $type eq "button") ||
                 ($key eq "outputfor" && $type eq "output") ||
+                ($key in {listmode listnumbering liststart listreversed} && $type eq "list") ||
+                ($key eq "itemordinal" && $type eq "item") ||
                 ($key in {temporalmin temporalmax} && $type eq "input" && [get $props inputtype] in {date time month week datetime-local}) ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
@@ -362,8 +364,22 @@ proc ::ide::designer_web::render {plan id depth disabled} {
     set text [escape [get $props text {}]]
     switch -- $type {
         document {set tag body; set text {}}
-        list {set tag ul; set text {}}
-        item {set tag li}
+        list {
+            set text {}; set tag ul
+            if {[get $props listmode unordered] eq "ordered"} {
+                set tag ol
+                if {[dict exists $props listnumbering]} {
+                    set numbering [dict get {decimal 1 upper-alpha A lower-alpha a upper-roman I lower-roman i} [dict get $props listnumbering]]
+                    append a " type=\"$numbering\""
+                }
+                if {[dict exists $props liststart]} {append a " start=\"[dict get $props liststart]\""}
+                if {[get $props listreversed 0]} {append a { reversed}}
+            }
+        }
+        item {
+            set tag li
+            if {[dict exists $props itemordinal]} {append a " value=\"[dict get $props itemordinal]\""}
+        }
         row {set tag tr; set text {}}
         cell {set tag td}
         caption {set tag caption}

@@ -1909,3 +1909,19 @@ output association and literal value, local reset-only button, previous
 controls and restrictive CSP. Native Tk inspector/invalid mode/review/
 export test 34 is prepared; local display and an actual browser
 were not available.
+
+### Native ordered and descending web lists
+
+The web designer exports native ordered lists with five numbering
+styles, an optional explicit start, descending order and per-item
+ordinal overrides. Model validation rejects incompatible properties
+and moving an overridden item into an incompatible parent; nested and
+legacy unordered lists retain their own semantics. Hidden items omit
+their subtrees. Source review remains passive.
+
+Strict GNU/BSD Make with AI OFF/ON against installed exact libai #108
+passed 134/134 designer tests in all four cases, including 25 rejected
+edits/property combinations and 40 numbering/start/direction fixtures.
+The native Tk inspector/review/export test 35 is prepared; local
+display/browser execution was not available. Hosted qualification is
+pending and no release-platform claim is made.

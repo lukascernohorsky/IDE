@@ -1442,4 +1442,54 @@ test gui-events-designer-34 {Native form output references and reset-only button
     unset -nocomplain ::qa_web_result_path
     ::tcltest::removeDirectory designer-web-result
 } -result {1 1 1 1 1}
+test gui-events-designer-35 {Native ordered list through inspector, review, export and undo} -setup {
+    set dir [::tcltest::makeDirectory designer-ordered-list]
+    set ::qa_web_list_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_list_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_list_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m l list root]
+    set m [::ide::designer::add $m a item l {text First}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.body.left.tree selection set l
+    update
+    set ::ide::designer_ui::field properties
+    foreach {k v} {listmode ordered listnumbering upper-alpha liststart 3 listreversed 1} {
+        set ::ide::designer_ui::key $k
+        set ::ide::designer_ui::value $v
+        .designer.body.right.inspect.apply invoke
+        update
+    }
+    .designer.body.left.tree selection set a
+    update
+    set ::ide::designer_ui::key itemordinal
+    set ::ide::designer_ui::value 7
+    .designer.body.right.inspect.apply invoke
+    update
+    set edited [dict get $::ide::designer_ui::state model]
+    set ::ide::designer_ui::value 0
+    .designer.body.right.inspect.apply invoke
+    update
+    set refused [expr {$edited eq [dict get $::ide::designer_ui::state model]}]
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $edited]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<ol id="ide-l" type="A" start="3" reversed>} $expected]>=0 &&
+        [string first {<li id="ide-a" value="7">First</li>} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_list_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $refused $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_list_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_list_path
+    ::tcltest::removeDirectory designer-ordered-list
+} -result {1 1 1 1 1}
 ::qa_finish

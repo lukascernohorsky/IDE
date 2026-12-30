@@ -780,3 +780,28 @@ The source review remains read-only. Export generates no scripts,
 external resources, network requests or submission actions. Native
 reset behavior, keyboard navigation and assistive-technology behavior
 require independent browser qualification.
+
+### Native numbered and descending lists
+
+A web `list` remains an unordered bullet list by default. Set
+`listmode` to `ordered` for a native ordered list. Set `listnumbering`
+to one of `decimal`, `upper-alpha`, `lower-alpha`, `upper-roman` or
+`lower-roman` to select the HTML numbering style. Optional `liststart`
+sets a canonical positive decimal start (1–65535). Set `listreversed`
+to 1 for descending browser numbering (0 by default). If no start is
+specified, native HTML defaults apply, including counting visible
+exported items for a reversed list. An individually hidden item is
+omitted completely.
+
+An `item` under an ordered list can set `itemordinal` (1–65535) to
+override its ordinal; subsequent numbering follows native HTML rules.
+Nested lists are independent. All values are literal bounded model
+data; no custom markup, CSS, counters, network access or scripts are
+generated. The editor rejects changes that would leave an ordinal on
+an item moved into an unordered or non-list parent. Remove the item
+override and the other ordered-only fields before changing a list
+back to unordered.
+
+Legacy unordered lists export exactly as before. Source review is
+read-only and native HTML numbering and accessibility remain subject
+to browser and assistive-technology qualification.
