@@ -248,7 +248,83 @@ static int command(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const v[]
     }
     return create_native(i,v[2],n,parts,identity,op?v[5]:NULL,kind);
 }
+/* Only the fixed conventional .git/HEAD path is readable here. No ref
+ * resolution, repository configuration, command execution or fallback path. */
+#define HEAD_LIMIT 4096
+static int head_command(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const v[])
+{
+    (void)data;
+    if(objc!=2) {Tcl_WrongNumArgs(i,1,v,"root"); return TCL_ERROR;}
+    unsigned char buf[HEAD_LIMIT+1];
+    size_t used=0;
+    int ok=0;
+#ifdef _WIN32
+    wchar_t *path=wide(v[1]),*full=calloc(32768,sizeof *full);
+    HANDLE root=INVALID_HANDLE_VALUE,git=INVALID_HANDLE_VALUE,f=INVALID_HANDLE_VALUE;
+    BY_HANDLE_FILE_INFORMATION info;
+    if(!path || !full || wcslen(path)>=32768) goto done;
+    for(size_t j=0;path[j];++j) if(path[j]==L'/') path[j]=L'\\';
+    if(wcslen(path)<3 || !((path[0]>=L'A' && path[0]<=L'Z') ||
+         (path[0]>=L'a' && path[0]<=L'z')) || path[1]!=L':' || path[2]!=L'\\') goto done;
+    wchar_t drive[4]={path[0],L':',L'\\',0};
+    UINT type=GetDriveTypeW(drive);
+    if(type!=DRIVE_FIXED && type!=DRIVE_REMOVABLE && type!=DRIVE_RAMDISK) goto done;
+    wcscpy(full,path);
+    root=directory(full,&info);
+    if(root==INVALID_HANDLE_VALUE || append_path(full,32768,L".git")) goto done;
+    git=directory(full,&info);
+    if(git==INVALID_HANDLE_VALUE || append_path(full,32768,L"HEAD")) goto done;
+    f=CreateFileW(full,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+    if(f==INVALID_HANDLE_VALUE || GetFileType(f)!=FILE_TYPE_DISK ||
+       !GetFileInformationByHandle(f,&info) ||
+       (info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) ||
+       info.nNumberOfLinks!=1 || info.nFileSizeHigh || info.nFileSizeLow>HEAD_LIMIT) goto done;
+    while(used<sizeof buf) {
+        DWORD n=0;
+        if(!ReadFile(f,buf+used,(DWORD)(sizeof buf-used),&n,NULL)) goto done;
+        if(!n) break;
+        used+=n;
+    }
+    ok=used<=HEAD_LIMIT;
+done:
+    if(f!=INVALID_HANDLE_VALUE) CloseHandle(f);
+    if(git!=INVALID_HANDLE_VALUE) CloseHandle(git);
+    if(root!=INVALID_HANDLE_VALUE) CloseHandle(root);
+    free(full); free(path);
+#else
+    int root=-1,git=-1,f=-1;
+    struct stat before,after;
+    Tcl_DString d;
+    Tcl_DStringInit(&d);
+    if(native(v[1],&d) || Tcl_DStringValue(&d)[0]!='/') goto done;
+    root=open(Tcl_DStringValue(&d),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if(root<0) goto done;
+    git=openat(root,".git",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    if(git<0 || fstatat(git,"HEAD",&before,AT_SYMLINK_NOFOLLOW) ||
+       !S_ISREG(before.st_mode) || before.st_nlink!=1 || before.st_size>HEAD_LIMIT) goto done;
+    f=openat(git,"HEAD",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    if(f<0 || fstat(f,&after) || !S_ISREG(after.st_mode) || after.st_nlink!=1 ||
+       after.st_dev!=before.st_dev || after.st_ino!=before.st_ino || after.st_size>HEAD_LIMIT) goto done;
+    while(used<sizeof buf) {
+        ssize_t n=read(f,buf+used,sizeof buf-used);
+        if(n<0) goto done;
+        if(!n) break;
+        used+=(size_t)n;
+    }
+    ok=used<=HEAD_LIMIT;
+done:
+    if(f>=0) close(f);
+    if(git>=0) close(git);
+    if(root>=0) close(root);
+    Tcl_DStringFree(&d);
+#endif
+    if(!ok) return fail(i,"Git HEAD unavailable or unsupported");
+    Tcl_SetObjResult(i,Tcl_NewByteArrayObj(buf,(count_t)used));
+    return TCL_OK;
+}
 int ide_fs_create_register(Tcl_Interp *i)
 {
-    return Tcl_CreateObjCommand(i,"::ide::fs_create",command,NULL,NULL)?TCL_OK:TCL_ERROR;
+    return Tcl_CreateObjCommand(i,"::ide::fs_create",command,NULL,NULL) &&
+        Tcl_CreateObjCommand(i,"::ide::git_head_data",head_command,NULL,NULL)?TCL_OK:TCL_ERROR;
 }

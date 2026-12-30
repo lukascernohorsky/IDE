@@ -36,4 +36,4 @@ Then IDE-06 (#6): BitKeeper primary, Git peer backend, capability-aware status/d
 
 Separate CI-only optimization: measure dependency setup and evaluate verified FreeBSD package caching/prepared VM options without weakening tests or release gates. Do not mix with functional stages.
 
-Initial explicit local VCS marker inspection is implemented; branch/status/diff/history and commit/merge stay outstanding.
+Explicit local VCS marker inspection and conventional Git HEAD identity display are implemented. Ref existence, BitKeeper branch identity, status/diff/history and commit/merge stay outstanding.

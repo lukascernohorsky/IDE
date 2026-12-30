@@ -134,7 +134,7 @@ proc ::ide::project::tree_filter_visible {term name kind} {
 }
 
 # Explicit inspection of direct repository markers, not working-tree status.
-# Neither marker files nor symlinks are opened; no VCS tools are invoked.
+# Marker files and symlinks are not opened; no VCS tools are invoked.
 proc ::ide::project::repository_marker {root name} {
     if {$name ni {.git BitKeeper}} {error "Unknown repository marker"}
     if {[catch {file lstat [file join $root $name] st} message options]} {
@@ -150,8 +150,47 @@ proc ::ide::project::repository_info {root} {
         [catch {file lstat $root st}] || $st(type) ne "directory"} {
         error "Select a project folder first"
     }
-    return [dict create root $root git [repository_marker $root .git] \
+    set git [repository_marker $root .git]
+    set head [dict create kind uninspected value {}]
+    if {$git eq "directory"} {
+        if {[catch {::ide::git_head_data $root} bytes]} {
+            dict set head kind unavailable
+        } else {
+            set head [parse_git_head $bytes]
+        }
+    }
+    return [dict create root $root git $git head $head \
         bitkeeper [repository_marker $root BitKeeper]]
+}
+# Conservative ASCII-only display grammar. Ref text is never used as a path.
+proc ::ide::project::parse_git_head {bytes} {
+    if {[string length $bytes]>4096} {return [dict create kind unsupported value {}]}
+    if {[string index $bytes end] eq "\n"} {set bytes [string range $bytes 0 end-1]}
+    if {[regexp {^[0-9A-Fa-f]{40}$|^[0-9A-Fa-f]{64}$} $bytes]} {
+        return [dict create kind detached value [string tolower $bytes]]
+    }
+    if {[regexp {^ref: refs/heads/([!-~]+)$} $bytes -> branch]} {
+        if {[string first .. $branch]<0 && [string first @\{ $branch]<0 &&
+            [string index $branch end] ne "." && ![regexp {[:?*\[\]~^\\]} $branch]} {
+            foreach part [split $branch /] {
+                if {$part eq {} || [string index $part 0] eq "." || [string match *.lock $part]} {
+                    return [dict create kind unsupported value {}]
+                }
+            }
+            return [dict create kind branch value $branch]
+        }
+    }
+    return [dict create kind unsupported value {}]
+}
+proc ::ide::project::git_head_text {head} {
+    set value [dict get $head value]
+    switch -- [dict get $head kind] {
+        branch {return [format {Git HEAD: Branch reference %s} $value]}
+        detached {return [format {Git HEAD: Detached object %s} $value]}
+        unsupported {return {Git HEAD: Unsupported metadata format (not displayed)}}
+        unavailable {return {Git HEAD: Unavailable or unsupported entry}}
+        default {return {Git HEAD: Not inspected}}
+    }
 }
 proc ::ide::project::repository_info_text {info} {
     set gitLabels {absent {No marker} directory {Metadata directory present} file {Metadata file present (not opened)} link {Symbolic link (not followed)} other {Unexpected entry (not opened)} unavailable Unavailable}
@@ -159,5 +198,6 @@ proc ::ide::project::repository_info_text {info} {
     return [join [list [format {Folder: %s} [dict get $info root]] \
         [format {BitKeeper: %s} [dict get $bkLabels [dict get $info bitkeeper]]] \
         [format {Git: %s} [dict get $gitLabels [dict get $info git]]] \
-        {Branch, repository validity and working-tree status: not inspected.}] "\n"]
+        [git_head_text [dict get $info head]] \
+        {Reference existence, BitKeeper branch, repository validity and working-tree status: not inspected.}] "\n"]
 }

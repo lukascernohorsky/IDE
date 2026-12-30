@@ -302,7 +302,7 @@ test project-repository-1 {BitKeeper and Git markers coexist without implying st
     set info [::ide::project::repository_info $root]
     set child [::ide::project::repository_info [file join $root child]]
     list [dict get $info git] [dict get $info bitkeeper] [dict get $child git] [dict get $child bitkeeper] \
-        [string match {*Branch, repository validity and working-tree status: not inspected.} [::ide::project::repository_info_text $info]]
+        [string match {*Reference existence, BitKeeper branch, repository validity and working-tree status: not inspected.} [::ide::project::repository_info_text $info]]
 } -cleanup {::tcltest::removeDirectory repository-markers} -result {directory directory absent absent 1}
 test project-repository-2 {Git pointer and unexpected BitKeeper file are only classified} -setup {
     set root [file normalize [::tcltest::makeDirectory repository-pointer]]
@@ -328,6 +328,46 @@ test project-repository-3 {Metadata symlinks reported, not followed} -constraint
         [catch {::ide::project::repository_info relative}] \
         [catch {::ide::project::repository_info [file join $root .git]}]
 } -cleanup {::tcltest::removeDirectory repository-links} -result {link link 1 1 1}
+test project-repository-head-1 {Branch declaration and both detached hash widths} -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-head]]
+    file mkdir [file join $root .git]
+} -body {
+    set results {}
+    foreach text [list {ref: refs/heads/topic/0005} [string repeat A 40] [string repeat 3 64]] {
+        ::ide::document::save [file join $root .git HEAD] $text "\n" 0
+        set head [dict get [::ide::project::repository_info $root] head]
+        lappend results [dict get $head kind] [dict get $head value]
+    }
+    set results
+} -cleanup {::tcltest::removeDirectory repository-head} -result [list branch topic/0005 detached [string repeat a 40] detached [string repeat 3 64]]
+test project-repository-head-2 {Malformed or opaque values are never displayed} -body {
+    set kinds {}
+    foreach text [list {ref: refs/tags/v1} {ref: refs/heads/a/../outside} {ref: refs/heads/a.lock} {ref: refs/heads/a//b} {ref: refs/heads/foo bar} "ref: refs/heads/main\nextra" "ref: refs/heads/main\n\n" "ref: refs/heads/a\u0000b" [string repeat x 4097]] {
+        lappend kinds [dict get [::ide::project::parse_git_head $text] kind]
+    }
+    set kinds
+} -result [lrepeat 9 unsupported]
+test project-repository-head-3 {HEAD link and directories are never read} -constraints unix -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-head-link]]
+    file mkdir [file join $root .git]
+    ::ide::document::save [file join $root unrelated] {ref: refs/heads/not-inspected} "\n" 0
+    file link -symbolic [file join $root .git HEAD] [file join $root unrelated]
+} -body {
+    set a [dict get [::ide::project::repository_info $root] head kind]
+    file delete [file join $root .git HEAD]
+    file link -hard [file join $root .git HEAD] [file join $root unrelated]
+    set b [dict get [::ide::project::repository_info $root] head kind]
+    file delete [file join $root .git HEAD]
+    file mkdir [file join $root .git HEAD]
+    list $a $b [dict get [::ide::project::repository_info $root] head kind]
+} -cleanup {::tcltest::removeDirectory repository-head-link} -result {unavailable unavailable unavailable}
+test project-repository-head-4 {Bounded actual read refuses oversized HEAD} -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-head-large]]
+    file mkdir [file join $root .git]
+    ::ide::document::save [file join $root .git HEAD] [string repeat x 4097] "\n" 0
+} -body {
+    dict get [::ide::project::repository_info $root] head kind
+} -cleanup {::tcltest::removeDirectory repository-head-large} -result unavailable
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}

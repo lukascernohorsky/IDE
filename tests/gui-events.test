@@ -6828,6 +6828,7 @@ test gui-close-saved-1 {Close saved unpinned menu preserves named dirty, unnamed
 test gui-events-repository-info {Project menu displays explicit local inspection} -setup {
     set root [file normalize [::tcltest::makeDirectory gui-repository-info]]
     file mkdir [file join $root BitKeeper] [file join $root .git]
+    ::ide::document::save [file join $root .git HEAD] {ref: refs/heads/topic/0005} "\n" 0
     set priorRoot $::ide::files::root
     ::ide::files::set_root $root
     rename ::tk_messageBox ::qa_repository_message
@@ -6836,7 +6837,8 @@ test gui-events-repository-info {Project menu displays explicit local inspection
     set ret [.menubar.project invoke "Repository Information"]
     list $ret [expr {[string first {BitKeeper: Metadata directory present} $::qa_repository_text]>=0}] \
         [expr {[string first {Git: Metadata directory present} $::qa_repository_text]>=0}] \
-        [expr {[string first {working-tree status: not inspected} $::qa_repository_text]>=0}]
+        [expr {[string first {working-tree status: not inspected} $::qa_repository_text]>=0}] \
+        [expr {[string first {Git HEAD: Branch reference topic/0005} $::qa_repository_text]>=0}]
 } -cleanup {
     rename ::tk_messageBox {}
     rename ::qa_repository_message ::tk_messageBox
@@ -6848,5 +6850,5 @@ test gui-events-repository-info {Project menu displays explicit local inspection
         ::ide::files::refresh
     }
     ::tcltest::removeDirectory gui-repository-info
-} -result {1 1 1 1}
+} -result {1 1 1 1 1}
 ::qa_finish

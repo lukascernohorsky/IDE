@@ -2,7 +2,7 @@
 
 [![Build and test](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml)
 
-Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the planned primary version-control backend, with Git as a peer alternative; Project → Repository Information now identifies direct local repository markers; working-tree status and VCS operations are still planned. Optional local AI chat targets Ollama and llama.cpp through the separate libai library.
+Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the planned primary version-control backend, with Git as a peer alternative; Project → Repository Information identifies direct local repository markers and displays bounded conventional Git HEAD metadata; repository validity, working-tree status and VCS operations are still planned. Optional local AI chat targets Ollama and llama.cpp through the separate libai library.
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
