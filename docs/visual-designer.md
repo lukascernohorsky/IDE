@@ -833,3 +833,33 @@ table is valid. Export is deterministic, literal and passive: no
 scripts, custom markup, network requests or interactive browser
 preview are added. Browser/assistive-technology qualification remains
 separate.
+
+### Duplicate a designer subtree
+
+Select a non-root widget in the hierarchy and press **Duplicate
+selected**. The entire subtree is inserted immediately after the
+original as a sibling, preserving its child order, widget types,
+literal properties, layout, events and metadata. The new subtree
+is selected automatically; the original is unchanged. The root
+cannot be duplicated. This is one validated undo/redo operation and
+invalid edits cannot mutate current history.
+
+The editor reserves deterministic IDs with `-copy`, `-copy2` and
+later suffixes as needed, truncating only the source ID prefix to
+remain within 64 characters. Existing and newly allocated IDs
+cannot collide. Known internal stable-ID references (GUI notebook
+selected tab and scrollbar target; web label target, help text,
+datalist and output associations) are remapped to the cloned nodes.
+References to nodes outside the subtree are retained; field names,
+group labels, arbitrary literal strings, resource names and event
+identifiers are not interpreted as IDs or executed.
+
+Cloning is a structural model edit, not an automatic layout
+adjustment. Review retained explicit grid/place or terminal
+coordinates and same-scope radio groups if they require adjustment.
+The existing target preview/export validation remains authoritative
+for these constraints. Existing export files are not changed by
+duplicating, and a displayed preview is invalidated as for any
+other edit. Save/reopen round-trip uses the same version-1 JSON
+format; no clipboard, scripts, network or new dependencies are
+involved.

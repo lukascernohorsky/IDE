@@ -632,6 +632,81 @@ proc ::ide::designer::move {model id parent {rank end}} {
     dict set item parent $parent; set nodes [lreplace $nodes $i $i]
     dict set model nodes [insert_child $nodes $item $rank]; return [normalize $model]
 }
+# Allocate deterministic, bounded fresh IDs from the complete model.
+# Explicitly reserve each ID as it is chosen, including other clones.
+proc ::ide::designer::copy_id {id used} {
+    variable maxNodes
+    for {set n 1} {$n<=$maxNodes+1} {incr n} {
+        set suffix [expr {$n==1 ? "-copy" : "-copy$n"}]
+        set candidate "[string range $id 0 [expr {63-[string length $suffix]}]]$suffix"
+        if {![dict exists $used $candidate]} {return [identifier $candidate]}
+    }
+    fail "could not allocate a duplicate widget ID"
+}
+proc ::ide::designer::copy_reference {properties key mapping} {
+    if {[dict exists $properties $key]} {
+        set old [dict get $properties $key]
+        if {[dict exists $mapping $old]} {dict set properties $key [dict get $mapping $old]}
+    }
+    return $properties
+}
+# Duplicate one complete non-root subtree as the next sibling. The
+# version-1 model has only these named stable-ID reference properties;
+# arbitrary literal names, value text, callbacks and metadata are not IDs.
+# The editor may subsequently adjust geometry or same-scope groups as
+# it does after ordinary adds/moves; target adapter validation still applies.
+proc ::ide::designer::duplicate {model id} {
+    variable maxNodes
+    set model [normalize $model]
+    if {$id eq [dict get $model root]} {fail "cannot duplicate root"}
+    set nodes [dict get $model nodes]
+    set index [find $nodes $id]
+    set originals {}; set subtree {}; set used {}; set mapping {}
+    foreach n $nodes {
+        set current [dict get $n id]
+        dict set used $current 1
+        if {$current eq $id || [dict exists $subtree [dict get $n parent]]} {
+            dict set subtree $current 1
+            lappend originals $n
+        }
+    }
+    if {[llength $nodes]+[llength $originals]>$maxNodes} {fail "duplicate exceeds node count"}
+    foreach n $originals {
+        set old [dict get $n id]
+        set new [copy_id $old $used]
+        dict set used $new 1
+        dict set mapping $old $new
+    }
+    set target [dict get $model target]
+    set clones {}
+    foreach n $originals {
+        set old [dict get $n id]; set parent [dict get $n parent]
+        dict set n id [dict get $mapping $old]
+        if {[dict exists $mapping $parent]} {dict set n parent [dict get $mapping $parent]}
+        set props [dict get $n properties]; set type [dict get $n type]
+        if {$target eq "gui"} {
+            if {$type eq "notebook"} {set props [copy_reference $props selectedtab $mapping]}
+            if {$type eq "scrollbar"} {set props [copy_reference $props scrolltarget $mapping]}
+        } elseif {$target eq "web"} {
+            if {$type eq "label"} {set props [copy_reference $props name $mapping]}
+            foreach key {describedby suggestions} {set props [copy_reference $props $key $mapping]}
+            if {[dict exists $props outputfor]} {
+                set refs {}
+                foreach ref [dict get $props outputfor] {
+                    if {[dict exists $mapping $ref]} {set ref [dict get $mapping $ref]}
+                    lappend refs $ref
+                }
+                dict set props outputfor $refs
+            }
+        }
+        dict set n properties $props
+        lappend clones $n
+    }
+    # Normalized preorder makes a subtree contiguous; insert the entire
+    # clone after it, preserving every original sibling and child rank.
+    dict set model nodes [linsert $nodes [expr {$index+[llength $originals]}] {*}$clones]
+    return [dict create model [normalize $model] id [dict get $mapping $id]]
+}
 proc ::ide::designer::remove {model id} {
     set model [normalize $model]; if {$id eq [dict get $model root]} {fail "cannot remove root"}
     set nodes [dict get $model nodes]; find $nodes $id

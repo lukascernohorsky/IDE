@@ -691,3 +691,29 @@ ohlásí chybu. Upravte řádky a sloučení do platného stavu. Export je
 deterministický, doslovný a pasivní, nepřidává skripty, vlastní
 značky, síťové požadavky ani interaktivní náhled prohlížeče.
 Ověření prohlížeče a asistivní technologie zůstává samostatné.
+
+### Duplikování podstromu návrhu
+
+Vyberte v hierarchii prvek mimo kořen a stiskněte **Duplicate
+selected**. Celý podstrom se vloží ihned za původní jako sourozenec.
+Zachová se pořadí potomků, typy prvků, doslovné vlastnosti,
+rozložení, události a metadata. Nový podstrom se vybere automaticky,
+původní zůstane beze změny. Kořen nelze duplikovat. Jde o jedinou
+ověřovanou operaci undo/redo; neplatná úprava nemění historii.
+
+Editor rezervuje deterministická ID s příponou `-copy`, `-copy2`
+atd. Podle potřeby zkrátí pouze předponu původního ID na limit
+64 znaků. ID se nesrazí s existujícími ani současně vytvářenými ID.
+Známé vnitřní vazby na stabilní ID (vybraná záložka a cíl posuvníku
+v GUI; cílový prvek popisku, nápovědy, datalistu a výsledku na webu)
+přesměruje na kopie. Vnější vazby se zachovají; názvy polí a skupin,
+libovolné doslovné řetězce, zdroje a identifikátory událostí se
+nevyhodnocují jako ID ani se nespouštějí.
+
+Duplikování je strukturální úprava modelu, nikoli automatická úprava
+rozložení. Pokud je třeba, upravte pevné souřadnice mřížky, place
+nebo terminálu a skupiny radiotlačítek ve stejném rozsahu. Platí
+dosavadní ověřování cílovým náhledem a exportem. Duplikování nemění
+dříve exportované soubory a ruší zobrazený náhled stejně jako jiné
+úpravy. Uložení a opětovné otevření používají stejný formát JSON
+verze 1, bez schránky, skriptů, sítě či nových závislostí.

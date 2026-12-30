@@ -89,7 +89,7 @@ proc ::ide::designer_ui::build {} {
     pack $left.tree -side left -fill both -expand 1
     bind $left.tree <<TreeviewSelect>> ::ide::designer_ui::selected
     set right .designer.body.right
-    ttk::labelframe $right.add -text {Add child / move / remove}
+    ttk::labelframe $right.add -text {Add child / move / duplicate / remove}
     foreach {row label id var} {
         0 Type type widgetType
         1 ID id widgetId
@@ -108,8 +108,9 @@ proc ::ide::designer_ui::build {} {
     ttk::button $right.add.add -text {Add child} -command {::ide::designer_ui::edit add}
     ttk::button $right.add.move -text {Move selected} -command {::ide::designer_ui::edit move}
     ttk::button $right.add.remove -text {Remove selected} -command {::ide::designer_ui::edit remove}
+    ttk::button $right.add.duplicate -text {Duplicate selected} -command {::ide::designer_ui::edit duplicate}
     grid $right.add.add $right.add.move -sticky ew -padx 3 -pady 2
-    grid $right.add.remove -columnspan 2 -sticky ew -padx 3 -pady 2
+    grid $right.add.duplicate $right.add.remove -sticky ew -padx 3 -pady 2
     grid columnconfigure $right.add 1 -weight 1
     pack $right.add -fill x -padx 4 -pady 3
     ttk::labelframe $right.inspect -text {Selected widget inspector (Apply to commit)}
@@ -160,6 +161,7 @@ proc ::ide::designer_ui::refresh {} {
     .designer.body.right.add.type configure -values $types
     if {$widgetType ni $types} {set widgetType [lindex $types 0]}
     set parentId $selection
+    .designer.body.right.add.duplicate configure -state [expr {$selection eq [dict get $model root] ? "disabled" : "normal"}]
     foreach dir {undo redo} {
         .designer.tools.$dir configure -state [expr {[llength [dict get $state $dir]] ? "normal" : "disabled"}]
     }
@@ -171,11 +173,12 @@ proc ::ide::designer_ui::refresh {} {
     inspect
 }
 proc ::ide::designer_ui::selected {} {
-    variable selection; variable parentId
+    variable selection; variable parentId; variable state
     set current [.designer.body.left.tree selection]
     if {[llength $current] != 1} {return}
     set selection [lindex $current 0]
     set parentId $selection
+    .designer.body.right.add.duplicate configure -state [expr {$selection eq [dict get $state model root] ? "disabled" : "normal"}]
     inspect
 }
 proc ::ide::designer_ui::inspect {} {
@@ -208,6 +211,11 @@ proc ::ide::designer_ui::edit {operation} {
                 set nextSelection $widgetId
             }
             move {set next [::ide::designer::move $model $selection $parentId $rank]}
+            duplicate {
+                set result [::ide::designer::duplicate $model $selection]
+                set next [dict get $result model]
+                set nextSelection [dict get $result id]
+            }
             remove {set next [::ide::designer::remove $model $selection]}
             field {set next [::ide::designer::set_field $model $selection $field $key $value]}
             unset {set next [::ide::designer::unset_field $model $selection $field $key]}

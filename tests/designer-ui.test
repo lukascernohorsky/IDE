@@ -1538,4 +1538,40 @@ test gui-events-designer-36 {Native table spans through inspector, review, expor
     unset -nocomplain ::qa_web_spans_path
     ::tcltest::removeDirectory designer-table-spans
 } -result {1 1 1 1 1}
+test gui-events-designer-37 {Native Duplicate selected copies a complete subtree, selects it and supports one undo/redo} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m group form root]
+    set m [::ide::designer::add $m label label group {name input text Name}]
+    set m [::ide::designer::add $m input input group {value Literal}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    set button .designer.body.right.add.duplicate
+    set disabled [$button instate disabled]
+    set tree .designer.body.left.tree
+    $tree selection set group
+    update
+    set enabled [$button instate !disabled]
+    .designer.tools.preview invoke
+    update
+    set hadPreview [winfo exists .designer.preview]
+    $button invoke
+    update
+    set duplicate [dict get $::ide::designer_ui::state model]
+    set copied [expr {[$tree parent input-copy] eq "group-copy" && [$tree selection] eq "group-copy"}]
+    set cleared [expr {![winfo exists .designer.preview]}]
+    .designer.tools.preview invoke
+    update
+    set h [.designer.preview.body.source get 1.0 end-1c]
+    set associated [expr {[string first {<label id="ide-label-copy" for="ide-input-copy">Name</label>} $h]>=0}]
+    .designer.tools.undo invoke
+    update
+    set undone [expr {![.designer.body.left.tree exists group-copy] && [dict get $::ide::designer_ui::state model] eq $m}]
+    .designer.tools.redo invoke
+    update
+    set redone [expr {[dict get $::ide::designer_ui::state model] eq $duplicate}]
+    list $disabled $enabled $hadPreview $copied $cleared $associated $undone $redone
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+} -result {1 1 1 1 1 1 1 1}
 ::qa_finish

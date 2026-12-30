@@ -1942,3 +1942,23 @@ fixture, independently parsed for native attributes, visible rows,
 literal text and no scripts. Tk inspector/review/export test 36 is
 prepared; local display/browser execution was unavailable. Hosted
 qualification remains pending.
+
+### Duplicate selected designer subtrees
+
+The native hierarchy has a Duplicate selected button for all three
+targets. It clones the entire selected non-root subtree as the next
+sibling, uses deterministic collision-free bounded IDs, remaps only
+known internal reference fields, preserves literal data, selects
+the clone and records one undo/redo step. The old model and export
+files are unchanged. Existing adapter layout/group validation still
+applies.
+
+Strict GNU/BSD Make with AI OFF/ON against installed exact libai #110
+passed 143/143 designer tests in all four cases, including cross-
+target reference/geometry/export cases, long/colliding IDs, full
+model refusal and undo/redo. Actual native launcher exported a
+duplicated web form; independent HTML parsing confirmed distinct
+IDs, remapped labels, help, datalists and output associations,
+literal field names/values, and no scripts or callbacks.
+Native Tk hierarchy/preview/undo test 37 is prepared but not
+executed locally (no display); hosted qualification remains pending.

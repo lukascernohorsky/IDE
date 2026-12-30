@@ -2228,6 +2228,98 @@ test designer-web-cell-span-4 {Exhaustive visible two-row overlap positions and 
     }
     list $count $wrong
 } -result {128 0}
+test designer-duplicate-1 {Copy a web subtree as one sibling with stable remapped references and literal fields} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m before text root {text Before}]
+    set m [::ide::designer::add $m form form root]
+    set m [::ide::designer::add $m label label form {name input text Name}]
+    set m [::ide::designer::add $m input input form {name input value {[set ::qa_duplicate_ran 1]} suggestions palette describedby help}]
+    set m [::ide::designer::add $m help text form {text Help}]
+    set m [::ide::designer::add $m palette datalist form]
+    set m [::ide::designer::add $m choice option palette {text Choice}]
+    set m [::ide::designer::add $m out output form {outputfor input value Result}]
+    set m [::ide::designer::set_field $m input events change handler]
+    set m [::ide::designer::set_field $m input metadata literal input]
+    set m [::ide::designer::add $m tail text root {text Tail}]
+    set ::qa_duplicate_ran 0
+    set result [::ide::designer::duplicate $m form]
+    set clone [dict get $result model]
+    set h [::ide::designer_web::html $clone]
+    set byid {}
+    foreach n [dict get $clone nodes] {dict set byid [dict get $n id] $n}
+    list [dict get $result id] [::designerTest::ids $clone] \
+        [dict get $byid input-copy properties name] [dict get $byid input-copy metadata literal] \
+        [dict get $byid input-copy events change] \
+        [expr {[string first {<label id="ide-label-copy" for="ide-input-copy">Name</label>} $h]>=0}] \
+        [expr {[string first {aria-describedby="ide-help-copy"} $h]>=0 && [string first {list="ide-palette-copy"} $h]>=0}] \
+        [expr {[string first {for="ide-input-copy">Result</output>} $h]>=0}] \
+        [expr {[string first {handler} $h]<0}] \
+        [expr {$clone eq [::ide::designer::parse_json [::ide::designer::serialize_json $clone]]}] $::qa_duplicate_ran
+} -cleanup {unset -nocomplain ::qa_duplicate_ran} -result {form-copy {root before form label input help palette choice out form-copy label-copy input-copy help-copy palette-copy choice-copy out-copy tail} input input handler 1 1 1 1 1 0}
+test designer-duplicate-2 {GUI notebook selection and internal scroll targets remapped, literal external IDs retained} -body {
+    set m [::ide::designer::new gui]
+    set m [::ide::designer::add $m book notebook root {selectedtab page}]
+    set m [::ide::designer::add $m page frame book]
+    set m [::ide::designer::add $m doc text page {value Reference}]
+    set m [::ide::designer::add $m scroll scrollbar page {scrolltarget doc}]
+    set d [dict get [::ide::designer::duplicate $m book] model]
+    set plan [::ide::designer_tk::plan $d]
+    set p {}
+    foreach n $plan {dict set p [dict get $n id] $n}
+    set m [::ide::designer::add [::ide::designer::new gui] top frame root]
+    set m [::ide::designer::add $m target text top]
+    set m [::ide::designer::add $m bar scrollbar top {scrolltarget target}]
+    set barclone [dict get [::ide::designer::duplicate $m bar] model]
+    set node [lindex [dict get $barclone nodes] end]
+    list [dict get $p book-copy properties selectedtab] \
+        [dict get $p scroll-copy properties scrolltarget] \
+        [expr {[dict get $p book-copy selectslot]==[dict get $p page-copy slot]}] \
+        [expr {[dict get $p scroll-copy scrollslot]==[dict get $p doc-copy slot]}] \
+        [dict get $node properties scrolltarget] \
+        [catch {::ide::designer_tk::plan $barclone}] \
+        [string is ascii -strict [::ide::designer_tk_export::script $d]]
+} -result {page-copy doc-copy 1 1 target 1 1}
+test designer-duplicate-3 {TUI duplicate retains literal data and creates separate controls in native export} -body {
+    set m [::ide::designer::new tui]
+    set m [::ide::designer::add $m entry entry root {width 12 value Example}]
+    set result [::ide::designer::duplicate $m entry]
+    set d [dict get $result model]
+    set plan [::ide::designer_tui::plan $d]
+    set code [::ide::designer_tui_export::source_code $d]
+    list [dict get $result id] [dict get $plan boxes entry] [dict get $plan boxes entry-copy] \
+        [llength [dict get $plan controls]] [string is ascii -strict $code] \
+        [expr {$code eq [::ide::designer_tui_export::source_code $d]}]
+} -result {entry-copy {0 0 12 1} {0 1 12 1} 2 1 1}
+test designer-duplicate-4 {ID collisions, 64-character IDs, immutable undo/redo and root refusal} -body {
+    set long [string repeat x 64]; set short [string repeat x 59]-copy
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m a text root {text A}]
+    set m [::ide::designer::add $m a-copy text root {text B}]
+    set m [::ide::designer::add $m $long text root {text Long}]
+    set m [::ide::designer::add $m $short text root {text Occupied}]
+    set first [::ide::designer::duplicate $m a]
+    set d [dict get $first model]
+    set second [::ide::designer::duplicate $d a]
+    set third [::ide::designer::duplicate [dict get $second model] $long]
+    set state [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    set updated [::ide::designer_editor::commit $state [dict get $third model]]
+    set undone [::ide::designer_editor::step $updated undo]
+    set redone [::ide::designer_editor::step $undone redo]
+    list [dict get $first id] [dict get $second id] [dict get $third id] \
+        [llength [dict get $updated undo]] [expr {[dict get $undone model] eq $m}] \
+        [expr {[dict get $redone model] eq [dict get $third model]}] \
+        [catch {::ide::designer::duplicate $m root}] [catch {::ide::designer::duplicate $m missing}]
+} -result [list a-copy2 a-copy3 [string repeat x 58]-copy2 2 1 1 1 1]
+test designer-duplicate-5 {A full model refuses additional clones before changing state} -body {
+    set m [::ide::designer::new web]
+    set nodes [dict get $m nodes]
+    for {set i 1} {$i<512} {incr i} {
+        lappend nodes [dict create id n$i type text parent root properties {} layout {} events {} metadata {}]
+    }
+    dict set m nodes $nodes
+    set m [::ide::designer::normalize $m]
+    list [llength [dict get $m nodes]] [catch {::ide::designer::duplicate $m n1} err] [expr {[string first {node count} $err]>=0}]
+} -result {512 1 1}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}
