@@ -805,3 +805,31 @@ back to unordered.
 Legacy unordered lists export exactly as before. Source review is
 read-only and native HTML numbering and accessibility remain subject
 to browser and assistive-technology qualification.
+
+### Native spanning table cells
+
+A web `cell` or `headercell` may optionally set `cellcolspan`
+and `cellrowspan` to positive integers from 1 to 32. The HTML
+export emits native colspan and rowspan; heading scope stays
+independent. These are not the GUI grid layout's rowspan/colspan
+fields. A missing property occupies one slot without emitting
+a span attribute.
+
+A table with at least one visible explicit span is validated against
+its actually exported rows and cells. Hidden rows/cells and their
+subtrees do not occupy slots; a rowspan extends through the specified
+number of visible rows, cannot extend past the last exported row,
+and colspan cannot overlap a previously occupied slot. The native
+placement starts at the first free column in each row. Tables using
+explicit spans are bounded to 32 columns; tables without explicit
+visible spans retain legacy layout without this new bound. Nested
+tables are checked independently. Ragged rows remain possible.
+
+The inspector rejects malformed properties immediately. For valid
+typed edits whose combined table geometry is still incomplete,
+source review/export reports the geometry error rather than emitting
+invalid overlapping HTML. Add or remove rows and spans until the
+table is valid. Export is deterministic, literal and passive: no
+scripts, custom markup, network requests or interactive browser
+preview are added. Browser/assistive-technology qualification remains
+separate.

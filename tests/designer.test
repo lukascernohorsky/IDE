@@ -2135,6 +2135,99 @@ test designer-web-ordered-list-3 {All numbering variants and boundary starts ret
     }
     list $count $wrong
 } -cleanup {unset -nocomplain ::qa_ordinal_ran} -result {40 0}
+test designer-web-cell-span-1 {Native header/ordinary spans and hidden rows use actual exported slots; nested tables independent} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m cap caption t {text {A & B}}]
+    set m [::ide::designer::add $m r0 row t]
+    set m [::ide::designer::add $m h headercell r0 {text Group cellcolspan 2 headerscope col}]
+    set m [::ide::designer::add $m side headercell r0 {text Row cellrowspan 2 headerscope row}]
+    set m [::ide::designer::add $m hidden row t {visible 0}]
+    set m [::ide::designer::add $m hiddenCell cell hidden {cellrowspan 32 text Invisible}]
+    set m [::ide::designer::add $m r1 row t]
+    set m [::ide::designer::add $m a cell r1 {text A}]
+    set m [::ide::designer::add $m b cell r1 {text B}]
+    set m [::ide::designer::add $m nested table b]
+    set m [::ide::designer::add $m nr row nested]
+    set m [::ide::designer::add $m nc cell nr {cellcolspan 32 text Nested}]
+    set m [::ide::designer::add $m r2 row t]
+    set m [::ide::designer::add $m c cell r2 {cellcolspan 3 text {<C>}}]
+    set h [::ide::designer_web::html $m]
+    list [expr {$h eq [::ide::designer_web::html [::ide::designer::parse_json [::ide::designer::serialize_json $m]]]}] \
+        [expr {[string first {<th id="ide-h" colspan="2" scope="col">Group</th>} $h]>=0}] \
+        [expr {[string first {<th id="ide-side" rowspan="2" scope="row">Row</th>} $h]>=0}] \
+        [expr {[string first {<td id="ide-nc" colspan="32">Nested</td>} $h]>=0}] \
+        [expr {[string first {<td id="ide-c" colspan="3">&lt;C&gt;</td>} $h]>=0}] \
+        [expr {[string first {ide-hidden} $h]<0}] \
+        [dict get [::ide::designer_web::plan $m] ignored]
+} -result {1 1 1 1 1 1 0}
+test designer-web-cell-span-2 {Refuse incompatible span properties, malformed numbers and invalid geometry} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m r0 row t]
+    set m [::ide::designer::add $m a cell r0 {text A}]
+    set m [::ide::designer::add $m b cell r0 {text B cellrowspan 2}]
+    set m [::ide::designer::add $m r1 row t]
+    set m [::ide::designer::add $m c cell r1]
+    set flags {}
+    foreach key {cellcolspan cellrowspan} {
+        foreach value {0 -1 01 33 65536 2.0 {2;}} {
+            lappend flags [catch {::ide::designer::set_field $m a properties $key $value}]
+        }
+        lappend flags [catch {::ide::designer::set_field $m t properties $key 2}]
+        lappend flags [catch {::ide::designer::set_field $m r0 properties $key 2}]
+        lappend flags [catch {::ide::designer::add [::ide::designer::new gui] x label root [dict create $key 2]}]
+        lappend flags [catch {::ide::designer::add [::ide::designer::new tui] x label root [dict create $key 2]}]
+    }
+    # The second row's first free slot is column 0; a width of 2 overlaps
+    # the row-spanning second cell of the first row at column 1.
+    lappend flags [catch {::ide::designer_web::html [::ide::designer::set_field $m c properties cellcolspan 2]}]
+    lappend flags [catch {::ide::designer_web::html [::ide::designer::set_field $m b properties cellrowspan 3]}]
+    lappend flags [catch {::ide::designer_web::html [::ide::designer::set_field $m r1 properties visible 0]}]
+    lappend flags [catch {::ide::designer_web::html [::ide::designer::set_field $m a properties cellcolspan 32]}]
+    set valid [::ide::designer_web::html $m]
+    list [llength $flags] [expr {[lsearch -not -exact $flags 1]==-1}] [expr {[string first {rowspan="2"} $valid]>=0}]
+} -result {26 1 1}
+test designer-web-cell-span-3 {Ordinary tables remain unconstrained by new span-only column budget; first occupied slots are skipped} -body {
+    set old [::ide::designer::new web]
+    set old [::ide::designer::add $old t table root]
+    set old [::ide::designer::add $old r row t]
+    for {set i 0} {$i<33} {incr i} {set old [::ide::designer::add $old c$i cell r]}
+    set h [::ide::designer_web::html $old]
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m r0 row t]
+    set m [::ide::designer::add $m left cell r0 {cellcolspan 2 cellrowspan 2}]
+    set m [::ide::designer::add $m r1 row t]
+    set m [::ide::designer::add $m right cell r1 {cellcolspan 30}]
+    set v [::ide::designer_web::html $m]
+    list [expr {[string first {<td id="ide-c32"></td>} $h]>=0}] \
+         [catch {::ide::designer_web::html [::ide::designer::set_field $old c0 properties cellcolspan 1]}] \
+         [expr {[string first {<td id="ide-right" colspan="30">} $v]>=0}] \
+         [catch {::ide::designer_web::html [::ide::designer::set_field $m right properties cellcolspan 31]}]
+} -result {1 1 1 1}
+test designer-web-cell-span-4 {Exhaustive visible two-row overlap positions and column bounds} -body {
+    set count 0; set wrong 0
+    foreach before {0 1 2 3} {
+        foreach rowspanWidth {1 2 3 4} {
+            foreach nextWidth {1 2 3 4 28 30 31 32} {
+                set m [::ide::designer::new web]
+                set m [::ide::designer::add $m t table root]
+                set m [::ide::designer::add $m r0 row t]
+                if {$before} {set m [::ide::designer::add $m prefix cell r0 [dict create cellcolspan $before]]}
+                set m [::ide::designer::add $m a cell r0 [dict create cellcolspan $rowspanWidth cellrowspan 2]]
+                set m [::ide::designer::add $m r1 row t]
+                set m [::ide::designer::add $m b cell r1 [dict create cellcolspan $nextWidth]]
+                # At column 0 with occupied prefix, skip it. Otherwise
+                # start at 0 and reject any crossing of the occupied region.
+                set expected [expr {$before ? $nextWidth>$before : $rowspanWidth+$nextWidth>32}]
+                incr count
+                if {[catch {::ide::designer_web::html $m}]!=$expected} {incr wrong}
+            }
+        }
+    }
+    list $count $wrong
+} -result {128 0}
 set failed $::tcltest::numTests(Failed)
 cleanupTests
 if {$failed} {exit 1}

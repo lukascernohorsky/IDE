@@ -1492,4 +1492,50 @@ test gui-events-designer-35 {Native ordered list through inspector, review, expo
     unset -nocomplain ::qa_web_list_path
     ::tcltest::removeDirectory designer-ordered-list
 } -result {1 1 1 1 1}
+test gui-events-designer-36 {Native table spans through inspector, review, export and undo} -setup {
+    set dir [::tcltest::makeDirectory designer-table-spans]
+    set ::qa_web_spans_path [file join $dir generated.html]
+    rename ::tk_getSaveFile ::qa_web_spans_save
+    proc ::tk_getSaveFile {args} {return $::qa_web_spans_path}
+} -body {
+    set m [::ide::designer::new web]
+    set m [::ide::designer::add $m t table root]
+    set m [::ide::designer::add $m r0 row t]
+    set m [::ide::designer::add $m a headercell r0 {text Title headerscope col}]
+    set m [::ide::designer::add $m r1 row t]
+    set m [::ide::designer::add $m b cell r1 {text Cell}]
+    ::ide::designer_ui::present [::ide::designer_editor::commit [::ide::designer_editor::new web] $m]
+    update
+    .designer.body.left.tree selection set a
+    update
+    set ::ide::designer_ui::field properties
+    foreach {k v} {cellcolspan 2 cellrowspan 2} {
+        set ::ide::designer_ui::key $k
+        set ::ide::designer_ui::value $v
+        .designer.body.right.inspect.apply invoke
+        update
+    }
+    set edited [dict get $::ide::designer_ui::state model]
+    set ::ide::designer_ui::value 0
+    .designer.body.right.inspect.apply invoke
+    update
+    set refused [expr {$edited eq [dict get $::ide::designer_ui::state model]}]
+    .designer.tools.preview invoke
+    update
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $edited]
+    set reviewed [expr {[$source cget -state] eq "disabled" && [$source get 1.0 end-1c] eq $expected}]
+    set semantic [expr {[string first {<th id="ide-a" colspan="2" rowspan="2" scope="col">Title</th>} $expected]>=0}]
+    .designer.tools.export invoke
+    set exported [expr {[::ide::designer_tk_export::read_bytes $::qa_web_spans_path] eq [encoding convertto utf-8 $expected]}]
+    .designer.tools.undo invoke
+    update
+    list $refused $reviewed $semantic $exported [expr {![winfo exists .designer.preview]}]
+} -cleanup {
+    catch {::ide::designer_preview::clear}
+    catch {destroy .designer}
+    rename ::tk_getSaveFile {}; rename ::qa_web_spans_save ::tk_getSaveFile
+    unset -nocomplain ::qa_web_spans_path
+    ::tcltest::removeDirectory designer-table-spans
+} -result {1 1 1 1 1}
 ::qa_finish

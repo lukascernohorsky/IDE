@@ -115,6 +115,46 @@ proc ::ide::designer_web::validate_datalist {byid children datalist} {
     }
     if {!$available} {error "Datalist $datalist requires one available suggestion"}
 }
+# Validate actual exported table geometry, independently for each table.
+# Hidden rows/cells do not occupy native slots. Preserve legacy tables
+# without explicit spans, including ragged rows, exactly as they were.
+proc ::ide::designer_web::validate_table_spans {byid children hidden table} {
+    set rows {}; set hasSpans 0
+    foreach row [get $children $table] {
+        if {[dict get $byid $row type] ne "row" || [dict exists $hidden $row]} {continue}
+        lappend rows $row
+        foreach cell [get $children $row] {
+            if {[dict exists $hidden $cell]} {continue}
+            set p [dict get $byid $cell properties]
+            if {[dict exists $p cellcolspan] || [dict exists $p cellrowspan]} {set hasSpans 1}
+        }
+    }
+    if {!$hasSpans} {return}
+    set occupied {}; set r 0; set height [llength $rows]
+    foreach row $rows {
+        set c 0
+        foreach cell [get $children $row] {
+            if {[dict exists $hidden $cell]} {continue}
+            while {[dict exists $occupied [list $r $c]]} {incr c}
+            set p [dict get $byid $cell properties]
+            set cols [get $p cellcolspan 1]; set rowspan [get $p cellrowspan 1]
+            if {$c+$cols>32 || $r+$rowspan>$height} {
+                error "Table cell $cell span exceeds visible rows or 32 columns"
+            }
+            for {set y $r} {$y<$r+$rowspan} {incr y} {
+                for {set x $c} {$x<$c+$cols} {incr x} {
+                    set slot [list $y $x]
+                    if {[dict exists $occupied $slot]} {
+                        error "Table cell $cell span overlaps another cell"
+                    }
+                    dict set occupied $slot $cell
+                }
+            }
+            incr c $cols
+        }
+        incr r
+    }
+}
 proc ::ide::designer_web::plan {model} {
     set model [::ide::designer::normalize $model]
     if {[dict get $model target] ne "web"} {error "Web adapter requires a web design"}
@@ -201,6 +241,7 @@ proc ::ide::designer_web::plan {model} {
                 ($key eq "outputfor" && $type eq "output") ||
                 ($key in {listmode listnumbering liststart listreversed} && $type eq "list") ||
                 ($key eq "itemordinal" && $type eq "item") ||
+                ($key in {cellcolspan cellrowspan} && $type in {cell headercell}) ||
                 ($key in {temporalmin temporalmax} && $type eq "input" && [get $props inputtype] in {date time month week datetime-local}) ||
                 ($key eq "expanded" && $type eq "details") ||
                 ($key eq "placeholder" && $type in {input textarea}) ||
@@ -235,6 +276,7 @@ proc ::ide::designer_web::plan {model} {
                 error "Disclosure $id requires a first direct summary"
             }
         }
+        if {[dict get $node type] eq "table"} {validate_table_spans $byid $children $hidden $id}
         if {[dict get $node type] eq "datalist"} {validate_datalist $byid $children $id}
         if {[dict get $node type] eq "select"} {
             foreach chosen [choice_selection $byid $children $id] {dict set selections $chosen 1}
@@ -362,6 +404,11 @@ proc ::ide::designer_web::render {plan id depth disabled} {
     set disabled [expr {$disabled || ![get $props enabled 1] || $type eq "link"}]
     set a [attrs $node $disabled]; set indent [string repeat {  } $depth]
     set text [escape [get $props text {}]]
+    if {$type in {cell headercell}} {
+        foreach {key attr} {cellcolspan colspan cellrowspan rowspan} {
+            if {[dict exists $props $key]} {append a " $attr=\"[dict get $props $key]\""}
+        }
+    }
     switch -- $type {
         document {set tag body; set text {}}
         list {

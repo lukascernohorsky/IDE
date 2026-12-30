@@ -664,3 +664,30 @@ a ostatní vlastnosti číslování.
 Původní nečíslované seznamy se exportují beze změny. Zdrojová
 kontrola je pouze pro čtení; skutečné číslování a přístupnost vyžadují
 ověření prohlížečem a asistivní technologií.
+
+### Nativní sloučené buňky tabulek
+
+Prvek webové tabulky `cell` nebo `headercell` může mít vlastnosti
+`cellcolspan` a `cellrowspan`, kladná celá čísla od 1 do 32.
+Export vytváří nativní atributy colspan a rowspan; rozsah záhlaví
+zůstává nezávislý. Nejde o stejnojmenné položky rozložení GUI mřížky.
+Bez vlastnosti buňka zabírá jednu pozici a atribut se nevypisuje.
+
+Tabulka s alespoň jedním viditelným explicitním sloučením se
+ověřuje podle skutečně exportovaných řádků a buněk. Skryté řádky,
+buňky a podstromy nezabírají žádnou pozici. Sloučení přes řádky
+zahrnuje uvedený počet viditelných řádků, nesmí přesáhnout poslední
+exportovaný řádek a sloučení přes sloupce se nesmí překrývat s již
+obsazenou pozicí. Nativní umístění hledá první volný sloupec.
+Tabulky s explicitním sloučením mají nejvýše 32 sloupců; tabulky
+bez viditelného explicitního sloučení zachovávají původní chování
+bez nového omezení. Vnořené tabulky se ověřují nezávisle;
+neúplně vyplněné řádky jsou nadále možné.
+
+Inspektor ihned odmítá chybné hodnoty vlastností. Pokud jednotlivé
+platné úpravy společně tvoří dosud neplatnou geometrii tabulky,
+kontrola zdroje či export namísto neplatného překrývajícího se HTML
+ohlásí chybu. Upravte řádky a sloučení do platného stavu. Export je
+deterministický, doslovný a pasivní, nepřidává skripty, vlastní
+značky, síťové požadavky ani interaktivní náhled prohlížeče.
+Ověření prohlížeče a asistivní technologie zůstává samostatné.

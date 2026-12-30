@@ -1925,3 +1925,20 @@ edits/property combinations and 40 numbering/start/direction fixtures.
 The native Tk inspector/review/export test 35 is prepared; local
 display/browser execution was not available. Hosted qualification is
 pending and no release-platform claim is made.
+
+### Native table cell spans
+
+The native web adapter exports bounded colspan and rowspan for
+ordinary and header cells. A visible-slot geometry check rejects
+overlap and span overflow before export, leaves existing span-free
+tables unchanged and validates nested tables separately. Typed
+property validation and hidden-row/cell semantics are covered.
+
+Strict GNU/BSD Make with AI OFF/ON against installed exact libai #109
+passed 138/138 designer tests in all four cases, including 26 invalid
+property/geometry cases, 128 two-row slot fixtures and a legacy
+33-column control. The actual native launcher exported a merged-cell
+fixture, independently parsed for native attributes, visible rows,
+literal text and no scripts. Tk inspector/review/export test 36 is
+prepared; local display/browser execution was unavailable. Hosted
+qualification remains pending.

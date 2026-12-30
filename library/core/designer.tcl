@@ -14,7 +14,7 @@ namespace eval ::ide::designer {
         tui {screen panel form} \
         web {document header nav main section article footer div form fieldset details select optgroup datalist list item table row cell}]
     variable roots [dict create gui window tui screen web document]
-    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier temporalmin string temporalmax string buttonmode string outputfor string listmode string listnumbering string liststart positive listreversed bool itemordinal positive]
+    variable properties [dict create text string title string value string placeholder string items string columns string rows string name string enabled bool visible bool width uint height uint orientation string scrolltarget string tabstop bool labelanchor string selectedtab string radiogroup string selected bool minimum uint maximum positive increment positive length positive inputtype string required bool readonly bool checked bool textrows positive textcolumns positive headinglevel positive headerscope string describedby identifier minlength uint maxlength positive multiple bool optionselected bool selectrows positive expanded bool meterlow uint meterhigh uint meteroptimum uint suggestions identifier temporalmin string temporalmax string buttonmode string outputfor string listmode string listnumbering string liststart positive listreversed bool itemordinal positive cellcolspan positive cellrowspan positive]
     variable layoutKinds [dict create gui {grid pack place} tui {cells} web {flow flex grid}]
     variable layoutFields [dict create manager manager row uint column uint rowspan positive colspan positive padx uint pady uint x uint y uint width uint height uint weight uint rowweight gridweight columnweight gridweight sticky sticky webcolumns positive webgap uint webalign string webdirection string webjustify string]
 }
@@ -462,6 +462,14 @@ proc ::ide::designer::node {value target} {
     }
     if {[dict exists $normalizedProperties itemordinal] && ($target ne "web" || $type ne "item")} {
         fail "itemordinal requires a web list item"
+    }
+    # Web cell spans describe native table ownership, not the GUI grid.
+    foreach key {cellcolspan cellrowspan} {
+        if {[dict exists $normalizedProperties $key] &&
+            ($target ne "web" || $type ni {cell headercell} ||
+             [dict get $normalizedProperties $key]>32)} {
+            fail "$key requires a web table cell and a span from 1 to 32"
+        }
     }
     # Semantic HTML heading levels and simple table header scope.
     foreach {key supported} {headinglevel heading headerscope headercell} {
