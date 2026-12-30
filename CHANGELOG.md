@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Fixed
+- Tcl/Tk 9: use actual UTF-8 external byte lengths for VCS and designer limits, and retain the temporary UTF-8 locale hint through Tcl initialization while restoring the exact inherited environment before GUI or user code runs.
 - Workspace (#6): deterministic repository-local line-ending test policy on Windows, CRLF blame line presentation without file mutation, readable readonly combo boxes in dark themes and revision graph row alignment. The Git Citool now follows the native check-in layout with a selectable staged-file tree, comment/actions and resizable complete patch.
 - Targeted VCS qualification: use the installed Tcl/Tk 9 configuration library filenames (including Tk's Tcl-major prefix), and permit single-platform retries without repeating already verified hosted jobs.
 - Local AI chat: qualify the standalone libai typed non-content response support; Ollama thinking and llama.cpp reasoning_content metadata are never presented or replayed as assistant content.

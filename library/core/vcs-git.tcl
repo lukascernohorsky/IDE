@@ -217,7 +217,7 @@ proc ::ide::vcs::git_prepare {ctx selected stageConfirmed} {
 }
 proc ::ide::vcs::git_commit {ctx preview message confirmed} {
     if {$confirmed ne "1"} {error "Commit requires explicit confirmation"}
-    if {[string trim $message] eq {} || [string bytelength $message]>8192 || [string first \x00 $message]>=0} {error "Invalid commit message"}
+    if {[string trim $message] eq {} || [string length [encoding convertto utf-8 $message]]>8192 || [string first \x00 $message]>=0} {error "Invalid commit message"}
     if {$preview ne [git_preview $ctx]} {error "The index or HEAD changed; prepare and review again"}
     # Create the exact reviewed tree, not whatever happens to be in the index
     # when a later commit process starts. The ref update is a compare-and-swap

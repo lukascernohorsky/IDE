@@ -209,7 +209,7 @@ proc ::ide::vcs::bk_preview {ctx storage} {
         set label "[dict get $info old] -> $name ($state, $tip)"
         lappend entries [dict create path $label flags $state info $info]
         append patch "$label\n" [run $ctx [list diff -u -r[dict get $info base] -r$tip ./$name]] "\n"
-        if {[string bytelength $patch]>524288} {error "BitKeeper preview exceeded output limit"}
+        if {[string length [encoding convertto utf-8 $patch]]>524288} {error "BitKeeper preview exceeded output limit"}
     }
     if {![llength $entries]} {error "Select a pending file first"}
     return [dict create root [dict get $ctx root] kind bk head [bk_head $ctx] storage $storage staged $entries patch $patch list $commitList]
@@ -245,7 +245,7 @@ proc ::ide::vcs::bk_prepare {ctx selected confirmed} {
 }
 proc ::ide::vcs::bk_commit {ctx preview message confirmed} {
     if {$confirmed ne "1"} {error "Commit requires explicit confirmation"}
-    if {[string trim $message] eq {} || [string bytelength $message]>8192 || [string first \x00 $message]>=0} {error "Invalid commit message"}
+    if {[string trim $message] eq {} || [string length [encoding convertto utf-8 $message]]>8192 || [string first \x00 $message]>=0} {error "Invalid commit message"}
     if {$preview ne [bk_preview $ctx [dict get $preview storage]]} {error "Pending deltas or changeset changed; prepare and review again"}
     set f [file tempfile temp]
     try {

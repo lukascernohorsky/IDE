@@ -70,13 +70,13 @@ proc ::ide::vcs::git_merge_preview {ctx} {
     set message "Merge [string range [lindex [dict get $merge parents] 1] 0 11]"
     if {[dict exists $merge files MERGE_MSG] && ![catch {::ide::document::decode [dict get $merge files MERGE_MSG]} doc]} {
         set first [string trim [lindex [split [dict get $doc text] \n] 0]]
-        if {$first ne {} && [string bytelength $first]<=8192 && ![string match "#*" $first]} {set message $first}
+        if {$first ne {} && [string length [encoding convertto utf-8 $first]]<=8192 && ![string match "#*" $first]} {set message $first}
     }
     return [dict create root [dict get $ctx root] kind git tree $tree staged $staged patch $patch merge $merge index $index message $message]
 }
 proc ::ide::vcs::git_merge_commit {ctx preview message confirmed} {
     if {$confirmed ne "1"} {error "Finishing a merge requires explicit confirmation"}
-    if {[string trim $message] eq {} || [string bytelength $message]>8192 || [string first \x00 $message]>=0} {error "Invalid merge commit message"}
+    if {[string trim $message] eq {} || [string length [encoding convertto utf-8 $message]]>8192 || [string first \x00 $message]>=0} {error "Invalid merge commit message"}
     if {$preview ne [git_merge_preview $ctx]} {error "The reviewed index or merge state changed; review again"}
     set merge [dict get $preview merge]
     lassign [dict get $merge parents] old parent
@@ -220,7 +220,7 @@ proc ::ide::vcs::git_conflict_recheck {ctx snapshot} {
 }
 proc ::ide::vcs::git_resolve {ctx snapshot result confirmed} {
     if {$confirmed ne "1"} {error "Conflict resolution requires explicit confirmation"}
-    if {[string bytelength $result]>524288 || [regexp -line {^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)} $result]} {error "Remove conflict markers and keep the result within the preview limit"}
+    if {[string length [encoding convertto utf-8 $result]]>524288 || [regexp -line {^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)} $result]} {error "Remove conflict markers and keep the result within the preview limit"}
     set current [git_conflict_recheck $ctx $snapshot]
     if {![dict get $current editable]} {error "This conflict requires a complete side choice, not text editing"}
     set name [dict get $current path]

@@ -77,8 +77,38 @@ Actual BitKeeper native GUI and Git Tk screenshots were inspected. Git now
 has a dedicated resizable Citool review with file tree, commit message and
 right-side actions above complete patch, exact file-to-patch navigation,
 themed readonly combo contrast, and parent DAG aligned to actual tree row
-metrics. The staged index remains immutable throughout review. Final local
-cross-build and hosted qualification of this refinement are pending. Headless VCS 28/28 passed, including real CRLF blame.
+metrics. The staged index remains immutable throughout review.
+
+Refined implementation: local `3f73dd1e69942981082d466877828bc6a2287854`,
+published `12d27839f77d8783cf5e186d288e14139f04e608`, exact matching tree
+`5e0ad7677c672a2ac7d1ade8c30a9feb2645cf87`. All four native make lanes
+(GNU/BSD make, AI off/on) passed 475/475 Tcl tests, including 28/28 actual
+VCS, 100 MiB document and C native argv/bytes fixture, zero failures or
+skips. Real Tk VCS 11/11, event 232/232 and designer 38/38 passed in both
+AI modes under isolated test HOME with global autocrlf=true. Tcl GUI-exit
+fixture 1/1. No source/asset reuse or runtime dependencies.
+
+Targeted [CI 52826700125](https://github.com/lukascernohorsky/IDE/actions/runs/52826700125)
+against that exact refined SHA: **Windows passed**, CTest 12/12, VCS 21
+passed/7 skipped, Tk VCS 5 passed/6 skipped; **FreeBSD 15.2-RELEASE passed**,
+CTest 13/13, VCS 22 passed/6 skipped, Tk VCS 5 passed/6 skipped.
+The skipped tests were BitKeeper-dependent and Unix executable mode on
+Windows; neither runner installed BitKeeper. The Tcl/Tk 9.0.3 job built the
+IDE and ran CTest but failed core, designer, and VCS (9/12 CTest passed):
+Tcl 9 removed `string bytelength`, and system encoding initialization is
+deferred beyond the former temporary C/POSIX locale hint.
+
+Compatibility fix: replace all deprecated byte-length uses throughout IDE
+with the exact external UTF-8 byte-array length, including limits on VCS
+messages/patches and designer literals/source. Add astral-character and NUL
+boundary regression. Keep the UTF-8 locale hint through Tcl_Init, restore
+inherited LC_ALL via Tcl's traced env array before Tk/bootstrap, preserve
+absent versus empty and other locale variables. Actual Tcl 8.6.16 core
+151/151 (including C/POSIX startup and Unicode executable paths) passes.
+The first local restoration attempt used libc unsetenv before Tcl's trace;
+corrected rerun passed. A Tcl 9-only qualification retry is required, not
+another full hosted matrix. Win/FreeBSD qualification above applies to the
+refined implementation SHA, not this subsequent compatibility fix.
 
 ## Original Git GUI tools (2026-12-30, IDE-06)
 

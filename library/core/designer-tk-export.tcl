@@ -45,7 +45,7 @@ if {[info exists ::argv0] && [file normalize [info script]] eq [file normalize $
     wm title . [::ide_tk_runtime::get [dict get $root properties] title {GUI form}]
 }
 }
-    if {[string bytelength $result]>$limit} {error "Generated source exceeds limit"}
+    if {[string length [encoding convertto utf-8 $result]]>$limit} {error "Generated source exceeds limit"}
     return $result
 }
 proc ::ide::designer_tk_export::read_bytes {path} {

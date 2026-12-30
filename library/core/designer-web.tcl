@@ -622,7 +622,7 @@ proc ::ide::designer_web::html {model} {
     set body [render $plan $root 0 0]
     if {$body eq {}} {set body "<body></body>\n"}
     append html $body "</html>\n"
-    if {[string bytelength $html]>2097152} {error "Generated HTML exceeds limit"}
+    if {[string length [encoding convertto utf-8 $html]]>2097152} {error "Generated HTML exceeds limit"}
     return $html
 }
 proc ::ide::designer_web::write {model path {previous {}}} {

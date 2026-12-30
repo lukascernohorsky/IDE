@@ -87,7 +87,7 @@ proc ::ide::vcs::git_diff_mode {ctx mode {name {}}} {
     foreach p $untracked {
         if {[file size [path $root $p 1]]>524288} {error "Untracked file too large for preview: $p"}
         append patch [run $ctx [concat [git_prefix $ctx] [list diff --no-index --no-ext-diff --no-textconv --no-color -- /dev/null ./$p]] {} {0 1}]
-        if {[string bytelength $patch]>524288} {error "Diff preview exceeds output limit"}
+        if {[string length [encoding convertto utf-8 $patch]]>524288} {error "Diff preview exceeds output limit"}
     }
     return $patch
 }

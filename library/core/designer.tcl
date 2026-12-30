@@ -20,7 +20,7 @@ namespace eval ::ide::designer {
 }
 proc ::ide::designer::fail {message} {return -code error "invalid designer model: $message"}
 proc ::ide::designer::literal {v {limit 4096}} {
-    if {[string bytelength $v] > $limit || [string first "\x00" $v] >= 0} {fail "literal size or NUL"}
+    if {[string length [encoding convertto utf-8 $v]] > $limit || [string first "\x00" $v] >= 0} {fail "literal size or NUL"}
     return $v
 }
 # The inspector accepts a literal Tcl list, never a Tcl script. Use

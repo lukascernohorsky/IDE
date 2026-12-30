@@ -85,11 +85,17 @@ static int utf8_locale_hint(const char **hint)
  * other locale and the native Windows path encoding remain Tcl's choice.
  * Set the temporary locale before Tcl_FindExecutable so its cached path
  * is decoded correctly even when the executable's own directory is UTF-8.
- * Restore the inherited environment before creating the interpreter.
+ * Tcl 9 may defer system encoding initialization until Tcl_CreateInterp /
+ * Tcl_Init. Keep the temporary hint through that initialization, then restore
+ * both the actual process environment and Tcl's env array before exposing
+ * the IDE, loading Tk, or executing a user script.
  */
-static int find_executable(const char *argv0, int *utf8_fallback)
+static int find_executable(const char *argv0, int *utf8_fallback,
+                           int *locale_hint_active, const char **restore_all)
 {
     *utf8_fallback=0;
+    *locale_hint_active=0;
+    *restore_all=NULL;
 #ifndef _WIN32
     const char *all=getenv("LC_ALL");
     const char *locale=all;
@@ -115,16 +121,39 @@ static int find_executable(const char *argv0, int *utf8_fallback)
             perror("Cannot initialize UTF-8 path encoding");
             return 1;
         }
+        *restore_all=restore;
+        *locale_hint_active=1;
         Tcl_FindExecutable(argv0);
-        if((restore ? setenv("LC_ALL",restore,1) : unsetenv("LC_ALL"))!=0) {
-            perror("Cannot restore inherited locale");
-            Tcl_Finalize();
-            return 1;
-        }
         return 0;
     }
 #endif
     Tcl_FindExecutable(argv0);
+    return 0;
+}
+
+static int restore_inherited_locale(Tcl_Interp *interp, const char *restore)
+{
+#ifndef _WIN32
+    /* Tcl_Init can have populated env while LC_ALL held the temporary hint.
+     * Restore its traced array as well as libc's environment. Keep absent
+     * distinct from present-but-empty; preserve LC_CTYPE/LANG untouched. */
+    /* Tcl's env trace performs the libc setenv/unsetenv itself. Calling
+     * unsetenv first leaves a stale Tcl array entry whose read trace fails. */
+    if(restore) {
+        if(!Tcl_SetVar2(interp,"env","LC_ALL",restore,TCL_GLOBAL_ONLY))
+            return report_error(interp);
+    } else {
+        if(Tcl_UnsetVar2(interp,"env","LC_ALL",TCL_GLOBAL_ONLY)!=TCL_OK)
+            return report_error(interp);
+    }
+    const char *actual=getenv("LC_ALL");
+    if((restore && (!actual || strcmp(actual,restore)!=0)) || (!restore && actual)) {
+        fprintf(stderr,"Cannot restore inherited LC_ALL exactly.\n");
+        return 1;
+    }
+#else
+    (void)interp; (void)restore;
+#endif
     return 0;
 }
 
@@ -150,11 +179,16 @@ int main(int argc, char **argv)
         }
     }
 
-    int utf8_fallback=0;
-    if(find_executable(argv[0],&utf8_fallback)) return 1;
+    int utf8_fallback=0, locale_hint_active=0;
+    const char *restore_all=NULL;
+    if(find_executable(argv[0],&utf8_fallback,&locale_hint_active,&restore_all)) return 1;
     Tcl_Interp *interp = Tcl_CreateInterp();
     if (Tcl_Init(interp) != TCL_OK) {
         status = report_error(interp);
+        goto done;
+    }
+    if(locale_hint_active && restore_inherited_locale(interp,restore_all)) {
+        status=1;
         goto done;
     }
     if (!headless && Tk_Init(interp) != TCL_OK) {

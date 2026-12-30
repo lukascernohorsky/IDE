@@ -9,6 +9,13 @@ if {[info exists ::env(IDE_TEST_TCL_MAJOR)] && [lindex [split [info patchlevel] 
 }
 test version-1 {native Tcl bridge} -body {::ide::version} -result 0.1.0
 test runtime-encoding-1 {Source scripts are UTF-8 independently of locale} -body {scan "čř" %c%c} -result {269 345}
+test runtime-encoding-2 {UTF-8 external byte bounds are portable across Tcl 8.6 and 9} -body {
+    set astral [encoding convertfrom utf-8 [binary decode hex f09f9880]]
+    list [::ide::designer::literal č 2] [catch {::ide::designer::literal č 1}] \
+        [expr {[::ide::designer::literal $astral 4] eq $astral}] \
+        [catch {::ide::designer::literal $astral 3}] \
+        [catch {::ide::designer::literal "\x00" 4}]
+} -result {č 1 1 1 1}
 # Exercise actual installed or build-tree native startup in a subprocess,
 # rather than changing the current interpreter's encoding and hiding startup
 # bugs. The literal '?' neighbor detects destructive filename substitution.
