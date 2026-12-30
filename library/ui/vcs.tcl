@@ -203,7 +203,22 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
     variable native_result
     if {![winfo exists .vcs] || $generation != $serial} return
     set_controls 0
-    if {$folder ne $::ide::files::root} {set status "Project changed. Reopen Version Control."; return}
+    if {$folder ne $::ide::files::root} {
+        set status "Project changed. Reopen Version Control."
+        if {$operation eq "diff_view"} {::ide::git_diff_ui::completed 1 $status}
+        return
+    }
+    if {$operation eq "diff_view"} {
+        if {$failed} {
+            set status "Comparison failed. Previous diff retained."
+            show $result
+        } else {
+            set status "Comparison completed."
+            show [dict get $result patch]
+        }
+        ::ide::git_diff_ui::completed $failed $result
+        return
+    }
     if {$operation eq "native_capabilities"} {
         set caps [expr {$failed ? {} : $result}]
         start status {}
@@ -318,16 +333,26 @@ proc ::ide::vcs_ui::file_selection {} {
 }
 proc ::ide::vcs_ui::file_action {operation} {
     variable status
+    variable kind
     set names [file_selection]
     if {[llength $names]!=1} {set status "Select one file."; return}
+    if {$kind eq "git" && $operation eq "diff"} {
+        ::ide::git_diff_ui::request [list mode head [lindex $names 0]]
+        return
+    }
     start $operation $names
 }
 proc ::ide::vcs_ui::compare_cli {} {
     variable first
     variable second
     variable status
+    variable kind
     set names [file_selection]
     if {[llength $names]>1} {set status "Select at most one file."; return}
+    if {$kind eq "git"} {
+        ::ide::git_diff_ui::request [list compare $first $second [lindex $names 0]]
+        return
+    }
     start compare [list $first $second [lindex $names 0]]
 }
 proc ::ide::vcs_ui::edit {} {

@@ -174,15 +174,34 @@ ani automatické slučování.
 
 Git Difftool má samostatné nativní Tk okno, dva zarovnané barevné panely,
 původní čísla řádků, synchronizovaný posun, výběr souboru, předchozí/další
-soubor a rozdíl a záložku s původním patchem. Zobrazuje bloky unifikovaného
-diffu, nikoli domyšlený celý soubor. Binární změny a pouhá změna metadat jsou
-označeny zprávou Gitu. Git Citool obsahuje úplný seznam připravených souborů
+soubor a rozdíl a záložku s patchem Gitu. Zvolte **compact** (tři řádky
+kontextu) nebo **full** (úplný kontext textových bloků) a režim mezer
+**exact** (přesně), **eol** (ignorovat mezery na konci), **amount** (ignorovat
+změnu množství mezer) nebo **all** (ignorovat všechny mezery). Tlačítko
+**Compare** zopakuje porovnání původně zvoleného rozsahu: živý HEAD/index/
+uložený pracovní strom načte aktuální uložený stav, From/To a Changeset
+zachovají identifikátory revizí a vybrané cesty. Další výběr v panelu VCS
+otevřený Difftool nepřesměruje. Úplný kontext dodává nativní Git, nic se
+nedoplňuje odhadem. Při překročení limitu se zachová předchozí patch a
+zobrazí chyba. Binární, kombinované a čistě metadatové změny se
+nekonstruují jako běžný text. Zarovnané zobrazení má limit 16 000 řádků
+patche; původní patch je přístupný. Navigace přechází mezi skutečnými
+bloky změn i v jediném velkém hunku. **Find** vyhledává doslovně vlevo,
+vpravo nebo na obou stranách, volitelně s rozlišením velikosti písmen;
+čísla řádků a prázdné zástupné řádky se neprohledávají. Prochází cyklicky
+prvních 2 000 výskytů ve vybraném souboru. Ctrl+F, F3/Shift+F3 slouží
+k hledání, Alt+Up/Down k rozdílům a Alt+Left/Right k souborům.
+Operace pouze čtou a probíhají asynchronně. Git Citool obsahuje úplný seznam připravených souborů
 a zprávu nad výškově nastavitelným patchem, akce Commit/Difftool/Cancel
 jsou vpravo podle rozvržení nativního BitKeeper citool. Výběr souboru přejde
 na jeho jednoznačnou hlavičku patche; neobvyklé názvy lze zvolit přímo v
 Difftool. Náhled nemění index. Stejný Difftool lze otevřít z potvrzovacího
-dialogu commitu. Revtool zobrazuje klikací graf skutečných rodičovských vazeb, seznam
+dialogu commitu, kde je nové porovnání kontextu/mezer zakázáno a přesný
+náhled indexu se nemění. Vyhledávání a navigace zůstávají dostupné.
+Revtool zobrazuje klikací graf skutečných rodičovských vazeb, seznam
 revizí, podrobnosti a reference; přerušované hrany značí nezobrazenou historii.
+Graf a seznam mají společný svislý posun (také kolečkem na grafu);
+Enter otevře changeset vybrané revize.
 Changeset má vedle seznamu souborů patch a tlačítko Difftool. Merge nabízí
 synchronizovaný posun vstupů a přechod mezi značkami konfliktů ve výsledku.
 Rozvržení a pracovní postup jsou inspirovány BitKeeperem, nejde o

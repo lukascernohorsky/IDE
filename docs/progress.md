@@ -2,6 +2,40 @@
 
 Last reviewed: 2026-12-30. Current development version: 0.1.0 (unreleased).
 
+## Difftool context, search and synchronized Revtool (2026-12-30, IDE-06)
+
+Continues draft [PR #177](https://github.com/lukascernohorsky/IDE/pull/177)
+from remote `21b617d49cd8d62e6f9805b6ca65962483852bc8`, exact local
+tree `516176cdfe5e698f9f5e66985184e0a4bb88f4af`. Previous candidate
+passed 476/476 locally in each GNU make/bmake x AI off/on lane, and
+[Tcl/Tk 9.0.3 CI 52828753169](https://github.com/lukascernohorsky/IDE/actions/runs/52828753169)
+passed CTest 12/12 (VCS 22 passed/6 BK-dependent skips, native Tk VCS
+5 passed/6 BK-dependent skips; optional 100 MiB test skipped there).
+Main `3fbd34758138aaf4e1cad5c9ffc881d23b6106d3` last push build/macOS
+were cancelled (51259379071/51259379126), not running or a qualification
+of this draft. Issue #6 stays open, no main/master/stable promotion.
+
+Original Apache-2.0 Difftool now obtains compact/full text context from
+real native Git with allowlisted exact/eol/amount/all whitespace modes.
+Captured live or fixed-revision sources, async refresh with stale-close
+guard, explicit failure retaining the previous patch, changed-run
+navigation inside full hunks, literal side-specific bounded search and
+keyboard shortcuts. The staged commit-review patch remains immutable;
+search and navigation work there but context/whitespace re-comparison
+is disabled. Binary/combined/metadata changes remain raw, and aligned
+rendering is limited to 16,000 patch lines and existing 512 KiB output
+limit. Final-newline markers preserve old/new alignment. Revtool DAG now
+shares list scrolling/heading and supports wheel and Enter navigation.
+The actual native BitKeeper source was consulted for behavior, no code
+or assets reused; BitKeeper dispatch unchanged.
+
+Intermediate local Debian 13 AMD64 / Tcl/Tk 8.6.16 / Git 2.56.1: actual
+VCS 30/30 and real Tk VCS 12/12 including installed native BitKeeper
+GUI tools and a 32-revision scroll alignment test. Final exact candidate
+adds newline marker regression and search prefix handling; its complete
+qualification is pending at this source commit. Next: final local
+headless and native Tk plus targeted platform qualification as needed.
+
 ## BitKeeper-style Git GUI and existing merge completion (2026-12-30, IDE-06)
 
 Continues draft [PR #177](https://github.com/lukascernohorsky/IDE/pull/177)

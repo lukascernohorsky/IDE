@@ -137,11 +137,11 @@ proc ::ide::vcs::git_diff {ctx name} {
     if {$head ne {}} {return [git $ctx diff {*}$flags HEAD -- {*}$names]}
     return "Index:\n[git $ctx diff --cached {*}$flags -- {*}$names]\nWorking tree:\n[git $ctx diff {*}$flags -- {*}$names]"
 }
-proc ::ide::vcs::git_compare {ctx first second {name {}}} {
+proc ::ide::vcs::git_compare {ctx first second {name {}} {context compact} {whitespace exact}} {
     foreach rev [list $first $second] {
         if {![regexp {^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$} $rev]} {error "Enter full Git object identifiers from history"}
     }
-    set args [list diff --no-ext-diff --no-textconv --no-color --ignore-submodules=all $first $second --]
+    set args [list diff {*}[git_diff_flags] {*}[git_view_flags $context $whitespace] $first $second --]
     if {$name ne {}} {path [dict get $ctx root] $name; lappend args ./$name}
     git $ctx {*}$args
 }

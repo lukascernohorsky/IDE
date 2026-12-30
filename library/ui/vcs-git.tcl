@@ -66,7 +66,7 @@ proc ::ide::git_ui::diff {} {
     set names [::ide::vcs_ui::selected]
     if {![llength $names] && $::ide::vcs_ui::context_file ne {}} {set names [list $::ide::vcs_ui::context_file]}
     if {[llength $names]>1} {set ::ide::vcs_ui::status "Select one file or clear selection for repository diff."; return}
-    ::ide::vcs_ui::start diff_mode [list $mode [lindex $names 0]]
+    ::ide::git_diff_ui::request [list mode $mode [lindex $names 0]]
 }
 proc ::ide::git_ui::open {tool {id {}}} {
     if {![ready]} return
@@ -143,18 +143,30 @@ proc ::ide::git_ui::window {tool} {
     grid rowconfigure $w.panes.list 0 -weight 1
     grid columnconfigure $w.panes.list 0 -weight 1
     if {$tool eq "revisions"} {
-        canvas $w.panes.list.graph -width 145 -height 220 -background #fafafa -highlightthickness 0 -yscrollcommand [list $w.panes.list.gy set] -xscrollcommand [list $w.panes.list.gx set]
-        ttk::scrollbar $w.panes.list.gy -orient vertical -command [list $w.panes.list.graph yview]
+        # The graph has its own fixed heading and shares the tree's vertical
+        # viewport. A separate vertical canvas scroll would misalign nodes
+        # with commit rows.
+        ttk::frame $w.panes.list.graphBox
+        ttk::label $w.panes.list.graphHeading -text Graph -anchor w -padding {5 0}
+        canvas $w.panes.list.graph -width 145 -height 220 -background #fafafa -highlightthickness 0 -xscrollcommand [list $w.panes.list.gx set]
         ttk::scrollbar $w.panes.list.gx -orient horizontal -command [list $w.panes.list.graph xview]
         grid $t -column 2
         grid $w.panes.list.sy -column 3
         grid $w.panes.list.sx -column 2
-        grid $w.panes.list.graph -row 0 -column 0 -sticky nsew
-        grid $w.panes.list.gy -row 0 -column 1 -sticky ns
+        grid $w.panes.list.graphBox -row 0 -column 0 -sticky nsew
+        grid $w.panes.list.graphHeading -in $w.panes.list.graphBox -row 0 -column 0 -sticky nsew
+        grid $w.panes.list.graph -in $w.panes.list.graphBox -row 1 -column 0 -sticky nsew
+        grid rowconfigure $w.panes.list.graphBox 1 -weight 1
+        grid columnconfigure $w.panes.list.graphBox 0 -weight 1
         grid $w.panes.list.gx -row 1 -column 0 -sticky ew
         grid columnconfigure $w.panes.list 0 -weight 0
         grid columnconfigure $w.panes.list 2 -weight 1
+        $t configure -yscrollcommand ::ide::git_ui::revision_tree_scroll
+        bind $w.panes.list.graph <MouseWheel> {::ide::git_ui::revision_wheel %D}
+        bind $w.panes.list.graph <Button-4> {::ide::git_ui::revision_wheel 120}
+        bind $w.panes.list.graph <Button-5> {::ide::git_ui::revision_wheel -120}
         bind $t <<TreeviewSelect>> ::ide::git_ui::revision_selection
+        bind $t <Return> {::ide::git_ui::selected_revision; break}
     }
     $w.panes add $w.panes.list -weight 2
     ttk::frame $w.panes.detail
@@ -174,7 +186,7 @@ proc ::ide::git_ui::window {tool} {
         changeset {
             button all {All changes} {::ide::git_ui::changeset_diff 0}
             button file {Selected file diff} {::ide::git_ui::changeset_diff 1}
-            button difftool Difftool {::ide::git_diff_ui::open [dict get $::ide::git_ui::data patch] .vcs.gittool}
+            button difftool Difftool ::ide::git_ui::changeset_difftool
             bind $t <Double-1> {::ide::git_ui::changeset_diff 1}
         }
         branches {
@@ -294,6 +306,12 @@ proc ::ide::git_ui::changeset_diff {file} {
         lappend args [dict get $row path] [dict get $row original]
     }
     ::ide::vcs_ui::start changeset $args
+}
+proc ::ide::git_ui::changeset_difftool {} {
+    variable data
+    if {![ready] || ![dict exists $data patch]} return
+    ::ide::git_diff_ui::open [dict get $data patch] .vcs.gittool \
+        [list changeset [dict get $data id] [dict get $data path] [dict get $data original]]
 }
 proc ::ide::git_ui::create_branch {} {
     variable branch

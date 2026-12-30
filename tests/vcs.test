@@ -29,6 +29,23 @@ test vcs-diff-view-1 {Aligned native hunks, unequal runs, actual line numbers, m
         [lsearch -inline -exact [dict get $first rows] {change 90 last 91 last2}] \
         [dict get [lindex $sections 1] rows]
 } -result {2 {a/Č file b/Č file} {3 8} {change {} {} 10 extra} {change 90 last 91 last2} {{meta {} {Binary files a/binary and b/binary differ} {} {Binary files a/binary and b/binary differ}}}}
+test vcs-diff-view-2 {Changed runs within one full-context hunk, literal side-specific search, metadata and missing sides excluded} -body {
+    set rows {{meta {} {META needle} {} {META needle}} {context 1 {Č needle} 1 {Č needle}} {change 2 {old [x]} 2 {new [x]}} {change {} {} 3 Needle} {context 3 same 4 same} {change 4 gone {} {}}}
+    list [::ide::vcs::diff_locations $rows] \
+        [dict get [::ide::vcs::diff_matches $rows needle both 0] matches] \
+        [dict get [::ide::vcs::diff_matches $rows {[x]} right 1] matches] \
+        [dict get [::ide::vcs::diff_matches $rows Needle both 1] matches] \
+        [dict get [::ide::vcs::diff_matches [list [list context 1 [string repeat x 2001] 1 {}]] x both 1] limited] \
+        [catch {::ide::vcs::diff_sections [string repeat " x\n" 16001]}]
+} -result {{3 6} {{left 2 2 6} {right 2 2 6} {right 4 0 6}} {{right 3 4 3}} {{right 4 0 6}} 1 1}
+test vcs-diff-view-3 {Missing final newlines do not separate the corresponding replacement; combined diff remains raw metadata} -body {
+    set patch "diff --git a/a b/a\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\ndiff --cc conflict\n@@@ -1,1 -1,1 +1,1 @@@\n+-conflict\n"
+    set sections [::ide::vcs::diff_sections $patch]
+    set rows [dict get [lindex $sections 0] rows]
+    set combined [dict get [lindex $sections 1] rows]
+    list [lindex $rows 1] [lindex $rows 2] [lindex $rows 3] [::ide::vcs::diff_locations $rows] \
+        [lmap row $combined {lindex $row 0}]
+} -result {{change 1 old 1 new} {meta {} {\ No newline at end of file} {} {}} {meta {} {} {} {\ No newline at end of file}} 2 {meta meta}}
 test vcs-parser-1 {Git porcelain NUL framing and rename direction} -body {
     set rows [::ide::vcs::git_parse_status "R  new Č.txt\x00old name.txt\x00?? new file\x00!! ignored\x00 D gone\x00UU conflict\x00"]
     list [lmap r $rows {dict get $r state}] [dict get [lindex $rows 0] original]
@@ -679,7 +696,6 @@ test vcs-merge-6 {Actual executable mode/content conflict uses the exact selecte
     list $mode [string match "100755 $target 0*" $index] \
         [file executable [file join $root $name]] [vcs_git $root show :$name]
 } -cleanup {::tcltest::removeDirectory vcs-merge-mode} -result {100755 1 1 topic}
-set failed $::tcltest::numTests(Failed)
 test vcs-git-blame-crlf-1 {Real CRLF committed content: display line text without altering exact file bytes} -constraints git -setup {
     set root [file normalize [::tcltest::makeDirectory vcs-git-blame-crlf]]
     vcs_git $root init -q
@@ -696,5 +712,75 @@ test vcs-git-blame-crlf-1 {Real CRLF committed content: display line text withou
     set f [open [file join $root $name] rb]; set bytes [read $f]; close $f
     list [lmap r $rows {dict get $r text}] [binary encode hex $bytes]
 } -cleanup {::tcltest::removeDirectory vcs-git-blame-crlf} -result {{one two} 6f6e650d0a74776f0d0a}
+test vcs-git-view-1 {Real compact/full Git diffs, whitespace modes, captured historical scopes and unchanged index} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-git-view]]
+    vcs_git $root init -q
+    vcs_git $root config user.name Test
+    vcs_git $root config user.email test@example.invalid
+    vcs_git $root config core.autocrlf false
+    set ctx [dict create root $root kind git]
+    set name {Č view file.txt}
+    set body {}
+    for {set n 1} {$n<=100} {incr n} {append body "line $n\n"}
+    vcs_write $root $name $body
+    vcs_git $root add .
+    vcs_git $root commit -qm base
+    set first [vcs_git $root rev-parse HEAD]
+    set changed [string map [list "line 10\n" "first change\n" "line 40\n" "line    40\n" "line 60\n" "line 60  \n" "line 90\n" "last change\n"] $body]
+    vcs_write $root $name $changed
+    vcs_git $root add -- ./$name
+    vcs_git $root commit -qm changed
+    set second [vcs_git $root rev-parse HEAD]
+    vcs_write $root $name $body
+    vcs_write $root {new file.txt} "new\n"
+} -body {
+    set spec [list mode head $name]
+    set status [vcs_git $root status --porcelain]
+    set compact [dict get [vcs_wait $ctx diff_view $spec compact exact] patch]
+    set full [dict get [vcs_wait $ctx diff_view $spec full exact] patch]
+    set filtered [dict get [vcs_wait $ctx diff_view $spec full amount] patch]
+    set rows [dict get [lindex [::ide::vcs::diff_sections $filtered] 0] rows]
+    set eol [dict get [vcs_wait $ctx diff_view $spec full eol] patch]
+    set all [dict get [vcs_wait $ctx diff_view $spec full all] patch]
+    set cmp [dict get [vcs_wait $ctx diff_view [list compare $first $second $name] full amount] patch]
+    set cset [dict get [vcs_wait $ctx diff_view [list changeset $second $name {}] full amount] patch]
+    set rootPatch [dict get [vcs_wait $ctx diff_view [list changeset $first $name {}] full exact] patch]
+    set newPatch [dict get [vcs_wait $ctx diff_view [list mode worktree {new file.txt}] full all] patch]
+    set index [dict get [vcs_wait $ctx diff_view [list mode index $name] full exact] patch]
+    list [expr {[string first "\n line 50\n" $compact]<0}] \
+        [expr {[string first "\n line 1\n" $full]>=0 && [string first "\n line 100\n" $full]>=0}] \
+        [llength [::ide::vcs::diff_locations [dict get [lindex [::ide::vcs::diff_sections $full] 0] rows]]] \
+        [llength [::ide::vcs::diff_locations $rows]] \
+        [llength [::ide::vcs::diff_locations [dict get [lindex [::ide::vcs::diff_sections $eol] 0] rows]]] \
+        [llength [::ide::vcs::diff_locations [dict get [lindex [::ide::vcs::diff_sections $all] 0] rows]]] \
+        [expr {$cmp eq $cset}] [string match {*+line 100*} $rootPatch] [string match {*+new*} $newPatch] [expr {$index eq {}}] \
+        [catch {vcs_wait $ctx diff_view $spec invalid exact}] \
+        [catch {vcs_wait $ctx diff_view $spec full --output=bad}] \
+        [expr {$status eq [vcs_git $root status --porcelain]}] [expr {$second eq [vcs_git $root rev-parse HEAD]}]
+} -cleanup {::tcltest::removeDirectory vcs-git-view} -result {1 1 4 2 3 2 1 1 1 1 1 1 1 1}
+test vcs-git-view-2 {Real oversized full context fails explicitly while compact diff and saved data remain available} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-git-view-limit]]
+    vcs_git $root init -q
+    vcs_git $root config user.name Test
+    vcs_git $root config user.email test@example.invalid
+    vcs_git $root config core.autocrlf false
+    set ctx [dict create root $root kind git]
+    set name {large file.txt}
+    set part [string repeat "[string repeat x 79]\n" 4500]
+    set original "${part}before\n${part}"
+    set changed "${part}after\n${part}"
+    vcs_write $root $name $original
+    vcs_git $root add .
+    vcs_git $root commit -qm base
+    vcs_write $root $name $changed
+} -body {
+    set spec [list mode head $name]
+    set compact [dict get [vcs_wait $ctx diff_view $spec compact exact] patch]
+    set rejected [catch {vcs_wait $ctx diff_view $spec full exact} message]
+    set f [open [file join $root $name] rb]; set actual [read $f]; close $f
+    list [string match {*+after*} $compact] $rejected [string match {*limit*} $message] \
+        [expr {$actual eq $changed}] [expr {$compact eq [dict get [vcs_wait $ctx diff_view $spec compact exact] patch]}]
+} -cleanup {::tcltest::removeDirectory vcs-git-view-limit} -result {1 1 1 1 1}
+set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed!=0}]

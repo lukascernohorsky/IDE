@@ -6,22 +6,47 @@ namespace eval ::ide::git_diff_ui {
     variable hunk -1
     variable syncing 0
     variable description {}
+    variable spec {}
+    variable instance 0
+    variable pending {}
+    variable loadedContext compact
+    variable loadedWhitespace exact
+    variable contextChoice compact
+    variable whitespaceChoice exact
+    variable notice {}
+    variable query {}
+    variable searchSide both
+    variable matchCase 0
+    variable searchKey {}
+    variable searchIndex -1
+    variable searchStatus {}
 }
-proc ::ide::git_diff_ui::open {patch {parent .vcs}} {
-    variable sections [::ide::vcs::diff_sections $patch]
+proc ::ide::git_diff_ui::open {patch {parent .vcs} {source {}} {context compact} {whitespace exact} {selectedTitle {}}} {
+    variable sections {}
     variable file 0
     variable hunk -1
     variable description {}
+    variable spec $source
+    variable loadedContext $context
+    variable loadedWhitespace $whitespace
+    variable contextChoice $context
+    variable whitespaceChoice $whitespace
+    variable notice {}
+    variable query
+    variable instance
+    incr instance
+    if {[catch {::ide::vcs::diff_sections $patch} sections]} {
+        set notice $sections
+        set sections {}
+    }
     set w .vcs.diff
     catch {destroy $w}
     toplevel $w
     wm title $w {Git Difftool}
     wm geometry $w 1050x650
     wm transient $w $parent
-    if {$parent eq ".vcs.commit"} {
-        wm protocol $w WM_DELETE_WINDOW [list ::ide::git_diff_ui::close $parent]
-        grab set $w
-    }
+    wm protocol $w WM_DELETE_WINDOW [list ::ide::git_diff_ui::close $parent]
+    if {$parent eq ".vcs.commit"} {grab set $w}
     ttk::frame $w.bar -padding 5
     foreach {id label cmd} {
         prevFile {Previous file} {::ide::git_diff_ui::move_file -1}
@@ -36,6 +61,38 @@ proc ::ide::git_diff_ui::open {patch {parent .vcs}} {
     pack $w.bar.files -side left -fill x -expand 1 -padx 5
     bind $w.bar.files <<ComboboxSelected>> {::ide::git_diff_ui::select_file [.vcs.diff.bar.files current]}
     pack $w.bar -fill x
+    ttk::frame $w.options -padding {5 0}
+    ttk::label $w.options.contextLabel -text Context
+    ttk::combobox $w.options.context -state readonly -width 9 -values {compact full} -textvariable ::ide::git_diff_ui::contextChoice
+    ttk::label $w.options.spaceLabel -text Whitespace
+    ttk::combobox $w.options.space -state readonly -width 9 -values {exact eol amount all} -textvariable ::ide::git_diff_ui::whitespaceChoice
+    ttk::button $w.options.refresh -text Compare -command ::ide::git_diff_ui::refresh
+    set sourceLabel {Fixed preview — no recomparison}
+    if {$source ne {}} {
+        switch -- [lindex $source 0] {
+            mode {set sourceLabel "Live [lindex $source 1] comparison"}
+            compare {set sourceLabel "Revisions [string range [lindex $source 1] 0 11] → [string range [lindex $source 2] 0 11]"}
+            changeset {set sourceLabel "Changeset [string range [lindex $source 1] 0 11]"}
+        }
+    }
+    ttk::label $w.options.source -text $sourceLabel
+    pack $w.options.contextLabel $w.options.context $w.options.spaceLabel $w.options.space $w.options.refresh $w.options.source -side left -padx 3
+    if {$source eq {}} {
+        foreach id {context space refresh} {$w.options.$id configure -state disabled}
+    }
+    pack $w.options -fill x
+    ttk::frame $w.search -padding 5
+    ttk::label $w.search.label -text Find
+    ttk::entry $w.search.term -textvariable ::ide::git_diff_ui::query -width 25
+    ttk::combobox $w.search.side -textvariable ::ide::git_diff_ui::searchSide -state readonly -width 6 -values {both left right}
+    ttk::checkbutton $w.search.case -text {Match case} -variable ::ide::git_diff_ui::matchCase
+    ttk::button $w.search.prev -text Previous -command {::ide::git_diff_ui::find -1}
+    ttk::button $w.search.next -text Next -command {::ide::git_diff_ui::find 1}
+    ttk::label $w.search.status -textvariable ::ide::git_diff_ui::searchStatus
+    pack $w.search.label $w.search.term $w.search.side $w.search.case $w.search.prev $w.search.next $w.search.status -side left -padx 3
+    pack $w.search -fill x
+    ttk::label $w.notice -textvariable ::ide::git_diff_ui::notice -padding 4 -wraplength 900
+    pack $w.notice -side bottom -fill x
     ttk::label $w.info -textvariable ::ide::git_diff_ui::description -padding 5
     pack $w.info -side bottom -fill x
     ttk::notebook $w.tabs
@@ -54,6 +111,8 @@ proc ::ide::git_diff_ui::open {patch {parent .vcs}} {
         $t tag configure blank -background #eaeaea
         $t tag configure hunk -background #e3edfa -foreground #244a76
         $t tag configure meta -foreground #656565
+        $t tag configure hit -background #ffe08a -foreground #201900
+        $t tag raise hit
         $w.tabs.side.panes add $p -weight 1
     }
     pack $w.tabs.side.panes -fill both -expand 1
@@ -61,10 +120,64 @@ proc ::ide::git_diff_ui::open {patch {parent .vcs}} {
     ::ide::git_ui::put $w.tabs.raw.text $patch
     ::ide::git_ui::diff_tags $w.tabs.raw.text $patch
     $w.tabs add $w.tabs.side -text {Side by side}
-    $w.tabs add $w.tabs.raw -text {Original patch}
+    $w.tabs add $w.tabs.raw -text [expr {$source eq {} ? "Original patch" : "Git patch"}]
     pack $w.tabs -fill both -expand 1
     bind $w <Escape> [list ::ide::git_diff_ui::close $parent]
-    select_file 0
+    bind $w <Control-f> {focus .vcs.diff.search.term; .vcs.diff.search.term selection range 0 end; break}
+    bind $w <F3> {::ide::git_diff_ui::find 1; break}
+    bind $w <Shift-F3> {::ide::git_diff_ui::find -1; break}
+    bind $w <Alt-Left> {::ide::git_diff_ui::move_file -1; break}
+    bind $w <Alt-Right> {::ide::git_diff_ui::move_file 1; break}
+    bind $w <Alt-Up> {::ide::git_diff_ui::move_hunk -1; break}
+    bind $w <Alt-Down> {::ide::git_diff_ui::move_hunk 1; break}
+    bind $w.search.term <Return> {::ide::git_diff_ui::find 1; break}
+    bind $w.search.term <Shift-Return> {::ide::git_diff_ui::find -1; break}
+    set matches [lsearch -all -exact [lmap s $sections {dict get $s title}] $selectedTitle]
+    select_file [expr {[llength $matches]==1 ? [lindex $matches 0] : 0}]
+    if {![llength $sections] && $patch ne {}} {$w.tabs select $w.tabs.raw}
+}
+proc ::ide::git_diff_ui::request {source {context compact} {whitespace exact} {refreshing 0}} {
+    variable pending
+    variable instance
+    variable notice
+    if {![::ide::git_ui::ready]} return
+    set parent .vcs
+    set title {}
+    if {$refreshing && [winfo exists .vcs.diff]} {
+        set parent [wm transient .vcs.diff]
+        set title [.vcs.diff.bar.files get]
+        .vcs.diff.options.refresh configure -state disabled
+        set notice "Comparing captured source…"
+    }
+    set pending [dict create refreshing $refreshing instance $instance parent $parent title $title]
+    ::ide::vcs_ui::start diff_view [list $source $context $whitespace]
+}
+proc ::ide::git_diff_ui::refresh {} {
+    variable spec
+    variable contextChoice
+    variable whitespaceChoice
+    if {$spec ne {}} {request $spec $contextChoice $whitespaceChoice 1}
+}
+proc ::ide::git_diff_ui::completed {failed result} {
+    variable pending
+    variable instance
+    variable notice
+    set job $pending
+    set pending {}
+    if {$job eq {}} return
+    set refreshing [dict get $job refreshing]
+    # A closed/replaced window must never reopen or receive an old result.
+    if {$refreshing && (![winfo exists .vcs.diff] || $instance != [dict get $job instance])} return
+    set parent [dict get $job parent]
+    if {![winfo exists $parent]} return
+    if {$failed} {
+        if {$refreshing} {
+            set notice "Comparison failed; previous patch retained. $result"
+            .vcs.diff.options.refresh configure -state normal
+        }
+        return
+    }
+    open [dict get $result patch] $parent [dict get $result spec] [dict get $result context] [dict get $result whitespace] [dict get $job title]
 }
 proc ::ide::git_diff_ui::close {parent} {
     destroy .vcs.diff
@@ -87,8 +200,9 @@ proc ::ide::git_diff_ui::select_file {n} {
     variable hunk
     variable description
     set w .vcs.diff
+    reset_search
     if {![llength $sections]} {
-        set description {No differences.}
+        set description {No aligned differences (see patch or comparison status).}
         foreach id {prev next prevFile nextFile} {$w.bar.$id state disabled}
         return
     }
@@ -123,8 +237,11 @@ proc ::ide::git_diff_ui::describe {} {
     variable hunk
     variable description
     set w .vcs.diff
-    set count [llength [dict get [lindex $sections $file] hunks]]
-    set description "File [expr {$file+1}] / [llength $sections]   |   Difference [expr {$hunk+1}] / $count   |   Context omitted between hunks"
+    variable loadedContext
+    variable loadedWhitespace
+    set count [llength [::ide::vcs::diff_locations [dict get [lindex $sections $file] rows]]]
+    set contextLabel [expr {$loadedContext eq "full" ? "Full context for text hunks" : "Compact patch context"}]
+    set description "File [expr {$file+1}] / [llength $sections]   |   Difference [expr {$hunk+1}] / $count   |   $contextLabel   |   Whitespace: $loadedWhitespace"
     foreach {id enabled} [list prevFile [expr {$file>0}] nextFile [expr {$file+1<[llength $sections]}] prev [expr {$hunk>0}] next [expr {$hunk+1<$count}]] {
         $w.bar.$id state [expr {$enabled ? "!disabled" : "disabled"}]
     }
@@ -138,7 +255,7 @@ proc ::ide::git_diff_ui::move_hunk {delta} {
     variable file
     variable hunk
     if {![llength $sections]} return
-    set hunks [dict get [lindex $sections $file] hunks]
+    set hunks [::ide::vcs::diff_locations [dict get [lindex $sections $file] rows]]
     set n [expr {$hunk+$delta}]
     if {$n<0 || $n>=[llength $hunks]} return
     set hunk $n
@@ -149,11 +266,73 @@ proc ::ide::git_diff_ui::move_hunk {delta} {
     }
     describe
 }
+proc ::ide::git_diff_ui::reset_search {} {
+    variable searchKey {}
+    variable searchIndex -1
+    variable searchStatus {}
+    foreach side {left right} {
+        set t .vcs.diff.tabs.side.panes.$side.body.text
+        if {[winfo exists $t]} {$t tag remove hit 1.0 end}
+    }
+}
+proc ::ide::git_diff_ui::find {direction} {
+    variable sections
+    variable file
+    variable query
+    variable searchSide
+    variable matchCase
+    variable searchKey
+    variable searchIndex
+    variable searchStatus
+    if {![llength $sections]} {set searchStatus {No searchable lines}; return}
+    if {$query eq {} || [string length $query]>256 || [string first \n $query]>=0} {
+        reset_search
+        set searchStatus {Enter 1–256 characters}
+        return
+    }
+    set key [list $file $query $searchSide $matchCase]
+    if {$key ne $searchKey} {reset_search; set searchKey $key}
+    set found [::ide::vcs::diff_matches [dict get [lindex $sections $file] rows] $query $searchSide $matchCase]
+    set hits [dict get $found matches]
+    set count [llength $hits]
+    if {!$count} {set searchStatus {No matches}; return}
+    if {$searchIndex<0} {
+        set searchIndex [expr {$direction>0 ? 0 : $count-1}]
+    } else {
+        set searchIndex [expr {($searchIndex+$direction+$count)%$count}]
+    }
+    foreach side {left right} {.vcs.diff.tabs.side.panes.$side.body.text tag remove hit 1.0 end}
+    lassign [lindex $hits $searchIndex] side line offset length
+    set t .vcs.diff.tabs.side.panes.$side.body.text
+    # Each rendered row starts with a number (at least seven columns) plus
+    # two spaces. Compact patches may refer to a very large line number.
+    set row [lindex [dict get [lindex $sections $file] rows] [expr {$line-1}]]
+    set number [lindex $row [expr {$side eq "left" ? 1 : 3}]]
+    set column [expr {[string length [format %7s $number]]+2+$offset}]
+    $t tag add hit $line.$column "$line.$column + $length chars"
+    .vcs.diff.tabs select .vcs.diff.tabs.side
+    $t see $line.$column
+    set searchStatus "Match [expr {$searchIndex+1}]/$count ($side)"
+    if {[dict get $found limited]} {append searchStatus " — first 2000"}
+}
 
 # A compact topological graph based on actual full commit/parent IDs.
 # Lanes are allocated only for visible or boundary parents, never inferred
 # from branch names. The tree remains the accessible keyboard selection.
 namespace eval ::ide::git_ui {variable graphNodes {}}
+proc ::ide::git_ui::revision_tree_scroll {first last} {
+    set w .vcs.gittool.panes.list
+    if {![winfo exists $w.sy] || ![winfo exists $w.graph]} return
+    $w.sy set $first $last
+    $w.graph yview moveto $first
+}
+proc ::ide::git_ui::revision_wheel {delta} {
+    set t .vcs.gittool.panes.list.tree
+    if {$delta && [winfo exists $t]} {
+        $t yview scroll [expr {$delta>0 ? -3 : 3}] units
+    }
+    return -code break
+}
 proc ::ide::git_ui::draw_graph {rows} {
     variable graphNodes {}
     set c .vcs.gittool.panes.list.graph
@@ -161,11 +340,15 @@ proc ::ide::git_ui::draw_graph {rows} {
     $c delete all
     set lanes {}; set positions {}; set edges {}; set n 0; set width 145
     set t .vcs.gittool.panes.list.tree
+    $t yview moveto 0
     update idletasks
     set rowHeight 22; set heading 24
     if {[llength $rows] && [llength [$t bbox r1]]==4} {
         lassign [$t bbox r1] tx heading tw rowHeight
     }
+    grid rowconfigure .vcs.gittool.panes.list.graphBox 0 -minsize $heading
+    # Match the actual tree row height, not a platform-specific constant.
+    $c configure -yscrollincrement $rowHeight
     set half [expr {$rowHeight/2}]
     foreach row $rows {
         set id [dict get $row id]
@@ -175,7 +358,7 @@ proc ::ide::git_ui::draw_graph {rows} {
             if {$lane<0} {set lane [llength $lanes]; lappend lanes $id} else {lset lanes $lane $id}
         }
         set x [expr {20+24*$lane}]
-        set y [expr {$heading+$half+$rowHeight*$n}]
+        set y [expr {$half+$rowHeight*$n}]
         set width [expr {max($width,$x+24)}]
         dict set positions $id [list $x $y]
         lset lanes $lane {}
@@ -208,7 +391,8 @@ proc ::ide::git_ui::draw_graph {rows} {
         dict set graphNodes $item $node
         $c bind $item <Button-1> [list ::ide::git_ui::graph_select $item]
     }
-    $c configure -scrollregion [list 0 0 $width [expr {max(50,$rowHeight*$n+$heading)}]]
+    $c configure -scrollregion [list 0 0 $width [expr {max(1,$rowHeight*$n)}]]
+    revision_tree_scroll {*}[$t yview]
 }
 proc ::ide::git_ui::graph_select {item} {
     set t .vcs.gittool.panes.list.tree
@@ -231,13 +415,11 @@ proc ::ide::git_ui::revision_selection {} {
         if {[dict get $ref id] eq [dict get $row id]} {append detail "\nRef: " [dict get $ref name]}
     }
     put $w.panes.detail.body.text $detail
-    # Keep the selected graph node visible even when the tree is scrolled.
+    # Vertical visibility follows the shared tree viewport; only horizontal
+    # lane positioning needs independent adjustment.
     if {[dict exists $graphNodes $item]} {
         lassign [$c bbox [dict get $graphNodes $item]] x1 y1 x2 y2
         lassign [$c cget -scrollregion] a b right bottom
-        if {$y1<[$c canvasy 0] || $y2>[$c canvasy [winfo height $c]]} {
-            $c yview moveto [expr {double(max(0,$y1-15))/max(1,$bottom)}]
-        }
         if {$x1<[$c canvasx 0] || $x2>[$c canvasx [winfo width $c]]} {
             $c xview moveto [expr {double(max(0,$x1-15))/max(1,$right)}]
         }

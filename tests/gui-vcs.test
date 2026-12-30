@@ -315,7 +315,9 @@ test gui-vcs-git-tools-1 {Git native Tk tools: staging, unstaging, index diff, r
     set citool [expr {[string match {*Č GUI file.txt*} [.vcs.commit.patchlabel cget -text]] && [string match {*+saved text*} [.vcs.commit.patch get 1.0 end-1c]]}]
     .vcs.commit.buttons.diff invoke
     update
-    set reviewDiff [expr {[winfo exists .vcs.diff] && [grab current .vcs.diff] eq ".vcs.diff"}]
+    set reviewDiff [expr {[winfo exists .vcs.diff] && [grab current .vcs.diff] eq ".vcs.diff" &&
+        [.vcs.diff.options.context cget -state] eq "disabled" && [.vcs.diff.options.space cget -state] eq "disabled" &&
+        [.vcs.diff.options.refresh cget -state] eq "disabled"}]
     ::ide::git_diff_ui::close .vcs.commit
     set reviewDiff [expr {$reviewDiff && [grab current .vcs.commit] eq ".vcs.commit"}]
     .vcs.commit.message insert 1.0 {Git tools GUI commit}
@@ -512,7 +514,7 @@ test gui-vcs-bk-style-1 {Actual Git two-file comparison and selectable merge DAG
     exec git -C $root commit -qm main
     exec git -C $root merge --no-edit topic
     set f [open [file join $root $name] w]; fconfigure $f -encoding utf-8 -translation lf
-    puts -nonewline $f [string map [list "line 2\n" "changed first\n" "line 42\n" "changed later\nextra\n"] $body]
+    puts -nonewline $f [string map [list "line 2\n" "changed first\n" "line 22\n" "line    22\n" "line 42\n" "changed later\nextra\n"] $body]
     close $f
     set f [open [file join $root other.txt] a]; fconfigure $f -encoding utf-8 -translation lf; puts $f "second file"; close $f
     ::ide::files::set_root $root
@@ -542,7 +544,42 @@ test gui-vcs-bk-style-1 {Actual Git two-file comparison and selectable merge DAG
     set aligned [expr {[string first {changed later} [$r get 1.0 end]]>=0 &&
         [string first {line 42} [$l get 1.0 end]]>=0 && [$l index end] eq [$r index end]}]
     set raw [expr {[string first {+changed later} [$d.tabs.raw.text get 1.0 end]]>=0}]
+    set compactPatch [$d.tabs.raw.text get 1.0 end-1c]
+    # A rejected request must retain the exact displayed comparison.
+    set ::ide::git_diff_ui::contextChoice invalid
+    $d.options.refresh invoke
+    set failed [catch {qa_vcs_wait}]
+    set retained [expr {$failed && [$d.tabs.raw.text get 1.0 end-1c] eq $compactPatch &&
+        [string match {*previous patch retained*} $::ide::git_diff_ui::notice]}]
+    set ::ide::git_diff_ui::contextChoice full
+    set ::ide::git_diff_ui::whitespaceChoice amount
+    # Changing the main-panel selection must not retarget this comparison.
+    qa_vcs_select other.txt
+    $d.options.refresh invoke
+    qa_vcs_wait
+    set full [expr {[string first {line 50} [$r get 1.0 end]]>=0 &&
+        [string first {line 1} [$l get 1.0 end]]>=0 &&
+        [llength [::ide::vcs::diff_locations [dict get [lindex $::ide::git_diff_ui::sections $::ide::git_diff_ui::file] rows]]]==2 &&
+        [lindex $::ide::git_diff_ui::spec 2] eq {}}]
+    $d.bar.next invoke
+    $d.bar.next invoke
+    set fullNav [expr {$::ide::git_diff_ui::hunk==1 && [$d.bar.next instate disabled]}]
+    set ::ide::git_diff_ui::query changed
+    set ::ide::git_diff_ui::searchSide right
+    $d.search.next invoke
+    set hit1 [$r tag ranges hit]
+    $d.search.next invoke
+    set hit2 [$r tag ranges hit]
+    $d.search.prev invoke
+    set search [expr {[llength $hit1]==2 && [llength $hit2]==2 && $hit1 ne $hit2 && [$r tag ranges hit] eq $hit1 &&
+        [string match {Match 1/2*} $::ide::git_diff_ui::searchStatus]}]
+    # Close a window with a pending read-only comparison. Its result must
+    # not open a replacement window after the close.
+    $d.options.refresh invoke
     destroy $d
+    qa_vcs_wait
+    set notReopened [expr {![winfo exists $d]}]
+    .vcs.pane.files.list selection remove [.vcs.pane.files.list selection]
     .vcs.gitbar.revisions invoke
     qa_vcs_wait
     set c .vcs.gittool.panes.list.graph
@@ -560,8 +597,55 @@ test gui-vcs-bk-style-1 {Actual Git two-file comparison and selectable merge DAG
     qa_vcs_wait
     .vcs.gittool.buttons.difftool invoke
     update
-    list $files $two $aligned $raw $nodes $edges $selected $detail [winfo exists .vcs.diff]
-} -cleanup {qa_vcs_cleanup gui-git-bk-style} -result {2 1 1 1 4 4 r1 1 1}
+    list $files $two $aligned $raw $retained $full $fullNav $search $notReopened $nodes $edges $selected $detail [winfo exists .vcs.diff]
+} -cleanup {qa_vcs_cleanup gui-git-bk-style} -result {2 1 1 1 1 1 1 1 1 4 4 r1 1 1}
+test gui-vcs-revision-scroll-1 {Real long revision history, shared graph/tree scrolling and node selection after scrolling} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-git-revision-scroll]]
+    exec git -C $root init -q -b main
+    exec git -C $root config user.name GUI
+    exec git -C $root config user.email gui@example.invalid
+    exec git -C $root config core.autocrlf false
+    for {set n 1} {$n<=32} {incr n} {exec git -C $root commit --allow-empty -qm "Revision $n"}
+    ::ide::files::set_root $root
+    ::ide::vcs_ui::open
+    qa_vcs_wait
+    .vcs.gitbar.revisions invoke
+    qa_vcs_wait
+    wm geometry .vcs.gittool 1000x400
+    update
+} -body {
+    set t .vcs.gittool.panes.list.tree
+    set c .vcs.gittool.panes.list.graph
+    $t yview moveto 0.45
+    update
+    set first [lindex [$t yview] 0]
+    set aligned 0
+    foreach id [$t children {}] {
+        set b [$t bbox $id]
+        if {[llength $b]!=4} continue
+        lassign $b x y width height
+        if {$y<0 || $y+$height>[winfo height $t]} continue
+        lassign [$c coords [dict get $::ide::git_ui::graphNodes $id]] x1 y1 x2 y2
+        set cx [expr {($x1+$x2)/2.0-[$c canvasx 0]}]
+        set cy [expr {($y1+$y2)/2.0-[$c canvasy 0]}]
+        if {$cy<0 || $cy>=[winfo height $c]} continue
+        set treeY [expr {[winfo rooty $t]+$y+$height/2.0}]
+        set graphY [expr {[winfo rooty $c]+$cy}]
+        set aligned [expr {abs($treeY-$graphY)<=3}]
+        event generate $c <Motion> -x [expr {int($cx)}] -y [expr {int($cy)}]
+        event generate $c <ButtonPress-1> -x [expr {int($cx)}] -y [expr {int($cy)}]
+        event generate $c <ButtonRelease-1> -x [expr {int($cx)}] -y [expr {int($cy)}]
+        update
+        break
+    }
+    set selected [expr {[$t selection] eq $id}]
+    set before [lindex [$t yview] 0]
+    event generate $c <MouseWheel> -delta -120
+    update
+    set wheel [expr {[lindex [$t yview] 0]>$before}]
+    set synced [expr {abs([lindex [$t yview] 0]-[lindex [$c yview] 0])<0.04}]
+    list [expr {$first>0}] $aligned $selected $wheel $synced [llength [$c find withtag node]]
+} -cleanup {qa_vcs_cleanup gui-git-revision-scroll} -result {1 1 1 1 1 32}
 rename ::tk_messageBox {}
 rename ::qa_real_messageBox ::tk_messageBox
 finishGuiTests

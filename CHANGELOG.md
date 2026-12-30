@@ -3,6 +3,7 @@
 ## Unreleased (0.1.0 development)
 
 ### Fixed
+- Workspace (#6): align replacement lines even when Git reports missing final newlines between old/new lines; combined patches remain raw metadata, and the final VCS regression failure count includes every test.
 - Tcl/Tk 9: use actual UTF-8 external byte lengths for VCS and designer limits, and retain the temporary UTF-8 locale hint through Tcl initialization while restoring the exact inherited environment before GUI or user code runs.
 - Workspace (#6): deterministic repository-local line-ending test policy on Windows, CRLF blame line presentation without file mutation, readable readonly combo boxes in dark themes and revision graph row alignment. The Git Citool now follows the native check-in layout with a selectable staged-file tree, comment/actions and resizable complete patch.
 - Targeted VCS qualification: use the installed Tcl/Tk 9 configuration library filenames (including Tk's Tcl-major prefix), and permit single-platform retries without repeating already verified hosted jobs.
@@ -11,6 +12,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Workspace (#6): native Git Difftool full-context and whitespace-aware comparisons against captured live or revision scopes, bounded literal search and per-change keyboard navigation; retain immutable commit review and the old patch on comparison failure. Revtool graph and list now share a vertical viewport and keyboard/mouse navigation.
 - Workspace (#6): BitKeeper-style native Git Difftool (aligned numbered panes, file/hunk navigation and raw patch), clickable revision DAG, adjacent changeset files/diff and merge marker navigation. Resolve binary, mode and missing-side conflicts and explicitly finish an already-started two-parent merge with exact reviewed tree/parents and CAS; no automatic merge or remote operations.
 - Workspace (#6): original Apache-2.0 Git Tk tools for staging/unstaging, multiple diff modes, revision graph, changesets, local branches, blame and explicit three-stage text conflict resolution; shared panel and native BitKeeper tools retained.
 - Workspace (#6): prefer installed native BitKeeper citool, difftool, revtool, csettool, fmtool, fm3tool and helptool through the editor, file tree and VCS panel; track interactive subprocess exit, refresh repository, and keep explicit CLI-backed review/diff/history/help alternatives.

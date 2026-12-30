@@ -242,17 +242,36 @@ branch is configured.
 
 Git Difftool opens a separate native Tk window with two aligned, colored
 panes, original line numbers, synchronized vertical scrolling, a file selector,
-Previous/Next file and difference controls, and an original-patch tab. These
-are aligned unified-patch hunks, not a reconstruction of omitted full-file
-context. Binary and metadata-only differences remain visible as Git messages.
+Previous/Next file and difference controls, and a raw Git patch tab.
+Choose **compact** (three lines of context) or **full**, and **exact**,
+**eol** (ignore trailing whitespace), **amount** (ignore changes in
+whitespace amount), or **all** (ignore all whitespace), then select
+**Compare**. The previously captured scope is used: live HEAD/index/saved
+working-tree mode reads the current saved state, while From/To and
+Changeset comparisons retain their full revision IDs and selected paths.
+Changing selection in the VCS panel does not retarget an opened Difftool.
+Full context is supplied by Git itself; if the output limit is exceeded,
+the previous patch is kept and an error is shown. Binary, combined and
+metadata-only changes are not reconstructed as ordinary text. The aligned
+view is additionally limited to 16,000 patch lines; the raw patch remains
+available. Difference navigation visits actual changed runs, even inside
+a single full-context hunk. The line-number prefixes and missing-side
+placeholders are excluded from literal **Find** (left/right/both, optional
+case matching, wraps within the selected file; first 2,000 matches shown).
+Use Ctrl+F and F3/Shift+F3 for search, Alt+Up/Down for differences, and
+Alt+Left/Right for files. All operations are read-only and asynchronous.
 Git Citool places the complete staged-file tree and editable commit comment
 above the resizable patch pane, with the Commit/Difftool/Cancel actions on
 the right, following the native BitKeeper check-in layout. Selecting a file
 locates its unique literal patch header; unusually quoted or ambiguous names
 remain selectable in Difftool. Review never changes which entries are staged.
-The commit review offers the same Difftool without bypassing confirmation.
+The commit review offers the same Difftool without bypassing confirmation;
+context/whitespace recomparison is disabled there so the exact reviewed
+index patch remains immutable. Search and navigation remain available.
 Revision tool provides a clickable parent DAG with dashed edges to omitted
-history, the revision list and selected metadata/refs; Changeset places files
+history, the revision list and selected metadata/refs. The graph and list
+share a vertical viewport, including mouse wheel over the graph; Enter on
+the selected revision opens its changeset. Changeset places files
 beside the patch and can open Difftool. The merge view offers synchronized
 input scrolling, conflict-marker navigation and result preview. The layout
 and interaction follow BitKeeper's workflow, not a pixel-identical copy.

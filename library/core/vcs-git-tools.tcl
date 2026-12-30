@@ -12,6 +12,23 @@ proc ::ide::vcs::git_commit_id {ctx id} {
 proc ::ide::vcs::git_diff_flags {} {
     return {--no-ext-diff --no-textconv --no-color --ignore-submodules=all}
 }
+# Presentation options are deliberately separate from commit review. Never
+# accept arbitrary Git flags or hide a whitespace change in a commit preview.
+proc ::ide::vcs::git_view_flags {context whitespace} {
+    switch -- $context {
+        compact {set flags {--unified=3}}
+        full {set flags {--unified=524288}}
+        default {error "Unknown diff context"}
+    }
+    switch -- $whitespace {
+        exact {}
+        eol {lappend flags --ignore-space-at-eol}
+        amount {lappend flags --ignore-space-change}
+        all {lappend flags --ignore-all-space}
+        default {error "Unknown whitespace comparison"}
+    }
+    return $flags
+}
 proc ::ide::vcs::git_index_paths {ctx selected mode} {
     if {![llength $selected] || [llength $selected]>48} {error "Select 1–48 changed files"}
     set names {}
@@ -54,7 +71,7 @@ proc ::ide::vcs::git_unstage {ctx selected confirmed} {
     }
     return "Selected changes unstaged; saved files unchanged."
 }
-proc ::ide::vcs::git_diff_mode {ctx mode {name {}}} {
+proc ::ide::vcs::git_diff_mode {ctx mode {name {}} {context compact} {whitespace exact}} {
     set root [dict get $ctx root]
     set names {}
     if {$name ne {}} {
@@ -71,7 +88,7 @@ proc ::ide::vcs::git_diff_mode {ctx mode {name {}}} {
         }
         if {[dict get $r state] eq "new"} {lappend untracked $p}
     }
-    set flags [git_diff_flags]
+    set flags [concat [git_diff_flags] [git_view_flags $context $whitespace]]
     set head [lindex [git_head $ctx] 1]
     switch -- $mode {
         index {return [git $ctx diff --cached {*}$flags -- {*}$names]}
@@ -86,10 +103,37 @@ proc ::ide::vcs::git_diff_mode {ctx mode {name {}}} {
     if {[llength $untracked]>48} {error "Select individual files (too many untracked files for one preview)"}
     foreach p $untracked {
         if {[file size [path $root $p 1]]>524288} {error "Untracked file too large for preview: $p"}
-        append patch [run $ctx [concat [git_prefix $ctx] [list diff --no-index --no-ext-diff --no-textconv --no-color -- /dev/null ./$p]] {} {0 1}]
+        append patch [run $ctx [concat [git_prefix $ctx] [list diff --no-index] $flags [list -- /dev/null ./$p]] {} {0 1}]
         if {[string length [encoding convertto utf-8 $patch]]>524288} {error "Diff preview exceeds output limit"}
     }
+    if {[string length [encoding convertto utf-8 $patch]]>524288} {error "Diff preview exceeds output limit"}
     return $patch
+}
+proc ::ide::vcs::git_diff_view {ctx spec context whitespace} {
+    # One native patch per request. In full mode Git includes all text
+    # context within the existing byte limit; it is not reconstructed from
+    # compact hunks. The captured source is independent of later selection.
+    git_view_flags $context $whitespace
+    switch -- [lindex $spec 0] {
+        mode {
+            if {[llength $spec]!=3} {error "Invalid diff source"}
+            lassign $spec kind mode name
+            set patch [git_diff_mode $ctx $mode $name $context $whitespace]
+        }
+        compare {
+            if {[llength $spec]!=4} {error "Invalid revision comparison"}
+            lassign $spec kind first second name
+            set patch [git_compare $ctx $first $second $name $context $whitespace]
+        }
+        changeset {
+            if {[llength $spec]!=4} {error "Invalid changeset comparison"}
+            lassign $spec kind id name original
+            # First-parent/root semantics are shared with the changeset view.
+            set patch [dict get [git_changeset $ctx $id $name $original $context $whitespace] patch]
+        }
+        default {error "Unknown diff source"}
+    }
+    return [dict create spec $spec context $context whitespace $whitespace patch $patch]
 }
 proc ::ide::vcs::git_refs {ctx} {
     set out {}
@@ -138,7 +182,7 @@ proc ::ide::vcs::git_changed_paths {data} {
     }
     return $rows
 }
-proc ::ide::vcs::git_changeset {ctx id {name {}} {original {}}} {
+proc ::ide::vcs::git_changeset {ctx id {name {}} {original {}} {context compact} {whitespace exact}} {
     git_commit_id $ctx $id
     set info [git $ctx show --no-patch --no-show-signature --format=fuller --encoding=UTF-8 $id]
     set parents [string trim [git $ctx show --no-patch --no-show-signature --format=%P $id]]
@@ -152,8 +196,8 @@ proc ::ide::vcs::git_changeset {ctx id {name {}} {original {}}} {
         path [dict get $ctx root] $p
         lappend paths ./$p
     }
-    set patch [git $ctx {*}$cmd {*}$flags -p -- {*}$paths]
-    return [dict create id $id parent $parent info $info rows $rows patch $patch]
+    set patch [git $ctx {*}$cmd {*}$flags {*}[git_view_flags $context $whitespace] -p -- {*}$paths]
+    return [dict create id $id parent $parent info $info rows $rows patch $patch path $name original $original]
 }
 proc ::ide::vcs::git_blame {ctx name} {
     path [dict get $ctx root] $name
