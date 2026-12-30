@@ -685,3 +685,9 @@ editor is created.
 Project → Repository Information classifies direct `.git` and `BitKeeper` markers in the selected folder. For a conventional direct Git metadata directory, it reads at most 4097 bytes of a single-link regular `HEAD` file (4096-byte content limit), without following the marker or HEAD symlink/reparse point. It displays the declared ASCII branch reference or a detached 40/64-hex object identifier. Missing, unsupported or oversized entries are reported without displaying raw contents. Gitdir files, worktree indirection, Git config, ref targets and BitKeeper contents are not read; no VCS tools or network operations are invoked. This is a local metadata observation, not proof of reference existence, repository validity, working-tree status or an atomic snapshot.
 
 Projekt → Repository Information klasifikuje přímé značky `.git` a `BitKeeper` ve zvolené složce. U běžného přímého adresáře Git čte nejvýše 4097 bajtů běžného souboru `HEAD` s jediným pevným odkazem (limit obsahu 4096 bajtů); nenásleduje symbolické odkazy značky ani HEAD nebo přípojné body Windows. Zobrazí deklarovanou větev v ASCII nebo identifikátor objektu v režimu detached (40/64 hexadecimálních znaků). Chybějící, nepodporované nebo nadměrné položky se zobrazí bez surového obsahu. Nečte soubory gitdir, nepřímá pracovní prostředí, konfiguraci Git, cíle referencí ani obsah BitKeeperu; nespouští VCS nástroje ani síťové operace. Jde o místní údaj metadat, nikoli o důkaz existence reference, platnosti repozitáře, stavu pracovního stromu ani atomický snímek.
+
+## Local version control / Lokální správa verzí
+
+Use Project → Version Control for the explicit native Git/BitKeeper workflow.
+See the [user and architecture guide](vcs.md) and [český návod](cs/vcs.md).
+Repository Information above is still tool-free and does not change repository state.

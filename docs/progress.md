@@ -2,6 +2,47 @@
 
 Last reviewed: 2026-12-26. Current development version: 0.1.0 (unreleased).
 
+## Local Git and BitKeeper working-copy workflow (2026-12-30, IDE-06)
+
+Independent draft based on [PR #176](https://github.com/lukascernohorsky/IDE/pull/176),
+exact head `eaa39f63dbc9e3229363f77d58dae169c021bbcd`. Its [Native make
+run 52765802673](https://github.com/lukascernohorsky/IDE/actions/runs/52765802673)
+was verified 5/5 (Windows and GNU/BSD make AI off/on) before changes. This
+is not main/stable promotion. Issue #6 remains open.
+
+New native Tk Version Control window, shared coroutine/argv-only layer and
+separate BitKeeper/Git adapters: local status, full commit/changeset and
+file history, working/revision diffs, editor navigation and explicitly
+confirmed preparation and commit. Git writes a reviewed exact tree with
+`commit-tree` then advances the reviewed branch via compare-and-swap
+`update-ref`; hooks/signing/external diffs/remote protocols are disabled and
+unknown local config is rejected. BitKeeper creates selected pending deltas
+then reviews and commits only their selected native `sfile|rev` identities;
+registered triggers are disabled. The user can explicitly check out tracked
+BitKeeper files for editing. No remote operations or history rewriting.
+See [English guide and architecture](vcs.md) and [Czech guide](cs/vcs.md).
+
+Actual local Debian 13 AMD64 qualification uses installed runtime Tcl/Tk
+8.6 plus matching 8.6.16 source headers; GNU make and a locally built bmake
+(from source commit `2804df52f8f85eeefed64670bbb44895cd703478`). AI-on uses the
+exact qualified libai #114 SDK `c03c638be974146295692622db7e2de05f67cf241901eefc818e5ee5eccfd364`,
+tree `1c06f559a61cebc3ccd03ed9b9a7e594e06aa94076953e4a1b16470d89a0951f`.
+BitKeeper was taken from the user's successful `debian-package` job of
+[run 52033414082](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52033414082),
+artifact 17945102037, extracted locally without system installation
+(package `7.3.3+git20261227004512.d7811586edf3-1`). Its native CLI was used
+for actual temporary repositories; Git 2.56.1 used for actual Git repositories.
+Initial all four make/AI combinations: 458/459 Tcl cases each with the
+opt-in 100-MiB case skipped, zero failures, and the new native C argv/byte
+fixture passed. Subsequent expanded VCS tests passed 15/15 using both tools
+(SHA-256, staged deletion, BK checkout and stale pending review additionally
+covered). Latest full matrix with large-file coverage being re-run. GUI
+fixture is registered and syntax checked but Xorg cannot establish its local
+listener on this execution host; no claim that real native GUI, Windows,
+FreeBSD or macOS execution has passed on this candidate. No new hosted CI
+run requested; draft PR preserves the qualification gate.
+
+
 ## Explicit Ollama model-context information (2026-12-27)
 
 Based on IDE PR #123 exact head `6a458f882f172cdcac2756c400f61f590bf0a4c1`,

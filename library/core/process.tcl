@@ -25,7 +25,7 @@ proc ::ide::process::running {} {
     variable jobs
     return [dict size $jobs]
 }
-proc ::ide::process::start {argv cwd callback {mode 0}} {
+proc ::ide::process::start {argv cwd callback {mode 0} {binaryOutput 0}} {
     variable jobs
     variable serial
     validate $argv
@@ -34,7 +34,7 @@ proc ::ide::process::start {argv cwd callback {mode 0}} {
     set bytes [lmap arg [linsert $argv 0 $cwd] {encoding convertto utf-8 $arg}]
     set slot [::ide::native_process start $mode {*}$bytes]
     set id [incr serial]
-    dict set jobs $id [dict create slot $slot callback $callback mode $mode pending {} tail {} eof 0 drain 0 quiet 0]
+    dict set jobs $id [dict create slot $slot callback $callback mode $mode binaryOutput $binaryOutput pending {} tail {} eof 0 drain 0 quiet 0]
     after 1 [list ::ide::process::poll $id]
     return $id
 }
@@ -113,8 +113,12 @@ proc ::ide::process::poll {id} {
                 dict set job eof 2
             }
         }
-        lassign [decode [dict get $job tail]$bytes $done] text tail
-        dict set job tail $tail
+        if {[dict get $job binaryOutput]} {
+            set text $bytes
+        } else {
+            lassign [decode [dict get $job tail]$bytes $done] text tail
+            dict set job tail $tail
+        }
         if {$done} {set result [list [lindex {running exit signal error} $kind] $code]}
     } message]} {
         set done 1

@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+proc ::bgerror {message} {puts stderr "GUI background error: $message"; exit 1}
+after 180000 {puts stderr "GUI VCS watchdog expired"; exit 1}
+::tcltest::testConstraint git [expr {[auto_execok git] ne {}}]
+::tcltest::testConstraint bk [expr {[auto_execok bk] ne {}}]
+rename ::tk_messageBox ::qa_real_messageBox
+set ::qa_answer yes
+proc ::tk_messageBox {args} {
+    if {[dict exists $args -type] && [dict get $args -type] eq "yesno"} {return $::qa_answer}
+    error "Unexpected modal dialog: $args"
+}
+proc qa_vcs_wait {} {
+    set deadline [expr {[clock milliseconds]+60000}]
+    while {$::ide::vcs_ui::busy} {
+        if {[clock milliseconds]>$deadline} {error "VCS GUI operation timed out"}
+        set ::qa_vcs_tick 0
+        after 10 {set ::qa_vcs_tick 1}
+        vwait ::qa_vcs_tick
+    }
+    update idletasks
+    if {[string match {*failed*} $::ide::vcs_ui::status]} {error [.vcs.pane.detail.text get 1.0 end-1c]}
+}
+proc qa_vcs_select {name} {
+    set tree .vcs.pane.files.list
+    foreach item [$tree children {}] {
+        if {[lindex [$tree item $item -values] 1] eq $name} {
+            $tree selection set $item
+            $tree focus $item
+            event generate $tree <<TreeviewSelect>>
+            update idletasks
+            return
+        }
+    }
+    error "Missing actual status entry $name"
+}
+proc qa_vcs_file {root name} {
+    set f [open [file join $root $name] w]; puts $f "saved text"; close $f
+}
+proc qa_vcs_cleanup {dir} {
+    catch {destroy .vcs}
+    foreach tab [.editor tabs] {
+        if {[$tab.text edit modified]} {$tab.text edit modified 0}
+        ::ide::ui::close $tab
+    }
+    set ::ide::files::root {}
+    ::ide::files::refresh
+    ::tcltest::removeDirectory $dir
+}
+test gui-vcs-git-1 {Project menu, actual async status, editor/diff/history and confirmed Git commit} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-git]]
+    exec git -C $root init --quiet 2>@1
+    exec git -C $root config user.name GUI
+    exec git -C $root config user.email gui@example.invalid
+    set name {Č GUI file.txt}
+    qa_vcs_file $root $name
+    ::ide::files::set_root $root
+} -body {
+    .menubar.project invoke "Version Control"
+    qa_vcs_wait
+    qa_vcs_select $name
+    .vcs.controls.editor invoke
+    set tab [::ide::ui::active]
+    $tab.text insert end "unsaved editor text"
+    .vcs.controls.diff invoke
+    qa_vcs_wait
+    set diff [.vcs.pane.detail.text get 1.0 end-1c]
+    .vcs.controls.prepare invoke
+    qa_vcs_wait
+    set gotDialog [winfo exists .vcs.commit]
+    .vcs.commit.message insert 1.0 "GUI commit"
+    set ::qa_answer no
+    .vcs.commit.buttons.ok invoke
+    set stillPreview [winfo exists .vcs.commit]
+    set noCommit [catch {exec git -C $root rev-parse --verify HEAD 2>@1}]
+    set ::qa_answer yes
+    .vcs.commit.buttons.ok invoke
+    qa_vcs_wait
+    .vcs.controls.history invoke
+    qa_vcs_wait
+    list [string match {*+saved text*} $diff] $gotDialog $stillPreview $noCommit \
+        [string match {*GUI commit*} [.vcs.pane.detail.text get 1.0 end-1c]] \
+        [string match {*unsaved editor text*} [$tab.text get 1.0 end-1c]] [exec git -C $root rev-list --count HEAD]
+} -cleanup {set ::qa_answer yes; qa_vcs_cleanup gui-vcs-git} -result {1 1 1 1 1 1 1}
+
+test gui-vcs-bk-1 {BitKeeper primary adapter, actual pending delta and confirmed changeset} -constraints bk -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-vcs-bk]]
+    exec bk setup $root 2>@1
+    set name {Č GUI file.txt}
+    qa_vcs_file $root $name
+    ::ide::files::set_root $root
+} -body {
+    .menubar.project invoke "Version Control"
+    qa_vcs_wait
+    set primary $::ide::vcs_ui::kind
+    qa_vcs_select $name
+    .vcs.controls.prepare invoke
+    qa_vcs_wait
+    set patch [.vcs.commit.patch get 1.0 end-1c]
+    .vcs.commit.message insert 1.0 {GUI BitKeeper changeset}
+    set ::qa_answer no
+    .vcs.commit.buttons.ok invoke
+    set retained [winfo exists .vcs.commit]
+    set ::qa_answer yes
+    .vcs.commit.buttons.ok invoke
+    qa_vcs_wait
+    .vcs.controls.history invoke
+    qa_vcs_wait
+    list $primary [string match {*+saved text*} $patch] $retained \
+        [string match {*GUI BitKeeper changeset*} [.vcs.pane.detail.text get 1.0 end-1c]]
+} -cleanup {set ::qa_answer yes; qa_vcs_cleanup gui-vcs-bk} -result {bk 1 1 1}
+rename ::tk_messageBox {}
+rename ::qa_real_messageBox ::tk_messageBox
+finishGuiTests
