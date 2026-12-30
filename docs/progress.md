@@ -2334,3 +2334,30 @@ field name/value. Native Tk hierarchy/preview/undo test 38 is
 prepared; the actual local GUI suite was attempted but Xvfb could
 not establish local display sockets. Hosted GUI/browser qualification
 remains pending.
+
+### Coordinated native CI dependency follow-up (libai #115)
+
+The Native make AI-enabled checkout and its commit/tree verification
+now pin qualified libai #115
+`30ac97d8347cb30a6b5892f3b1802d2c3de23b3294f50019fff27bbc4228c296`,
+tree `ffd19c36afc70dc75c7bf65819cbb79a951e151cc96fd77837fd31d072dc54a4`.
+This updates only the CI dependency identity; the earlier #114
+qualification evidence above refers to its original SDK and remains
+unchanged. All three native/C17 libai jobs passed in runs
+[52767582705](https://github.com/lukascernohorsky/libai/actions/runs/52767582705)
+and [52767582724](https://github.com/lukascernohorsky/libai/actions/runs/52767582724).
+
+The exact libai #115 revision built locally with strict C17 warnings,
+installed its 29 public headers and static archive, and passed the
+installed public API and text completion consumer tests. IDE based on
+`35247eb45f25897268253ca565f1403815499de8` was then built AI-enabled
+against that installed SDK on Debian 13, GNU make, Tcl 8.6.16.
+The native argv/byte fixture passed; 474 of 480 headless Tcl cases
+passed, with six BitKeeper-only cases skipped because its executable
+was unavailable and zero failures (including the opt-in large-document
+case). AI configuration passed 13/13 and context planning assertions
+completed successfully, in both the build and installed IDE. Installed
+core and designer checks passed 151/151 and 147/147 respectively.
+GUI, BSD make and socket-backed AI/provider fixtures were not executed
+locally for this dependency update. Hosted integrated qualification
+with the new pin is still required; no release or promotion asserted.
