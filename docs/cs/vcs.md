@@ -2,7 +2,7 @@
 
 [English / architektura](../vcs.md) · [Pracovní prostředí](../workspace.md)
 
-Vývojová integrace BitKeeperu a Gitu je nezávislá na AI. Nainstalujte nativní
+Integrace BitKeeperu a Gitu je součástí ověřeného stabilního vývojového bodu a je nezávislá na AI. Nainstalujte nativní
 `bk` či `git` a přidejte jeho instalační adresář do absolutní položky PATH
 mimo projekt. IDE nástroje neinstaluje a nespouští projektové skripty.
 
@@ -69,8 +69,10 @@ filtrů, fsmonitoru, externích diffů a dílčích klonů se odmítají. Konfig
 a HEAD jsou znovu kontrolovány. Hooky a podpisy jsou zakázány, síťové protokoly
 a lazy fetch vypnuty. Commituje se přesný strom pomocí `commit-tree` a
 podmíněného `update-ref`, nikoli aktuální případně změněný index. Submoduly,
-worktree, alternáty a rozpracované merge/rebase či další podobné operace nejsou
-podporovány pro zápis; konfliktní Git stav je viditelný.
+worktree, alternáty a rozpracované merge/rebase či podobné operace se pro zápis
+odmítají. Výjimkou jsou samostatné ruční vyřešení podporovaných konfliktů
+a výslovně potvrzené Finish merge již zahájeného běžného dvourodičovského
+merge. IDE merge samo nezahajuje; konfliktní Git stav je viditelný.
 
 BitKeeper: používá se `gfiles`, nikoli síťově závislý `bk status`, dále nativní
 `sfiles`, `prs`, `changes -S`, `diff`, `edit`, `new`, `delta` a `commit -S`.
@@ -86,7 +88,15 @@ Nejde o systémový sandbox. Neotevírejte nedůvěryhodné repozitáře/nástro
 bezpečné jen kvůli těmto kontrolám; kontrola souborů a konfigurace je optimistická
 vůči souběžným externím změnám. Nativní zámky VCS a podmíněný Git ref update
 nenahrazují izolaci celého souborového systému. Detail implementace a testování
-je v [anglickém popisu](../vcs.md), skutečně provedené testy v [progress](../progress.md).
+je v [anglickém popisu](../vcs.md), skutečně provedené testy v [aktuálním přehledu](../progress.md#coordinated-stable-development-baseline-2026-12-30).
+
+Stabilní vývojový bod `stable/ci-2026-12-30` prošel 11/11 úloh IDE, nikoli
+všemi jednotlivými testy všech nástrojů. Čtyři linuxové Native Make úlohy
+a macOS provedly VCS 26/32 a GUI VCS 6/12 (v každé sadě šest přeskočených
+volitelných případů BitKeeperu). Windows a FreeBSD/NetBSD/OpenBSD
+provedly VCS 7/32 (25 přeskočených), nativní Windows GUI VCS 0/12.
+Přeskočení nenahrazuje úspěšný test; úplné ověření obou systémů správy
+verzí na všech platformách zůstává další etapou.
 
 ## Přednostní používání nativního GUI BitKeeperu
 
