@@ -1,0 +1,145 @@
+name: Targeted VCS qualification
+# A mirror branch points at the exact reviewed candidate. Ordinary draft PR
+# pushes stay quiet; no macOS, repeated full native matrix or deploy jobs.
+on:
+  push:
+    branches: ['tests/ide-vcs-qualification-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ide-vcs-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  freebsd-vcs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+      - name: Real Git and native Tk on FreeBSD 15.2 RELEASE
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: "15.2"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            pkg install -y git cmake tcl86 tk86 xorg-vfbserver xdpyinfo dejavu
+          run: |
+            set -eu
+            sh ci/check-freebsd-release.sh
+            sh ci/test-freebsd-release.sh
+            git --version
+            cmake -S . -B build -DIDE_ENABLE_AI=OFF -DCMAKE_BUILD_TYPE=Debug \
+            -DTCL_TCLSH=/usr/local/bin/tclsh8.6 \
+            -DTCL_LIBRARY=/usr/local/lib/libtcl86.so \
+            -DTK_LIBRARY=/usr/local/lib/libtk86.so \
+            -DTCL_INCLUDE_PATH=/usr/local/include/tcl8.6 \
+            -DTK_INCLUDE_PATH=/usr/local/include/tk8.6
+            cmake --build build --parallel 2
+            export IDE_TEST_REQUIRE_GIT=1 IDE_TEST_TCL_MAJOR=8
+            ctest --test-dir build --output-on-failure --verbose
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1280x1024x24 -nolisten tcp >/tmp/ide-vcs-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-vcs-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            ./build/ide --script tests/gui-vcs.test
+  windows-vcs:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-tcl
+            mingw-w64-ucrt-x86_64-tk
+      - name: Build and verify real Git and Tk on Windows
+        run: |
+          set -eu
+          # Use runner-provided native Git for Windows, not an MSYS shell
+          # command alias. The IDE process receives an absolute PATH entry.
+          test -x "/c/Program Files/Git/cmd/git.exe"
+          export PATH="/c/Program Files/Git/cmd:$PATH"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          git --version
+          pacman -Q mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+          cmake -S . -B build -G Ninja -DIDE_ENABLE_AI=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)"
+          cmake --build build --parallel 2
+          export IDE_TEST_REQUIRE_GIT=1
+          ctest --test-dir build --output-on-failure --verbose
+          ./build/ide.exe --script tests/gui-vcs.test
+  tcl9-vcs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tcl
+          ref: 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1 # core-9-0-3
+          path: .ci-tcl9
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tk
+          ref: 72e252081cb8d1633757b62d7bdbc3d9aa39578e # core-9-0-3
+          path: .ci-tk9
+          persist-credentials: false
+      - name: Build pinned Tcl and Tk 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git libx11-dev libxft-dev libxext-dev libxrender-dev libfontconfig1-dev libfreetype-dev xvfb xauth
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-tcl9 rev-parse HEAD)" = 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1
+          test "$(git -C .ci-tk9 rev-parse HEAD)" = 72e252081cb8d1633757b62d7bdbc3d9aa39578e
+          prefix="$RUNNER_TEMP/tcltk9"
+          (cd .ci-tcl9/unix && ./configure --prefix="$prefix" --enable-shared && make -j2 && make install)
+          config="$(find "$prefix/lib" -name tclConfig.sh -print -quit)"
+          test -f "$config"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
+          tcllib="$(find "$prefix/lib" -name 'libtcl9*.so' -print -quit)"
+          tklib="$(find "$prefix/lib" -name 'libtk9*.so' -print -quit)"
+          test -f "$tcllib"
+          test -f "$tklib"
+          test -x "$prefix/bin/tclsh9.0"
+          cmake -S . -B build -DIDE_ENABLE_AI=OFF -DCMAKE_BUILD_TYPE=Debug \
+            -DTCL_TCLSH="$prefix/bin/tclsh9.0" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
+            -DTCL_INCLUDE_PATH="$prefix/include" -DTK_INCLUDE_PATH="$prefix/include"
+          cmake --build build --parallel 2
+          git --version
+          export IDE_TEST_TCL_MAJOR=9 IDE_TEST_REQUIRE_GIT=1
+          ctest --test-dir build --output-on-failure --verbose
+          xvfb-run -a ./build/ide --script tests/gui-vcs.test

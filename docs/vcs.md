@@ -238,23 +238,54 @@ gitlinks or symlinks. No force-switch, reset, deletion, remote fetch or
 automatic merging. Branch creation is at the current HEAD; no tracking
 branch is configured.
 
-The merge tool does **not** initiate or continue a Git merge. It resolves
-an already-existing three-stage regular UTF-8 text conflict. Before saving it
-rechecks the complete original bytes, HEAD and three index stage identities;
-close the affected editor. Existing encoding/line-ending convention and
-permissions are preserved by the shared document writer. Staging is a
-separate Git operation after the save; if it fails, IDE reports that the
-saved file was already changed. Binary, add/delete (missing stage), conflicting
-mode and oversized files are refused; unresolved conflict markers are refused.
-Completing an externally initiated merge/rebase/cherry-pick commit still
-requires Git outside IDE; the ordinary exact-tree commit path intentionally
-does not consume operation-state files or create merge parents.
+### BitKeeper-style workflow
 
-All new Git operations use `library/core/vcs-git-tools.tcl`, dispatched
+Git Difftool opens a separate native Tk window with two aligned, colored
+panes, original line numbers, synchronized vertical scrolling, a file selector,
+Previous/Next file and difference controls, and an original-patch tab. These
+are aligned unified-patch hunks, not a reconstruction of omitted full-file
+context. Binary and metadata-only differences remain visible as Git messages.
+The commit review offers the same Difftool without bypassing confirmation.
+Revision tool provides a clickable parent DAG with dashed edges to omitted
+history, the revision list and selected metadata/refs; Changeset places files
+beside the patch and can open Difftool. The merge view offers synchronized
+input scrolling, conflict-marker navigation and result preview. The layout
+and interaction follow BitKeeper's workflow, not a pixel-identical copy.
+
+### Completing an existing merge
+
+IDE never starts a merge. The conflict tool accepts simple regular-file text,
+add/add and modify/delete conflicts in an existing conventional two-parent
+merge. Text is editable only with compatible modes, UTF-8 and two present
+sides; unresolved markers are refused. Binary or mode conflicts can choose
+an exact ours/theirs stage; an absent side means explicit deletion of that
+one conflicted path, with separate confirmation. Large blobs show metadata,
+small binary previews show up to 64 bytes; no text reconstruction occurs.
+The original file bytes, mode, merge metadata and index identities are
+rechecked; close the affected editor first. The shared writer preserves text
+encoding, line endings and permissions. If a separate staging step fails,
+the saved result is reported rather than silently rolled back.
+
+When all conflicts are resolved, **Finish merge** reviews the complete index,
+exact tree, two ordered parent IDs, first-parent diff and commit message.
+Even an unchanged tree may record a meaningful merge parent. A second
+explicit confirmation revalidates the preview, takes the conventional index
+lock, records the exact tree and parents, and advances the branch by ref CAS.
+Git's metadata-only `merge --quit` clears the in-progress merge without
+starting a merge, aborting, resetting, or checking out files. Autostash,
+octopus, squash, rebase/cherry-pick/revert, detached HEAD and unsupported
+conflict shapes remain refused. If the branch advances but metadata cleanup
+fails, the error includes the recorded commit ID; inspect the state using Git
+outside IDE, do not retry as a new commit. No automatic history rewriting,
+hooks, signing or remote operations.
+
+All new Git operations use `library/core/vcs-git-tools.tcl` and
+`library/core/vcs-git-merge.tcl`, dispatched
 through the same checked coroutine/argv-only process bridge. The views in
 `library/ui/vcs-git.tcl` reuse the common VCS status, confirmation, commit
 review and native Tk event loop. History is capped at 100 commits, output
-at 512 KiB per command, and conflict text at 512 KiB; the shared line comparison
+at 512 KiB per command, conflict text at 512 KiB and saved conflict snapshots
+at 8 MiB; the shared line comparison
 can show a coarse changed region for large text. Repository changes during
 an asynchronous operation remain subject to the existing optimistic checks
 and Git locks; not a sandbox against concurrent hostile processes.

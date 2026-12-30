@@ -220,7 +220,7 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
         if {$native_result ne {}} {append result "\nNative tool: " [lindex $native_result 1]; set native_result {}}
         set status "Operation failed. Refresh to verify repository state."
         if {[winfo exists .vcs.gittool]} {set ::ide::git_ui::message $result}
-        if {$kind eq "git" && $operation in {stage unstage prepare commit branch_create branch_switch resolve}} {
+        if {$kind eq "git" && $operation in {stage unstage prepare commit merge_commit branch_create branch_switch resolve resolve_side}} {
             set native_result [list 1 $result]
             if {[winfo exists .files.tree]} {::ide::files::filter_refresh}
             start status {}
@@ -250,19 +250,20 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
             }
             if {$queued ne {}} {set action $queued; set queued {}; after 0 [list ::ide::vcs_ui::native_action $action]}
         }
-        prepare {
+        prepare - merge_preview {
             set preview $result
             show [dict get $result patch]
             set status [expr {$kind eq "git" ? "Prepared index; review all staged files before committing." : "Prepared pending deltas; review the selected revisions before committing."}]
             commit_dialog
         }
-        commit {
+        commit - merge_commit {
             set preview {}
             show $result
             set status "Commit completed. Refresh to review the repository."
             if {$kind eq "git"} {set native_result [list 0 $result]; start status {}}
         }
         compare {
+            if {$kind eq "git"} {::ide::git_diff_ui::open $result}
             show $result
             set status "Comparison completed."
             if {$kind eq "git" && [winfo exists .vcs.gittool.panes.detail.body.text]} {
@@ -270,15 +271,20 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
                 ::ide::git_ui::diff_tags .vcs.gittool.panes.detail.body.text $result
             }
         }
+        diff - diff_mode {
+            show $result
+            set status "Comparison completed."
+            if {$kind eq "git"} {::ide::git_diff_ui::open $result}
+        }
         revisions - changeset - branches - blame - conflict {
             ::ide::git_ui::result $operation $result
             set status "$operation completed."
         }
-        stage - unstage - branch_create - branch_switch - resolve {
+        stage - unstage - branch_create - branch_switch - resolve - resolve_side {
             set native_result [list 0 $result]
             if {[winfo exists .vcs.gittool]} {
                 set ::ide::git_ui::message $result
-                if {$operation eq "resolve"} {destroy .vcs.gittool}
+                if {$operation in {resolve resolve_side}} {destroy .vcs.gittool}
             }
             if {[winfo exists .files.tree]} {::ide::files::filter_refresh}
             if {$operation in {branch_create branch_switch} && [winfo exists .vcs.gittool]} {set queued branches}
@@ -372,9 +378,16 @@ proc ::ide::vcs_ui::commit_dialog {} {
     variable preview
     toplevel .vcs.commit
     wm title .vcs.commit "Review local commit"
+    set isMerge [dict exists $preview merge]
+    if {$isMerge} {wm title .vcs.commit "Review local merge commit"}
     wm transient .vcs.commit .vcs
     ttk::label .vcs.commit.label -text [expr {[dict get $preview kind] eq "git" ? "All staged files (including previous staging):" : "Selected pending BitKeeper revisions:"}] -padding 8
     pack .vcs.commit.label -fill x
+    if {$isMerge} {
+        lassign [dict get $preview merge parents] first second
+        ttk::label .vcs.commit.parents -text "Merge parents (in order):\n$first\n$second" -padding 8
+        pack .vcs.commit.parents -fill x
+    }
     text .vcs.commit.files -height 7 -wrap word
     foreach r [dict get $preview staged] {.vcs.commit.files insert end "[dict get $r flags] [dict get $r path]\n"}
     .vcs.commit.files configure -state disabled
@@ -384,16 +397,24 @@ proc ::ide::vcs_ui::commit_dialog {} {
     text .vcs.commit.patch -height 14 -wrap none -font TkFixedFont -yscrollcommand {.vcs.commit.sy set}
     ttk::scrollbar .vcs.commit.sy -orient vertical -command {.vcs.commit.patch yview}
     .vcs.commit.patch insert end [dict get $preview patch]
+    if {$isMerge && [dict get $preview patch] eq {}} {.vcs.commit.patch insert end "No file differences from first parent; the second parent will still be recorded."}
     .vcs.commit.patch configure -state disabled
     pack .vcs.commit.sy -side right -fill y
     pack .vcs.commit.patch -fill both -expand 1 -padx 8
     ttk::label .vcs.commit.msglabel -text "Commit message" -padding 8
     pack .vcs.commit.msglabel -fill x
     text .vcs.commit.message -height 5 -wrap word
+    if {$isMerge} {.vcs.commit.message insert 1.0 [dict get $preview message]}
     pack .vcs.commit.message -fill x -padx 8
     ttk::frame .vcs.commit.buttons -padding 8
     ttk::button .vcs.commit.buttons.cancel -text Cancel -command {destroy .vcs.commit}
     ttk::button .vcs.commit.buttons.ok -text Commit -command ::ide::vcs_ui::confirm_commit
+    if {$isMerge} {.vcs.commit.buttons.ok configure -text "Finish merge"}
+    if {[dict get $preview kind] eq "git"} {
+        ::ide::git_ui::diff_tags .vcs.commit.patch [dict get $preview patch]
+        ttk::button .vcs.commit.buttons.diff -text "Difftool" -command [list ::ide::git_diff_ui::open [dict get $preview patch] .vcs.commit]
+        pack .vcs.commit.buttons.diff -side left -padx 4
+    }
     pack .vcs.commit.buttons.ok .vcs.commit.buttons.cancel -side right -padx 4
     pack .vcs.commit.buttons -fill x
     update idletasks
@@ -407,10 +428,11 @@ proc ::ide::vcs_ui::confirm_commit {} {
     if {$folder ne $::ide::files::root} {destroy .vcs.commit; set status "Project changed. Reopen Version Control."; return}
     set message [.vcs.commit.message get 1.0 end-1c]
     if {[string trim $message] eq {}} {tk_messageBox -parent .vcs.commit -icon error -message "Enter a commit message."; return}
-    if {[tk_messageBox -parent .vcs.commit -type yesno -icon question -title "Create local commit" \
-        -message "Create the reviewed local commit? No hooks, signing or remote operations will run."] ne "yes"} return
+    set isMerge [dict exists $preview merge]
+    set question [expr {$isMerge ? "Create the exact reviewed two-parent merge commit and clear only the in-progress merge metadata? No new merge, reset, hooks, signing or remote operations will run." : "Create the reviewed local commit? No hooks, signing or remote operations will run."}]
+    if {[tk_messageBox -parent .vcs.commit -type yesno -icon question -title "Confirm local commit" -message $question] ne "yes"} return
     destroy .vcs.commit
-    start commit [list $preview $message 1]
+    start [expr {$isMerge ? "merge_commit" : "commit"}] [list $preview $message 1]
 }
 
 proc ::ide::vcs_ui::probe {} {
@@ -431,7 +453,7 @@ proc ::ide::vcs_ui::preferred {name} {
     switch -- $name {
         citool {prepare_cli}
         revtool {start history {}}
-        filehistory {file_action history}
+        filehistory {::ide::git_ui::open file_revisions}
         difftool {file_action diff}
         compare {compare_cli}
     }

@@ -148,7 +148,7 @@ proc ::ide::vcs::git_compare {ctx first second {name {}}} {
 proc ::ide::vcs::git_preview {ctx} {
     git_write_check $ctx
     set rows [git_status $ctx]
-    foreach r $rows {if {[dict get $r state] eq "conflict"} {error "Resolve conflicts outside IDE first"}}
+    foreach r $rows {if {[dict get $r state] eq "conflict"} {error "Resolve conflicts in the merge tool first"}}
     set staged {}
     foreach r $rows {
         if {[string index [dict get $r flags] 0] ni {{ } ? !}} {lappend staged $r}
@@ -162,9 +162,13 @@ proc ::ide::vcs::git_write_check {ctx} {
     set meta [file join [dict get $ctx root] .git]
     foreach name {MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer BISECT_START} {
         if {![catch {file lstat [file join $meta $name] st}]} {
+            if {$name eq "MERGE_HEAD"} {error "A merge is in progress; use Resolve conflict and Finish merge instead"}
             error "Repository has an in-progress Git operation ($name); finish it outside IDE"
         }
     }
+    git_index_safety $ctx
+}
+proc ::ide::vcs::git_index_safety {ctx} {
     # Do not silently include staged gitlinks hidden by --ignore-submodules.
     set index [git $ctx ls-files --stage -z]
     foreach entry [split $index \x00] {
@@ -186,7 +190,7 @@ proc ::ide::vcs::git_prepare {ctx selected stageConfirmed} {
     set names {}
     set matched {}
     foreach r $rows {
-        if {[dict get $r state] eq "conflict"} {error "Resolve conflicts outside IDE first"}
+        if {[dict get $r state] eq "conflict"} {error "Resolve conflicts in the merge tool first"}
         set name [dict get $r path]
         if {$name ni $selected} continue
         if {[dict get $r state] eq "ignored"} {error "Ignored files cannot be staged"}

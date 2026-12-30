@@ -8,6 +8,7 @@
 - Saved-file project search: exactly 200 matching files or 5000 examined entries no longer falsely report a limit; restore historical boundary fixes and retain current path filters.
 
 ### Added
+- Workspace (#6): BitKeeper-style native Git Difftool (aligned numbered panes, file/hunk navigation and raw patch), clickable revision DAG, adjacent changeset files/diff and merge marker navigation. Resolve binary, mode and missing-side conflicts and explicitly finish an already-started two-parent merge with exact reviewed tree/parents and CAS; no automatic merge or remote operations.
 - Workspace (#6): original Apache-2.0 Git Tk tools for staging/unstaging, multiple diff modes, revision graph, changesets, local branches, blame and explicit three-stage text conflict resolution; shared panel and native BitKeeper tools retained.
 - Workspace (#6): prefer installed native BitKeeper citool, difftool, revtool, csettool, fmtool, fm3tool and helptool through the editor, file tree and VCS panel; track interactive subprocess exit, refresh repository, and keep explicit CLI-backed review/diff/history/help alternatives.
 - Workspace (#6): native local Git and BitKeeper Version Control panel, asynchronous argv-only status/history/diff, explicit backend-specific preparation and confirmed exact local commits; Git SHA-1/SHA-256, BitKeeper pending delta selection, hook/trigger suppression and actual temporary repository tests. No remote operations.

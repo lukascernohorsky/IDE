@@ -170,18 +170,45 @@ existující lokální větev bez gitlinků a symbolických odkazů. Ignorované
 soubory nepřepisuje. Neprovádí force switch, reset, mazání, vzdálené operace
 ani automatické slučování.
 
-Řešení konfliktu nespouští ani nedokončuje merge. Upravuje pouze existující
-třístranný konflikt běžného textového UTF-8 souboru. Před zápisem se znovu
-kontrolují původní bajty souboru, HEAD i všechny tři identity v indexu.
-Dotčený editor musí být uzavřený. Společný zapisovač dokumentů zachovává
-kódování, konce řádků a oprávnění. Poté se výslovně připraví pouze daný
-soubor; pokud staging selže, již uložený výsledek se automaticky nemaže.
-Binární konflikty, konflikty přidání/mazání s chybějící verzí, rozdílné
-režimy souboru a neodstraněné značky konfliktu jsou odmítnuty.
-Vytvoření závěrečného merge/rebase/cherry-pick commitu zůstává mimo IDE;
-běžný commit záměrně nemění metadata probíhající operace.
+### Ovládání blízké BitKeeperu
 
-Backend je v `library/core/vcs-git-tools.tcl`, GUI v
+Git Difftool má samostatné nativní Tk okno, dva zarovnané barevné panely,
+původní čísla řádků, synchronizovaný posun, výběr souboru, předchozí/další
+soubor a rozdíl a záložku s původním patchem. Zobrazuje bloky unifikovaného
+diffu, nikoli domyšlený celý soubor. Binární změny a pouhá změna metadat jsou
+označeny zprávou Gitu. Stejný Difftool lze otevřít z potvrzovacího dialogu
+commitu. Revtool zobrazuje klikací graf skutečných rodičovských vazeb, seznam
+revizí, podrobnosti a reference; přerušované hrany značí nezobrazenou historii.
+Changeset má vedle seznamu souborů patch a tlačítko Difftool. Merge nabízí
+synchronizovaný posun vstupů a přechod mezi značkami konfliktů ve výsledku.
+Rozvržení a pracovní postup jsou inspirovány BitKeeperem, nejde o
+pixelově shodnou kopii. Sémantika Gitu zůstává zachována.
+
+### Dokončení již zahájeného merge
+
+IDE merge samo nezahajuje. Podporuje běžný dvourodičovský merge, konflikt
+textu, add/add a modify/delete běžných souborů. Text je editovatelný pouze při
+kompatibilním režimu, UTF-8 a obou přítomných stranách; značky konfliktu
+musí být odstraněny. Binární konflikt nebo rozdíl režimu lze vyřešit přesnou
+volbou ours/theirs. Chybějící strana znamená výslovně potvrzené odstranění
+pouze tohoto konfliktního souboru. Malý binární náhled zobrazí až 64 bajtů
+hexadecimálně, velké objekty pouze metadata. Kontrolují se původní bajty,
+režim, indexové identity a metadata merge; editor je nutné uzavřít.
+Při selhání stagingu se již uložený výsledek automaticky nemaže.
+
+Po vyřešení všech konfliktů **Finish merge** zobrazí přesný strom indexu,
+oba rodiče v pořadí, diff vůči prvnímu rodiči a zprávu. I shodný strom může
+zaznamenat druhého rodiče. Po novém potvrzení se znovu ověří náhled,
+zamkne index, zapíše přesný commit a větev se posune pomocí CAS.
+Nativní `git merge --quit` odstraní pouze metadata probíhajícího merge:
+nejde o zahájení merge, abort, reset ani checkout. Autostash, octopus,
+squash, rebase/cherry-pick/revert, detached HEAD a nepodporované tvary
+konfliktu jsou odmítnuty. Pokud commit vznikne, ale úklid metadat selže,
+IDE vypíše jeho identifikátor; stav zkontrolujte mimo IDE a neopakujte commit.
+Žádný automatický přepis historie, hooky, podpisy či vzdálené operace.
+
+Backend je v `library/core/vcs-git-tools.tcl` a
+`library/core/vcs-git-merge.tcl`, GUI v
 `library/ui/vcs-git.tcl`. Používají stávající C17 asynchronní procesovou
 vrstvu s jednotlivými argumenty, nezávislou na AI. Historie je omezena na
 100 revizí, výstup jednoho příkazu a text konfliktu na 512 KiB. Při velkém

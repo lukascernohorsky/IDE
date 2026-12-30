@@ -17,8 +17,18 @@ proc vcs_write {root name body} {
     close $f
 }
 ::tcltest::testConstraint git [expr {[auto_execok git] ne {}}]
+if {[info exists ::env(IDE_TEST_REQUIRE_GIT)] && $::env(IDE_TEST_REQUIRE_GIT) eq "1" && ![::tcltest::testConstraint git]} {error "Git qualification requires installed Git"}
 ::tcltest::testConstraint bk [expr {[auto_execok bk] ne {}}]
 
+test vcs-diff-view-1 {Aligned native hunks, unequal runs, actual line numbers, metadata and literal path headers} -body {
+    set patch "diff --git a/Č file b/Č file\n--- a/Č file\n+++ b/Č file\n@@ -8,3 +8,4 @@\n same\n-old\n+new\n+extra\n same2\n@@ -90 +91 @@\n-last\n+last2\n\\ No newline at end of file\ndiff --git a/binary b/binary\nBinary files a/binary and b/binary differ\n"
+    set sections [::ide::vcs::diff_sections $patch]
+    set first [lindex $sections 0]
+    list [llength $sections] [dict get $first title] [dict get $first hunks] \
+        [lsearch -inline -exact [dict get $first rows] {change {} {} 10 extra}] \
+        [lsearch -inline -exact [dict get $first rows] {change 90 last 91 last2}] \
+        [dict get [lindex $sections 1] rows]
+} -result {2 {a/Č file b/Č file} {3 8} {change {} {} 10 extra} {change 90 last 91 last2} {{meta {} {Binary files a/binary and b/binary differ} {} {Binary files a/binary and b/binary differ}}}}
 test vcs-parser-1 {Git porcelain NUL framing and rename direction} -body {
     set rows [::ide::vcs::git_parse_status "R  new Č.txt\x00old name.txt\x00?? new file\x00!! ignored\x00 D gone\x00UU conflict\x00"]
     list [lmap r $rows {dict get $r state}] [dict get [lindex $rows 0] original]
@@ -258,6 +268,7 @@ test vcs-git-6 {A selected already-staged deletion is reviewed and committed wit
 # Probe the actual Git implementation, not its version string.
 set shaRoot [file normalize [::tcltest::makeDirectory vcs-sha256-probe]]
 ::tcltest::testConstraint gitSha256 [expr {[auto_execok git] ne {} && ![catch {vcs_git $shaRoot init --quiet --object-format=sha256}]}]
+if {[info exists ::env(IDE_TEST_REQUIRE_GIT)] && $::env(IDE_TEST_REQUIRE_GIT) eq "1" && ![::tcltest::testConstraint gitSha256]} {error "Git qualification requires SHA-256 support"}
 ::tcltest::removeDirectory vcs-sha256-probe
 test vcs-git-7 {SHA-256 Git: exact tree commit and branch update} -constraints gitSha256 -setup {
     set root [file normalize [::tcltest::makeDirectory vcs-git-sha256]]
@@ -460,6 +471,214 @@ printf executed > hook-ran}; close $f
     list $refuse $keep [file exists [file join $root hook-ran]] $renamed $empty \
         [dict get $row original] [dict get $row path] [string match {*Binary files*} [vcs_wait $ctx diff_mode worktree b.dat]]
 } -cleanup {::tcltest::removeDirectory vcs-git-tools-rename} -result {1 {local ignored contents} 0 1 {} {old Č file.txt} {-renamed file.txt} 1}
+proc vcs_merge_fixture {root {format sha1}} {
+    vcs_git $root init --quiet -b main --object-format=$format
+    vcs_git $root config user.name {IDE Merge Test}
+    vcs_git $root config user.email ide@example.invalid
+    vcs_write $root conflict.txt "base\n"
+    vcs_write $root retained.txt "unchanged\n"
+    vcs_git $root add .
+    vcs_git $root commit -qm base
+    vcs_git $root switch -qc topic
+    vcs_write $root conflict.txt "topic\n"
+    vcs_git $root commit -qam topic
+    vcs_git $root switch -q main
+    vcs_write $root conflict.txt "main\n"
+    vcs_git $root commit -qam main
+    return [dict create root $root kind git]
+}
+proc vcs_bytes {root name} {
+    set f [open [file join $root ./$name] rb]
+    try {return [read $f]} finally {close $f}
+}
+test vcs-merge-1 {Real merge completion: exact reviewed tree and ordered parents, stale refusal, lock ownership, no hooks, no other file changes} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-complete]]
+    set ctx [vcs_merge_fixture $root]
+    set old [vcs_git $root rev-parse HEAD]
+    set theirs [vcs_git $root rev-parse topic]
+    catch {vcs_git $root merge topic}
+} -body {
+    set unresolved [catch {vcs_wait $ctx merge_preview}]
+    set s [vcs_wait $ctx conflict conflict.txt]
+    vcs_wait $ctx resolve $s "manual result\n" 1
+    set p [vcs_wait $ctx merge_preview]
+    set refused [catch {vcs_wait $ctx merge_commit $p message 0}]
+    set regular [catch {vcs_wait $ctx prepare {} 1}]
+    set same [expr {[vcs_git $root rev-parse HEAD] eq $old}]
+    set mergeMessage [vcs_bytes $root .git/MERGE_MSG]
+    vcs_write $root .git/MERGE_MSG "different metadata\n"
+    set changedMessage [catch {vcs_wait $ctx merge_commit $p message 1}]
+    vcs_write $root .git/MERGE_MSG $mergeMessage
+    vcs_write $root conflict.txt "new staged data\n"
+    vcs_git $root add conflict.txt
+    set changedIndex [catch {vcs_wait $ctx merge_commit $p message 1}]
+    set p [vcs_wait $ctx merge_preview]
+    vcs_write $root .git/index.lock "external lock"
+    set locked [catch {vcs_wait $ctx merge_commit $p message 1}]
+    set own [expr {[vcs_bytes $root .git/index.lock] eq "external lock"}]
+    file delete -- [file join $root .git index.lock]
+    foreach hook {reference-transaction post-merge pre-commit prepare-commit-msg commit-msg post-commit} {
+        set f [file join $root .git hooks $hook]
+        vcs_write $root .git/hooks/$hook "#!/bin/sh\nprintf ran > hook-ran\nexit 1\n"
+        if {$::tcl_platform(platform) ne "windows"} {file attributes $f -permissions 0755}
+    }
+    set refLock [file join $root .git refs heads main.lock]
+    vcs_write $root .git/refs/heads/main.lock "external ref lock"
+    set p [vcs_wait $ctx merge_preview]
+    set casFailed [catch {vcs_wait $ctx merge_commit $p message 1}]
+    set untouched [expr {[vcs_git $root rev-parse HEAD] eq $old && [file exists [file join $root .git MERGE_HEAD]] && ![file exists [file join $root .git index.lock]] && [vcs_bytes $root .git/refs/heads/main.lock] eq "external ref lock"}]
+    file delete -- $refLock
+    vcs_write $root untracked.txt "untracked contents"
+    set p [vcs_wait $ctx merge_preview]
+    set before [dict get $p tree]
+    set result [vcs_wait $ctx merge_commit $p "Confirmed merge" 1]
+    set parents [vcs_git $root show -s --format=%P HEAD]
+    set exact [expr {[vcs_git $root rev-parse HEAD^{tree}] eq $before}]
+    set seen [expr {$parents eq "$old $theirs"}]
+    set clean [expr {![file exists [file join $root .git MERGE_HEAD]] && ![file exists [file join $root .git index.lock]] && ![file exists [file join $root .git MERGE_MSG]]}]
+    list $unresolved $refused $regular $same $changedMessage $changedIndex $locked $own $casFailed $untouched $exact $seen $clean \
+       [vcs_git $root show -s --format=%s HEAD] [vcs_git $root status --porcelain] \
+       [file exists [file join $root hook-ran]] [catch {vcs_wait $ctx merge_preview}] \
+       [expr {[vcs_bytes $root retained.txt] eq "unchanged\n" && [vcs_bytes $root untracked.txt] eq "untracked contents"}] \
+       [string match {Completed local merge commit:*} $result]
+} -cleanup {::tcltest::removeDirectory vcs-merge-complete} -result {1 1 1 1 1 1 1 1 1 1 1 1 1 {Confirmed merge} {?? untracked.txt} 0 1 1 1}
+test vcs-merge-2 {Real binary, add/add and both modify/delete directions: exact blob/mode, stale refusal, explicit deletion and text merge} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-sides]]
+    vcs_git $root init -q -b main
+    vcs_git $root config user.name Test
+    vcs_git $root config user.email test@example.invalid
+    set ctx [dict create root $root kind git]
+    set bin {Č - binary.dat}
+    set add {add file.txt}
+    set keep {-keep.txt}
+    set del {delete Č.txt}
+    vcs_write $root $bin "\x00\xff\x01"
+    foreach name [list $keep $del] {vcs_write $root $name "base\n"}
+    vcs_git $root add .
+    vcs_git $root commit -qm base
+    vcs_git $root switch -qc topic
+    vcs_write $root $bin "\x00\xfe\x02"
+    vcs_write $root $add "topic added\n"
+    file delete -- [file join $root $keep]
+    vcs_write $root $del "topic modified\n"
+    vcs_git $root add -A
+    vcs_git $root commit -qm topic
+    set target [vcs_git $root rev-parse topic:$bin]
+    vcs_git $root switch -q main
+    vcs_write $root $bin "\x00\xfd\x03"
+    vcs_write $root $add "main added\n"
+    vcs_write $root $keep "main modified\n"
+    file delete -- [file join $root $del]
+    vcs_git $root add -A
+    vcs_git $root commit -qm main
+    catch {vcs_git $root merge topic}
+} -body {
+    set s [vcs_wait $ctx conflict $bin]
+    set kind [dict get $s sides theirs format]
+    set hex [string match {*00fe02*} [dict get $s theirs]]
+    set denied [catch {vcs_wait $ctx resolve_side $s theirs 0}]
+    set manual [catch {vcs_wait $ctx resolve $s "inappropriate edit" 1}]
+    vcs_write $root $bin "\x00\x99"
+    set stale [catch {vcs_wait $ctx resolve_side $s theirs 1}]
+    set s [vcs_wait $ctx conflict $bin]
+    vcs_wait $ctx resolve_side $s theirs 1
+    set exact [expr {[vcs_git $root rev-parse :$bin] eq $target && [binary encode hex [vcs_bytes $root $bin]] eq "00fe02"}]
+    file delete -- [file join $root $keep]
+    set s [vcs_wait $ctx conflict $keep]
+    set keepShape [lsort [dict keys [dict get $s stages]]]
+    vcs_wait $ctx resolve_side $s ours 1
+    file delete -- [file join $root $del]
+    set s [vcs_wait $ctx conflict $del]
+    set delShape [lsort [dict keys [dict get $s stages]]]
+    set cancelDel [catch {vcs_wait $ctx resolve_side $s ours 0}]
+    vcs_wait $ctx resolve_side $s ours 1
+    set s [vcs_wait $ctx conflict $add]
+    set addShape [lsort [dict keys [dict get $s stages]]]
+    set edit [dict get $s editable]
+    vcs_wait $ctx resolve $s "combined add\n" 1
+    set all [expr {[vcs_git $root ls-files -u] eq {}}]
+    set p [vcs_wait $ctx merge_preview]
+    vcs_wait $ctx merge_commit $p "Mixed merge" 1
+    list $kind $hex $denied $manual $stale $exact $keepShape $delShape $cancelDel $addShape $edit $all \
+       [vcs_git $root show HEAD:$keep] [file exists [file join $root $del]] [vcs_git $root show HEAD:$add] \
+       [vcs_git $root status --porcelain]
+} -cleanup {::tcltest::removeDirectory vcs-merge-sides} -result {binary 1 1 1 1 1 {1 2} {1 3} 1 {2 3} 1 1 {main modified} 0 {combined add} {}}
+test vcs-merge-3 {Identical tree still records merge parent; stale merge after an already-recorded commit is refused} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-no-diff]]
+    set ctx [vcs_merge_fixture $root]
+    set old [vcs_git $root rev-parse HEAD]
+    set target [vcs_git $root rev-parse topic]
+    catch {vcs_git $root merge topic}
+} -body {
+    set s [vcs_wait $ctx conflict conflict.txt]
+    vcs_wait $ctx resolve_side $s ours 1
+    set p [vcs_wait $ctx merge_preview]
+    set noDiff [expr {[dict get $p patch] eq {} && [dict get $p staged] eq {}}]
+    set tree [dict get $p tree]
+    # Simulate interruption after the ref update and before native merge
+    # state cleanup, using real Git objects and a real merge in progress.
+    set new [vcs_git $root commit-tree $tree -p $old -p $target -m recorded]
+    vcs_git $root update-ref refs/heads/main $new $old
+    set refusal [catch {vcs_wait $ctx merge_preview}]
+    set kept [expr {[vcs_git $root rev-parse HEAD] eq $new && [file exists [file join $root .git MERGE_HEAD]]}]
+    list $noDiff $refusal $kept
+} -cleanup {::tcltest::removeDirectory vcs-merge-no-diff} -result {1 1 1}
+test vcs-merge-4 {Actual merge --autostash is rejected without consuming the stash or changing merge state} -constraints git -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-autostash]]
+    set ctx [vcs_merge_fixture $root]
+    vcs_write $root retained.txt "local dirty saved file\n"
+    catch {vcs_git $root merge --autostash topic}
+} -body {
+    set has [file exists [file join $root .git MERGE_AUTOSTASH]]
+    set id [vcs_bytes $root .git/MERGE_AUTOSTASH]
+    list $has [catch {vcs_wait $ctx conflict conflict.txt}] [catch {vcs_wait $ctx merge_preview}] \
+        [expr {[vcs_bytes $root .git/MERGE_AUTOSTASH] eq $id}] [file exists [file join $root .git MERGE_HEAD]]
+} -cleanup {::tcltest::removeDirectory vcs-merge-autostash} -result {1 1 1 1 1}
+test vcs-merge-5 {A real no-diff SHA-256 merge completes with exact parents and clears native state} -constraints gitSha256 -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-sha256]]
+    set ctx [vcs_merge_fixture $root sha256]
+    set old [vcs_git $root rev-parse HEAD]
+    set target [vcs_git $root rev-parse topic]
+    catch {vcs_git $root merge topic}
+} -body {
+    vcs_wait $ctx resolve_side [vcs_wait $ctx conflict conflict.txt] ours 1
+    set p [vcs_wait $ctx merge_preview]
+    vcs_wait $ctx merge_commit $p "Empty resolution merge" 1
+    list [expr {[dict get $p patch] eq {}}] [expr {[vcs_git $root show -s --format=%P HEAD] eq "$old $target"}] \
+        [string length [vcs_git $root rev-parse HEAD]] [file exists [file join $root .git MERGE_HEAD]]
+} -cleanup {::tcltest::removeDirectory vcs-merge-sha256} -result {1 1 64 0}
+::tcltest::testConstraint unixGitMode [expr {[auto_execok git] ne {} && $::tcl_platform(platform) eq "unix"}]
+test vcs-merge-6 {Actual executable mode/content conflict uses the exact selected stage mode and object} -constraints unixGitMode -setup {
+    set root [file normalize [::tcltest::makeDirectory vcs-merge-mode]]
+    vcs_git $root init -q -b main
+    vcs_git $root config user.name Test
+    vcs_git $root config user.email test@example.invalid
+    vcs_git $root config core.filemode true
+    set ctx [dict create root $root kind git]
+    set name {mode file}
+    vcs_write $root $name "base\n"
+    file attributes [file join $root $name] -permissions 0644
+    vcs_git $root add .
+    vcs_git $root commit -qm base
+    vcs_git $root switch -qc topic
+    vcs_write $root $name "topic\n"
+    file attributes [file join $root $name] -permissions 0755
+    vcs_git $root commit -qam topic
+    set target [vcs_git $root rev-parse topic:$name]
+    vcs_git $root switch -q main
+    vcs_write $root $name "main\n"
+    vcs_git $root commit -qam main
+    catch {vcs_git $root merge topic}
+} -body {
+    set s [vcs_wait $ctx conflict $name]
+    set mode [dict get $s sides theirs mode]
+    # Even when Git has auto-resolved a mode in its worktree, the exact
+    # index stage remains authoritative.
+    vcs_wait $ctx resolve_side $s theirs 1
+    set index [vcs_git $root ls-files --stage -- ./$name]
+    list $mode [string match "100755 $target 0*" $index] \
+        [file executable [file join $root $name]] [vcs_git $root show :$name]
+} -cleanup {::tcltest::removeDirectory vcs-merge-mode} -result {100755 1 1 topic}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed!=0}]

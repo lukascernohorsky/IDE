@@ -13,6 +13,7 @@ proc ::ide::git_ui::bar {} {
         stage Stage {::ide::git_ui::index stage}
         unstage Unstage {::ide::git_ui::index unstage}
         review {Review index} {::ide::vcs_ui::start prepare [list {} 1]}
+        finish {Finish merge} {::ide::vcs_ui::start merge_preview {}}
         diff {Show diff} ::ide::git_ui::diff
         revisions Revisions {::ide::git_ui::open revisions}
         branches Branches {::ide::git_ui::open branches}
@@ -28,6 +29,7 @@ proc ::ide::git_ui::bar {} {
     }
 }
 proc ::ide::git_ui::controls {running kind} {
+    variable view
     if {$kind eq "git"} {
         if {![winfo ismapped .vcs.gitbar] && [lsearch -exact [pack slaves .vcs] .vcs.gitbar]<0} {
             pack .vcs.gitbar -fill x -before .vcs.pane
@@ -35,6 +37,7 @@ proc ::ide::git_ui::controls {running kind} {
     } else {
         pack forget .vcs.gitbar
         catch {destroy .vcs.gittool}
+        catch {destroy .vcs.diff}
     }
     foreach w [winfo children .vcs.gitbar] {
         $w configure -state [expr {$running ? "disabled" : ($w eq ".vcs.gitbar.mode" ? "readonly" : "normal")}]
@@ -44,6 +47,7 @@ proc ::ide::git_ui::controls {running kind} {
             $w configure -state [expr {$running ? "disabled" : "normal"}]
         }
     }
+    if {!$running && $kind eq "git" && $view eq "conflict" && [winfo exists .vcs.gittool.buttons]} {conflict_controls}
 }
 proc ::ide::git_ui::ready {} {
     expr {[winfo exists .vcs] && $::ide::vcs_ui::kind eq "git" && !$::ide::vcs_ui::busy &&
@@ -85,7 +89,7 @@ proc ::ide::git_ui::window {tool} {
     catch {destroy .vcs.gittool}
     set w .vcs.gittool
     toplevel $w
-    wm title $w [dict get {revisions {Git revisions} changeset {Git changeset} branches {Git branches} blame {Git blame (committed HEAD)} conflict {Git three-way conflict resolution}} $tool]
+    wm title $w [dict get {revisions {Git revisions} changeset {Git changeset} branches {Git branches} blame {Git blame (committed HEAD)} conflict {Git conflict resolution}} $tool]
     wm geometry $w 1000x660
     wm transient $w .vcs
     ttk::frame $w.buttons -padding 6
@@ -99,6 +103,10 @@ proc ::ide::git_ui::window {tool} {
             ttk::label $w.panes.$id.label -text $label -padding 4
             pack $w.panes.$id.label -fill x
             textpane $w.panes.$id.body 0
+            $w.panes.$id.body.sy configure -command [list ::ide::git_ui::merge_scroll $id]
+            bind $w.panes.$id.body.text <MouseWheel> [list ::ide::git_ui::merge_wheel $id %D]
+            bind $w.panes.$id.body.text <Button-4> [list ::ide::git_ui::merge_wheel $id 120]
+            bind $w.panes.$id.body.text <Button-5> [list ::ide::git_ui::merge_wheel $id -120]
             $w.panes add $w.panes.$id -weight 1
         }
         pack $w.panes -fill both -expand 1
@@ -109,12 +117,16 @@ proc ::ide::git_ui::window {tool} {
             ours {Use ours} {::ide::git_ui::choose_result ours}
             theirs {Use theirs} {::ide::git_ui::choose_result theirs}
             base {Use base} {::ide::git_ui::choose_result base}
+            prev {Previous conflict} {::ide::git_ui::conflict_jump -1}
+            next {Next conflict} {::ide::git_ui::conflict_jump 1}
             preview {Preview result diff} ::ide::git_ui::merge_preview
             apply {Save and stage resolution} ::ide::git_ui::resolve
+            exact_ours {Choose ours exactly} {::ide::git_ui::resolve_side ours}
+            exact_theirs {Choose theirs exactly} {::ide::git_ui::resolve_side theirs}
         } {button $id $label $cmd}
         return
     }
-    ttk::panedwindow $w.panes -orient vertical
+    ttk::panedwindow $w.panes -orient [expr {$tool eq "changeset" ? "horizontal" : "vertical"}]
     ttk::frame $w.panes.list
     set cols [dict get {revisions {id subject author date} changeset {flags path original} branches {current name id} blame {number author id text}} $tool]
     set t $w.panes.list.tree
@@ -130,6 +142,20 @@ proc ::ide::git_ui::window {tool} {
     grid $w.panes.list.sx -row 1 -column 0 -sticky ew
     grid rowconfigure $w.panes.list 0 -weight 1
     grid columnconfigure $w.panes.list 0 -weight 1
+    if {$tool eq "revisions"} {
+        canvas $w.panes.list.graph -width 145 -height 220 -background #fafafa -highlightthickness 0 -yscrollcommand [list $w.panes.list.gy set] -xscrollcommand [list $w.panes.list.gx set]
+        ttk::scrollbar $w.panes.list.gy -orient vertical -command [list $w.panes.list.graph yview]
+        ttk::scrollbar $w.panes.list.gx -orient horizontal -command [list $w.panes.list.graph xview]
+        grid $t -column 2
+        grid $w.panes.list.sy -column 3
+        grid $w.panes.list.sx -column 2
+        grid $w.panes.list.graph -row 0 -column 0 -sticky nsew
+        grid $w.panes.list.gy -row 0 -column 1 -sticky ns
+        grid $w.panes.list.gx -row 1 -column 0 -sticky ew
+        grid columnconfigure $w.panes.list 0 -weight 0
+        grid columnconfigure $w.panes.list 2 -weight 1
+        bind $t <<TreeviewSelect>> ::ide::git_ui::revision_selection
+    }
     $w.panes add $w.panes.list -weight 2
     ttk::frame $w.panes.detail
     textpane $w.panes.detail.body 0
@@ -148,6 +174,7 @@ proc ::ide::git_ui::window {tool} {
         changeset {
             button all {All changes} {::ide::git_ui::changeset_diff 0}
             button file {Selected file diff} {::ide::git_ui::changeset_diff 1}
+            button difftool Difftool {::ide::git_diff_ui::open [dict get $::ide::git_ui::data patch] .vcs.gittool}
             bind $t <Double-1> {::ide::git_ui::changeset_diff 1}
         }
         branches {
@@ -160,7 +187,10 @@ proc ::ide::git_ui::window {tool} {
 }
 proc ::ide::git_ui::button {id label cmd} {
     ttk::button .vcs.gittool.buttons.$id -text $label -command $cmd
-    pack .vcs.gittool.buttons.$id -side left -padx 3
+    if {$::ide::git_ui::view eq "conflict"} {
+        set n [expr {[llength [winfo children .vcs.gittool.buttons]]-1}]
+        grid .vcs.gittool.buttons.$id -row [expr {$n/5}] -column [expr {$n%5}] -sticky ew -padx 3 -pady 2
+    } else {pack .vcs.gittool.buttons.$id -side left -padx 3}
 }
 proc ::ide::git_ui::textpane {w editable} {
     ttk::frame $w
@@ -190,8 +220,9 @@ proc ::ide::git_ui::result {op output} {
     set message {}
     if {$op eq "conflict"} {
         foreach id {base ours theirs} {put $w.panes.$id.body.text [dict get $data $id]}
-        put $w.result.text [dict get $data text] 1
-        set message "Select complete input or edit the result. Saving and staging requires confirmation."
+        put $w.result.text [dict get $data text] [dict get $data editable]
+        conflict_controls
+        set message [expr {[dict get $data editable] ? "Edit the result or choose an exact side. Saving and staging requires confirmation." : "Choose the exact ours or theirs version. An absent version means deletion; confirmation is required."}]
         return
     }
     set t $w.panes.list.tree
@@ -232,6 +263,7 @@ proc ::ide::git_ui::result {op output} {
         $t insert {} end -id r[incr n] -values [lmap col [$t cget -columns] {dict get $row $col}]
     }
     put $w.panes.detail.body.text $detail
+    if {$op eq "revisions"} {draw_graph $rows}
     if {$op eq "changeset"} {diff_tags $w.panes.detail.body.text $detail}
 }
 proc ::ide::git_ui::selection {} {
@@ -289,12 +321,13 @@ proc ::ide::git_ui::switch_branch {} {
 }
 proc ::ide::git_ui::choose_result {side} {
     variable data
-    if {![ready] || $data eq {}} return
+    if {![ready] || $data eq {} || ![dict get $data editable] } return
+    if {![dict exists $data sides $side]} return
     put .vcs.gittool.result.text [string map {"\r\n" "\n" "\r" "\n"} [dict get $data $side]] 1
 }
 proc ::ide::git_ui::merge_preview {} {
     variable data
-    if {![ready] || $data eq {}} return
+    if {![ready] || $data eq {} || ![dict get $data editable]} return
     set w .vcs.gittool.preview
     catch {destroy $w}
     toplevel $w
@@ -321,7 +354,7 @@ proc ::ide::git_ui::merge_preview {} {
 }
 proc ::ide::git_ui::resolve {} {
     variable data
-    if {![ready] || $data eq {}} return
+    if {![ready] || $data eq {} || ![dict get $data editable]} return
     if {![closed_editors [dict get $data path]]} {set ::ide::git_ui::message "Close the affected editor before resolving."; return}
     set body [.vcs.gittool.result.text get 1.0 end-1c]
     if {[tk_messageBox -parent .vcs.gittool -type yesno -icon question -message "Replace the saved conflicted file with this reviewed result AND stage it? This does not commit or continue the merge."] ne "yes"} return
@@ -341,4 +374,37 @@ proc ::ide::git_ui::diff_tags {w body} {
         } else {continue}
         $w tag add $tag $n.0 "$n.0 lineend +1c"
     }
+}
+proc ::ide::git_ui::conflict_controls {} {
+    variable data
+    set w .vcs.gittool
+    if {![winfo exists $w.buttons.exact_ours]} return
+    set editable [expr {$data ne {} && [dict get $data editable]}]
+    foreach id {ours theirs base preview apply prev next} {
+        set enabled $editable
+        if {$enabled && $id in {ours theirs base}} {set enabled [dict exists $data sides $id]}
+        $w.buttons.$id configure -state [expr {$enabled ? "normal" : "disabled"}]
+    }
+    foreach side {ours theirs} {
+        set present [expr {$data ne {} && [dict exists $data sides $side]}]
+        $w.buttons.exact_$side configure -state [expr {$data eq {} ? "disabled" : "normal"}] \
+            -text [expr {$present ? "Keep $side exactly" : "Delete ($side absent)"}]
+    }
+    $w.result.text configure -state [expr {$editable ? "normal" : "disabled"}]
+    $w.resultlabel configure -text [expr {$editable ? "Editable result (review before saving and staging)" : "Working-file preview (read only; choose an exact side)"}]
+}
+proc ::ide::git_ui::resolve_side {side} {
+    variable data
+    if {![ready] || $data eq {} || $side ni {ours theirs}} return
+    set name [dict get $data path]
+    if {![closed_editors $name]} {set ::ide::git_ui::message "Close the affected editor before resolving."; return}
+    if {[dict exists $data sides $side]} {
+        set info [dict get $data sides $side]
+        set question "Replace the saved file $name with the exact $side version (mode [dict get $info mode], blob [dict get $info id]) and stage it?"
+    } else {
+        set question "The $side version is absent. Delete the saved file $name (if present) and stage its deletion?"
+    }
+    append question " This does not start or finish a merge."
+    if {[tk_messageBox -parent .vcs.gittool -type yesno -icon question -message $question] ne "yes"} return
+    ::ide::vcs_ui::start resolve_side [list $data $side 1]
 }

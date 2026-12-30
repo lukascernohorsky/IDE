@@ -2,6 +2,38 @@
 
 Last reviewed: 2026-12-30. Current development version: 0.1.0 (unreleased).
 
+## BitKeeper-style Git GUI and existing merge completion (2026-12-30, IDE-06)
+
+Continues draft [PR #177](https://github.com/lukascernohorsky/IDE/pull/177)
+from verified remote head `a051ccce3f4ecefc1ba0d45297900066d078e0f6`
+(matching tree `ce2f65e838d766fc327c8a9559ad264d8d4cb3f7`). No main,
+master or stable update. Issue #6 stays open.
+
+New original Apache-2.0 native Git Difftool with aligned colored hunks,
+line numbers, synchronized scroll, file and difference navigation, binary/
+metadata messages and original patch; shared by the commit and changeset
+views. Revision tool now has a selectable canvas DAG of actual parent IDs;
+changeset view has adjacent file/patch panels. Merge tool has synchronized
+input scrolling and conflict marker navigation. These are original views
+following the BitKeeper workflow, not imported code or a pixel-matched clone.
+
+Existing conventional two-parent Git merge completion now includes text,
+binary, add/add, modify/delete and executable-mode conflict resolution,
+explicit exact-side choice and deletion only for an explicitly selected absent
+stage. Finish merge reviews the immutable tree and both parents, revalidates
+under the index lock, updates the original branch with CAS, and clears merge
+metadata using native `merge --quit`. Ref/cleanup failure is explicit; no
+automatic merge, reset, remote operation, history rewrite, hook or signing.
+Octopus, autostash, squash and other sequencer operations are not supported.
+
+Initial actual Debian 13 AMD64 Tcl/Tk 8.6.16 tests: headless VCS 27/27 and
+native Tk VCS 11/11 using installed Git 2.56.1 and BitKeeper CLI and GUI.
+The first headless fixture attempt lacked a required BitKeeper test HOME
+directory; corrected isolated rerun passed all cases. Final cross-build
+qualification and the last GUI refinements are recorded separately after
+execution. Added opt-in targeted Windows, FreeBSD 15.2 and pinned Tcl/Tk 9.0.3
+workflow; not yet executed. No automatic macOS workflow dispatch.
+
 ## Original Git GUI tools (2026-12-30, IDE-06)
 
 Continues draft PR #177 on `draft/ide-local-vcs-workflow-20261230`, previous

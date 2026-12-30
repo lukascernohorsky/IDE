@@ -36,4 +36,4 @@ Then IDE-06 (#6): BitKeeper primary, Git peer backend, capability-aware status/d
 
 Separate CI-only optimization: measure dependency setup and evaluate verified FreeBSD package caching/prepared VM options without weakening tests or release gates. Do not mix with functional stages.
 
-Explicit local VCS marker inspection remains available. The separate Version Control panel implements local Git and BitKeeper status, history, revision comparisons and confirmed commit workflow; see [VCS guide](vcs.md). Native platform/GUI qualification and remote operations remain outstanding.
+Explicit local VCS marker inspection remains available. The separate Version Control panel implements local Git and BitKeeper status, history, revision comparisons and confirmed commit workflow; BitKeeper uses native GUI first, Git has original BitKeeper-style graphical tools and explicit completion of existing conventional two-parent merges. See [VCS guide](vcs.md). Cross-platform native qualification, unsupported merge shapes and separately authorized remote operations remain outstanding.
