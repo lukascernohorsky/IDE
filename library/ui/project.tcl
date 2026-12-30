@@ -29,3 +29,13 @@ proc ::ide::project_ui::close {} {
     ::ide::files::refresh
     ::ide::ui::title
 }
+
+proc ::ide::project_ui::repository_info {} {
+    if {[catch {::ide::project::repository_info $::ide::files::root} info]} {
+        tk_messageBox -icon info -type ok -title "Repository Information" -message $info
+        return 0
+    }
+    tk_messageBox -icon info -type ok -title "Repository Information" \
+        -message [::ide::project::repository_info_text $info]
+    return 1
+}

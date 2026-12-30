@@ -1728,6 +1728,7 @@ proc ::ide::ui::start {} {
     .menubar.project add command -label "New File in Tree Directory" -command {::ide::files::creation_open file}
     .menubar.project add command -label "New Folder in Tree Directory" -command {::ide::files::creation_open directory}
     .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
+    .menubar.project add command -label "Repository Information" -command ::ide::project_ui::repository_info
     .menubar.project add command -label "Save Workspace Layout" -command ::ide::session_ui::save
     .menubar.project add command -label "Open Workspace Layout" -command ::ide::session_ui::restore
     .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open

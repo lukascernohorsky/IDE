@@ -679,3 +679,9 @@ reopens current disk contents. If every tab closes, the normal empty
 editor is created.
 
 [Český návod](cs/navigation.md#zavření-uložených-nepřipnutých-karet)
+
+## Repository information / Informace o repozitáři
+
+Project → Repository Information classifies only direct `.git` and `BitKeeper` markers in the selected folder. It does not open metadata files, follow marker links or run VCS tools. Marker presence does not establish repository validity, current branch or working-tree status.
+
+Projekt → Repository Information zobrazí pouze přímé značky `.git` a `BitKeeper` ve zvolené složce. Soubory a odkazy metadat neotvírá ani nenásleduje, nespouští VCS nástroje. Přítomnost značky není ověřením stavu repozitáře; větev ani změny se nezjišťují.

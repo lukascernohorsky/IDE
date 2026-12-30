@@ -35,3 +35,5 @@ IDE-04 (#4): C01 document tabs; C02 file tree; C03 projects/workspace; C04 synta
 Then IDE-06 (#6): BitKeeper primary, Git peer backend, capability-aware status/diff/history/commit/branch/merge. Then IDE-07 (#7): explicit permissions, audit and review gateway, agent adapters. Keep Android/ChromeOS feasibility and subsequent milestones in scope.
 
 Separate CI-only optimization: measure dependency setup and evaluate verified FreeBSD package caching/prepared VM options without weakening tests or release gates. Do not mix with functional stages.
+
+Initial explicit local VCS marker inspection is implemented; branch/status/diff/history and commit/merge stay outstanding.

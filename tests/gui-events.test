@@ -6825,4 +6825,28 @@ test gui-close-saved-1 {Close saved unpinned menu preserves named dirty, unnamed
     }
     ::tcltest::removeDirectory gui-close-saved
 } -result {1 1 1 1 dirtychanged mismatchedchanged {} draft clean 0 0 1}
+test gui-events-repository-info {Project menu displays explicit local inspection} -setup {
+    set root [file normalize [::tcltest::makeDirectory gui-repository-info]]
+    file mkdir [file join $root BitKeeper] [file join $root .git]
+    set priorRoot $::ide::files::root
+    ::ide::files::set_root $root
+    rename ::tk_messageBox ::qa_repository_message
+    proc ::tk_messageBox {args} {set ::qa_repository_text [dict get $args -message]; return ok}
+} -body {
+    set ret [.menubar.project invoke "Repository Information"]
+    list $ret [expr {[string first {BitKeeper: Metadata directory present} $::qa_repository_text]>=0}] \
+        [expr {[string first {Git: Metadata directory present} $::qa_repository_text]>=0}] \
+        [expr {[string first {working-tree status: not inspected} $::qa_repository_text]>=0}]
+} -cleanup {
+    rename ::tk_messageBox {}
+    rename ::qa_repository_message ::tk_messageBox
+    unset -nocomplain ::qa_repository_text
+    if {$priorRoot ne {} && [file isdirectory $priorRoot]} {
+        ::ide::files::set_root $priorRoot
+    } else {
+        set ::ide::files::root {}
+        ::ide::files::refresh
+    }
+    ::tcltest::removeDirectory gui-repository-info
+} -result {1 1 1 1}
 ::qa_finish

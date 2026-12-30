@@ -132,3 +132,32 @@ proc ::ide::project::tree_filter_visible {term name kind} {
     if {$kind eq "directory"} {return 1}
     return [expr {$kind eq "file" && ($term eq {} || [string first [string tolower $term] [string tolower $name]]>=0)}]
 }
+
+# Explicit inspection of direct repository markers, not working-tree status.
+# Neither marker files nor symlinks are opened; no VCS tools are invoked.
+proc ::ide::project::repository_marker {root name} {
+    if {$name ni {.git BitKeeper}} {error "Unknown repository marker"}
+    if {[catch {file lstat [file join $root $name] st} message options]} {
+        if {[lrange [dict get $options -errorcode] 0 1] eq {POSIX ENOENT}} {return absent}
+        return unavailable
+    }
+    if {$st(type) in {directory file link}} {return $st(type)}
+    return other
+}
+proc ::ide::project::repository_info {root} {
+    if {$root eq {} || [file pathtype $root] ne "absolute" ||
+        [file normalize $root] ne $root ||
+        [catch {file lstat $root st}] || $st(type) ne "directory"} {
+        error "Select a project folder first"
+    }
+    return [dict create root $root git [repository_marker $root .git] \
+        bitkeeper [repository_marker $root BitKeeper]]
+}
+proc ::ide::project::repository_info_text {info} {
+    set gitLabels {absent {No marker} directory {Metadata directory present} file {Metadata file present (not opened)} link {Symbolic link (not followed)} other {Unexpected entry (not opened)} unavailable Unavailable}
+    set bkLabels {absent {No marker} directory {Metadata directory present} file {Unexpected file (not opened)} link {Symbolic link (not followed)} other {Unexpected entry (not opened)} unavailable Unavailable}
+    return [join [list [format {Folder: %s} [dict get $info root]] \
+        [format {BitKeeper: %s} [dict get $bkLabels [dict get $info bitkeeper]]] \
+        [format {Git: %s} [dict get $gitLabels [dict get $info git]]] \
+        {Branch, repository validity and working-tree status: not inspected.}] "\n"]
+}

@@ -295,6 +295,39 @@ test project-tree-filter-2 {Single-line filter length and invalid controls} -bod
         [::ide::project::tree_filter_valid "a\rb"] \
         [::ide::project::tree_filter_valid "a\u0000b"]
 } -result {1 1 0 0 0 0}
+test project-repository-1 {BitKeeper and Git markers coexist without implying status} -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-markers]]
+    file mkdir [file join $root .git] [file join $root BitKeeper] [file join $root child]
+} -body {
+    set info [::ide::project::repository_info $root]
+    set child [::ide::project::repository_info [file join $root child]]
+    list [dict get $info git] [dict get $info bitkeeper] [dict get $child git] [dict get $child bitkeeper] \
+        [string match {*Branch, repository validity and working-tree status: not inspected.} [::ide::project::repository_info_text $info]]
+} -cleanup {::tcltest::removeDirectory repository-markers} -result {directory directory absent absent 1}
+test project-repository-2 {Git pointer and unexpected BitKeeper file are only classified} -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-pointer]]
+    ::ide::document::save [file join $root .git] {gitdir: ../outside} "\n" 0
+    ::ide::document::save [file join $root BitKeeper] {literal content} "\n" 0
+} -body {
+    set info [::ide::project::repository_info $root]
+    set label [::ide::project::repository_info_text $info]
+    list [dict get $info git] [dict get $info bitkeeper] \
+        [expr {[string first {Metadata file present (not opened)} $label]>=0}] \
+        [expr {[string first {Unexpected file (not opened)} $label]>=0}] \
+        [expr {[string first outside $label]<0}]
+} -cleanup {::tcltest::removeDirectory repository-pointer} -result {file file 1 1 1}
+test project-repository-3 {Metadata symlinks reported, not followed} -constraints unix -setup {
+    set root [file normalize [::tcltest::makeDirectory repository-links]]
+    file mkdir [file join $root target]
+    file link -symbolic [file join $root .git] [file join $root target]
+    file link -symbolic [file join $root BitKeeper] [file join $root target]
+} -body {
+    set info [::ide::project::repository_info $root]
+    list [dict get $info git] [dict get $info bitkeeper] \
+        [catch {::ide::project::repository_info {}}] \
+        [catch {::ide::project::repository_info relative}] \
+        [catch {::ide::project::repository_info [file join $root .git]}]
+} -cleanup {::tcltest::removeDirectory repository-links} -result {link link 1 1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
