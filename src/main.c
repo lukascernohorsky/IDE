@@ -249,10 +249,6 @@ int main(int argc, char **argv)
         status=1;
         goto done;
     }
-    if (!headless && Tk_Init(interp) != TCL_OK) {
-        status = report_error(interp);
-        goto done;
-    }
     if (utf8_fallback && strcmp(Tcl_GetEncodingName(NULL), "utf-8") != 0) {
         fprintf(stderr, "C/POSIX locale requires UTF-8 filesystem encoding; use a UTF-8 locale.\n");
         status = 1;
@@ -261,6 +257,34 @@ int main(int argc, char **argv)
     if (Tcl_Eval(interp, "namespace eval ::ide {}") != TCL_OK) {
         status = report_error(interp);
         goto done;
+    }
+    /* Resolve the same trusted bundled/installed runtime before Tk so
+       Xcursor preferences can be supplied before Tk opens its display.
+       Headless startup resolves its ordinary core library but never loads
+       the appearance package. */
+    if (Tcl_Eval(interp,
+        "set ::ide::library {}\n"
+        "set d [file dirname [info nameofexecutable]]\n"
+        "foreach p [list [file join $d library] "
+        "[file join $d .. share ide library]] {\n"
+        "  if {[file isfile [file join $p bootstrap.tcl]]} {\n"
+        "    set ::ide::library [file normalize $p]; break\n"
+        "  }\n"
+        "}\n"
+        "if {$::ide::library eq {}} {error {IDE runtime library not found}}\n"
+        ) != TCL_OK) {
+        status = report_error(interp);
+        goto done;
+    }
+    if (!headless) {
+        if (Tcl_Eval(interp,
+            "source -encoding utf-8 [file join $::ide::library nativeui cursor.tcl]\n"
+            "::nativeui::cursor::preflight"
+            ) != TCL_OK || Tk_Init(interp) != TCL_OK ||
+            Tcl_Eval(interp, "::nativeui::cursor::initWindows") != TCL_OK) {
+            status = report_error(interp);
+            goto done;
+        }
     }
     Tcl_CreateObjCommand(interp, "::ide::version", version_command, NULL, NULL);
     Tcl_SetVar(interp, "::ide::mode", mode, TCL_GLOBAL_ONLY);
@@ -293,15 +317,6 @@ int main(int argc, char **argv)
     }
     Tcl_DecrRefCount(startup_files);
     if (Tcl_Eval(interp,
-        "set ::ide::library {}\n"
-        "set d [file dirname [info nameofexecutable]]\n"
-        "foreach p [list [file join $d library] "
-        "[file join $d .. share ide library]] {\n"
-        "  if {[file isfile [file join $p bootstrap.tcl]]} {\n"
-        "    set ::ide::library [file normalize $p]; break\n"
-        "  }\n"
-        "}\n"
-        "if {$::ide::library eq {}} {error {IDE runtime library not found}}\n"
         "source -encoding utf-8 [file join $::ide::library bootstrap.tcl]\n"
         ) != TCL_OK) {
         status = report_error(interp);

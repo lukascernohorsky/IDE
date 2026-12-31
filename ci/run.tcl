@@ -55,6 +55,7 @@ if {$guiRunner eq "skip" && $requireGui} {error "GUI test qualification requires
 if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
     run {*}$guiRunner [info nameofexecutable] tests/run-gui-profiles.tcl $binary
+    run {*}$guiRunner $binary --script tests/nativeui-cursor.gui.test
     run {*}$guiRunner $binary --script tests/gui-events.test
     run {*}$guiRunner $binary --script tests/gui-vcs.test
     run {*}$guiRunner $binary --script tests/designer-ui.test
@@ -76,6 +77,8 @@ if {$stage ne {}} {
     if {![file isfile $exe]} {error "Missing installed artifact"}
     run $exe --version
     run $exe --headless --script tests/core.test
+    run $exe --headless --script tests/nativeui-cursor.test
+    if {$guiRunner ne "skip"} {run {*}$guiRunner $exe --script tests/nativeui-cursor.gui.test}
     run $exe --headless --script tests/designer.test
     run $exe --headless --script tests/runtime-profiles.test
     if {$guiRunner ne "skip"} {

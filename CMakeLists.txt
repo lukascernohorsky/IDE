@@ -40,6 +40,7 @@ if(BUILD_TESTING)
   add_test(NAME core COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/core.test")
   add_test(NAME runtime_profiles COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime-profiles.test")
   set_tests_properties(runtime_profiles PROPERTIES TIMEOUT 30)
+  add_test(NAME nativeui_cursor COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/nativeui-cursor.test")
 endif()
 
 if(IDE_ENABLE_AI)
