@@ -63,7 +63,7 @@ done:
 #ifdef TK_BASELINE_FONTCONFIG_FINI
     /* Standalone control only. Do not call this from production IDE or
      * while any toolkits/clients could still use Fontconfig. */
-    if (!status && !strcmp(mode, "widgets")) {
+    if (!status && (!strcmp(mode, "widgets") || !strcmp(mode, "bare"))) {
         puts("TK_LIFETIME_BASELINE_BEFORE_FC_FINI");
         if (fflush(stdout) != 0) return 1;
         FcFini();

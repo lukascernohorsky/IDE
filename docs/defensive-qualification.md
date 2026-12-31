@@ -205,3 +205,27 @@ odstraněné kódování `binary`. Nastavení binárního překladu stačí v
 obou řadách; původní kontrola přesných 40 KiB a všechny ostatní
 asserty zůstávají beze změny. Instrumentovaná kvalifikace zůstává
 neúspěšná, dokud skutečně neprojde.
+
+The second actual IDE Tk 9 comparison passed all 12 CTest entries,
+including the corrected process fixture, and every executed GUI
+assertion. Each GUI process still reports the same 320-byte,
+three-allocation Fontconfig shutdown finding. The job still fails
+with leak detection enabled.
+
+The remaining independent diagnostic compares ordinary Fontconfig
+initialization and its documented finalization without linking Tcl,
+Tk or IDE; it also checks bare Tk and ordinary widgets with the same
+pinned Tk 9, invoking FcFini only after the standalone process has
+destroyed the root, deleted the interpreter and finalized Tcl. All
+four actual exit statuses, completion/cleanup markers, toolkit
+linkages and sanitizer output remain visible. A clean disposable
+control cannot establish ownership in a production application or
+justify adopting global cleanup there. Both native IDE defensive
+lanes and the no-suppression rule are unchanged.
+
+**Česky:** Druhé skutečné CI s Tk 9 potvrdilo opravu procesního testu
+(12/12 CTest); všechny provedené GUI kontroly prošly. Zůstal shodný
+nález 320 B/3 alokace. Poslední samostatné porovnání ověří samotný
+Fontconfig a Tk 9 s dokumentovaným ukončením Fontconfig až na konci
+nezávislého procesu. Nejde o novou produkční závislost či odstranění
+kontrol paměti.

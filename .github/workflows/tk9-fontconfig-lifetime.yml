@@ -1,0 +1,105 @@
+name: Linux Tk 9 Fontconfig shutdown comparison
+# Disposable controls only; neither IDE sanitizer lane is replaced.
+on:
+  push:
+    branches: ['tests/ide-tk9-fontconfig-lifetime-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fontconfig-lifetime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tcl
+          ref: 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1 # core-9-0-3
+          path: .ci-tcl9
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tk
+          ref: 72e252081cb8d1633757b62d7bdbc3d9aa39578e # core-9-0-3
+          path: .ci-tk9
+          persist-credentials: false
+      - name: Build the same pinned Tcl/Tk 9 as VCS qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libx11-dev libxft-dev libxext-dev libxrender-dev libfontconfig1-dev libfreetype-dev xvfb xauth
+          test "$(git -C .ci-tcl9 rev-parse HEAD)" = 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1
+          test "$(git -C .ci-tk9 rev-parse HEAD)" = 72e252081cb8d1633757b62d7bdbc3d9aa39578e
+          prefix="$RUNNER_TEMP/tcltk9"
+          (cd .ci-tcl9/unix && ./configure --prefix="$prefix" --enable-shared && make -j2 && make install)
+          config="$(find "$prefix/lib" -name tclConfig.sh -print -quit)"
+          test -f "$config"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
+          tclconfig="$prefix/lib/tclConfig.sh"
+          tkconfig="$prefix/lib/tkConfig.sh"
+          test -f "$tclconfig"
+          test -f "$tkconfig"
+          tcllib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TCL_LIB_FILE"' _ "$tclconfig")"
+          tklib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TK_LIB_FILE"' _ "$tkconfig")"
+          test -f "$tcllib"
+          test -f "$tklib"
+          mkdir -p "$RUNNER_TEMP/fontconfig-results"
+          dpkg-query -W libfontconfig1 libxft2 | tee "$RUNNER_TEMP/fontconfig-results/versions.txt"
+          flags=(-std=c17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer
+            -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong)
+          gcc "${flags[@]}" $(pkg-config --cflags fontconfig) tests/fontconfig_lifetime_baseline.c \
+            $(pkg-config --libs fontconfig) -o "$RUNNER_TEMP/fontconfig-control"
+          gcc "${flags[@]}" -DTK_BASELINE_FONTCONFIG_FINI -I"$prefix/include" \
+            $(pkg-config --cflags fontconfig) tests/tk_lifetime_baseline.c "$tklib" "$tcllib" \
+            $(pkg-config --libs fontconfig) -Wl,-rpath,"$prefix/lib" -o "$RUNNER_TEMP/tk9-fini-control"
+          for binary in fontconfig-control tk9-fini-control; do
+            ldd "$RUNNER_TEMP/$binary" | tee "$RUNNER_TEMP/fontconfig-results/$binary-linkage.txt"
+            grep -q 'libasan' "$RUNNER_TEMP/fontconfig-results/$binary-linkage.txt"
+            grep -q 'libubsan' "$RUNNER_TEMP/fontconfig-results/$binary-linkage.txt"
+            grep -q 'libfontconfig' "$RUNNER_TEMP/fontconfig-results/$binary-linkage.txt"
+          done
+          if grep -Eq 'lib(tcl|tk)' "$RUNNER_TEMP/fontconfig-results/fontconfig-control-linkage.txt"; then exit 1; fi
+          grep -Fq "$tcllib" "$RUNNER_TEMP/fontconfig-results/tk9-fini-control-linkage.txt"
+          grep -Fq "$tklib" "$RUNNER_TEMP/fontconfig-results/tk9-fini-control-linkage.txt"
+      - name: Compare ordinary independent shutdown controls
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/tcltk9/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          out="$RUNNER_TEMP/fontconfig-results"
+          failed=0
+          for mode in init fini; do
+            rc=0
+            log="$out/fontconfig-$mode.log"
+            "$RUNNER_TEMP/fontconfig-control" "$mode" > "$log" 2>&1 || rc=$?
+            cat "$log"
+            printf 'fontconfig-%s\t%s\n' "$mode" "$rc" | tee -a "$out/status.tsv"
+            if [ "$rc" -ne 0 ] || ! grep -Fxq "FONTCONFIG_BASELINE_COMPLETE $mode" "$log"; then failed=1; fi
+            if [ "$mode" = fini ] && ! grep -Fxq 'FONTCONFIG_BASELINE_AFTER_FC_FINI' "$log"; then failed=1; fi
+          done
+          for mode in bare widgets; do
+            rc=0
+            log="$out/tk9-$mode-fini.log"
+            xvfb-run -a "$RUNNER_TEMP/tk9-fini-control" "$mode" > "$log" 2>&1 || rc=$?
+            cat "$log"
+            printf 'tk9-%s-fini\t%s\n' "$mode" "$rc" | tee -a "$out/status.tsv"
+            if [ "$rc" -ne 0 ] || ! grep -Fxq "TK_LIFETIME_BASELINE_COMPLETE $mode" "$log" ||
+              ! grep -Fxq 'TK_LIFETIME_BASELINE_AFTER_FC_FINI' "$log" ||
+              ! grep -Fxq 'TK_LIFETIME_VERSIONS 9.0.3 9.0.3' "$log"; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Preserve independent shutdown evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tk9-fontconfig-lifetime
+          path: ${{ runner.temp }}/fontconfig-results/
+          if-no-files-found: warn
