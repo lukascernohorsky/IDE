@@ -1,6 +1,8 @@
 name: Linux defensive qualification
 # Explicitly selected, independent of the normal desktop/native matrix.
 on:
+  push:
+    branches: ['tests/ide-native-qualification-defensive-20261231']
   workflow_dispatch:
 permissions:
   contents: read

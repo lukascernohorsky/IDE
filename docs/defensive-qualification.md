@@ -54,3 +54,12 @@ objektu interpretu. Rámec příkazu klesl z 18 608 na 2 224 B, největší
 zbývající produkční rámec má 4 704 B. Běžné limity, výstup a oprávnění
 se nemění; 12/12 testů procesu prošlo včetně nezávislého zachování dat
 z více bloků a současného běhu dvou lokálních procesů.
+
+The explicitly selected test ref
+`tests/ide-native-qualification-defensive-20261231` runs this initial
+instrumented lane before the workflow reaches the default branch. The
+existing Native make matrix on that ref also qualifies AI-enabled builds
+with exact candidate libai #117
+`edc407412f21973e9b158b499519dc36e7456bed6a9049c41794d846e0a5372e`.
+This is a candidate pin, not a stable release claim. Normal draft pushes,
+macOS and stable refs do not trigger this defensive workflow.
