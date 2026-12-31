@@ -1,13 +1,20 @@
 name: Extended OS qualification
-# Manual or unique qualification ref only; ordinary CI remains unchanged.
+# Manual or group-specific qualification refs only; ordinary CI remains unchanged.
 on:
   push:
-    branches: ['tests/ide-extended-os-qualification-20261231']
+    branches: ['tests/ide-extended-os-qualification-unix-*', 'tests/ide-extended-os-qualification-desktop-*', 'tests/ide-extended-os-qualification-all-*']
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Native platform group to qualify
+        type: choice
+        options: [unix, desktop, all]
+        default: unix
 permissions:
   contents: read
 jobs:
   linux-tcl8:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -56,6 +63,7 @@ jobs:
           path: extended-os.log
           if-no-files-found: warn
   debian-tcl8:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 45
@@ -77,10 +85,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git rev-parse HEAD
-          git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+          # Trust only the precise mounted checkout for each provenance read.
+          git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
+          git -c safe.directory="$GITHUB_WORKSPACE" rev-parse 'HEAD^{tree}'
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
       - name: Full native and CMake qualification
         shell: bash
         run: |
@@ -97,6 +106,7 @@ jobs:
           path: extended-os.log
           if-no-files-found: warn
   linux-tcl9:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -170,6 +180,7 @@ jobs:
           path: extended-os.log
           if-no-files-found: warn
   freebsd:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -254,6 +265,7 @@ jobs:
               -DTCL_TCLSH="$tcl" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
               -DTCL_INCLUDE_PATH=${{ matrix.tcl_header }} -DTK_INCLUDE_PATH=${{ matrix.tk_header }}
   netbsd:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -341,6 +353,7 @@ jobs:
               -DTCL_LIBRARY="/usr/pkg/lib/$tcl_lib" -DTK_LIBRARY="/usr/pkg/lib/$tk_lib" \
               -DTCL_INCLUDE_PATH=/usr/pkg/include -DTK_INCLUDE_PATH=/usr/pkg/include
   openbsd:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
@@ -395,6 +408,7 @@ jobs:
               --work="/tmp/ide-extended-$$" --with-sdk-source="$PWD/.ci-libai" \
               "-DCMAKE_PREFIX_PATH=/usr/local;/usr/X11R6" -DTCL_TCLSH=/usr/local/bin/tclsh8.6
   macos:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-desktop-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'desktop' || inputs.platform == 'all'))
     runs-on: macos-latest
     timeout-minutes: 55
     concurrency:
@@ -445,6 +459,7 @@ jobs:
           path: extended-os.log
           if-no-files-found: warn
   windows:
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-desktop-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'desktop' || inputs.platform == 'all'))
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -499,3 +514,30 @@ jobs:
           name: extended-windows
           path: extended-os.log
           if-no-files-found: warn
+  qualification-summary:
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [linux-tcl8, debian-tcl8, linux-tcl9, freebsd, netbsd, openbsd, macos, windows]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install summary interpreter if needed
+        run: command -v tclsh || (sudo apt-get update && sudo apt-get install -y tcl)
+      - name: Verify selected and unselected platform groups
+        env:
+          REQUESTED_GROUP: ${{ inputs.platform }}
+          LINUX8_RESULT: ${{ needs.linux-tcl8.result }}
+          DEBIAN_RESULT: ${{ needs.debian-tcl8.result }}
+          LINUX9_RESULT: ${{ needs.linux-tcl9.result }}
+          FREEBSD_RESULT: ${{ needs.freebsd.result }}
+          NETBSD_RESULT: ${{ needs.netbsd.result }}
+          OPENBSD_RESULT: ${{ needs.openbsd.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
+          WINDOWS_RESULT: ${{ needs.windows.result }}
+        shell: bash
+        run: |
+          set -eu
+          tclsh tests/extended-os.test
+          tclsh ci/extended-os.tcl --summarize-group "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$REQUESTED_GROUP" "$LINUX8_RESULT" "$DEBIAN_RESULT" "$LINUX9_RESULT" "$FREEBSD_RESULT" "$NETBSD_RESULT" "$OPENBSD_RESULT" "$MACOS_RESULT" "$WINDOWS_RESULT"

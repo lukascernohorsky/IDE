@@ -2,8 +2,16 @@
 
 The ordinary Build and test, Native make, macOS and defensive workflows
 remain unchanged. The new `Extended OS qualification` workflow is deliberate:
-only a manual dispatch or a push to
-`tests/ide-extended-os-qualification-20261231` starts it. Draft PRs and
+only a manual dispatch or a push to the explicit group refs starts it:
+
+- `tests/ide-extended-os-qualification-unix-*`: 8 Linux/BSD jobs.
+- `tests/ide-extended-os-qualification-desktop-*`: 2 macOS/Windows jobs.
+- `tests/ide-extended-os-qualification-all-*`: all 10 jobs.
+
+Manual dispatch uses the same three groups (default `unix`). The final
+summary requires success for each selected job aggregate and skipped for
+each unselected aggregate; the two existing matrix aggregates always select
+both members together. Only `all` may produce `IDE_FULL_PLATFORM_QUALIFIED`. Draft PRs and
 normal branches do not start a second complete matrix. The macOS job shares
 the existing `ide-macos-arm64` concurrency group.
 
@@ -26,8 +34,14 @@ eligible through the existing native version gate; earlier and malformed
 kernel/userland versions are still rejected.
 
 Each job checks the exact standalone libai source commit and tree, executes
-the existing libai native validation and staged SDK install, then uses that
-SDK for the AI-on paths. The IDE's native `configure.tcl` is exercised
+the existing libai native Make validation and staged SDK install on Unix,
+and native UCRT CMake/Ninja/CTest SDK validation and installation on Windows.
+Both stage the exact same archive/header prefix and its installed artifacts
+are checked before use. The IDE then uses that
+SDK for the AI-on paths. Debian's container provenance reads use only
+per-command Git trust for the two exact checkout paths, never a global or
+wildcard exception; the pinned commit/tree checks remain required.
+The IDE's native `configure.tcl` is exercised
 without substituting hardcoded Tcl/Tk native flags. The existing
 `ci/run.tcl --require-gui` entrypoint runs the full native tests and real
 Tk window event, designer, VCS and provider-independent AI fixtures; large
@@ -60,7 +74,10 @@ been established. The existing sanitizer and VCS tests remain required.
 ## Česky
 
 Rozšířený běh spouštějte vědomě po kvalifikaci závislostí (libai → Agent →
-IDE). Nemění běžné CI ani stable. Obsahuje 10 úloh, skutečné Ubuntu
+IDE). Nemění běžné CI ani stable. Skupiny unix (8 úloh), desktop (2 úlohy)
+a all (10 úloh) se ověřují jednotlivě; pouze úplný běh smí zaznamenat
+full-platform úspěch a každý vybraný job musí projít. Nevybrané úlohy musí
+být skutečně přeskočeny. Obsahuje 10 úloh, skutečné Ubuntu
 24.04, Debian 13, FreeBSD 15.2, NetBSD 11.1, OpenBSD 8.0, macOS a Windows
 UCRT64. Na Ubuntu jsou navíc GCC/GNU make a Clang/BSD make; BSD make na
 Linuxu není test BSD operačního systému. Tcl/Tk 8.6 a 9 testujeme výslovně
@@ -76,3 +93,8 @@ Výsledek FreeBSD RELEASE není důkaz kvalifikace STABLE/CURRENT/BETA/RC.
 Před zveřejněním draftu proběhlo sedm lokálních Tcl testů plánu, čtyři
 modelové kontroly výpisu reálného runtime a kontrola YAML/shell syntaxe.
 Skutečný rozšířený běh čeká na koordinaci; neprohlašujeme ho za hotový.
+
+Doplněné lokální kontroly: stejný prefix SDK pro Unix Make i Windows
+CMake/Ninja, odmítnutí chybějících artefaktů SDK, výběr skupin a odmítnutí
+72 neplatných výsledkových kombinací včetně neúplného all běhu. Skutečné
+hostované výsledky zůstávají neověřené.

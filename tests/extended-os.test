@@ -39,7 +39,7 @@ test matrix-plan-1 {each lane builds and tests both features and staged binaries
         [llength [lsearch -all -glob [dict keys $d] gui-*]] \
         [llength [lsearch -all -glob [dict keys $d] installed-core-*]] \
         [llength [lsearch -all -glob [dict keys $d] runtime-*]]
-} -result {45 1 1 1 1 1 {bmake clean} {bmake clean} 18 2 8}
+} -result {46 1 1 1 1 1 {bmake clean} {bmake clean} 18 2 8}
 test matrix-plan-2 {Windows requires real .exe in build and installed fixture commands} -body {
     set p [::ide::extended::plan [options {Windows NT} 8 make] tclsh.exe .exe]
     set d [dict create {*}[concat {*}$p]]
@@ -65,6 +65,70 @@ test matrix-runtime-2 {wrong embedded Tcl major stops before building} -body {
     catch {::ide::extended::main --expect-os=$::tcl_platform(os) --tcl-major=$major --work=$work --with-sdk-source=$sdk} message
     string match "Expected Tcl * observed *" $message
 } -result 1
+test matrix-sdk-1 {Unix uses native SDK Make and Windows uses native CMake with identical installed prefix} -body {
+    set u [dict create {*}[concat {*}[::ide::extended::plan [options Linux 8 bmake] tclsh {}]]]
+    set o [options {Windows NT} 9 make]
+    dict lappend o cmake -DCMAKE_PREFIX_PATH=C:/ucrt64
+    set w [dict create {*}[concat {*}[::ide::extended::plan $o tclsh.exe .exe]]]
+    set configure [dict get $w sdk-configure]
+    set test [dict get $w sdk-test]
+    set prefix [lindex [dict get $w sdk-verify] 1]
+    list [expr {[lsearch -exact [dict get $u sdk] --make=bmake] >= 0}] \
+        [dict exists $w sdk] [lindex $configure 0] [lindex $configure 6] \
+        [expr {[lsearch -exact $configure -DLIBAI_BUILD_TESTING=ON] >= 0}] \
+        [expr {[lsearch -exact $configure -DLIBAI_TCLSH=tclsh.exe] >= 0}] \
+        [expr {[lsearch -exact $configure -DCMAKE_PREFIX_PATH=C:/ucrt64] >= 0}] \
+        [expr {[lsearch -exact $configure -DCMAKE_INSTALL_PREFIX=$prefix] >= 0}] \
+        [expr {[lsearch -exact $test --no-tests=error] >= 0}] \
+        [expr {[lsearch -exact [dict get $w native-on] --with-libai=$prefix] >= 0}] \
+        [expr {[lsearch -exact [dict get $w cmake-configure-on] -DIDE_LIBAI_ROOT=$prefix] >= 0}]
+} -result {1 0 cmake Ninja 1 1 1 1 1 1 1}
+test matrix-sdk-2 {SDK stage artifact validation fails closed on missing file} -body {
+    set d [file join [::tcltest::temporaryDirectory] ide-sdk-guard-[pid]]
+    if {[file exists $d]} {error "Use a fresh modeled fixture"}
+    try {
+        foreach path {lib/libai.a lib/pkgconfig/libai.pc include/libai/libai.h share/doc/libai/LICENSE} {
+            set f [file join $d $path]
+            file mkdir [file dirname $f]
+            close [open $f w]
+        }
+        set valid [catch {::ide::extended::verifySdk $d}]
+        file delete [file join $d lib libai.a]
+        set invalid [catch {::ide::extended::verifySdk $d}]
+        list $valid $invalid
+    } finally {file delete -force -- $d}
+} -result {0 1}
+test matrix-group-1 {push and manual use explicit, identical group selection} -body {
+    set result {}
+    foreach group {unix desktop all} {
+        lappend result [::ide::extended::selectGroup push refs/heads/tests/ide-extended-os-qualification-$group-example {}]
+        lappend result [::ide::extended::selectGroup workflow_dispatch refs/heads/main $group]
+    }
+    lappend result [catch {::ide::extended::selectGroup push refs/heads/main {}}] \
+        [catch {::ide::extended::selectGroup push refs/heads/tests/ide-extended-os-qualification-other-example {}}] \
+        [catch {::ide::extended::selectGroup workflow_dispatch refs/heads/main bogus}] \
+        [catch {::ide::extended::selectGroup pull_request refs/heads/main all}]
+} -result {unix unix desktop desktop all all 1 1 1 1}
+test matrix-group-2 {every selected result must succeed and every unselected result must be skipped} -body {
+    set receipts {}
+    set rejects 0
+    foreach group {unix desktop all} {
+        switch -- $group {
+            unix {set valid {success success success success success success skipped skipped}}
+            desktop {set valid {skipped skipped skipped skipped skipped skipped success success}}
+            all {set valid {success success success success success success success success}}
+        }
+        set receipt [::ide::extended::checkGroup $group $valid]
+        lappend receipts [dict get $receipt jobs] [dict get $receipt full]
+        for {set i 0} {$i < [llength $valid]} {incr i} {
+            foreach wrong {success skipped failure cancelled} {
+                if {$wrong eq [lindex $valid $i]} {continue}
+                incr rejects [catch {::ide::extended::checkGroup $group [lreplace $valid $i $i $wrong]}]
+            }
+        }
+    }
+    lappend receipts $rejects [catch {::ide::extended::checkGroup all {success success}}]
+} -result {8 0 2 0 10 1 72 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {exit 1}

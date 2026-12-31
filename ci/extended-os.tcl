@@ -26,6 +26,44 @@ namespace eval ::ide::extended {
         }
         return $values
     }
+    # Dedicated ref groups have an auditable, fail-closed summary.
+    proc selectGroup {event ref input} {
+        if {$event eq "push"} {
+            foreach group {unix desktop all} {
+                if {[string match refs/heads/tests/ide-extended-os-qualification-$group-* $ref]} {return $group}
+            }
+            error "Unrecognized platform qualification ref: $ref"
+        }
+        if {$event eq "workflow_dispatch" && $input in {unix desktop all}} {return $input}
+        error "Invalid platform qualification event or selection"
+    }
+    proc checkGroup {group results} {
+        set names {linux-tcl8 debian-tcl8 linux-tcl9 freebsd netbsd openbsd macos windows}
+        if {[llength $results] != [llength $names]} {error "Incomplete platform result vector"}
+        switch -- $group {
+            unix {set unix success; set desktop skipped; set jobs 8}
+            desktop {set unix skipped; set desktop success; set jobs 2}
+            all {set unix success; set desktop success; set jobs 10}
+            default {error "Invalid platform group: $group"}
+        }
+        # Linux Tcl8 and FreeBSD each contribute two matrix members; their
+        # aggregate is selected atomically, not per member. fail-fast is false.
+        foreach name $names actual $results {
+            set expected [expr {$name in {macos windows} ? $desktop : $unix}]
+            if {$actual ne $expected} {error "Incomplete platform qualification: $name expected $expected, observed $actual"}
+        }
+        return [dict create group $group jobs $jobs full [expr {$group eq "all"}]]
+    }
+    proc summarize {event ref input args} {
+        set receipt [checkGroup [selectGroup $event $ref $input] $args]
+        puts "IDE_PLATFORM_QUALIFIED group=[dict get $receipt group] jobs=[dict get $receipt jobs]"
+        if {[dict get $receipt full]} {puts IDE_FULL_PLATFORM_QUALIFIED}
+    }
+    proc verifySdk {prefix} {
+        foreach path {lib/libai.a lib/pkgconfig/libai.pc include/libai/libai.h share/doc/libai/LICENSE} {
+            if {![file isfile [file join $prefix $path]]} {error "Missing installed SDK artifact: $path"}
+        }
+    }
     # Keep both build paths independently qualified, including installed artifacts.
     proc plan {options exe suffix} {
         set make [dict get $options make]
@@ -33,7 +71,25 @@ namespace eval ::ide::extended {
         set sdk [dict get $options sdk]
         set sdkStage [file join $work libai]
         set sdkRoot [file join $sdkStage usr local]
-        set result [list [list sdk [list $exe [file join $sdk ci run.tcl] --make=$make --stage=$sdkStage --build-dir=[file join $work libai-build]]]]
+        set sdkBuild [file join $work libai-build]
+        if {[dict get $options os] eq "Windows NT"} {
+            # libai's native Windows test path is native UCRT CMake/Ninja.
+            # Stage the exact same archive/header prefix as the Unix Make path.
+            set sdkConfigure [list cmake -S $sdk -B $sdkBuild -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+                -DLIBAI_BUILD_TESTING=ON -DLIBAI_INSTALL=ON -DLIBAI_TCLSH=$exe \
+                -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include \
+                -DCMAKE_INSTALL_DOCDIR=share/doc/libai -DCMAKE_INSTALL_PREFIX=$sdkRoot]
+            foreach flag [dict get $options cmake] {
+                if {[regexp {^-D(CMAKE_PREFIX_PATH|CMAKE_C_COMPILER|CURL_ROOT)=} $flag]} {lappend sdkConfigure $flag}
+            }
+            set result [list [list sdk-configure $sdkConfigure] \
+                [list sdk-build [list cmake --build $sdkBuild --parallel 2]] \
+                [list sdk-test [list ctest --test-dir $sdkBuild --output-on-failure --no-tests=error]] \
+                [list sdk-install [list cmake --install $sdkBuild]]]
+        } else {
+            set result [list [list sdk [list $exe [file join $sdk ci run.tcl] --make=$make --stage=$sdkStage --build-dir=$sdkBuild]]]
+        }
+        lappend result [list sdk-verify [list @SDK $sdkRoot]]
         foreach ai {off on} {
             set stage [file join $work native-$ai]
             set build [file join $work cmake-$ai]
@@ -77,7 +133,8 @@ namespace eval ::ide::extended {
         set sdk [dict get $options sdk]
         if {$::tcl_platform(os) ne $os} {error "Expected OS $os, observed $::tcl_platform(os)"}
         if {[lindex [split [info patchlevel] .] 0] ne $major} {error "Expected Tcl $major, observed [info patchlevel]"}
-        if {![file isfile [file join $sdk ci run.tcl]]} {error "Missing standalone SDK source"}
+        if {$os eq "Windows NT"} {set sdkEntry CMakeLists.txt} else {set sdkEntry [file join ci run.tcl]}
+        if {![file isfile [file join $sdk $sdkEntry]]} {error "Missing standalone SDK source"}
         if {[file exists $work]} {error "Use a fresh extended qualification working directory"}
         cd $root
         if {[file exists native-build]} {error "Use a fresh native build tree"}
@@ -96,13 +153,21 @@ namespace eval ::ide::extended {
         foreach entry [plan $options [info nameofexecutable] $suffix] {
             lassign $entry name command
             if {[regexp {^runtime-(off|on)-} $name -> profile]} {set ::env(IDE_TEST_EXPECT_AI) $profile}
-            if {[lindex $command 0] eq "@GUI"} {set command [concat $gui [lrange $command 1 end]]}
-            invoke {*}$command
+            if {[lindex $command 0] eq "@SDK"} {
+                verifySdk [lindex $command 1]
+            } else {
+                if {[lindex $command 0] eq "@GUI"} {set command [concat $gui [lrange $command 1 end]]}
+                invoke {*}$command
+            }
             puts "PASS extended-os $name"
         }
         puts "IDE_EXTENDED_OS_QUALIFIED $os Tcl$major AI=off,on native,cmake,installed,gui"
     }
 }
 if {[file normalize [info script]] eq [file normalize $::argv0]} {
-    ::ide::extended::main {*}$::argv
+    if {[lindex $::argv 0] eq "--summarize-group"} {
+        ::ide::extended::summarize {*}[lrange $::argv 1 end]
+    } else {
+        ::ide::extended::main {*}$::argv
+    }
 }
