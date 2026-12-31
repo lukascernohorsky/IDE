@@ -43,8 +43,15 @@ expect pass 15.10-RELEASE 16.0-RELEASE
 expect fail 15.1-RELEASE 15.2-RELEASE
 expect fail 15.2-RELEASE 15.1-RELEASE-p99
 expect fail 14.9-RELEASE 16.0-RELEASE
-expect fail 15.2-STABLE 15.2-RELEASE
-expect fail 15.2-RELEASE 16.0-CURRENT
+expect pass 15.2-STABLE 15.2-RELEASE
+expect pass 15.2-RELEASE 16.0-CURRENT
+expect pass 15.2-STABLE 15.2-STABLE
+expect pass 16.0-CURRENT 16.0-CURRENT
+expect pass 15.10-STABLE 15.2-CURRENT
+expect fail 15.1-STABLE 16.0-CURRENT
+expect fail 16.0-CURRENT 15.1-STABLE
+expect fail 15.2-STABLE-p1 15.2-RELEASE
+expect fail 15.2-RELEASE 16.0-CURRENT-p1
 expect fail 15.2-BETA1 15.2-RELEASE
 expect fail 15.2-RELEASE 16.0-RC1
 expect fail 15.2-RELEASEfoo 15.2-RELEASE
