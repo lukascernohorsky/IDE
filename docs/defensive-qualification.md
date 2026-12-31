@@ -107,3 +107,28 @@ ukončení stále hlásí shodný nález Tk/Fontconfig. Samostatný malý progra
 bez kódu IDE porovnává obyčejný Tcl, Tk a běžné widgety/fonty; uchová
 výsledky i návratové kódy. Nejde o výjimku z kvalifikace a detekce úniků
 zůstává zapnutá.
+
+Independent baseline #1 on Ubuntu 24.04 (Tcl/Tk 8.6.14, Fontconfig
+2.15.0, Xft 2.3.6) completed headless and bare Tk with exit 0. The ordinary
+widget/font case reached the after-finalization marker, then LeakSanitizer
+reported 24,664 bytes in 843 allocations, with allocation stacks through
+Tk/Xft/Fontconfig even though this executable links no IDE code. That
+establishes a dependency-side component of the original report, but not
+that all 30,845 bytes from the IDE are the same allocations.
+
+The next diagnostic adds a **separate** standalone executable, with a
+build-only Fontconfig development package, to test the library's documented
+[`FcFini`](https://fontconfig.pages.freedesktop.org/fontconfig/fontconfig-devel/)
+finalization API after the standalone process has destroyed its Tk windows,
+deleted its interpreter and finalized Tcl. Retain the original three
+unmodified controls and record the extra mode's before/after markers and
+actual exit status. This is an experiment on a disposable process; a failure
+or assertion is evidence, not something to hide. Do not call this cleanup
+API from production IDE without establishing that every participating
+library has released its references. No runtime dependency or release
+qualification rule is changed; leak detection remains active.
+
+**Česky:** Samostatné Tk s widgety na Ubuntu 24.04 vykázalo 24 664 B v 843
+alokacích i bez kódu IDE. Další izolovaný test porovná zdokumentované
+ukončení Fontconfig až po ukončení Tcl/Tk. Nemění běžný program, nezavádí
+povinnou runtime závislost a nezakazuje hlášení úniků.

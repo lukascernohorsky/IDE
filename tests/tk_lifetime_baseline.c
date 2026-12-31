@@ -4,6 +4,9 @@
 #include <string.h>
 #include <tcl.h>
 #include <tk.h>
+#ifdef TK_BASELINE_FONTCONFIG_FINI
+#include <fontconfig/fontconfig.h>
+#endif
 
 int main(int argc, char **argv)
 {
@@ -42,6 +45,16 @@ done:
     if (status) fprintf(stderr, "%s\n", Tcl_GetStringResult(interp));
     Tcl_DeleteInterp(interp);
     Tcl_Finalize();
+#ifdef TK_BASELINE_FONTCONFIG_FINI
+    /* Standalone control only. Do not call this from production IDE or
+     * while any toolkits/clients could still use Fontconfig. */
+    if (!status && !strcmp(mode, "widgets")) {
+        puts("TK_LIFETIME_BASELINE_BEFORE_FC_FINI");
+        if (fflush(stdout) != 0) return 1;
+        FcFini();
+        puts("TK_LIFETIME_BASELINE_AFTER_FC_FINI");
+    }
+#endif
     if (!status) {
         printf("TK_LIFETIME_BASELINE_COMPLETE %s\n", mode);
         if (fflush(stdout) != 0) status = 1;
