@@ -1,0 +1,501 @@
+name: Extended OS qualification
+# Manual or unique qualification ref only; ordinary CI remains unchanged.
+on:
+  push:
+    branches: ['tests/ide-extended-os-qualification-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux-tcl8:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc
+            make: make
+          - compiler: clang
+            make: bmake
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential clang bmake cmake pkgconf libcurl4-openssl-dev tcl8.6-dev tk8.6-dev xvfb xauth
+      - name: Full native and CMake qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CC=${{ matrix.compiler }}
+          cat /etc/os-release
+          uname -a
+          "$CC" --version
+          tclsh8.6 tests/extended-os.test
+          tclsh8.6 ci/extended-os.tcl --expect-os=Linux --tcl-major=8 --make=${{ matrix.make }} \
+            --work="$RUNNER_TEMP/ide-extended" --with-sdk-source="$PWD/.ci-libai" -DCMAKE_C_COMPILER="$CC" 2>&1 | tee extended-os.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-linux-tcl8-${{ matrix.compiler }}
+          path: extended-os.log
+          if-no-files-found: warn
+  debian-tcl8:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install native dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential cmake pkgconf libcurl4-openssl-dev tcl8.6-dev tk8.6-dev xvfb xauth fonts-dejavu-core
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: Full native and CMake qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat /etc/os-release
+          uname -a
+          tclsh8.6 tests/extended-os.test
+          tclsh8.6 ci/extended-os.tcl --expect-os=Linux --tcl-major=8 \
+            --work="$RUNNER_TEMP/ide-extended" --with-sdk-source="$PWD/.ci-libai" 2>&1 | tee extended-os.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-debian13-tcl8
+          path: extended-os.log
+          if-no-files-found: warn
+  linux-tcl9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tcl
+          ref: 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1 # core-9-0-3
+          path: .ci-tcl9
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tk
+          ref: 72e252081cb8d1633757b62d7bdbc3d9aa39578e # core-9-0-3
+          path: .ci-tk9
+          persist-credentials: false
+      - name: Build known Tcl/Tk 9 release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake pkgconf libcurl4-openssl-dev libx11-dev libxft-dev libxext-dev libxrender-dev libfontconfig1-dev libfreetype-dev xvfb xauth
+          test "$(git -C .ci-tcl9 rev-parse HEAD)" = 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1
+          test "$(git -C .ci-tk9 rev-parse HEAD)" = 72e252081cb8d1633757b62d7bdbc3d9aa39578e
+          prefix="$RUNNER_TEMP/tcltk9"
+          (cd .ci-tcl9/unix && ./configure --prefix="$prefix" --enable-shared && make -j2 && make install)
+          config="$(find "$prefix/lib" -name tclConfig.sh -print -quit)"
+          test -f "$config"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
+      - name: Native Tcl 9 and CMake qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat /etc/os-release
+          uname -a
+          prefix="$RUNNER_TEMP/tcltk9"
+          export PATH="$prefix/bin:$PATH"
+          export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          tcllib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TCL_LIB_FILE"' _ "$prefix/lib/tclConfig.sh")"
+          tklib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TK_LIB_FILE"' _ "$prefix/lib/tkConfig.sh")"
+          test -f "$tcllib"
+          test -f "$tklib"
+          test "$(printf '%s\n' 'puts [info patchlevel]' | tclsh9.0)" = 9.0.3
+          tclsh9.0 tests/extended-os.test
+          tclsh9.0 ci/extended-os.tcl --expect-os=Linux --tcl-major=9 \
+            --work="$RUNNER_TEMP/ide-extended" --with-sdk-source="$PWD/.ci-libai" \
+            -DTCL_TCLSH="$prefix/bin/tclsh9.0" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
+            -DTCL_INCLUDE_PATH="$prefix/include" -DTK_INCLUDE_PATH="$prefix/include" 2>&1 | tee extended-os.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-linux-tcl9
+          path: extended-os.log
+          if-no-files-found: warn
+  freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: 8
+            version: '8.6'
+            package: '86'
+            libdir: /usr/local/lib
+            tcl_header: /usr/local/include/tcl8.6
+            tk_header: /usr/local/include/tk8.6
+          - major: 9
+            version: '9.0'
+            package: '90'
+            libdir: /usr/local/lib
+            tcl_header: /usr/local/include/tcl9.0
+            tk_header: /usr/local/include/tk9.0
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: FreeBSD 15.2 native and CMake qualification
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        with:
+          release: "15.2"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            pkg install -y cmake curl pkgconf tcl${{ matrix.package }} tk${{ matrix.package }} xorg-vfbserver xdpyinfo xauth dejavu
+          run: |
+            set -eu
+            uname -a
+            cc --version
+            sh ci/check-freebsd-release.sh
+            sh ci/test-freebsd-release.sh
+            version=${{ matrix.version }}
+            major=${{ matrix.major }}
+            tcl="/usr/local/bin/tclsh$version"
+            libdir=${{ matrix.libdir }}
+            if [ "$major" = 8 ]; then
+              tcllib="$libdir/libtcl86.so"
+              tklib="$libdir/libtk86.so"
+            else
+              tcllib="$libdir/$(set +u; . "$libdir/tcl$version/tclConfig.sh"; printf '%s' "$TCL_LIB_FILE")"
+              tklib="$libdir/$(set +u; . "$libdir/tk$version/tkConfig.sh"; printf '%s' "$TK_LIB_FILE")"
+            fi
+            test -f "$tcllib"
+            test -f "$tklib"
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            "$tcl" tests/extended-os.test
+            "$tcl" ci/extended-os.tcl --expect-os=FreeBSD --tcl-major="$major" \
+              --work="/tmp/ide-extended-$$" --with-sdk-source="$PWD/.ci-libai" \
+              -DTCL_TCLSH="$tcl" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
+              -DTCL_INCLUDE_PATH=${{ matrix.tcl_header }} -DTK_INCLUDE_PATH=${{ matrix.tk_header }}
+  netbsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: NetBSD 11.1 native and CMake qualification
+        uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
+        with:
+          release: "11.1"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            set -eu
+            # The minimal VM image lacks the native X11 distribution sets
+            # required by pkgsrc Tk and libXft.
+            if [ ! -f /usr/X11R7/lib/libX11.so.7 ] || [ ! -f /usr/X11R7/include/X11/Xlib.h ]; then
+              sets="$(mktemp -d /tmp/ide-xsets.XXXXXX)"
+              trap 'rm -rf "$sets"' EXIT
+              release="$(uname -r)"
+              arch="$(uname -m)"
+              url="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-$release/$arch/binary/sets"
+              ftp -o "$sets/SHA512" "$url/SHA512"
+              for set in xbase xcomp xfont xserver; do
+                ftp -o "$sets/$set.tar.xz" "$url/$set.tar.xz"
+                expected="$(awk -v name="$set.tar.xz" '$2 == "(" name ")" {print $4}' "$sets/SHA512")"
+                test -n "$expected"
+                test "$(cksum -a SHA512 -q "$sets/$set.tar.xz")" = "$expected"
+                tar -xpf "$sets/$set.tar.xz" -C /
+              done
+            fi
+            test -f /usr/X11R7/lib/libX11.so.7
+            test -f /usr/X11R7/include/X11/Xlib.h
+            /usr/sbin/pkg_add -u cmake curl pkgconf tcl tk dejavu-ttf
+            export PATH="/usr/X11R7/bin:/usr/pkg/bin:$PATH"
+            if ! command -v Xvfb >/dev/null 2>&1; then
+              /usr/sbin/pkg_add -u modular-xorg-server
+            fi
+            if ! command -v xdpyinfo >/dev/null 2>&1; then
+              /usr/sbin/pkg_add -u xdpyinfo
+            fi
+          run: |
+            set -eu
+            export PATH="/usr/pkg/bin:/usr/X11R7/bin:$PATH"
+            export PKG_CONFIG_PATH="/usr/pkg/lib/pkgconfig:/usr/X11R7/lib/pkgconfig"
+            uname -a
+            cc --version
+            tcl_lib="$(set +u; . /usr/pkg/lib/tclConfig.sh; printf '%s' "$TCL_LIB_FILE")"
+            tk_lib="$(set +u; . /usr/pkg/lib/tkConfig.sh; printf '%s' "$TK_LIB_FILE")"
+            test -f "/usr/pkg/lib/$tcl_lib"
+            test -f "/usr/pkg/lib/$tk_lib"
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            tclsh tests/extended-os.test
+            tclsh ci/extended-os.tcl --expect-os=NetBSD --tcl-major=8 \
+              --work="/tmp/ide-extended-$$" --with-sdk-source="$PWD/.ci-libai" \
+              "-DCMAKE_PREFIX_PATH=/usr/pkg;/usr/X11R7" -DTCL_TCLSH=/usr/pkg/bin/tclsh \
+              -DTCL_LIBRARY="/usr/pkg/lib/$tcl_lib" -DTK_LIBRARY="/usr/pkg/lib/$tk_lib" \
+              -DTCL_INCLUDE_PATH=/usr/pkg/include -DTK_INCLUDE_PATH=/usr/pkg/include
+  openbsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: OpenBSD 8.0 native and CMake qualification
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: "8.0"
+          arch: x86_64
+          cpu: 2
+          mem: 4096
+          copyback: false
+          prepare: |
+            pkg_add cmake curl pkgconf tcl%8.6 tk%8.6
+          run: |
+            set -eu
+            export PATH="/usr/local/bin:/usr/X11R6/bin:$PATH"
+            export PKG_CONFIG_PATH="/usr/local/lib/pkgconfig:/usr/X11R6/lib/pkgconfig"
+            uname -a
+            cc --version
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            xvfb_pid=$!
+            trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
+            i=0
+            until xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; do
+              i=$((i + 1))
+              if [ "$i" -ge 20 ] || ! kill -0 "$xvfb_pid" 2>/dev/null; then
+                cat /tmp/ide-xvfb.log
+                exit 1
+              fi
+              sleep 1
+            done
+            tclsh8.6 tests/extended-os.test
+            tclsh8.6 ci/extended-os.tcl --expect-os=OpenBSD --tcl-major=8 \
+              --work="/tmp/ide-extended-$$" --with-sdk-source="$PWD/.ci-libai" \
+              "-DCMAKE_PREFIX_PATH=/usr/local;/usr/X11R6" -DTCL_TCLSH=/usr/local/bin/tclsh8.6
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 55
+    concurrency:
+      group: ide-macos-arm64
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - name: Install native dependencies
+        run: brew install tcl-tk curl pkgconf
+      - name: Full native and CMake qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$(brew --prefix tcl-tk)"
+          curl="$(brew --prefix curl)"
+          export PATH="$p/bin:$curl/bin:$PATH"
+          export PKG_CONFIG_PATH="$p/lib/pkgconfig:$curl/lib/pkgconfig"
+          tcllib="$p/lib/$(. "$p/lib/tclConfig.sh"; printf '%s' "$TCL_LIB_FILE")"
+          tklib="$p/lib/$(. "$p/lib/tkConfig.sh"; printf '%s' "$TK_LIB_FILE")"
+          test -f "$tcllib"
+          test -f "$tklib"
+          "$p/bin/tclsh" tests/extended-os.test
+          "$p/bin/tclsh" ci/extended-os.tcl --expect-os=Darwin --tcl-major=9 \
+            --work="$RUNNER_TEMP/ide-extended" --with-sdk-source="$PWD/.ci-libai" \
+            -DCMAKE_FIND_FRAMEWORK=NEVER "-DCMAKE_PREFIX_PATH=$p;$curl" -DCURL_ROOT="$curl" \
+            -DTCL_TCLSH="$p/bin/tclsh" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
+            -DTCL_INCLUDE_PATH="$p/include/tcl-tk" -DTK_INCLUDE_PATH="$p/include/tcl-tk" 2>&1 | tee extended-os.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-macos
+          path: extended-os.log
+          if-no-files-found: warn
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: lukascernohorsky/libai
+          ref: 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          path: .ci-libai
+          persist-credentials: false
+      - name: Record actual IDE and verify pinned SDK provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          test "$(git -C .ci-libai rev-parse HEAD)" = 8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-tcl
+            mingw-w64-ucrt-x86_64-tk
+      - name: Full native and CMake qualification
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export CMAKE_GENERATOR=Ninja
+          gcc --version
+          pacman -Q mingw-w64-ucrt-x86_64-tcl mingw-w64-ucrt-x86_64-tk
+          major="$(printf '%s\n' 'puts [lindex [split [info patchlevel] .] 0]' | tclsh)"
+          case "$major" in 8|9) ;; *) exit 1;; esac
+          tclsh tests/extended-os.test
+          tclsh ci/extended-os.tcl '--expect-os=Windows NT' --tcl-major="$major" \
+            --work="$(cygpath -m "$PWD")/ide-extended-results" \
+            --with-sdk-source="$(cygpath -m "$PWD")/.ci-libai" \
+            -DCMAKE_PREFIX_PATH="$(cygpath -m /ucrt64)" 2>&1 | tee extended-os.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: extended-windows
+          path: extended-os.log
+          if-no-files-found: warn

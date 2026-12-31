@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root ci extended-os.tcl]
+set work [file join $root test-output]
+set sdk [file join $root test-sdk]
+proc options {os major make} {
+    global work sdk
+    ::ide::extended::parse --expect-os=$os --tcl-major=$major --make=$make --work=$work --with-sdk-source=$sdk -DTCL_TCLSH=tclsh
+}
+test matrix-parse-1 {every OS is an explicit validated native host} -body {
+    lmap os {Linux FreeBSD NetBSD OpenBSD Darwin {Windows NT}} {
+        dict get [options $os 9 make] os
+    }
+} -result {Linux FreeBSD NetBSD OpenBSD Darwin {Windows NT}}
+test matrix-parse-2 {reject invalid/missing option and build-mode override} -body {
+    list [catch {::ide::extended::parse --tcl-major=8}] \
+        [catch {::ide::extended::parse --expect-os=unknown}] \
+        [catch {::ide::extended::parse --tcl-major=7}] \
+        [catch {::ide::extended::parse --make=ninja}] \
+        [catch {::ide::extended::parse -DIDE_ENABLE_AI=OFF}]
+} -result {1 1 1 1 1}
+test matrix-plan-1 {each lane builds and tests both features and staged binaries} -body {
+    set p [::ide::extended::plan [options Linux 8 bmake] tclsh {}]
+    set d [dict create {*}[concat {*}$p]]
+    set off [dict get $d native-off]
+    set on [dict get $d native-on]
+    set co [dict get $d cmake-configure-off]
+    set cn [dict get $d cmake-configure-on]
+    list [llength $p] \
+        [expr {[lsearch -exact $off --require-gui] >= 0}] \
+        [expr {[lsearch -glob $off --with-libai=*] < 0}] \
+        [expr {[lsearch -glob $on --with-libai=*] >= 0}] \
+        [expr {[lsearch -exact $co -DIDE_ENABLE_AI=OFF] >= 0}] \
+        [expr {[lsearch -exact $cn -DIDE_ENABLE_AI=ON] >= 0}] \
+        [dict get $d native-clean-off] \
+        [dict get $d native-clean-on] \
+        [llength [lsearch -all -glob [dict keys $d] gui-*]] \
+        [llength [lsearch -all -glob [dict keys $d] installed-core-*]] \
+        [llength [lsearch -all -glob [dict keys $d] runtime-*]]
+} -result {45 1 1 1 1 1 {bmake clean} {bmake clean} 18 2 8}
+test matrix-plan-2 {Windows requires real .exe in build and installed fixture commands} -body {
+    set p [::ide::extended::plan [options {Windows NT} 8 make] tclsh.exe .exe]
+    set d [dict create {*}[concat {*}$p]]
+    list [file tail [lindex [dict get $d installed-core-on] 0]] \
+        [file tail [lindex [dict get $d gui-off-build-gui-events.test] 1]] \
+        [file tail [lindex [dict get $d gui-on-installed-ai] 3]] \
+        [lindex [dict get $d gui-on-installed-ai] 2]
+} -result {ide.exe ide.exe ide.exe tests/http_fixture.tcl}
+test matrix-plan-3 {tested standalone libai prefix used consistently} -body {
+    set d [dict create {*}[concat {*}[::ide::extended::plan [options FreeBSD 9 make] tclsh9.0 {}]]]
+    set n [lindex [dict get $d native-on] end]
+    set c [lindex [dict get $d cmake-configure-on] end-1]
+    expr {[string range $n [string length --with-libai=] end] eq [string range $c [string length -DIDE_LIBAI_ROOT=] end]}
+} -result 1
+test matrix-runtime-1 {wrong native OS cannot be qualified by a simulated matrix label} -body {
+    set os [expr {$::tcl_platform(os) eq "Linux" ? "FreeBSD" : "Linux"}]
+    set major [lindex [split [info patchlevel] .] 0]
+    catch {::ide::extended::main --expect-os=$os --tcl-major=$major --work=$work --with-sdk-source=$sdk} message
+    string match "Expected OS * observed *" $message
+} -result 1
+test matrix-runtime-2 {wrong embedded Tcl major stops before building} -body {
+    set major [expr {[lindex [split [info patchlevel] .] 0] eq 8 ? 9 : 8}]
+    catch {::ide::extended::main --expect-os=$::tcl_platform(os) --tcl-major=$major --work=$work --with-sdk-source=$sdk} message
+    string match "Expected Tcl * observed *" $message
+} -result 1
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {exit 1}

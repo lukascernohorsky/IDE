@@ -1,0 +1,78 @@
+# Extended IDE OS qualification (opt-in)
+
+The ordinary Build and test, Native make, macOS and defensive workflows
+remain unchanged. The new `Extended OS qualification` workflow is deliberate:
+only a manual dispatch or a push to
+`tests/ide-extended-os-qualification-20261231` starts it. Draft PRs and
+normal branches do not start a second complete matrix. The macOS job shares
+the existing `ide-macos-arm64` concurrency group.
+
+| Host | Tcl/Tk | Compiler/build tools |
+| --- | --- | --- |
+| Ubuntu 24.04 | 8.6 | GCC / GNU make; Clang / BSD make (two Linux jobs) |
+| Ubuntu 24.04 | 9.0.3 | pinned Tcl/Tk source, native make/CMake |
+| Debian 13 (trixie container) | 8.6 | native GNU make/CMake |
+| FreeBSD 15.2 (actual VM) | 8.6 and 9.0 (two jobs) | system C compiler, native BSD make/CMake |
+| NetBSD 11.1 (actual VM) | 8.6 | pkgsrc, native BSD make/CMake |
+| OpenBSD 8.0 (actual VM) | 8.6 | system tools, native BSD make/CMake |
+| macOS hosted runner | 9 | Homebrew, native make/CMake |
+| Windows 2025 | installed UCRT64 8 or 9 major, recorded | native UCRT64 GCC, make and CMake/Ninja |
+
+Ten qualifying jobs, each executing both AI-off and AI-on builds in
+independent native and CMake build outputs. Linux BSD make is a build-tool
+portability check, not an actual BSD host. The actual FreeBSD 15.2 workflow
+does not represent a test of STABLE/CURRENT/BETA/RC. Those versions remain
+eligible through the existing native version gate; earlier and malformed
+kernel/userland versions are still rejected.
+
+Each job checks the exact standalone libai source commit and tree, executes
+the existing libai native validation and staged SDK install, then uses that
+SDK for the AI-on paths. The IDE's native `configure.tcl` is exercised
+without substituting hardcoded Tcl/Tk native flags. The existing
+`ci/run.tcl --require-gui` entrypoint runs the full native tests and real
+Tk window event, designer, VCS and provider-independent AI fixtures; large
+100 MiB document tests are enabled. CMake runs its full CTest suite and
+staged installation separately for both profiles. GUI smoke, events,
+designer and VCS fixtures run on both CMake-built and installed binaries;
+AI-on runs the local mock HTTP GUI fixture. Existing optional BitKeeper
+fixture constraints remain visible, rather than being silently reclassified
+as passed. No provider or external model is needed.
+
+An additional actual-runtime fixture checks and prints the embedded Tcl and
+Tk versions, actual host OS/machine architecture, executable path and actual
+compiled AI profile for each native and CMake build and staged installation.
+The expected host OS and interpreter major are checked before compilation.
+Compiler versions and build commands are recorded. Each command must exit
+successfully before the final `IDE_EXTENDED_OS_QUALIFIED` marker. The workflow
+requires a real graphical environment; it never converts missing graphics
+into a success. VM output is retained in the Actions step log and hosted
+runner output is also uploaded as an artifact when available.
+
+The matrix plan test verifies both AI profiles, distinct build/install paths,
+actual GUI fixture commands, Windows suffixes, the same SDK prefix and
+fail-closed wrong-host/wrong-Tcl controls. Local Tcl 8.6 plan tests and modeled
+runtime-receipt checks were run before publishing this draft. Actual remote
+matrix results are still pending; nothing here claims a previously untested
+platform has passed. Fedora/Alpine are candidates for the next distribution
+expansion once their actual supported Tcl/Tk package and GUI environment have
+been established. The existing sanitizer and VCS tests remain required.
+
+## Česky
+
+Rozšířený běh spouštějte vědomě po kvalifikaci závislostí (libai → Agent →
+IDE). Nemění běžné CI ani stable. Obsahuje 10 úloh, skutečné Ubuntu
+24.04, Debian 13, FreeBSD 15.2, NetBSD 11.1, OpenBSD 8.0, macOS a Windows
+UCRT64. Na Ubuntu jsou navíc GCC/GNU make a Clang/BSD make; BSD make na
+Linuxu není test BSD operačního systému. Tcl/Tk 8.6 a 9 testujeme výslovně
+mimo jiné ve FreeBSD a Ubuntu. Jedna úloha provede oba režimy AI zapnuto
+a vypnuto, nativní make, samostatný CMake, plné nativní a CTest testy,
+instalaci do oddělené cesty, skutečné grafické testy a lokální mock AI.
+Testujeme i 100MiB dokumenty. Každý skutečný binární výstup ověřuje verze
+Tcl/Tk a režim AI; zaznamená se OS, architektura a překladač. Chybějící GUI
+ani chybný režim není úspěch. Existující volitelné testy BitKeeperu zůstávají
+případně vykázány jako přeskočené. Nevyžaduje se skutečný poskytovatel AI.
+Výsledek FreeBSD RELEASE není důkaz kvalifikace STABLE/CURRENT/BETA/RC.
+
+Před zveřejněním draftu proběhlo sedm lokálních Tcl testů plánu, čtyři
+modelové kontroly výpisu reálného runtime a kontrola YAML/shell syntaxe.
+Skutečný rozšířený běh čeká na koordinaci; neprohlašujeme ho za hotový.
