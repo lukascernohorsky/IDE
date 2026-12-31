@@ -1261,8 +1261,25 @@ proc ::ide::ui::find_path {path} {
     return {}
 }
 
+# Shared filters for opening and saving text documents.
+proc ::ide::ui::filetypes {} {
+    return {
+        {{All files} *}
+        {{Text files} {.txt .log}}
+        {{C and C++} {.c .h .cc .cpp .cxx .c++ .hh .hpp .hxx .h++}}
+        {{Tcl/Tk} {.tcl .tk}}
+        {Python .py}
+        {{Shell scripts} {.sh .csh .bash}}
+        {Erlang {.erl .hrl}}
+        {{JavaScript and TypeScript} {.js .ts}}
+        {{Web files} {.html .htm .css}}
+        {Markdown {.md .markdown}}
+        {{Configuration and data} {.conf .ini .json .xml .yaml .yml .toml}}
+        {Makefiles {.mk Makefile GNUmakefile}}
+    }
+}
 proc ::ide::ui::open_file {{chosen {}}} {
-    if {$chosen eq {}} {set chosen [tk_getOpenFile]}
+    if {$chosen eq {}} {set chosen [tk_getOpenFile -filetypes [filetypes]]}
     if {$chosen eq {}} {return {}}
     if {[catch {
         set chosen [file normalize $chosen]
@@ -1290,7 +1307,13 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     set doc [dict get $documents $tab]
     set path [dict get $doc path]
     set chosen $path
-    if {$as || $chosen eq {}} {set chosen [tk_getSaveFile]}
+    if {$as || $chosen eq {}} {
+        set options [list -filetypes [filetypes]]
+        if {$path ne {}} {
+            lappend options -initialdir [file dirname $path] -initialfile [file tail $path]
+        }
+        set chosen [tk_getSaveFile {*}$options]
+    }
     if {$chosen eq {}} {return 0}
     if {[catch {
         if {$ending ne {}} {set doc [::ide::document::with_line_ending $doc $ending]}
@@ -1531,9 +1554,24 @@ proc ::ide::ui::tab_at {x y} {
     if {$i < 0 || $i >= [llength $tabs]} {return {}}
     return [lindex $tabs $i]
 }
+# Compound notebook labels expose a label element rather than a separate
+# image element on some Tk themes. Locate the right edge of that label.
+proc ::ide::ui::tab_close_hit {tab x y} {
+    if {$tab eq {} || [tab_is_pinned $tab]} {return 0}
+    set element [.editor identify $x $y]
+    if {[string match *image* $element]} {return 1}
+    if {![string match *label* $element]} {return 0}
+    set right $x
+    set limit [winfo width .editor]
+    while {$right+1 < $limit && [tab_at [expr {$right+1}] $y] eq $tab &&
+           [.editor identify [expr {$right+1}] $y] eq $element} {
+        incr right
+    }
+    return [expr {$right-$x < [image width ::ide::ui::closeImage]}]
+}
 proc ::ide::ui::tab_press {x y} {
     variable dragTab [tab_at $x $y]
-    if {$dragTab ne {} && ![tab_is_pinned $dragTab] && [string match *image* [.editor identify $x $y]]} {
+    if {[tab_close_hit $dragTab $x $y]} {
         set tab $dragTab
         set dragTab {}
         close $tab
