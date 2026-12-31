@@ -183,3 +183,25 @@ konečný únik 24 664 B na 8.6.14 a 320 B na 9.0.3. U Tk 9 se stejných
 320 B objevilo již při pouhé inicializaci Tk. Další izolovaný
 instrumentovaný běh ověří skutečné IDE s Tk 9. Zůstává povinná
 i původní kvalifikace Tk 8.6, bez vypínání detekce úniků.
+
+The actual IDE Tcl/Tk 9 comparison #1 passed 11 of 12 registered CTest
+entries and all assertions in the three native GUI suites (232/232
+events, 38/38 designer, 6/6 executed GUI VCS with 6 optional skips).
+Each GUI process reported 320 bytes in 3 allocations, matching the
+independent Tk 9 control. This is not a clean sanitizer result.
+The sole native regression was process-12: the ordinary child
+output fixture returned exit 1 instead of 0, and the required chunk
+count and exact 40 KiB payload were absent. The fixture still requested
+the removed Tcl 9 `-encoding binary` alias
+([TIP 699](https://core.tcl-lang.org/tips/doc/main/tip/699.md)).
+Use binary translation alone, preserving the original payload and
+every native assertion. No production process code or sanitizer
+options have changed. The full targeted comparison must confirm the fix.
+
+**Česky:** Běh skutečného IDE s Tk 9 vykázal pouze 320 B/3 alokace
+v každém GUI procesu; funkční GUI kontroly prošly. Selhal jediný
+nativní test process-12, jehož pomocný skript stále používal v Tcl 9
+odstraněné kódování `binary`. Nastavení binárního překladu stačí v
+obou řadách; původní kontrola přesných 40 KiB a všechny ostatní
+asserty zůstávají beze změny. Instrumentovaná kvalifikace zůstává
+neúspěšná, dokud skutečně neprojde.
