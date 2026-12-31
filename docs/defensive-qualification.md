@@ -160,3 +160,26 @@ se vytvoří a zničí v jednom interpretu 1, 16 nebo 64krát, zpracují se
 hlášené alokace, verze knihoven, dokončení cyklů a návratové kódy.
 Detekce úniků zůstává zapnutá; ani čistý samostatný test nenahrazuje
 plnou kvalifikaci IDE.
+
+Baseline #3 completed all widget cycle markers on both actual linked
+toolkits. The final LeakSanitizer reports for 1, 16 and 64 cycles were
+identical for each toolkit: 24,664 bytes in 843 allocations on 8.6.14,
+and 320 bytes in 3 allocations on 9.0.3. On 9.0.3 the same 320-byte
+report also occurs with bare Tk, via Fontconfig/Expat initialization;
+headless Tcl has exit 0. No accumulating final leak was observed in
+this particular widget workload. This does not establish zero peak
+memory growth or prove that IDE's own allocations are all released.
+
+The follow-on explicit test ref runs actual IDE (AI disabled) with the
+same pinned Tcl/Tk 9.0.3 and ASan/UBSan/LSan options as the existing
+8.6 IDE lane, including the complete registered native CTest suite and
+the GUI exit, events, designer and VCS entries. Retain independent
+exit codes and logs even when one entry fails. Verify exact toolkit
+linkage and version. This is supplementary Linux qualification;
+the 8.6 defensive lane and release criteria remain unchanged.
+
+**Česky:** Samostatné běhy po 1, 16 i 64 cyklech vykázaly shodný
+konečný únik 24 664 B na 8.6.14 a 320 B na 9.0.3. U Tk 9 se stejných
+320 B objevilo již při pouhé inicializaci Tk. Další izolovaný
+instrumentovaný běh ověří skutečné IDE s Tk 9. Zůstává povinná
+i původní kvalifikace Tk 8.6, bez vypínání detekce úniků.
