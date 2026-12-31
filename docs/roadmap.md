@@ -14,7 +14,7 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 
 ## Release gates
 
-Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. FreeBSD test qualification requires 15.2-RELEASE or newer RELEASE (kernel and userland), never an older or STABLE/CURRENT guest; the exact PR #125 candidate passed native FreeBSD 15.2 testing; later candidates require their own qualification. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
+Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. FreeBSD test qualification requires 15.2 or newer (kernel and userland, RELEASE with patch levels, STABLE, CURRENT or numbered BETA/RC), never an older or malformed version; the exact PR #125 candidate passed native FreeBSD 15.2 testing; later candidates require their own qualification. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
 
 - 0.1: actual tested desktop foundation with Tcl/Tk 8.6 and 9.x, early Android/ChromeOS feasibility evidence; document unsupported platforms.
 - 0.2: reliable multi-document project editing; regression tests for safe saving and process boundaries.
