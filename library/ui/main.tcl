@@ -286,8 +286,10 @@ proc ::ide::ui::title {} {
     set tab [active]
     if {$tab ne {}} {
         set suffix {}
-        if {$::ide::project::current ne {}} {set suffix " — [dict get $::ide::project::current name]"}
-        wm title . "[label $tab] - IDE$suffix"
+        if {[::ide::profile::allows workspace] && $::ide::project::current ne {}} {
+            set suffix " — [dict get $::ide::project::current name]"
+        }
+        wm title . "[label $tab] - [::ide::profile::label]$suffix"
     }
 }
 
@@ -299,8 +301,10 @@ proc ::ide::ui::sync_file_menu {} {
         set state normal
     }
     .menubar.file entryconfigure "Reload from Disk" -state $state
-    .menubar.file entryconfigure "Compare with Saved Snapshot" -state $state
-    .menubar.file entryconfigure "Compare with Current Disk" -state $state
+    if {[::ide::profile::allows code]} {
+        .menubar.file entryconfigure "Compare with Saved Snapshot" -state $state
+        .menubar.file entryconfigure "Compare with Current Disk" -state $state
+    }
 }
 
 proc ::ide::ui::modified {tab} {
@@ -345,7 +349,8 @@ proc ::ide::ui::selected {} {
     ::ide::editors_ui::note $tab
     ::ide::indentation_ui::sync
     if {$tab ne {}} {
-        if {![::ide::open_search::retains_focus $tab] && ![::ide::project_matches::retains_focus $tab]} {focus $tab.text}
+        if {![::ide::open_search::retains_focus $tab] &&
+            (![::ide::profile::allows workspace] || ![::ide::project_matches::retains_focus $tab])} {focus $tab.text}
         title
         update_status
         sync_file_menu
@@ -1196,7 +1201,9 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     bind $tab.gutter <Button-1> "[list ::ide::ui::gutter_begin $tab] %y; break"
     bind $tab.gutter <Shift-Button-1> "[list ::ide::ui::gutter_begin $tab] %y 1; break"
     set findModifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
-    bind $tab.gutter <$findModifier-Button-1> "[list ::ide::ui::gutter_toggle_bookmark $tab] %y; break"
+    if {[::ide::profile::allows code]} {
+        bind $tab.gutter <$findModifier-Button-1> "[list ::ide::ui::gutter_toggle_bookmark $tab] %y; break"
+    }
     bind $tab.gutter <B1-Motion> "[list ::ide::ui::gutter_drag $tab] %y; break"
     bind $tab.gutter <ButtonRelease-1> "[list ::ide::ui::gutter_end $tab]; break"
     foreach event {<Configure> <Map>} {
@@ -1207,20 +1214,24 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     $tab.text edit modified 0
     dict set documents $tab [dict remove $doc text]
     dict set documents $tab path $path
-    ::ide::indentation_ui::bind_editor $tab
     # Override Tk Text's platform-specific editing binding for Ctrl/Cmd+F.
     bind $tab.text <$findModifier-f> {::ide::ui::find_open; break}
-    bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
     bind $tab.text <$findModifier-Shift-T> {::ide::recent_ui::reopen; break}
-    bind $tab.text <$findModifier-Shift-O> {::ide::editors_ui::open; break}
-    bind $tab.text <$findModifier-Shift-F> {::ide::open_search::open; break}
-    bind $tab.text <$findModifier-Shift-G> {::ide::project_matches::open; break}
-    bind $tab.text <$findModifier-Shift-Y> {::ide::editors_ui::previous; break}
-    bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
-    bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
-    bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
-    bind $tab.text <F4> {::ide::compare_ui::jump_saved next; break}
-    bind $tab.text <Shift-F4> {::ide::compare_ui::jump_saved previous; break}
+    if {[::ide::profile::allows code]} {
+        ::ide::indentation_ui::bind_editor $tab
+        bind $tab.text <$findModifier-p> {::ide::quickopen_ui::open; break}
+        bind $tab.text <$findModifier-Shift-O> {::ide::editors_ui::open; break}
+        bind $tab.text <$findModifier-Shift-F> {::ide::open_search::open; break}
+        bind $tab.text <$findModifier-Shift-Y> {::ide::editors_ui::previous; break}
+        bind $tab.text <$findModifier-F2> {::ide::ui::bookmark_toggle; break}
+        bind $tab.text <F2> {::ide::ui::bookmark_jump next; break}
+        bind $tab.text <Shift-F2> {::ide::ui::bookmark_jump previous; break}
+        bind $tab.text <F4> {::ide::compare_ui::jump_saved next; break}
+        bind $tab.text <Shift-F4> {::ide::compare_ui::jump_saved previous; break}
+    }
+    if {[::ide::profile::allows workspace]} {
+        bind $tab.text <$findModifier-Shift-G> {::ide::project_matches::open; break}
+    }
     # Keep modifier-specific platform shortcuts (e.g. Alt-F4) native.
     set changeModifiers {Control Alt Meta}
     if {[tk windowingsystem] eq "aqua"} {lappend changeModifiers Command Option}
@@ -1236,7 +1247,11 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     foreach event {<KeyRelease> <ButtonRelease-1> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event {+after idle ::ide::ui::update_status}
     }
-    bind $tab.text <Button-3> [list ::ide::vcs_ui::editor_context $tab %X %Y]
+    if {[::ide::profile::allows workspace]} {
+        bind $tab.text <Button-3> [list ::ide::vcs_ui::editor_context $tab %X %Y]
+    } else {
+        bind $tab.text <Button-3> [list ::ide::ui::editing_context $tab %X %Y]
+    }
     bind $tab.text <<Modified>> [list ::ide::ui::modified $tab]
     foreach event {<KeyRelease> <<Paste>> <<Cut>> <<Undo>> <<Redo>>} {
         bind $tab.text $event +[list ::ide::syntax_ui::schedule $tab]
@@ -1497,12 +1512,12 @@ proc ::ide::ui::close {{tab {}}} {
 }
 
 proc ::ide::ui::quit {} {
-    if {[::ide::process::running]} {
+    if {[::ide::profile::allows workspace] && [::ide::process::running]} {
         tk_messageBox -message "Stop active tasks and terminal sessions before quitting."
         return 0
     }
     # Do not destroy any tab until every dirty document has been considered.
-    if {![::ide::designer_ui::may_close]} {return 0}
+    if {[::ide::profile::allows workspace] && ![::ide::designer_ui::may_close]} {return 0}
     foreach tab [.editor tabs] {
         if {![may_discard $tab]} {return 0}
     }
@@ -1603,17 +1618,46 @@ proc ::ide::ui::build_tab_menu {tab} {
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
     .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
-    .tabmenu add command -label [expr {[tab_is_pinned $tab] ? "Unpin Tab" : "Pin Tab"}] -command [list ::ide::ui::tab_pin_toggle $tab]
-    .tabmenu add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
-    .tabmenu add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
-    if {[dict exists $::ide::ui::documents $tab path]} {::ide::vcs_ui::add_context .tabmenu [dict get $::ide::ui::documents $tab path]}
+    if {[::ide::profile::allows code]} {
+        .tabmenu add command -label [expr {[tab_is_pinned $tab] ? "Unpin Tab" : "Pin Tab"}] -command [list ::ide::ui::tab_pin_toggle $tab]
+        .tabmenu add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
+        .tabmenu add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
+    }
+    if {[::ide::profile::allows workspace] && [dict exists $::ide::ui::documents $tab path]} {
+        ::ide::vcs_ui::add_context .tabmenu [dict get $::ide::ui::documents $tab path]
+    }
     return .tabmenu
 }
 proc ::ide::ui::tab_menu {x y X Y} {
     set menu [build_tab_menu [tab_at $x $y]]
     if {$menu ne {}} {tk_popup $menu $X $Y}
 }
+proc ::ide::ui::editing_event {event} {
+    if {$event ni {Undo Redo Cut Copy Paste}} {error "Unknown editing operation"}
+    set tab [active]
+    if {$tab eq {} || ![winfo exists $tab.text]} {return 0}
+    focus $tab.text
+    event generate $tab.text <<$event>>
+    return 1
+}
+proc ::ide::ui::editing_context {tab x y} {
+    if {$tab ni [.editor tabs]} {return}
+    .editor select $tab
+    if {[winfo exists .editingmenu]} {destroy .editingmenu}
+    menu .editingmenu -tearoff 0
+    foreach action {Undo Redo Cut Copy Paste} {
+        .editingmenu add command -label $action -command [list ::ide::ui::editing_event $action]
+    }
+    .editingmenu add command -label "Select All" -command ::ide::ui::select_all
+    .editingmenu add command -label "Find / Replace" -command ::ide::ui::find_open
+    tk_popup .editingmenu $x $y
+}
 proc ::ide::ui::start {} {
+    variable lineNumbers
+    set code [::ide::profile::allows code]
+    set folders [::ide::profile::allows folders]
+    set full [::ide::profile::allows workspace]
+    if {[::ide::profile::name] eq "editor"} {set lineNumbers 1}
     scale_tree
     bind . <<ThemeChanged>> {+::ide::ui::scale_tree}
     wm geometry . 900x600
@@ -1626,13 +1670,15 @@ proc ::ide::ui::start {} {
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
     .menubar.file add command -label Open -command ::ide::ui::open_file
-    menu .menubar.file.newform -tearoff 0
-    .menubar.file add cascade -label "New Form" -menu .menubar.file.newform
-    foreach {target label} {gui GUI tui TUI web Web} {
-        .menubar.file.newform add command -label $label -command [list ::ide::designer_ui::new $target]
+    if {$full} {
+        menu .menubar.file.newform -tearoff 0
+        .menubar.file add cascade -label "New Form" -menu .menubar.file.newform
+        foreach {target label} {gui GUI tui TUI web Web} {
+            .menubar.file.newform add command -label $label -command [list ::ide::designer_ui::new $target]
+        }
+        .menubar.file add command -label "Open Form" -command ::ide::designer_ui::open
     }
-    .menubar.file add command -label "Open Form" -command ::ide::designer_ui::open
-    .menubar.file add command -label "Open Folder" -command ::ide::files::choose
+    if {$folders} {.menubar.file add command -label "Open Folder" -command ::ide::files::choose}
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
     .menubar.file add command -label "Save All" -command ::ide::ui::save_all
@@ -1642,14 +1688,18 @@ proc ::ide::ui::start {} {
         .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
-    .menubar.file add command -label "Compare with Saved Snapshot" -command ::ide::compare_ui::open -state disabled
-    .menubar.file add command -label "Compare with Current Disk" -command {::ide::compare_ui::open disk} -state disabled
-    .menubar.file add command -label "Review Open File Changes" -command ::ide::disk_review_ui::open
+    if {$code} {
+        .menubar.file add command -label "Compare with Saved Snapshot" -command ::ide::compare_ui::open -state disabled
+        .menubar.file add command -label "Compare with Current Disk" -command {::ide::compare_ui::open disk} -state disabled
+        .menubar.file add command -label "Review Open File Changes" -command ::ide::disk_review_ui::open
+    }
     .menubar.file add command -label "Close Tab" -command ::ide::ui::close
     .menubar.file add command -label "Close All Tabs" -command ::ide::ui::close_all
-    .menubar.file add command -label "Pin / Unpin Current Tab" -command ::ide::ui::tab_pin_toggle
-    .menubar.file add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
-    .menubar.file add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
+    if {$code} {
+        .menubar.file add command -label "Pin / Unpin Current Tab" -command ::ide::ui::tab_pin_toggle
+        .menubar.file add command -label "Close Unpinned Tabs" -command ::ide::ui::close_unpinned
+        .menubar.file add command -label "Close Saved Unpinned Tabs" -command ::ide::ui::close_saved_unpinned
+    }
     .menubar.file add command -label "Enable Recovery Autosave" -command ::ide::recovery_ui::start
     .menubar.file add command -label "Stop Recovery Autosave" -command ::ide::recovery_ui::stop
     .menubar.file add command -label "Restore Recovery File" -command ::ide::recovery_ui::restore
@@ -1664,95 +1714,113 @@ proc ::ide::ui::start {} {
     menu .menubar.edit -tearoff 0
     .menubar add cascade -label Edit -menu .menubar.edit
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
-    .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
-    .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    if {$code} {
+        .menubar.edit add command -label "Indent Lines" -accelerator "$accelPrefix+\]" -command {::ide::ui::indent_lines indent}
+        .menubar.edit add command -label "Outdent Lines" -accelerator "$accelPrefix+\[" -command {::ide::ui::indent_lines outdent}
+    }
     .menubar.edit add command -label "Find in Current Document" -accelerator "$accelPrefix+F" -command ::ide::ui::find_open
     .menubar.edit add command -label "Select All" -command ::ide::ui::select_all
-    .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
-    .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
-    .menubar.edit add command -label "Select Current Paragraph" -command ::ide::ui::select_current_paragraph
-    .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
-    .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
-    .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
-    .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
-    .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
-    .menubar.edit add command -label "Sort Selected Lines Ascending" -command {::ide::ui::sort_selected_lines ascending}
-    .menubar.edit add command -label "Sort Selected Lines Descending" -command {::ide::ui::sort_selected_lines descending}
-    .menubar.edit add command -label "Remove Duplicate Selected Lines" -command ::ide::ui::unique_selected_lines
-    .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
-    .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
-    .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}
-    .menubar.edit add command -label "Lowercase Selection" -command {::ide::ui::change_selection_case lower}
-    .menubar.edit add separator
-    .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
-    .menubar.edit add command -label "Trim Trailing Whitespace in Selected Lines" -command ::ide::ui::trim_selected_lines
-    .menubar.edit add command -label "Expand Leading Tabs (4 Spaces)" -command ::ide::ui::expand_indentation_tabs
-    .menubar.edit add command -label "Compress Leading Indentation (4 Columns)" -command ::ide::ui::compress_indentation_tabs
-    .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
-    .menubar.edit add separator
-    .menubar.edit add command -label "Move Selected Lines Up" -command {::ide::ui::edit_selected_block up}
-    .menubar.edit add command -label "Move Selected Lines Down" -command {::ide::ui::edit_selected_block down}
-    .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
-    .menubar.edit add command -label "Select Enclosing Delimiters" -command ::ide::delimiters_ui::select
-    ::ide::indentation_ui::menu
-    menu .menubar.navigate -tearoff 0
-    .menubar add cascade -label Navigate -menu .menubar.navigate
-    .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled
-    .menubar.navigate add command -label "Navigation Forward" -command {::ide::navigation_ui::move forward} -state disabled
-    .menubar.navigate add command -label "Clear Navigation History" -command ::ide::navigation_ui::clear -state disabled
-    .menubar.navigate add separator
-    ::ide::navigation_ui::sync
-    .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
-    .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
-    .menubar.navigate add command -label "Open Editors" -accelerator "$accelPrefix+Shift+O" -command ::ide::editors_ui::open
-    .menubar.navigate add command -label "Find in Open Editors" -accelerator "$accelPrefix+Shift+F" -command ::ide::open_search::open
-    .menubar.navigate add command -label "Find Matches in Project" -accelerator "$accelPrefix+Shift+G" -command ::ide::project_matches::open
-    .menubar.navigate add command -label "Previous Active Editor" -accelerator "$accelPrefix+Shift+Y" -command ::ide::editors_ui::previous
-    .menubar.navigate add command -label "Reveal in Project Tree" -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
-    .menubar.navigate add separator
-    menu .menubar.navigate.bookmarks -tearoff 0
-    .menubar.navigate add cascade -label Bookmarks -menu .menubar.navigate.bookmarks
-    .menubar.navigate.bookmarks add command -label "Toggle Bookmark" -accelerator "$accelPrefix+F2" -command ::ide::ui::bookmark_toggle
-    .menubar.navigate.bookmarks add command -label "Next Bookmark" -accelerator F2 -command {::ide::ui::bookmark_jump next}
-    .menubar.navigate.bookmarks add command -label "Previous Bookmark" -accelerator Shift+F2 -command {::ide::ui::bookmark_jump previous}
-    .menubar.navigate.bookmarks add command -label "Clear Bookmarks in Tab" -command ::ide::ui::bookmark_clear
-    .menubar.navigate.bookmarks add separator
-    .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
-    .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
-    .menubar.navigate add command -label "Document Outline" -command ::ide::outline_ui::open
-    .menubar.navigate add command -label "Project Symbols" -command ::ide::project_symbols::open
-    .menubar.navigate add command -label "Next Saved Change" -accelerator F4 -command {::ide::compare_ui::jump_saved next}
-    .menubar.navigate add command -label "Previous Saved Change" -accelerator Shift+F4 -command {::ide::compare_ui::jump_saved previous}
-    menu .menubar.project -tearoff 0
-    .menubar add cascade -label Project -menu .menubar.project
-    .menubar.project add command -label "New Project" -command ::ide::project_ui::new
-    .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
-    .menubar.project add command -label "New File in Tree Directory" -command {::ide::files::creation_open file}
-    .menubar.project add command -label "New Folder in Tree Directory" -command {::ide::files::creation_open directory}
-    .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
-    .menubar.project add command -label "Repository Information" -command ::ide::project_ui::repository_info
-    .menubar.project add command -label "Version Control" -command ::ide::vcs_ui::open
-    menu .menubar.vcs -tearoff 0 -postcommand ::ide::vcs_ui::menu_update
-    .menubar add cascade -label VCS -menu .menubar.vcs
-    .menubar.vcs add command -label "Open Version Control" -command ::ide::vcs_ui::open
-    foreach {action label} {citool {Commit tool} difftool {Diff tool} revtool {Revision history} csettool Changesets branches {Branch manager} blame Blame fm3tool {Merge tool}} {
-        .menubar.vcs add command -label $label -command [list ::ide::vcs_ui::open {} $action]
+    foreach operation {Undo Redo Cut Copy Paste} {
+        .menubar.edit add command -label $operation -command [list ::ide::ui::editing_event $operation]
     }
-    .menubar.project add command -label "Save Workspace Layout" -command ::ide::session_ui::save
-    .menubar.project add command -label "Open Workspace Layout" -command ::ide::session_ui::restore
-    .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
-    .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
-    .menubar.project add command -label "Build Diagnostics" -command ::ide::diagnostics_ui::open
-    .menubar.project add command -label "Terminal" -command ::ide::terminal::open
-    if {$::ide::ai_enabled} {
-        .menubar add command -label "AI Chat" -command ::ide::chat::open
+    if {!$code} {.menubar.edit add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open}
+    if {$code} {
+        .menubar.edit add command -label "Select Current Word" -command ::ide::ui::select_current_word
+        .menubar.edit add command -label "Select Current Line" -command ::ide::ui::select_current_line
+        .menubar.edit add command -label "Select Current Paragraph" -command ::ide::ui::select_current_paragraph
+        .menubar.edit add command -label "Duplicate Current Line" -command ::ide::ui::duplicate_line
+        .menubar.edit add command -label "Duplicate Selection" -command ::ide::ui::duplicate_selection
+        .menubar.edit add command -label "Move Current Line Up" -command {::ide::ui::move_line up}
+        .menubar.edit add command -label "Move Current Line Down" -command {::ide::ui::move_line down}
+        .menubar.edit add command -label "Join Lines" -command ::ide::ui::join_lines
+        .menubar.edit add command -label "Sort Selected Lines Ascending" -command {::ide::ui::sort_selected_lines ascending}
+        .menubar.edit add command -label "Sort Selected Lines Descending" -command {::ide::ui::sort_selected_lines descending}
+        .menubar.edit add command -label "Remove Duplicate Selected Lines" -command ::ide::ui::unique_selected_lines
+        .menubar.edit add command -label "Delete Current Line" -command ::ide::ui::delete_line
+        .menubar.edit add command -label "Toggle Line Comments" -command ::ide::ui::toggle_line_comments
+        .menubar.edit add command -label "Uppercase Selection" -command {::ide::ui::change_selection_case upper}
+        .menubar.edit add command -label "Lowercase Selection" -command {::ide::ui::change_selection_case lower}
+        .menubar.edit add separator
+        .menubar.edit add command -label "Trim Trailing Whitespace" -command {::ide::ui::format_document trim}
+        .menubar.edit add command -label "Trim Trailing Whitespace in Selected Lines" -command ::ide::ui::trim_selected_lines
+        .menubar.edit add command -label "Expand Leading Tabs (4 Spaces)" -command ::ide::ui::expand_indentation_tabs
+        .menubar.edit add command -label "Compress Leading Indentation (4 Columns)" -command ::ide::ui::compress_indentation_tabs
+        .menubar.edit add command -label "Ensure Final Newline" -command {::ide::ui::format_document final_newline}
+        .menubar.edit add separator
+        .menubar.edit add command -label "Move Selected Lines Up" -command {::ide::ui::edit_selected_block up}
+        .menubar.edit add command -label "Move Selected Lines Down" -command {::ide::ui::edit_selected_block down}
+        .menubar.edit add command -label "Duplicate Selected Lines" -command {::ide::ui::edit_selected_block duplicate}
+        .menubar.edit add command -label "Select Enclosing Delimiters" -command ::ide::delimiters_ui::select
+        ::ide::indentation_ui::menu
+    }
+    if {$code} {
+        menu .menubar.navigate -tearoff 0
+        .menubar add cascade -label Navigate -menu .menubar.navigate
+        .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled
+        .menubar.navigate add command -label "Navigation Forward" -command {::ide::navigation_ui::move forward} -state disabled
+        .menubar.navigate add command -label "Clear Navigation History" -command ::ide::navigation_ui::clear -state disabled
+        .menubar.navigate add separator
+        ::ide::navigation_ui::sync
+        .menubar.navigate add command -label "Go to Line" -accelerator $accel -command ::ide::ui::goto_open
+        .menubar.navigate add command -label "Quick Open" -accelerator "$accelPrefix+P" -command ::ide::quickopen_ui::open
+        .menubar.navigate add command -label "Open Editors" -accelerator "$accelPrefix+Shift+O" -command ::ide::editors_ui::open
+        .menubar.navigate add command -label "Find in Open Editors" -accelerator "$accelPrefix+Shift+F" -command ::ide::open_search::open
+        if {$full} {.menubar.navigate add command -label "Find Matches in Project" -accelerator "$accelPrefix+Shift+G" -command ::ide::project_matches::open}
+        .menubar.navigate add command -label "Previous Active Editor" -accelerator "$accelPrefix+Shift+Y" -command ::ide::editors_ui::previous
+        .menubar.navigate add command -label [expr {$full ? "Reveal in Project Tree" : "Reveal in Folder Tree"}] -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
+        .menubar.navigate add separator
+        menu .menubar.navigate.bookmarks -tearoff 0
+        .menubar.navigate add cascade -label Bookmarks -menu .menubar.navigate.bookmarks
+        .menubar.navigate.bookmarks add command -label "Toggle Bookmark" -accelerator "$accelPrefix+F2" -command ::ide::ui::bookmark_toggle
+        .menubar.navigate.bookmarks add command -label "Next Bookmark" -accelerator F2 -command {::ide::ui::bookmark_jump next}
+        .menubar.navigate.bookmarks add command -label "Previous Bookmark" -accelerator Shift+F2 -command {::ide::ui::bookmark_jump previous}
+        .menubar.navigate.bookmarks add command -label "Clear Bookmarks in Tab" -command ::ide::ui::bookmark_clear
+        .menubar.navigate.bookmarks add separator
+        .menubar.navigate.bookmarks add command -label "Show All Open Bookmarks" -command ::ide::bookmarks_ui::open
+        .menubar.navigate add command -label "Go to Matching Delimiter" -command ::ide::delimiters_ui::go
+        .menubar.navigate add command -label "Document Outline" -command ::ide::outline_ui::open
+        if {$full} {.menubar.navigate add command -label "Project Symbols" -command ::ide::project_symbols::open}
+        .menubar.navigate add command -label "Next Saved Change" -accelerator F4 -command {::ide::compare_ui::jump_saved next}
+        .menubar.navigate add command -label "Previous Saved Change" -accelerator Shift+F4 -command {::ide::compare_ui::jump_saved previous}
+    }
+    if {$full} {
+        menu .menubar.project -tearoff 0
+        .menubar add cascade -label Project -menu .menubar.project
+        .menubar.project add command -label "New Project" -command ::ide::project_ui::new
+        .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
+        .menubar.project add command -label "New File in Tree Directory" -command {::ide::files::creation_open file}
+        .menubar.project add command -label "New Folder in Tree Directory" -command {::ide::files::creation_open directory}
+        .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
+        .menubar.project add command -label "Repository Information" -command ::ide::project_ui::repository_info
+        .menubar.project add command -label "Version Control" -command ::ide::vcs_ui::open
+        menu .menubar.vcs -tearoff 0 -postcommand ::ide::vcs_ui::menu_update
+        .menubar add cascade -label VCS -menu .menubar.vcs
+        .menubar.vcs add command -label "Open Version Control" -command ::ide::vcs_ui::open
+        foreach {action label} {citool {Commit tool} difftool {Diff tool} revtool {Revision history} csettool Changesets branches {Branch manager} blame Blame fm3tool {Merge tool}} {
+            .menubar.vcs add command -label $label -command [list ::ide::vcs_ui::open {} $action]
+        }
+        .menubar.project add command -label "Save Workspace Layout" -command ::ide::session_ui::save
+        .menubar.project add command -label "Open Workspace Layout" -command ::ide::session_ui::restore
+        .menubar.project add command -label "Search and Replace" -command ::ide::search_ui::open
+        .menubar.project add command -label "Build Settings" -command ::ide::tasks_ui::open
+        .menubar.project add command -label "Build Diagnostics" -command ::ide::diagnostics_ui::open
+        .menubar.project add command -label "Terminal" -command ::ide::terminal::open
+        if {$::ide::ai_enabled} {
+            .menubar add command -label "AI Chat" -command ::ide::chat::open
+        }
+    } elseif {$folders} {
+        menu .menubar.tools -tearoff 0
+        .menubar add cascade -label Tools -menu .menubar.tools
+        .menubar.tools add command -label "New File in Folder" -command {::ide::files::creation_open file}
+        .menubar.tools add command -label "New Folder" -command {::ide::files::creation_open directory}
+        .menubar.tools add command -label "Search and Replace in Folder" -command ::ide::search_ui::open
     }
     menu .menubar.view -tearoff 0
     .menubar add cascade -label View -menu .menubar.view
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
     .menubar.view add checkbutton -label "Line Numbers" -variable ::ide::ui::lineNumbers -command ::ide::ui::apply_line_numbers
     .menubar.view add command -label "Document Statistics" -command ::ide::ui::document_statistics
-    .menubar.view add command -label "Review Whitespace" -command ::ide::whitespace_ui::open
+    if {$code} {.menubar.view add command -label "Review Whitespace" -command ::ide::whitespace_ui::open}
     .menubar.view add separator
     .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
     .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
@@ -1763,21 +1831,23 @@ proc ::ide::ui::start {} {
         .menubar.appearance add radiobutton -label $name -variable ::ide::appearance::current -value $name -command [list ::ide::appearance::apply $name]
     }
     ttk::frame .toolbar -padding {6 4}
-    foreach {id label command} {
-        new New ::ide::ui::new
-        open Open ::ide::files::choose
-        save Save ::ide::ui::save
-        build Build {::ide::tasks_ui::launch build}
-        clean Clean {::ide::tasks_ui::launch clean}
-        run Run {::ide::tasks_ui::launch run}
-        stop Stop {::ide::process::stop $::ide::tasks_ui::active}
-        settings Settings ::ide::tasks_ui::open
-    } {
+    set toolbar [list new New ::ide::ui::new open Open \
+        [expr {$full ? "::ide::files::choose" : "::ide::ui::open_file"}] save Save ::ide::ui::save]
+    if {$full} {
+        lappend toolbar {*}{build Build {::ide::tasks_ui::launch build}
+            clean Clean {::ide::tasks_ui::launch clean}
+            run Run {::ide::tasks_ui::launch run}
+            stop Stop {::ide::process::stop $::ide::tasks_ui::active}
+            settings Settings ::ide::tasks_ui::open}
+    } else {
+        lappend toolbar find Find ::ide::ui::find_open
+    }
+    foreach {id label command} $toolbar {
         ttk::button .toolbar.$id -text $label -command $command
         pack .toolbar.$id -side left -padx 2
     }
     pack .toolbar -side top -fill x
-    ::ide::tasks_ui::panel
+    if {$full} {::ide::tasks_ui::panel}
     ttk::panedwindow .workspace -orient horizontal
     image create photo ::ide::ui::closeImage -width 12 -height 12
     set ink [ttk::style lookup TNotebook.Tab -foreground]
@@ -1792,14 +1862,16 @@ proc ::ide::ui::start {} {
     ttk::notebook .editor
     ttk::style configure Editor.TNotebook.Tab -padding {8 4}
     .editor configure -style Editor.TNotebook
-    ::ide::files::start
-    .workspace add .files -weight 0
+    if {$folders} {
+        ::ide::files::start
+        .workspace add .files -weight 0
+    }
     .workspace add .editor -weight 1
     ttk::label .status -anchor e -padding {6 3}
     pack .status -side bottom -fill x
-    ttk::label .vcsindicator -anchor w -padding {6 3}
+    if {$full} {ttk::label .vcsindicator -anchor w -padding {6 3}}
     pack .workspace -fill both -expand 1
-    bind . <F7> {::ide::tasks_ui::launch build; break}
+    if {$full} {bind . <F7> {::ide::tasks_ui::launch build; break}}
     bind .editor <<NotebookTabChanged>> ::ide::ui::selected
     bind .editor <ButtonPress-1> {::ide::ui::tab_press %x %y}
     bind .editor <B1-Motion> {::ide::ui::tab_drag %x %y}
@@ -1807,18 +1879,23 @@ proc ::ide::ui::start {} {
     bind .editor <Button-2> {::ide::ui::tab_middle %x %y; break}
     bind .editor <Button-3> {::ide::ui::tab_menu %x %y %X %Y; break}
     ttk::notebook::enableTraversal .editor
-    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open p ::ide::quickopen_ui::open} {
+    foreach {key command} {n ::ide::ui::new o ::ide::ui::open_file s ::ide::ui::save w ::ide::ui::close g ::ide::ui::goto_open f ::ide::ui::find_open} {
         bind . <$modifier-$key> "$command; break"
     }
-    bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
-    bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
-    bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
+    bind . <$modifier-Shift-S> {::ide::ui::save 1; break}
     bind . <$modifier-Shift-T> {::ide::recent_ui::reopen; break}
-    bind . <$modifier-Shift-O> {::ide::editors_ui::open; break}
-    bind . <$modifier-Shift-F> {::ide::open_search::open; break}
-    bind . <$modifier-Shift-G> {::ide::project_matches::open; break}
-    bind . <$modifier-Shift-Y> {::ide::editors_ui::previous; break}
-    new
+    if {$code} {
+        bind . <$modifier-p> {::ide::quickopen_ui::open; break}
+        bind . <$modifier-bracketright> {::ide::ui::indent_lines indent; break}
+        bind . <$modifier-bracketleft> {::ide::ui::indent_lines outdent; break}
+        bind . <$modifier-Shift-E> {::ide::ui::reveal_active; break}
+        bind . <$modifier-Shift-O> {::ide::editors_ui::open; break}
+        bind . <$modifier-Shift-F> {::ide::open_search::open; break}
+        bind . <$modifier-Shift-Y> {::ide::editors_ui::previous; break}
+    }
+    if {$full} {bind . <$modifier-Shift-G> {::ide::project_matches::open; break}}
+    foreach path $::ide::startup_files {open_file $path}
+    if {![llength [.editor tabs]]} {new}
     ::ide::appearance::apply $::ide::appearance::current
 }
 

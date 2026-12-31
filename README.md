@@ -12,6 +12,15 @@ Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini),
 
 FreeBSD test qualification now requires **15.2 or newer (RELEASE including patch levels, STABLE, CURRENT, or numbered BETA/RC)**, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The final desktop CI #355 verified both the running kernel and userland as 15.2-RELEASE. Earlier 15.1 results are historical evidence only, not qualification at the new minimum. STABLE/CURRENT/BETA/RC test results must be identified by their actual branch, not as RELEASE qualification.
 
+## Launch profiles
+
+One executable provides three launch profiles: `ide --mode=notepad` for text
+documents, `ide --mode=editor` for file and code editing, and
+`ide --mode=ide` (or simply `ide`) for the complete current workspace.
+Add one or more existing filenames after the options, or use `--` before a
+filename starting with a dash. See [launch profiles](docs/launch-profiles.md)
+for available features, limitations and the Czech guide.
+
 ## Visual interface designer
 
 A shared drag-and-drop design environment for native Tcl/Tk GUI, terminal UI (C/ncurses) and standards-based web UI (HTML/CSS/JavaScript), with standalone code generation and extensible target adapters. See [visual designer specification](docs/visual-designer.md). The declarative model, JSON persistence and a hierarchy/property editor are implemented. An explicit inert native Tk snapshot preview is implemented for GUI forms. Standalone Tcl/Tk source export is available with explicit file handling, including native listbox and combobox choices and literal sortable tabular treeviews. The fixed-cell TUI snapshot and standalone C17/ncursesw export now include keyboard focus, local entry editing, checkbox/radio choices, interactive bounded scrollable lists, static aligned tables, and precomposed Latin text; advanced widgets, general Unicode width and drag-and-drop remain planned. Initial semantic HTML/CSS export and read-only source review are available for Web forms; real browser preview and JavaScript behavior are not implemented.

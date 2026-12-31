@@ -54,6 +54,7 @@ if {[auto_execok xvfb-run] ne {}} {
 if {$guiRunner eq "skip" && $requireGui} {error "GUI test qualification requires a graphical environment"}
 if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
+    run {*}$guiRunner [info nameofexecutable] tests/run-gui-profiles.tcl $binary
     run {*}$guiRunner $binary --script tests/gui-events.test
     run {*}$guiRunner $binary --script tests/gui-vcs.test
     run {*}$guiRunner $binary --script tests/designer-ui.test
@@ -76,6 +77,10 @@ if {$stage ne {}} {
     run $exe --version
     run $exe --headless --script tests/core.test
     run $exe --headless --script tests/designer.test
+    run $exe --headless --script tests/runtime-profiles.test
+    if {$guiRunner ne "skip"} {
+        run {*}$guiRunner [info nameofexecutable] tests/run-gui-profiles.tcl $exe
+    }
     if {$libai ne {}} {
         foreach test {ai_config ai_context ai_catalog} {
             run $exe --headless --script tests/$test.test

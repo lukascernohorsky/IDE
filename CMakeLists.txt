@@ -38,6 +38,8 @@ install(TARGETS ide RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(DIRECTORY library/ DESTINATION "${CMAKE_INSTALL_DATADIR}/ide/library")
 if(BUILD_TESTING)
   add_test(NAME core COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/core.test")
+  add_test(NAME runtime_profiles COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime-profiles.test")
+  set_tests_properties(runtime_profiles PROPERTIES TIMEOUT 30)
 endif()
 
 if(IDE_ENABLE_AI)
