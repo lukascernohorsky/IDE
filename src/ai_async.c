@@ -17,8 +17,10 @@
 
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 #define LIMIT 1048576u
 #define MESSAGES 1024u
@@ -571,7 +573,7 @@ int ide_ai_async_register(Tcl_Interp *i)
 {
     state *s=calloc(1,sizeof *s);
     if(!s) return TCL_ERROR;
-    if(!Tcl_CreateObjCommand(i,"::ide::ai_async",command,s,deleted)) {
+    if(!IDE_CREATE_OBJ_COMMAND(i,"::ide::ai_async",command,s,deleted)) {
         free(s);
         return TCL_ERROR;
     }
