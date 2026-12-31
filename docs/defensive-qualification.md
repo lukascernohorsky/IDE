@@ -63,3 +63,24 @@ with exact candidate libai #117
 `edc407412f21973e9b158b499519dc36e7456bed6a9049c41794d846e0a5372e`.
 This is a candidate pin, not a stable release claim. Normal draft pushes,
 macOS and stable refs do not trigger this defensive workflow.
+
+First hosted result: Native make #377 passed all five jobs and the
+instrumented CTest stage passed all 12 suites. The GUI stage accidentally
+ran `gui-exit.test` through the IDE even though that test is a Tclsh driver
+which launches child Tclsh scripts. Both child exit codes were usage errors
+(2). LeakSanitizer also reported 30,845 bytes in 1,081 allocations through
+Tk/Fontconfig. Invoke the driver with Tclsh as in `ci/run.tcl`, and allow
+successful GUI test scripts to return after destroying the last window;
+failed tests raise an error so the native main routine also returns nonzero
+through its ordinary interpreter deletion and Tcl finalization path. The
+exit-status regression now checks the successful return as well as failure.
+Run all four GUI entries even if one fails, retain each transcript, and
+fail the job if any command fails (including the sanitizer exit status).
+No sanitizer reporting or leak detection is disabled. Hosted GUI verification
+is still required; dependency lifetime leaks may remain.
+
+**Česky:** Běžné CI #377 prošlo 5/5, instrumentované headless testy 12/12.
+Test ukončení GUI byl omylem spuštěn přes IDE namísto Tclsh. Po opravě
+se úspěšný GUI test vrací do nativního ukončení interpretu, neúspěšný vrací
+chybu. LeakSanitizer zůstává zapnutý; odstranění hlášených úniků Tk/Fontconfig
+musí potvrdit další skutečný GUI běh.

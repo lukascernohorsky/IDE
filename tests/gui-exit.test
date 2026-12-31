@@ -4,6 +4,7 @@ namespace import ::tcltest::test
 set dir [file dirname [file normalize [info script]]]
 test gui-exit-status-1 {Tk-loaded cleanup cannot hide a test failure} -body {
     set statuses {}
+    set returned {}
     foreach outcome {1 0} {
         set ch [file tempfile filename]
         puts $ch {package require tcltest 2}
@@ -11,17 +12,19 @@ test gui-exit-status-1 {Tk-loaded cleanup cannot hide a test failure} -body {
         puts $ch [list ::tcltest::test ordinary-1 {ordinary result} -body {return -level 0 1} -result $outcome]
         puts $ch [list source [file join $dir gui-test-finish.tcl]]
         puts $ch {finishGuiTests}
+        puts $ch {puts CLEANUP_RETURNED}
         close $ch
         set status [catch {exec [info nameofexecutable] $filename 2>@1} output options]
         file delete $filename
+        lappend returned [expr {[string first CLEANUP_RETURNED $output] >= 0}]
         if {$status} {
             lappend statuses [lindex [dict get $options -errorcode] 2]
         } else {
             lappend statuses 0
         }
     }
-    set statuses
-} -result {0 1}
+    list $statuses $returned
+} -result {{0 1} {1 0}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed != 0}]

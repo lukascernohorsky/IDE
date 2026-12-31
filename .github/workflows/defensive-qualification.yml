@@ -44,9 +44,18 @@ jobs:
         run: |
           set -euo pipefail
           ctest --test-dir "$RUNNER_TEMP/ide-sanitized" --output-on-failure
-          for test in gui-exit gui-events designer-ui gui-vcs; do
-            xvfb-run -a "$RUNNER_TEMP/ide-sanitized/ide" --script "tests/$test.test"
+          # This entry-point check is a Tclsh driver, not an IDE script.
+          mkdir -p "$RUNNER_TEMP/ide-gui-results"
+          failed=0
+          if ! tclsh tests/gui-exit.test 2>&1 | tee "$RUNNER_TEMP/ide-gui-results/gui-exit.log"; then
+            failed=1
+          fi
+          for test in gui-events designer-ui gui-vcs; do
+            if ! xvfb-run -a "$RUNNER_TEMP/ide-sanitized/ide" --script "tests/$test.test" 2>&1 | tee "$RUNNER_TEMP/ide-gui-results/$test.log"; then
+              failed=1
+            fi
           done
+          exit "$failed"
       - name: Preserve stack usage and native results
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,4 +64,5 @@ jobs:
           path: |
             ${{ runner.temp }}/ide-stack-usage.tsv
             ${{ runner.temp }}/ide-sanitized/Testing/Temporary/LastTest.log
+            ${{ runner.temp }}/ide-gui-results/
           if-no-files-found: warn
