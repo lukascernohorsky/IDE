@@ -2,7 +2,7 @@ name: Linux Tcl/Tk 9 IDE defensive comparison
 # Additional independent qualification; the existing 8.6 lane remains required.
 on:
   push:
-    branches: ['tests/ide-tk9-defensive-qualification-20261231']
+    branches: ['tests/ide-tk9-defensive-qualification-20261231', 'tests/ide-tk9-fontconfig-ide-finalization-20261231']
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,11 @@ jobs:
           test -x "$prefix/bin/tclsh9.0"
           printf '%s\n' 'puts [info patchlevel]' | "$prefix/bin/tclsh9.0" | tee "$RUNNER_TEMP/ide-tk9-results/tcl-version.txt"
           grep -Fxq '9.0.3' "$RUNNER_TEMP/ide-tk9-results/tcl-version.txt"
-          cmake -S . -B "$RUNNER_TEMP/ide-tk9-sanitized" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DIDE_ENABLE_AI=OFF -DBUILD_TESTING=ON \
+          diagnostic=()
+          if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+            diagnostic+=("-DCMAKE_PROJECT_INCLUDE=$GITHUB_WORKSPACE/ci/ide-fontconfig-fini-test.cmake")
+          fi
+          cmake -S . -B "$RUNNER_TEMP/ide-tk9-sanitized" "${diagnostic[@]}" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DIDE_ENABLE_AI=OFF -DBUILD_TESTING=ON \
             -DTCL_TCLSH="$prefix/bin/tclsh9.0" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
             -DTCL_INCLUDE_PATH="$prefix/include" -DTK_INCLUDE_PATH="$prefix/include" \
             -DCMAKE_C_FLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong' \
@@ -65,6 +69,12 @@ jobs:
           grep -q 'libubsan' "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
           grep -Fq "$tcllib" "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
           grep -Fq "$tklib" "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+            grep -q libfontconfig "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+            nm "$RUNNER_TEMP/ide-tk9-sanitized/ide" > "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+            grep -q " T __wrap_main$" "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+            grep -q " T __wrap_Tcl_Finalize$" "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+          fi
       - name: Run existing native and GUI regression suites
         shell: bash
         env:
@@ -90,6 +100,12 @@ jobs:
           for test in gui-events designer-ui gui-vcs; do
             rc=0
             xvfb-run -a "$b/ide" --script "tests/$test.test" 2>&1 | tee "$out/$test.log" || rc=$?
+            if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+              if [ "$rc" -eq 0 ]; then
+                [ "$(grep -Fxc IDE_FONTCONFIG_DIAGNOSTIC_BEFORE_FC_FINI "$out/$test.log")" = 1 ] &&
+                  [ "$(grep -Fxc IDE_FONTCONFIG_DIAGNOSTIC_AFTER_FC_FINI "$out/$test.log")" = 1 ] || rc=1
+              fi
+            fi
             printf '%s\t%s\n' "$test" "$rc" | tee -a "$out/status.tsv"
             if [ "$rc" -ne 0 ]; then failed=1; fi
           done

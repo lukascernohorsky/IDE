@@ -229,3 +229,26 @@ nález 320 B/3 alokace. Poslední samostatné porovnání ověří samotný
 Fontconfig a Tk 9 s dokumentovaným ukončením Fontconfig až na konci
 nezávislého procesu. Nejde o novou produkční závislost či odstranění
 kontrol paměti.
+
+The separate Fontconfig/Tk9 diagnostic (run 52945525844) completed all
+four modes. Plain Fontconfig 2.15 initialization alone reported 320 B
+in three allocations, without Tcl/Tk or IDE. Ordinary Fontconfig
+initialization followed by `FcFini()`, and pinned Tk 9.0.3 bare and
+widget runs followed by `FcFini()` after the standard Tcl/Tk teardown,
+all exited 0 with both cleanup markers. The pure initialization mode
+exited 1, so that diagnostic correctly failed overall.
+
+A separate, explicitly selected Linux AI-off IDE qualification uses a
+test-only linker wrapper to call the real IDE main and require one actual
+Tcl_Finalize before calling FcFini after successful return from the three
+named GUI fixtures. The existing ordinary executable, headless tests,
+ASan/UBSan/LSan options, and Tk 8.6 qualification remain unchanged. The
+private comparison is not a distributable variant: it does not establish
+safe global Fontconfig shutdown for extensions, AI-enabled builds or all
+production platforms. No leak suppression is introduced.
+
+**Česky:** Samostatný Fontconfig 2.15 bez IDE či Tcl/Tk vykázal přesně
+320 B ve třech alokacích. S `FcFini()` prošel čistě, stejně jako dvě
+zkoušky Tcl/Tk 9.0.3. Následující izolovaný běh ověří skutečné ukončení
+IDE s testovacím obalem a stejným nastavením sanitizérů, nikoli novou
+produkční závislost. Běžné sestavení ani povinné kontroly nemění.
