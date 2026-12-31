@@ -22,5 +22,5 @@ aktuální obsah se snímkem původního hledání a odmítne neplatný výslede
 
 Při přímém spouštění testů pomocí `make check` nebo CTest na FreeBSD je
 požadován běžící kernel i userland ve verzi nejméně 15.2 (RELEASE,
-STABLE nebo CURRENT; výsledky se evidují podle skutečné větve).
+STABLE, CURRENT, BETA nebo RC; výsledky se evidují podle skutečné větve).
 Tato kontrola nemění samotné sestavení ani instalaci.

@@ -10,7 +10,7 @@ This is a new implementation, not a fork of OpenKomodoIDE.
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
-FreeBSD test qualification now requires **15.2 or newer (RELEASE including patch levels, STABLE, or CURRENT)**, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The final desktop CI #355 verified both the running kernel and userland as 15.2-RELEASE. Earlier 15.1 results are historical evidence only, not qualification at the new minimum. STABLE/CURRENT test results must be identified by their actual branch, not as RELEASE qualification.
+FreeBSD test qualification now requires **15.2 or newer (RELEASE including patch levels, STABLE, CURRENT, or numbered BETA/RC)**, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The final desktop CI #355 verified both the running kernel and userland as 15.2-RELEASE. Earlier 15.1 results are historical evidence only, not qualification at the new minimum. STABLE/CURRENT/BETA/RC test results must be identified by their actual branch, not as RELEASE qualification.
 
 ## Visual interface designer
 
