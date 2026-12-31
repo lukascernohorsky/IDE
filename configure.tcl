@@ -7,6 +7,17 @@ set ai 0
 set libai /usr/local
 set cflags {}
 set libs {}
+if {[lsearch -exact $argv --help] >= 0} {
+    puts {Usage: tclsh configure.tcl [options]
+  --help                  Show this help
+  --prefix=PATH           Installation prefix (default /usr/local)
+  --enable-ai             Enable libai integration
+  --disable-ai            Disable libai integration (default)
+  --with-libai=PATH       Installed libai prefix
+  --disable-agent         Legacy compatibility option (no effect)
+Environment: CC, TCLTK_CFLAGS, TCLTK_LIBS}
+    exit 0
+}
 foreach arg $argv {
     if {[regexp {^--prefix=(.+)$} $arg -> value]} {set prefix $value
     } elseif {$arg eq "--enable-ai"} {set ai 1
@@ -15,15 +26,42 @@ foreach arg $argv {
     } elseif {$arg eq "--disable-agent"} {
     } else {error "Unsupported option: $arg"}
 }
+# Prefer the ABI of the interpreter running configure.
+# FreeBSD and other systems may expose only versioned pkg-config modules.
+if {![info exists ::env(TCLTK_CFLAGS)] || ![info exists ::env(TCLTK_LIBS)]} {
+    set version [info tclversion]
+    set modules {}
+    foreach tcl [list tcl$version tcl-$version tcl] {
+        foreach tk [list tk$version tk-$version tk] {
+            if {[catch {exec pkg-config --modversion $tcl} tv] ||
+                [catch {exec pkg-config --modversion $tk} kv]} {
+                continue
+            }
+            if {![string match "${version}.*" $tv] && $tv ne $version} {continue}
+            if {![string match "${version}.*" $kv] && $kv ne $version} {continue}
+            if {[catch {exec pkg-config --cflags $tk $tcl} detectedFlags] ||
+                [catch {exec pkg-config --libs $tk $tcl} detectedLibs]} {
+                continue
+            }
+            set modules [list $tk $tcl]
+            break
+        }
+        if {[llength $modules]} {break}
+    }
+    if {![llength $modules]} {
+        error "Cannot find matching Tcl/Tk $version pkg-config modules; set TCLTK_CFLAGS and TCLTK_LIBS explicitly"
+    }
+    puts "Detected Tcl/Tk modules: $modules"
+}
 if {[info exists ::env(TCLTK_CFLAGS)]} {
     set cflags $::env(TCLTK_CFLAGS)
 } else {
-    set cflags [exec pkg-config --cflags tcl tk]
+    set cflags $detectedFlags
 }
 if {[info exists ::env(TCLTK_LIBS)]} {
     set libs $::env(TCLTK_LIBS)
 } else {
-    set libs [exec pkg-config --libs tk tcl]
+    set libs $detectedLibs
 }
 set os $::tcl_platform(os)
 set suffix {}
