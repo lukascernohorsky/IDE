@@ -283,3 +283,17 @@ ukončení Fontconfig a žádný hlášený nález ASan/UBSan/LSan.
 Jde pouze o experimentální testovací sestavení. Původní povinná
 kvalifikace Tk 8.6 zůstává neúspěšná a produkční ukončování
 Fontconfig se tímto nemění.
+
+The next Native make candidate combines Quick Open ranking (#181) with
+the exact qualified libai #118 SDK:
+`8bb5a4c44005720d4872d210a0c3a549f3d91899199c7d9d30f677b616e9c18f`
+(tree `ea70c6de82bd78a4f8dc44b97e90d328b5da5eec5d9a0144fbd85a4e2e33983e`).
+The SDK passed all four qualification jobs; Agent #148 on the same SDK
+passed all five, including FreeBSD 15.2-RELEASE. IDE's Native make
+qualification remains independent; the pinned Tk9 lifetime diagnostic
+is not a production Tk8.6 leak qualification.
+
+**Česky:** Kandidát #181 využívá přesně kvalifikovanou libai #118 (4/4)
+stejně jako Agent #148 (5/5, včetně FreeBSD 15.2-RELEASE). Nové
+ověření Native make pro IDE zůstává samostatné. Diagnostika Tk9
+neprokazuje čistou produkční konfiguraci Tk8.6.
