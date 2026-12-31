@@ -188,17 +188,7 @@ jobs:
       matrix:
         include:
           - major: 8
-            version: '8.6'
-            package: '86'
-            libdir: /usr/local/lib
-            tcl_header: /usr/local/include/tcl8.6
-            tk_header: /usr/local/include/tk8.6
           - major: 9
-            version: '9.0'
-            package: '90'
-            libdir: /usr/local/lib
-            tcl_header: /usr/local/include/tcl9.0
-            tk_header: /usr/local/include/tk9.0
     steps:
       - uses: actions/checkout@v6
         with:
@@ -226,26 +216,69 @@ jobs:
           mem: 4096
           copyback: false
           prepare: |
-            pkg install -y cmake curl pkgconf tcl${{ matrix.package }} tk${{ matrix.package }} xorg-vfbserver xdpyinfo xauth dejavu
+            if [ "${{ matrix.major }}" = 8 ]; then
+              pkg install -y cmake curl pkgconf tcl86 tk86 xorg-vfbserver xdpyinfo xauth dejavu
+            else
+              # FreeBSD ports renamed the Tcl/Tk 9 origins in November 2026.
+              pkg install -y cmake curl pkgconf lang/tcl x11-toolkits/tk xorg-vfbserver xdpyinfo xauth dejavu
+            fi
           run: |
             set -eu
             uname -a
             cc --version
             sh ci/check-freebsd-release.sh
             sh ci/test-freebsd-release.sh
-            version=${{ matrix.version }}
             major=${{ matrix.major }}
-            tcl="/usr/local/bin/tclsh$version"
-            libdir=${{ matrix.libdir }}
             if [ "$major" = 8 ]; then
-              tcllib="$libdir/libtcl86.so"
-              tklib="$libdir/libtk86.so"
+              # Retain the already used Tcl/Tk 8.6 package layout.
+              tcl=/usr/local/bin/tclsh8.6
+              tcllib=/usr/local/lib/libtcl86.so
+              tklib=/usr/local/lib/libtk86.so
+              tcl_header=/usr/local/include/tcl8.6
+              tk_header=/usr/local/include/tk8.6
             else
-              tcllib="$libdir/$(set +u; . "$libdir/tcl$version/tclConfig.sh"; printf '%s' "$TCL_LIB_FILE")"
-              tklib="$libdir/$(set +u; . "$libdir/tk$version/tkConfig.sh"; printf '%s' "$TK_LIB_FILE")"
+              # Resolve exact installed package files rather than guessing
+              # Tcl 9.0 paths after the renamed 9.x packages change minor.
+              unique_pkg_file() (
+                origin=$1
+                pattern=$2
+                listed="$(pkg query -e "%o = $origin" '%Fp')"
+                matches="$(printf '%s\n' "$listed" | while IFS= read -r path; do
+                  case "$path" in $pattern) [ ! -f "$path" ] || realpath "$path";; esac
+                done | sort -u)"
+                if [ -z "$matches" ] || [ "$(printf '%s\n' "$matches" | wc -l | tr -d '[:space:]')" -ne 1 ]; then
+                  echo "Missing or ambiguous $origin installed file: $pattern" >&2
+                  exit 1
+                fi
+                printf '%s\n' "$matches"
+              )
+              tcl="$(unique_pkg_file lang/tcl '/usr/local/bin/tclsh9.[0-9]*')"
+              test -x "$tcl"
+              version="$(printf '%s\n' 'puts [info tclversion]' | "$tcl")"
+              case "$version" in 9.*) ;; *) echo "Expected Tcl 9.x, got $version" >&2; exit 1;; esac
+              tcl_config="$(unique_pkg_file lang/tcl '*/tclConfig.sh')"
+              tk_config="$(unique_pkg_file x11-toolkits/tk '*/tkConfig.sh')"
+              tcl_version="$(set +u; . "$tcl_config"; printf '%s' "$TCL_VERSION")"
+              tk_version="$(set +u; . "$tk_config"; printf '%s' "$TK_VERSION")"
+              test "$tcl_version" = "$version"
+              test "$tk_version" = "$version"
+              tcl_file="$(set +u; . "$tcl_config"; printf '%s' "$TCL_LIB_FILE")"
+              tk_file="$(set +u; . "$tk_config"; printf '%s' "$TK_LIB_FILE")"
+              case "$tcl_file" in ''|*/*) exit 1;; esac
+              case "$tk_file" in ''|*/*) exit 1;; esac
+              tcllib="$(unique_pkg_file lang/tcl "*/$tcl_file")"
+              tklib="$(unique_pkg_file x11-toolkits/tk "*/$tk_file")"
+              tcl_header_file="$(unique_pkg_file lang/tcl '*/tcl.h')"
+              tk_header_file="$(unique_pkg_file x11-toolkits/tk '*/tk.h')"
+              tcl_header="$(dirname "$tcl_header_file")"
+              tk_header="$(dirname "$tk_header_file")"
+              printf 'Tcl %s config=%s library=%s headers=%s\n' "$version" "$tcl_config" "$tcllib" "$tcl_header"
+              printf 'Tk %s config=%s library=%s headers=%s\n' "$version" "$tk_config" "$tklib" "$tk_header"
             fi
             test -f "$tcllib"
             test -f "$tklib"
+            test -f "$tcl_header/tcl.h"
+            test -f "$tk_header/tk.h"
             export DISPLAY=:99
             Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
             xvfb_pid=$!
@@ -263,7 +296,7 @@ jobs:
             "$tcl" ci/extended-os.tcl --expect-os=FreeBSD --tcl-major="$major" \
               --work="/tmp/ide-extended-$$" --with-sdk-source="$PWD/.ci-libai" \
               -DTCL_TCLSH="$tcl" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
-              -DTCL_INCLUDE_PATH=${{ matrix.tcl_header }} -DTK_INCLUDE_PATH=${{ matrix.tk_header }}
+              -DTCL_INCLUDE_PATH="$tcl_header" -DTK_INCLUDE_PATH="$tk_header"
   netbsd:
     if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-unix-') || startsWith(github.ref, 'refs/heads/tests/ide-extended-os-qualification-all-'))) || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'unix' || inputs.platform == 'all'))
     runs-on: ubuntu-24.04

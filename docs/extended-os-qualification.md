@@ -98,3 +98,21 @@ Doplněné lokální kontroly: stejný prefix SDK pro Unix Make i Windows
 CMake/Ninja, odmítnutí chybějících artefaktů SDK, výběr skupin a odmítnutí
 72 neplatných výsledkových kombinací včetně neúplného all běhu. Skutečné
 hostované výsledky zůstávají neověřené.
+
+FreeBSD's prior `tcl90`/`tk90` names failed during Agent Unix CI #1 package
+installation. The official FreeBSD ports
+[rename](https://cgit.freebsd.org/ports/commit/Mk?id=441bc7f0904b21b777c7a8815a10476b5faaa71d)
+now supplies Tcl/Tk 9.x through `lang/tcl` and `x11-toolkits/tk`.
+The FreeBSD Tcl 8.6 lane retains its existing layout. The Tcl 9 lane uses
+[pkg query](https://man.freebsd.org/cgi/man.cgi?query=pkg-query) to find
+unique real files owned by these installed package origins: the interpreter,
+Tcl/Tk config scripts, their declared libraries and headers. It checks the
+actual interpreter minor against both configs; missing, ambiguous or mismatched
+paths fail. CMake receives these real paths while the ordinary native build
+still uses its own configure detection. This is a prerequisite correction,
+not a claim that the IDE FreeBSD Tcl9 lane has passed.
+
+Česky: FreeBSD Tcl/Tk 9 po přejmenování portů hledá skutečnou verzi a
+jednoznačné soubory v nainstalovaných balících, nikoli pevné cesty 9.0.
+Tcl/Tk 8.6 zůstává beze změny. GUI a oba AI profily nejsou oslabeny;
+nový IDE běh čeká na skutečnou kvalifikaci.
