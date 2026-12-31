@@ -252,3 +252,34 @@ production platforms. No leak suppression is introduced.
 zkoušky Tcl/Tk 9.0.3. Následující izolovaný běh ověří skutečné ukončení
 IDE s testovacím obalem a stejným nastavením sanitizérů, nikoli novou
 produkční závislost. Běžné sestavení ani povinné kontroly nemění.
+
+
+### Actual IDE Tcl/Tk 9 finalization comparison #3
+
+[Run 52954373948](https://github.com/lukascernohorsky/IDE/actions/runs/52954373948)
+completed successfully on Linux with the exact pinned Tcl/Tk 9.0.3,
+AI disabled and the explicit test-only finalization wrapper. CTest
+passed 12/12; GUI exit 1/1; GUI events 232/232; designer UI 38/38;
+GUI VCS 6/6 executed with six optional skips. All five command exit
+statuses are zero. Each of the three named GUI processes displayed
+exactly one before/after FcFini marker and exited with leak detection
+enabled, without a reported ASan, UBSan or LSan error. The corresponding
+unwrapped comparison #2 had the same functional results but failed
+with 320 bytes in three allocations per GUI process.
+
+This closes the narrow Linux AI-off shutdown experiment, not the
+production qualification. The other required Tcl/Tk 8.6 defensive
+lane still has its reported allocation findings. Keep the unwrapped
+ordinary executable and its tests unchanged; do not treat the
+diagnostic as permission to finalize a shared library globally in
+production or to suppress findings. Separate AI-enabled and other
+platforms require their own qualification.
+
+**Česky:** Třetí cílený běh skutečného IDE s Tcl/Tk 9.0.3 na Linuxu
+(bez AI) prošel: CTest 12/12, GUI 232/232, designer 38/38, GUI VCS
+6/6 provedených a šest volitelných přeskočených. Všechny návratové
+kódy byly nulové; tři GUI procesy mají po jednom páru značek
+ukončení Fontconfig a žádný hlášený nález ASan/UBSan/LSan.
+Jde pouze o experimentální testovací sestavení. Původní povinná
+kvalifikace Tk 8.6 zůstává neúspěšná a produkční ukončování
+Fontconfig se tímto nemění.
