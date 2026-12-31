@@ -62,7 +62,7 @@ if {$guiRunner ne "skip"} {
     }
 }
 if {$libai ne {}} {
-    foreach test {ai_config ai_context} {
+    foreach test {ai_config ai_context ai_catalog} {
         run $binary --headless --script tests/$test.test
     }
     foreach test {ai_bridge ai_async} {
@@ -77,7 +77,7 @@ if {$stage ne {}} {
     run $exe --headless --script tests/core.test
     run $exe --headless --script tests/designer.test
     if {$libai ne {}} {
-        foreach test {ai_config ai_context} {
+        foreach test {ai_config ai_context ai_catalog} {
             run $exe --headless --script tests/$test.test
         }
         foreach test {ai_bridge ai_async} {

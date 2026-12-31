@@ -199,6 +199,7 @@ endif()
 
 if(BUILD_TESTING)
   add_test(NAME ai_context COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_context.test")
+  add_test(NAME ai_catalog COMMAND ide --headless --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/ai_catalog.test")
 endif()
 
 endif() # IDE_ENABLE_AI

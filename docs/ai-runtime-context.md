@@ -90,3 +90,16 @@ wrapped screen rows. Cancellation, errors and model-list/runtime queries do
 not publish response metrics. Streaming and history retain their existing
 behavior without an additional response buffer. Older SDKs omit this label;
 AI-disabled builds remain unchanged.
+
+## Local model list filter
+
+After an explicit **List models** request, **Filter models** ranks literal
+matches in the already received list: exact ID, prefix, then interior
+match (ASCII case-insensitive, provider order within a rank). Duplicates
+and exact IDs are retained. Typing in the filter neither changes the
+selected model nor starts a request; clearing it displays the original
+list. A provider/endpoint change invalidates the list, including any
+in-flight refresh. The optional libai #118 ranking API is used only when
+available; older SDKs retain the unfiltered chooser. An oversized catalog
+or query leaves the original list intact. This is separate from runtime
+or model-context observations.

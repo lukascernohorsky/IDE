@@ -4,6 +4,12 @@
 #include <llama_provider.h>
 #include <http.h>
 #include <string.h>
+#include <stdlib.h>
+#if defined(__has_include)
+# if __has_include(<model_list.h>)
+#  include <model_list.h>
+# endif
+#endif
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
 #else
@@ -103,7 +109,74 @@ static int command(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const obj
     Tcl_DecrRefCount(owned);
     return rc;
 }
+/* The worker already yields a bounded NUL-separated byte catalog. This
+ * command only ranks that existing catalog, never dispatches a provider. */
+static int catalog_rank(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const objv[])
+{
+    (void)data;
+    if(objc==2 && !strcmp(Tcl_GetString(objv[1]),"supported")) {
+#ifdef LIBAI_HAVE_MODEL_LIST_RANKED_INDICES
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(1));
+#else
+        Tcl_SetObjResult(i,Tcl_NewBooleanObj(0));
+#endif
+        return TCL_OK;
+    }
+    if(objc!=3) {
+        Tcl_WrongNumArgs(i,1,objv,"supported | catalogBytes queryBytes");
+        return TCL_ERROR;
+    }
+#ifdef LIBAI_HAVE_MODEL_LIST_RANKED_INDICES
+    count_t n,q;
+    unsigned char *catalog=Tcl_GetByteArrayFromObj(objv[1],&n);
+    unsigned char *query=Tcl_GetByteArrayFromObj(objv[2],&q);
+    if(n<0 || n>1048576 || q<0 || q>1024 ||
+       (q && memchr(query,0,(size_t)q))) return fail(i,IDE_PROVIDER_INVALID,0);
+    size_t count=0,offset=0;
+    while(offset<(size_t)n) {
+        unsigned char *end=memchr(catalog+offset,0,(size_t)n-offset);
+        if(!end || end==catalog+offset || ++count>8192)
+            return fail(i,IDE_PROVIDER_INVALID,0);
+        offset=(size_t)(end-catalog)+1;
+    }
+    libai_model_list_entry *entries=calloc(count?count:1,sizeof *entries);
+    size_t *indices=calloc(count?count:1,sizeof *indices);
+    if(!entries || !indices) {
+        free(entries); free(indices);
+        Tcl_SetObjResult(i,Tcl_NewStringObj("Cannot allocate model ranking",-1));
+        return TCL_ERROR;
+    }
+    offset=0;
+    for(size_t k=0;k<count;++k) {
+        unsigned char *end=memchr(catalog+offset,0,(size_t)n-offset);
+        entries[k]=(libai_model_list_entry){offset,(size_t)(end-catalog)-offset};
+        offset=(size_t)(end-catalog)+1;
+    }
+    /* Borrow only for this synchronous call; the ranking reads the catalog. */
+    libai_model_list list={(char *)catalog,(size_t)n,(size_t)n,entries,count,count};
+    size_t required=0;
+    int rc=libai_model_list_query_ranked_indices(&list,
+        (ide_provider_text){(const char *)query,(size_t)q},LIBAI_MODEL_QUERY_ASCII_ICASE,
+        indices,count,&required);
+    Tcl_Obj *result=Tcl_NewListObj(0,NULL);
+    Tcl_IncrRefCount(result);
+    if(!rc) for(size_t k=0;k<required;++k) {
+        if(Tcl_ListObjAppendElement(i,result,Tcl_NewWideIntObj((Tcl_WideInt)indices[k]))!=TCL_OK) {
+            rc=-1; break;
+        }
+    }
+    if(!rc) Tcl_SetObjResult(i,result);
+    Tcl_DecrRefCount(result);
+    free(entries); free(indices);
+    if(rc) return fail(i,IDE_PROVIDER_INVALID,0);
+    return TCL_OK;
+#else
+    Tcl_SetObjResult(i,Tcl_NewStringObj("Model ranking unavailable with this libai SDK",-1));
+    return TCL_ERROR;
+#endif
+}
 int ide_ai_register(Tcl_Interp *i)
 {
-    return Tcl_CreateObjCommand(i,"::ide::ai",command,NULL,NULL)?TCL_OK:TCL_ERROR;
+    if(!Tcl_CreateObjCommand(i,"::ide::ai",command,NULL,NULL)) return TCL_ERROR;
+    return Tcl_CreateObjCommand(i,"::ide::ai_catalog_rank",catalog_rank,NULL,NULL)?TCL_OK:TCL_ERROR;
 }

@@ -80,3 +80,15 @@ tokenů ani zalomené řádky zobrazení. Při zrušení, chybě nebo dotazu na
 modely/kontext se metriky odpovědi nezveřejní. Průběžný výstup a historie
 zůstávají beze změny, bez dalšího bufferu. Starší SDK údaj nezobrazují,
 sestavení bez AI zůstává stejné.
+
+## Místní filtr seznamu modelů
+
+Po výslovném **List models** filtr **Filter models** seřadí doslovné
+shody v už načteném seznamu: přesný identifikátor, začátek, potom výskyt
+uvnitř názvu (ASCII bez rozlišení velikosti, v rámci pořadí zachovává
+pořadí poskytovatele). Zachovává duplicity i přesné identifikátory.
+Psaní do filtru nemění vybraný model ani nespouští požadavek; jeho
+smazání obnoví původní seznam. Změna poskytovatele nebo adresy zneplatní
+seznam i rozpracované načtení. Volitelná funkce libai #118 se používá
+jen pokud je dostupná; se starším SDK zůstane nefiltrovaný výběr.
+Při překročení limitu se zachová původní seznam.
