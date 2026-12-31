@@ -12,6 +12,10 @@ Release targets, not promised dates. A stage is complete only after its acceptan
 | 0.6 | Visual interface designer: shared model and drag/drop editor, Tcl/Tk GUI, C/ncurses TUI, HTML/CSS/JS web output | Model, hierarchy editor, JSON, native Tk snapshot and standalone GUI export; initial fixed-cell TUI snapshot and interactive C export candidate; initial semantic responsive HTML/CSS export and source review, browser preview pending | [#10](https://github.com/lukascernohorsky/IDE/issues/10), [#11](https://github.com/lukascernohorsky/IDE/issues/11), [#12](https://github.com/lukascernohorsky/IDE/issues/12), [#13](https://github.com/lukascernohorsky/IDE/issues/13) |
 | 1.0 | Mobile UX, cross-platform packaging, security/performance, optional platform WebPreview, documentation | Planned | [#9](https://github.com/lukascernohorsky/IDE/issues/9) |
 
+## Joint native appearance programme (UI-N01–UI-N09)
+
+The approved [native appearance plan](native-appearance-plan.md) applies to all IDE launch profiles and is coordinated with Agent. Prioritize UI-N09 (system cursor theme and size on first main/dialog window map), then the shared, independently shipped appearance package and remaining adaptive appearance work. Qualification is per exact platform, toolkit and candidate; no new mandatory runtime dependency and no libai GUI dependency.
+
 ## Release gates
 
 Development CI uses Debian, FreeBSD, NetBSD, OpenBSD and Windows; macOS runs independently. FreeBSD test qualification requires 15.2 or newer (kernel and userland, RELEASE with patch levels, STABLE, CURRENT or numbered BETA/RC), never an older or malformed version; the exact PR #125 candidate passed native FreeBSD 15.2 testing; later candidates require their own qualification. Infrastructure-only macOS cancellations do not block development or count as success. Actual macOS failures require investigation. All declared release platforms must pass on the exact release SHA.
