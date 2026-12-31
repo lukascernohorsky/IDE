@@ -44,25 +44,45 @@ proc ::ide::quickopen::scan {root {entryLimit 5000} {depthLimit 24}} {
     return [dict create paths $index examined $examined skipped $skipped truncated $truncated]
 }
 
-# Rank literal basename matches before path-only matches. Never evaluate
-# glob metacharacters, regular expressions or Tcl in the search term.
+# Prefer exact paths and filenames, then prefixes before interior matches.
+# Keep literal, case-insensitive matching and deterministic dictionary order
+# within each rank. Never interpret a pattern or read file contents.
 proc ::ide::quickopen::filter {index query {limit 200}} {
     if {[string length $query] > 1024 || [regexp {[\x00\r\n]} $query]} {
         error "Enter a single-line filename or path (up to 1024 characters)."
     }
+    if {![string is integer -strict $limit] || $limit < 1 || $limit > 200} {
+        error "Invalid result limit (1–200)."
+    }
     set term [string tolower $query]
-    set names {}
-    set paths {}
+    for {set i 0} {$i < 6} {incr i} {set ranks($i) {}}
+    set count 0
     foreach entry $index {
         lassign $entry display parts
-        if {$term eq {} || [string first $term [string tolower [lindex $parts end]]] >= 0} {
-            lappend names $entry
-        } elseif {[string first $term [string tolower $display]] >= 0} {
-            lappend paths $entry
+        set path [string tolower $display]
+        set name [string tolower [lindex $parts end]]
+        if {$term eq {} || $term eq $path} {
+            set rank 0
+        } elseif {$term eq $name} {
+            set rank 1
+        } elseif {[string first $term $name] == 0} {
+            set rank 2
+        } elseif {[string first $term $name] >= 0} {
+            set rank 3
+        } elseif {[string first $term $path] == 0} {
+            set rank 4
+        } elseif {[string first $term $path] >= 0} {
+            set rank 5
+        } else {
+            continue
         }
+        lappend ranks($rank) $entry
+        incr count
     }
-    set count [expr {[llength $names] + [llength $paths]}]
-    set sorted [concat [lsort -dictionary -index 0 $names] [lsort -dictionary -index 0 $paths]]
+    set sorted {}
+    for {set i 0} {$i < 6 && [llength $sorted] < $limit} {incr i} {
+        set sorted [concat $sorted [lsort -dictionary -index 0 $ranks($i)]]
+    }
     return [dict create count $count matches [lrange $sorted 0 [expr {$limit-1}]]]
 }
 

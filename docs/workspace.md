@@ -271,15 +271,19 @@ GUI run; the headless font-size policy has independent regression coverage.
 
 Navigate → Quick Open (Ctrl+P, Command+P on macOS) opens a filename picker for
 the explicitly selected project folder. Enter a literal filename or relative
-path; matching ignores case and ranks filename matches before path-only
-matches. Punctuation such as brackets is not interpreted as a pattern.
+path; matching ignores case. Exact relative paths and filenames rank first,
+then filename prefixes and interior matches, then path-only prefixes and
+interior matches. Each rank keeps dictionary order. Punctuation such as
+brackets is not interpreted as a pattern.
 Leave the field empty to list files. Up/Down in the query select a result;
 Return, Open or a row double-click opens it. Escape cancels. An already-open
 document is selected without reloading or replacing any unsaved edits.
 
 The picker indexes metadata, not content, and starts a fresh snapshot each
-time it opens. Refresh rescans the original folder; the filter operates on
-the snapshot between scans. It skips non-regular entries, symlinks and
+time it opens. Refresh rescans the original folder and retains the selected
+file if it is still visible; if it is gone, the first ranked result is
+selected. Changing the query selects the first ranked result. The filter
+operates on the snapshot between scans. It skips non-regular entries, symlinks and
 .git, BitKeeper and SCCS entries; it examines at most 5,000 eligible entries
 and descends at most 24 levels. It displays up to 200 matches and reports
 match count, truncation and skipped entries. Filenames are handled according
@@ -290,9 +294,9 @@ rejected at activation. These checks are not race-free filesystem confinement.
 No file is written, renamed or executed. The existing document opener still
 enforces normal text decoding and file size limits.
 
-Five headless regression cases and three native Tk GUI cases (108–110) cover
-these operations. Headless results are recorded in [progress](progress.md);
-the new GUI cases await actual graphical qualification.
+Eight headless regression cases and four native Tk GUI cases cover these
+operations, including exact ranking, the 200-result cap and refresh
+selection. The new GUI refresh test still awaits graphical qualification.
 
 ## Recently Closed Files
 

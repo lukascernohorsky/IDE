@@ -72,15 +72,22 @@ proc ::ide::quickopen_ui::refresh {} {
         .quickopen.status configure -text $message
         return
     }
-    filter
+    filter 1
 }
-proc ::ide::quickopen_ui::filter {} {
+proc ::ide::quickopen_ui::filter {{preserve 0}} {
     variable root
     variable snapshot
     variable matches
     variable query
     if {![winfo exists .quickopen.results] || ![winfo exists .quickopen.open] || ![winfo exists .quickopen.status]} {return}
     set tree .quickopen.results
+    set selected {}
+    if {$preserve} {
+        set at [lsearch -exact [$tree children {}] [lindex [$tree selection] 0]]
+        if {$at >= 0 && $at < [llength $matches]} {
+            set selected [lindex $matches $at]
+        }
+    }
     set matches {}
     $tree delete [$tree children {}]
     .quickopen.open state disabled
@@ -104,9 +111,12 @@ proc ::ide::quickopen_ui::filter {} {
     }
     $tree column #0 -width $width -minwidth $width -stretch 1
     if {[llength $matches]} {
-        set item [lindex [$tree children {}] 0]
+        set at [lsearch -exact $matches $selected]
+        if {$at < 0} {set at 0}
+        set item [lindex [$tree children {}] $at]
         $tree selection set $item
         $tree focus $item
+        $tree see $item
         .quickopen.open state !disabled
     }
     set status "Showing [llength $matches] of [dict get $result count] matches"
