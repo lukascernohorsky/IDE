@@ -36,3 +36,21 @@ druhé provádí běžné testy s ASan, UBSan a kontrolou úniků paměti. Chyb�
 či neomezené výstupy nebo nálezy znamenají neúspěch, nikoli výjimku. Limit
 jednoho rámce nedokazuje bezpečnost celé rekurze nebo zásobníku vlákna.
 Stávající platformní testy zůstávají povinné.
+
+Follow-up: the 16 KiB process-poll scratch buffer now belongs to the existing
+interpreter-owned process pool. The same bounded native reads are copied
+into independent Tcl bytearrays before the command returns. This avoids
+per-poll allocation and does not change process limits or permissions.
+Actual local fortified GCC Release compilation still reports 29 production
+frames: the process bridge command fell from 18,608 to 2,224 bytes, and the
+largest remaining frame is 4,704 bytes. The native process suite passed
+12/12 including multi-chunk 40 KiB output, independent concurrent child
+exit statuses and retained earlier bytearray contents. The normal local
+AI-off CTest suite passed 12/12; optional BitKeeper-dependent cases and
+hosted sanitizer/GUI qualification remain separately tracked.
+
+**Česky:** Vyrovnávací paměť čtení procesu je nyní součástí existujícího
+objektu interpretu. Rámec příkazu klesl z 18 608 na 2 224 B, největší
+zbývající produkční rámec má 4 704 B. Běžné limity, výstup a oprávnění
+se nemění; 12/12 testů procesu prošlo včetně nezávislého zachování dat
+z více bloků a současného běhu dvou lokálních procesů.

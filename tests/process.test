@@ -125,6 +125,51 @@ test process-11 {UTF-8 output delivered byte by byte drains the final tail} -bod
     append output $part
     list [expr {$output eq [encoding convertfrom utf-8 $bytes]}] $tail
 } -result {1 {}}
+test process-12 {Native poll buffers retain earlier bytearrays across ordinary concurrent output} -body {
+    set ids {}
+    set first {}
+    set firstHex {}
+    set complete 0
+    set maxChunk 0
+    set chunks 0
+    set output1 {}
+    set output2 {}
+    set status1 {}
+    set status2 {}
+    try {
+        foreach name {process_chunks.tcl process_exit.tcl} {
+            lappend ids [::ide::native_process start 0 [encoding convertto utf-8 $cwd] \
+                {*}[lmap arg [child_command $name] {encoding convertto utf-8 $arg}]]
+        }
+        lassign $ids a b
+        set until [expr {[clock milliseconds]+5000}]
+        while {[clock milliseconds] < $until} {
+            lassign [::ide::native_process poll $a] part kind code
+            if {$part ne {}} {
+                if {$firstHex eq {}} {
+                    set first $part
+                    set firstHex [binary encode hex $part]
+                }
+                incr chunks
+                set maxChunk [expr {max($maxChunk,[string length $part])}]
+                append output1 $part
+            }
+            if {$kind != 0 && $part eq {}} {set status1 [list $kind $code]}
+            lassign [::ide::native_process poll $b] other kind code
+            append output2 $other
+            if {$kind != 0 && $other eq {}} {set status2 [list $kind $code]}
+            if {$status1 ne {} && $status2 ne {}} {set complete 1; break}
+            after 5
+        }
+        list $complete [expr {$chunks >= 3 && $maxChunk <= 16384}] \
+            [expr {$output1 eq [string repeat abcdefghij 4096]}] \
+            [string match *before* $output2] \
+            [expr {$firstHex ne {} && [binary encode hex $first] eq $firstHex}] \
+            $status1 $status2
+    } finally {
+        foreach id $ids {::ide::native_process release $id}
+    }
+} -result {1 1 1 1 1 {1 0} {1 37}}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {error "$failed tests failed"}
