@@ -164,6 +164,36 @@ static int restore_inherited_locale(Tcl_Interp *interp, const char *restore)
     return 0;
 }
 
+static void usage(FILE *out)
+{
+    fprintf(out, "Usage: ide [--mode=notepad|editor|ide] [--headless] "
+                 "[--script path] [--version] [--] [file ...]\n"
+                 "Default mode: ide. Use --mode=notepad for plain text or "
+                 "--mode=editor for file and code editing.\n"
+                 "File arguments open existing files in graphical modes. "
+                 "Use -- before filenames beginning with '-'.\n"
+                 "Headless scripts cannot request graphical file tabs.\n");
+}
+
+/* Do not open a different filename when a native argv string cannot be
+ * converted losslessly using Tcl's selected filesystem encoding. */
+static int append_startup_file(Tcl_Interp *interp, Tcl_Obj *list, const char *path)
+{
+    Tcl_DString utf, native;
+    Tcl_ExternalToUtfDString(NULL, path, -1, &utf);
+    Tcl_UtfToExternalDString(NULL, Tcl_DStringValue(&utf), Tcl_DStringLength(&utf), &native);
+    int status = TCL_ERROR;
+    if (strcmp(path, Tcl_DStringValue(&native)) == 0) {
+        status = Tcl_ListObjAppendElement(interp, list,
+                     Tcl_NewStringObj(Tcl_DStringValue(&utf), Tcl_DStringLength(&utf)));
+    } else {
+        Tcl_SetObjResult(interp, Tcl_NewStringObj("Cannot decode a filename argument without loss", -1));
+    }
+    Tcl_DStringFree(&native);
+    Tcl_DStringFree(&utf);
+    return status;
+}
+
 int main(int argc, char **argv)
 {
     int headless = 0;
@@ -172,19 +202,40 @@ int main(int argc, char **argv)
     int http_ready = 0;
 #endif
     const char *script = NULL;
+    const char *mode = "ide";
+    int mode_seen = 0, positional = 0, file_count = 0;
+    /* Compact the argv pointers in place, never change their string contents.
+     * Each destination index is no later than its already parsed argument. */
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--headless") == 0) {
+        if (positional || argv[i][0] != '-') {
+            if (argv[i][0] == '\0') {usage(stderr); return 2;}
+            argv[1 + file_count++] = argv[i];
+        } else if (strcmp(argv[i], "--") == 0) {
+            positional = 1;
+        } else if (strcmp(argv[i], "--headless") == 0) {
             headless = 1;
         } else if (strcmp(argv[i], "--script") == 0 && i + 1 < argc) {
             script = argv[++i];
         } else if (strcmp(argv[i], "--version") == 0) {
             puts(IDE_VERSION);
             return 0;
+        } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            usage(stdout);
+            return 0;
+        } else if (strncmp(argv[i], "--mode=", 7) == 0 && !mode_seen) {
+            mode = argv[i] + 7;
+            mode_seen = 1;
+            if (strcmp(mode,"notepad") && strcmp(mode,"editor") && strcmp(mode,"ide")) {
+                usage(stderr);
+                return 2;
+            }
         } else {
-            fprintf(stderr, "Usage: ide [--headless] [--script path] [--version]\n");
+            usage(stderr);
             return 2;
         }
     }
+    if (headless && file_count) {usage(stderr); return 2;}
+    const int full = strcmp(mode, "ide") == 0;
 
     int utf8_fallback=0, locale_hint_active=0;
     const char *restore_all=NULL;
@@ -212,18 +263,35 @@ int main(int argc, char **argv)
         goto done;
     }
     Tcl_CreateObjCommand(interp, "::ide::version", version_command, NULL, NULL);
-    if (ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
-    if (ide_fs_create_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
-    if (ide_designer_json_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
-#ifdef IDE_ENABLE_AI
-    if (ide_http_init()!=0) { status=1; goto done; }
-    http_ready=1;
-    if (ide_ai_register(interp)!=TCL_OK || ide_ai_async_register(interp)!=TCL_OK) { status=report_error(interp); goto done; }
-    Tcl_SetVar(interp, "::ide::ai_enabled", "1", TCL_GLOBAL_ONLY);
-#else
-    Tcl_SetVar(interp, "::ide::ai_enabled", "0", TCL_GLOBAL_ONLY);
-#endif
+    Tcl_SetVar(interp, "::ide::mode", mode, TCL_GLOBAL_ONLY);
     Tcl_SetVar(interp, "::ide::headless", headless ? "1" : "0", TCL_GLOBAL_ONLY);
+    Tcl_SetVar(interp, "::ide::ai_enabled", "0", TCL_GLOBAL_ONLY);
+    if (full && ide_process_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
+    if (strcmp(mode, "notepad") && ide_fs_create_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
+    if (full && ide_designer_json_register(interp)!=TCL_OK) {status=report_error(interp); goto done;}
+#ifdef IDE_ENABLE_AI
+    if (full) {
+        if (ide_http_init()!=0) { status=1; goto done; }
+        http_ready=1;
+        if (ide_ai_register(interp)!=TCL_OK || ide_ai_async_register(interp)!=TCL_OK) { status=report_error(interp); goto done; }
+        Tcl_SetVar(interp, "::ide::ai_enabled", "1", TCL_GLOBAL_ONLY);
+    }
+#endif
+    Tcl_Obj *startup_files = Tcl_NewListObj(0, NULL);
+    Tcl_IncrRefCount(startup_files);
+    for (int i = 0; i < file_count; ++i) {
+        if (append_startup_file(interp, startup_files, argv[1+i]) != TCL_OK) {
+            Tcl_DecrRefCount(startup_files);
+            status = report_error(interp);
+            goto done;
+        }
+    }
+    if (!Tcl_SetVar2Ex(interp, "::ide::startup_files", NULL, startup_files, TCL_GLOBAL_ONLY)) {
+        Tcl_DecrRefCount(startup_files);
+        status = report_error(interp);
+        goto done;
+    }
+    Tcl_DecrRefCount(startup_files);
     if (Tcl_Eval(interp,
         "set ::ide::library {}\n"
         "set d [file dirname [info nameofexecutable]]\n"

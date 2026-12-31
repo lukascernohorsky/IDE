@@ -2,15 +2,24 @@
 
 [![Build and test](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml)
 
-Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the primary version-control backend, with Git as a peer alternative. Project → Version Control provides a local status, history, diff and explicitly confirmed commit workflow in the development candidate. Native BitKeeper tools are preferred; Git has original BitKeeper-style full-context, whitespace-aware comparison and search, synchronized revision graph, changeset, commit and conflict tools, including explicit completion of an existing conventional merge. See [the VCS guide](docs/vcs.md) for boundaries and qualification. Repository Information retains the tool-free metadata inspection. Optional local AI chat targets Ollama and llama.cpp through the separate libai library.
+Independent, offline-first, cross-platform integrated development environment written in C and Tcl/Tk. BitKeeper is the primary version-control backend, with Git as a peer alternative. Project → Version Control provides a local status, history, diff and explicitly confirmed commit workflow in the integrated development baseline. Native BitKeeper tools are preferred; Git has original BitKeeper-style full-context, whitespace-aware comparison and search, synchronized revision graph, changeset, commit and conflict tools, including explicit completion of an existing conventional merge. See [the VCS guide](docs/vcs.md) for boundaries and qualification. Repository Information retains the tool-free metadata inspection. Optional local AI chat targets Ollama and llama.cpp through the separate libai library.
 
 This is a new implementation, not a fork of OpenKomodoIDE.
 
-**Development status:** 0.1.0 development, not a released or production-ready IDE. Exact [PR #125 candidate](https://github.com/lukascernohorsky/IDE/commit/bbcbe09a941a36207f79193e31595af38a4f548e) passed all 12 hosted jobs: [Build and test](https://github.com/lukascernohorsky/IDE/actions/runs/52107423253), [Native Make](https://github.com/lukascernohorsky/IDE/actions/runs/52107423254), [macOS](https://github.com/lukascernohorsky/IDE/actions/runs/52107423408) and [Smoke](https://github.com/lukascernohorsky/IDE/actions/runs/52107423269). Native Make qualifies AI-enabled Linux make/bmake against separately installed libai; the no-AI desktop builds cover Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS. This qualifies the exact candidate, not main or a release. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, local VCS platform qualification and agent integration remain incomplete. See [progress](docs/progress.md) and [workspace limitations](docs/workspace.md). The new optional chat sampling preferences draft awaits its own hosted qualification.
+**Development status:** 0.1.0 development, not a released or production-ready IDE. The qualified IDE baseline is [`stable/ci-2026-12-30`](https://github.com/lukascernohorsky/IDE/tree/stable/ci-2026-12-30), exact commit `26e06aaccd076853321703aefd7fb2aafcfb1c1e`. Post-integration CI passed 11/11 jobs: [Build and test #355](https://github.com/lukascernohorsky/IDE/actions/runs/52854321482) (5/5), [Native Make #373](https://github.com/lukascernohorsky/IDE/actions/runs/52854321522) (5/5), and [macOS #335](https://github.com/lukascernohorsky/IDE/actions/runs/52854321556) (1/1). A stable development snapshot is not a public release. Native Make verifies AI-on Linux GNU make/bmake with separately installed libai; Debian, FreeBSD 15.2, NetBSD, OpenBSD, Windows and macOS desktop jobs passed. The four Linux Native Make lanes and macOS ran VCS 26/32 and GUI VCS 6/12 (six optional BitKeeper-dependent skips in each suite). Windows and the FreeBSD, NetBSD and OpenBSD desktop lanes ran VCS 7/32 (25 skips); native Windows GUI VCS ran 0/12. Missing prerequisites are not successful tests. Full backend qualification on every platform remains outstanding. Real provider acceptance, AI-enabled builds on non-Linux desktops, Android/ChromeOS, full VCS platform qualification and integrated agent permissions remain incomplete. See [current qualification](docs/progress.md#coordinated-stable-development-baseline-2026-12-30), [workspace limitations](docs/workspace.md) and [Český návod VCS](docs/cs/vcs.md).
 
 Target platforms: FreeBSD, NetBSD, OpenBSD, Linux (including ChromeOS Crostini), Windows, macOS, and Android (including ChromeOS Android runtime). Tcl/Tk 8.6 and 9.x are targets. Platform support is claimed only after actual tests.
 
-FreeBSD test qualification now requires **15.2 or newer (RELEASE including patch levels, STABLE, CURRENT, or numbered BETA/RC)**, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The final desktop CI #355 verified both the running kernel and userland as 15.2-RELEASE. Earlier 15.1 results above are historical evidence only, not qualification at the new minimum. STABLE/CURRENT/BETA/RC results must be identified by their actual branch, not as RELEASE qualification.
+FreeBSD test qualification now requires **15.2 or newer (RELEASE including patch levels, STABLE, CURRENT, or numbered BETA/RC)**, for both the running kernel and installed userland. Direct native `make check` and CTest (including individually selected tests) now verify this before executing test cases; configure, build and install do not invoke the test gate. The final desktop CI #355 verified both the running kernel and userland as 15.2-RELEASE. Earlier 15.1 results are historical evidence only, not qualification at the new minimum. STABLE/CURRENT/BETA/RC test results must be identified by their actual branch, not as RELEASE qualification.
+
+## Launch profiles
+
+One executable provides three launch profiles: `ide --mode=notepad` for text
+documents, `ide --mode=editor` for file and code editing, and
+`ide --mode=ide` (or simply `ide`) for the complete current workspace.
+Add one or more existing filenames after the options, or use `--` before a
+filename starting with a dash. See [launch profiles](docs/launch-profiles.md)
+for available features, limitations and the Czech guide.
 
 ## Visual interface designer
 
@@ -64,7 +73,7 @@ For reproducible platform-specific Tcl/Tk package and CMake discovery settings, 
 
 ### Optional AI integration
 
-Build and install an appropriate revision of standalone [libai](https://github.com/lukascernohorsky/libai) first (the current candidate's exact revision is pinned in the [native workflow](.github/workflows/native-make.yml)). The installed native layout requires `include/libai/provider.h` and `lib/libai.a` under the prefix; also install libcurl development files. The explicit local build below uses a prefix without spaces. After changing configuration, rebuild the executable.
+Build and install an appropriate revision of standalone [libai](https://github.com/lukascernohorsky/libai) first (the qualified dependency revision is pinned in the [native workflow](.github/workflows/native-make.yml)). The installed native layout requires `include/libai/provider.h` and `lib/libai.a` under the prefix; also install libcurl development files. The explicit local build below uses a prefix without spaces. After changing configuration, rebuild the executable.
 
 ```sh
 tclsh configure.tcl --enable-ai --with-libai=/path/to/installed/libai
@@ -79,6 +88,9 @@ the selected installed (or relocated) prefix. CONFIG requires its exported
 `libai::libai` target and fails instead of silently choosing a different
 installation. PREFIX is the unchanged default; native make still accepts the
 explicit `--with-libai` prefix. AI-disabled builds do not discover libai or CURL.
+
+The current Linux AI-on qualification uses libai `30ac97d8347cb30a6b5892f3b1802d2c3de23b3294f50019fff27bbc4228c296` (PR #115, coordinated stable branch). The following #185–187 notes document earlier development checks, not current pending gates.
+
 AI-on Native Make qualification #185 pins libai PR #62's successfully tested Linux revision `a956547acd6026cedf1ff35e2d8524bdb4da7b15d19b7bcc103ce0bbc39917d1`. Local GNU and BSD make headless checks and CMake CONFIG (27/27 CTest) passed against a freshly built, relocated standard CMake installation; Native Make #185 passed all five selected jobs, including 95/95 GUI cases on each of four Linux lanes and 94/95 on Windows (one Unix-only exclusion). macOS/BSD and the subsequent editor-font GUI changes remain unqualified. The selective Native Make qualification uses the opt-in `tests/ide-native-qualification-*` branch pattern; normal main/PR triggers are unchanged and this opt-in does not start the separate macOS workflow. Linux AI-on jobs verify the actual pinned dependency checkout before building. The new editor-font candidate pins libai PR #63 test revision `c97213306477ce66a108d83f303ed61c16463fd096537f30af9ad85a90104735` (Native Make #73 and C17 #179, 3/3 jobs). Local tests against that freshly relocated standard CMake package passed GNU and BSD make headless checks (145/145 each with the 100 MiB document), installed core (50/50 each), and actual CMake CONFIG (27/27 CTest); Native Make #186 passed Windows (96/97, one Unix-only exclusion) but failed the same editor shortcut fixture in all four Linux lanes. A separate X11 diagnostic observed empty keyboard focus and no delivered key events even though the bindings were installed. The fixture now settles notebook mapping before forcing and positively asserting actual editor focus; the zoom, text and undo assertions are unchanged. Revised Native Make #187 passed all 5 selected jobs (97/97 Linux GUI, 96/97 Windows with one Unix-only constraint). The subsequent optional line-number gutter candidate has separate native Tk tests pending.
 
 The current AI-on hosted Native Make qualification is on Linux; do not infer cross-platform AI support from no-AI CMake builds. For native make tests including AI-specific local HTTP fixtures, use `tclsh ci/run.tcl --with-libai=/path/to/installed/libai`. It also runs graphical tests where a display or Xvfb is available.
@@ -97,7 +109,7 @@ The editor supports multiple UTF-8 documents, a browsable project tree with expl
 | [Actions](https://github.com/lukascernohorsky/IDE/actions/workflows/ci.yml) | Live build/test results |
 | [Agent instructions](AGENTS.md) | Rules for autonomous development |
 
-A passing job on one platform is not evidence that the whole matrix passes.
+A passing job on one platform is not evidence that the whole matrix passes. The candidate-by-candidate notes below retain historical evidence and functionality; their former pending qualification statements refer to the dates and revisions of those candidates, not the current stable baseline.
 
 The optional line-number gutter candidate pins libai PR #64 test revision `891158a354928ee8273209899b3c007b44c294f87cd0c1e2441dd72adddf17c8` (Native Make #74 and C17 #180, 3/3 jobs). All four relocated libai package layouts preserve the license. Native Make #188 passed all five selected jobs: 100/100 graphical tests per Linux lane and 99/100 on Windows (one Unix-only exclusion); both CMake lanes passed 27/27. The follow-on gutter selection action selects a logical line on an explicit gutter click without changing document contents or undo state. A new graphical regression awaits qualification.
 
@@ -352,3 +364,5 @@ Next/Previous Saved Change (Navigate, F4/Shift+F4) cycles through current saved-
 Revert Saved Change restores a single exact remembered-snapshot region after confirmation, with one Undo and no automatic save. [Guide](docs/workspace.md#restore-one-exact-saved-change) · [Česky](docs/cs/compare-saved.md#obnovení-jedné-uložené-změny).
 
 The project tree also offers a session-local literal filename filter; see [workspace navigation](docs/workspace.md#filter-the-project-tree).
+
+- [Defensive qualification](docs/defensive-qualification.md): optional Linux stack-frame and instrumented regression checks.

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+set exe [info nameofexecutable]
+set probe [file join [file dirname [file normalize [info script]]] profile-probe.tcl]
+proc profile_probe {args} {
+    global exe probe
+    exec $exe {*}$args --headless --script $probe
+}
+test mode-default-1 {No mode parameter preserves the full IDE runtime} -body {
+    list [profile_probe] [profile_probe --mode=ide]
+} -result [list [list ide IDE 1 1 1 1 1 1 1 1 1 $::ide::ai_enabled] [list ide IDE 1 1 1 1 1 1 1 1 1 $::ide::ai_enabled]]
+test mode-notepad-1 {Notepad has document support without project/build/designer/session/process/AI} -body {
+    profile_probe --mode=notepad
+} -result {notepad Notepad 1 0 0 0 0 0 0 0 0 0}
+test mode-editor-1 {Editor permits code and folders but not full orchestration or AI} -body {
+    profile_probe --mode=editor
+} -result {editor Editor 1 1 1 0 1 0 0 0 0 0}
+proc mode_failure {args} {
+    global exe
+    if {![catch {exec $exe {*}$args 2>@1} output options]} {return 0}
+    list [lindex [dict get $options -errorcode] 2] [string match *Usage:* $output]
+}
+test mode-cli-1 {Malformed modes and missing options fail rather than opening a window} -body {
+    list [mode_failure --mode=] [mode_failure --mode=unknown] \
+        [mode_failure --mode=editor --mode=notepad] [mode_failure --unexpected] \
+        [mode_failure --script] [mode_failure --headless -- file.txt]
+} -result {{2 1} {2 1} {2 1} {2 1} {2 1} {2 1}}
+test mode-cli-2 {Version and help still run without initializing Tk} -body {
+    global exe
+    list [exec $exe --version] [exec $exe --mode=notepad --version] \
+        [string match {*--mode=notepad|editor|ide*} [exec $exe --help]]
+} -result {0.1.0 0.1.0 1}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+if {$failed} {exit 1}

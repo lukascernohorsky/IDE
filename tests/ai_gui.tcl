@@ -141,6 +141,20 @@ try {
     .ai.refresh invoke
     wait_idle
     check {[.ai.model cget -values] eq {abc def}}
+    if {[::ide::ai_catalog_rank supported]} {
+        set ::ide::chat::model abc
+        set ::ide::chat::catalog_filter ef
+        check {[.ai.model cget -values] eq {def} && $::ide::chat::model eq "abc" && !$::ide::chat::active}
+        set ::ide::chat::catalog_filter unknown
+        check {[.ai.model cget -values] eq {} && $::ide::chat::model eq "abc"}
+        set ::ide::chat::catalog_filter {}
+        check {[.ai.model cget -values] eq {abc def}}
+        .ai.refresh invoke
+        set savedEndpoint $::ide::chat::endpoint
+        set ::ide::chat::endpoint $savedEndpoint
+        wait_idle
+        check {[.ai.model cget -values] eq {} && $::ide::chat::model eq "abc" && [string match {*discarded*} $::ide::chat::status]}
+    }
     set ::ide::chat::model abc
     .ai.save invoke
     check {[dict get [::ide::ai_config::load [::ide::ai_config::path]] provider] eq "llama"}

@@ -48,7 +48,9 @@ proc ::ide::files::start {} {
     after 1000 ::ide::files::poll
     bind .files.tree <<TreeviewOpen>> ::ide::files::expand
     bind .files.tree <Double-1> {::ide::files::activate [%W identify item %x %y]}
-    bind .files.tree <Button-3> {::ide::vcs_ui::tree_context [%W identify item %x %y] %X %Y}
+    if {[::ide::profile::allows workspace]} {
+        bind .files.tree <Button-3> {::ide::vcs_ui::tree_context [%W identify item %x %y] %X %Y}
+    }
     bind .files.tree <Return> {::ide::files::activate [%W focus]; break}
 }
 
@@ -98,6 +100,13 @@ proc ::ide::files::set_root {path} {
     return 1
 }
 
+# Editor has a plain file browser, with no repository status actions.
+proc ::ide::files::tree_label {path label} {
+    if {[::ide::profile::allows workspace]} {
+        return [::ide::vcs_ui::tree_label $path $label]
+    }
+    return $label
+}
 proc ::ide::files::tail_label {path} {
     set label [file tail $path]
     if {[string first "./~" $label]==0} {set label [string range $label 2 end]}
@@ -154,7 +163,7 @@ proc ::ide::files::populate {item} {
     }
     foreach entry [concat $dirs $files] {
         lassign $entry name full kind
-        set child [$tree insert $item end -text [expr {$kind eq "file" ? [::ide::vcs_ui::tree_label $full $name] : $name}]]
+        set child [$tree insert $item end -text [expr {$kind eq "file" ? [tree_label $full $name] : $name}]]
         dict set paths $child $full
         dict set kinds $child $kind
         if {$kind eq "directory"} {$tree insert $child end -text "Loading..."}
@@ -272,7 +281,7 @@ proc ::ide::files::reconcile {item {opening 0}} {
             if {[$tree index $child] != $index} {$tree move $child $item $index}
         } else {
             set label [tail_label $full]
-            if {$kind eq "file"} {set label [::ide::vcs_ui::tree_label $full $label]}
+            if {$kind eq "file"} {set label [tree_label $full $label]}
             set child [$tree insert $item $index -text $label]
             dict set paths $child $full
             dict set kinds $child $kind
@@ -309,7 +318,9 @@ proc ::ide::files::creation_open {kind} {
     }
     set creation [dict create snapshot $snapshot epoch $root_epoch kind $kind]
     toplevel .filecreate
-    wm title .filecreate [expr {$kind eq "file" ? "New Project File" : "New Project Folder"}]
+    set title [expr {$kind eq "file" ? "File" : "Folder"}]
+    if {[::ide::profile::allows workspace]} {set title "Project $title"}
+    wm title .filecreate "New $title"
     wm transient .filecreate .
     ttk::label .filecreate.parent -text "Destination: [dict get $snapshot parent]" -wraplength 440
     ttk::label .filecreate.label -text "Name (one portable component)"

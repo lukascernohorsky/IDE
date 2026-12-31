@@ -2976,6 +2976,41 @@ test gui-events-110 {Literal filename search and real row double-click open the 
     ::tcltest::removeDirectory quickopen-gui-d
 } -result {1 {[x].txt} 0 {[x].txt}}
 
+test gui-events-quickopen-refresh-selection {Refresh retains exact live selection; filtering resets rank} -setup {
+    set oldRoot $::ide::files::root
+    set root [::tcltest::makeDirectory quickopen-gui-refresh-selection]
+    file mkdir [file join $root folder]
+    foreach path {file.txt folder/file.txt z-file.txt} {
+        ::ide::document::save [file join $root $path] $path "\n" 0
+    }
+    ::ide::files::set_root $root
+    .menubar.navigate invoke "Quick Open"
+    update
+} -body {
+    .quickopen.query insert 0 file.txt
+    update
+    set tree .quickopen.results
+    set labels [lmap item [$tree children {}] {$tree item $item -text}]
+    ::ide::quickopen_ui::move 1
+    set selected [$tree item [lindex [$tree selection] 0] -text]
+    ::ide::document::save [file join $root a-file.txt] a "\n" 0
+    .quickopen.refresh invoke
+    update
+    set refreshed [$tree item [lindex [$tree selection] 0] -text]
+    file delete [file join $root folder/file.txt]
+    .quickopen.refresh invoke
+    update
+    set fallback [$tree item [lindex [$tree selection] 0] -text]
+    .quickopen.query delete 0 end
+    update
+    list $labels $selected $refreshed $fallback [$tree item [lindex [$tree selection] 0] -text]
+} -cleanup {
+    if {[winfo exists .quickopen]} {destroy .quickopen}
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory quickopen-gui-refresh-selection
+} -result {{file.txt folder/file.txt z-file.txt} folder/file.txt folder/file.txt file.txt a-file.txt}
+
 test gui-events-111 {Reopen shortcut and menu restore distinct saved tabs and logical cursors} -setup {
     set oldTabs [.editor tabs]
     set oldHistory $::ide::recent_ui::closed

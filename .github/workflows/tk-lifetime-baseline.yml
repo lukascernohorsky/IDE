@@ -1,0 +1,156 @@
+name: Linux Tcl/Tk lifetime baseline
+# Independent diagnostic; does not replace the required IDE sanitizer lane.
+on:
+  push:
+    branches: ['tests/ide-tk-lifetime-qualification-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install same toolkit and compiler as defensive lane
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc pkg-config tcl-dev tk-dev libfontconfig1-dev xvfb xauth
+      - name: Compile independent toolkit lifetime control
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tk-lifetime-results"
+          dpkg-query -W tcl-dev tk-dev libfontconfig1 libxft2 | tee "$RUNNER_TEMP/tk-lifetime-results/versions.txt"
+          gcc -std=c17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong \
+            $(pkg-config --cflags tcl tk) tests/tk_lifetime_baseline.c \
+            $(pkg-config --libs tcl tk) -o "$RUNNER_TEMP/tk-lifetime-baseline"
+          ldd "$RUNNER_TEMP/tk-lifetime-baseline" | tee "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+          grep -q 'libasan' "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+          grep -q 'libubsan' "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+          # Separate, diagnostic-only executable owns its entire lifetime.
+          gcc -std=c17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong \
+            -DTK_BASELINE_FONTCONFIG_FINI $(pkg-config --cflags tcl tk fontconfig) \
+            tests/tk_lifetime_baseline.c $(pkg-config --libs tcl tk fontconfig) \
+            -o "$RUNNER_TEMP/tk-lifetime-fini"
+          ldd "$RUNNER_TEMP/tk-lifetime-fini" | tee "$RUNNER_TEMP/tk-lifetime-results/fini-linkage.txt"
+          grep -q 'libfontconfig' "$RUNNER_TEMP/tk-lifetime-results/fini-linkage.txt"
+      - name: Execute each control, retain every exit status
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -euo pipefail
+          failed=0
+          for mode in headless bare widgets cycles1 cycles16 cycles64; do
+            rc=0
+            runner=()
+            if [ "$mode" != headless ]; then runner=(xvfb-run -a); fi
+            "${runner[@]}" "$RUNNER_TEMP/tk-lifetime-baseline" "$mode" > "$RUNNER_TEMP/tk-lifetime-results/$mode.log" 2>&1 || rc=$?
+            cat "$RUNNER_TEMP/tk-lifetime-results/$mode.log"
+            printf '%s\t%s\n' "$mode" "$rc" | tee -a "$RUNNER_TEMP/tk-lifetime-results/status.tsv"
+            if [ "$rc" -ne 0 ] || ! grep -Fxq "TK_LIFETIME_BASELINE_COMPLETE $mode" "$RUNNER_TEMP/tk-lifetime-results/$mode.log"; then failed=1; fi
+            if [ "$mode" != headless ] && ! grep -Eq '^TK_LIFETIME_VERSIONS 8[.]6[.][0-9]+ 8[.]6[.][0-9]+$' "$RUNNER_TEMP/tk-lifetime-results/$mode.log"; then failed=1; fi
+            if [[ "$mode" == cycles* ]] && ! grep -Fxq "TK_LIFETIME_CYCLES_COMPLETE ${mode#cycles}" "$RUNNER_TEMP/tk-lifetime-results/$mode.log"; then failed=1; fi
+          done
+          rc=0
+          xvfb-run -a "$RUNNER_TEMP/tk-lifetime-fini" widgets > "$RUNNER_TEMP/tk-lifetime-results/widgets-fini.log" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/tk-lifetime-results/widgets-fini.log"
+          printf 'widgets-fini\t%s\n' "$rc" | tee -a "$RUNNER_TEMP/tk-lifetime-results/status.tsv"
+          if [ "$rc" -ne 0 ] || ! grep -Fxq 'TK_LIFETIME_BASELINE_AFTER_FC_FINI' "$RUNNER_TEMP/tk-lifetime-results/widgets-fini.log" || ! grep -Fxq 'TK_LIFETIME_BASELINE_COMPLETE widgets' "$RUNNER_TEMP/tk-lifetime-results/widgets-fini.log"; then failed=1; fi
+          exit "$failed"
+      - name: Preserve independent toolkit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tk-lifetime-baseline
+          path: ${{ runner.temp }}/tk-lifetime-results/
+          if-no-files-found: warn
+
+  pinned-tcl9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tcl
+          ref: 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1 # core-9-0-3
+          path: .ci-tcl9
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tk
+          ref: 72e252081cb8d1633757b62d7bdbc3d9aa39578e # core-9-0-3
+          path: .ci-tk9
+          persist-credentials: false
+      - name: Build the same pinned Tcl/Tk 9 as VCS qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential libx11-dev libxft-dev libxext-dev libxrender-dev libfontconfig1-dev libfreetype-dev xvfb xauth
+          test "$(git -C .ci-tcl9 rev-parse HEAD)" = 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1
+          test "$(git -C .ci-tk9 rev-parse HEAD)" = 72e252081cb8d1633757b62d7bdbc3d9aa39578e
+          prefix="$RUNNER_TEMP/tcltk9"
+          (cd .ci-tcl9/unix && ./configure --prefix="$prefix" --enable-shared && make -j2 && make install)
+          config="$(find "$prefix/lib" -name tclConfig.sh -print -quit)"
+          test -f "$config"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
+          tclconfig="$prefix/lib/tclConfig.sh"
+          tkconfig="$prefix/lib/tkConfig.sh"
+          test -f "$tclconfig"
+          test -f "$tkconfig"
+          tcllib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TCL_LIB_FILE"' _ "$tclconfig")"
+          tklib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TK_LIB_FILE"' _ "$tkconfig")"
+          test -f "$tcllib"
+          test -f "$tklib"
+          mkdir -p "$RUNNER_TEMP/tk9-lifetime-results"
+          printf '%s\n' "$tcllib" "$tklib" | tee "$RUNNER_TEMP/tk9-lifetime-results/libraries.txt"
+          dpkg-query -W libfontconfig1 libxft2 | tee "$RUNNER_TEMP/tk9-lifetime-results/versions.txt"
+          gcc -std=c17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong \
+            -I"$prefix/include" tests/tk_lifetime_baseline.c "$tklib" "$tcllib" \
+            -Wl,-rpath,"$prefix/lib" -o "$RUNNER_TEMP/tk9-lifetime-baseline"
+          ldd "$RUNNER_TEMP/tk9-lifetime-baseline" | tee "$RUNNER_TEMP/tk9-lifetime-results/linkage.txt"
+          grep -q 'libasan' "$RUNNER_TEMP/tk9-lifetime-results/linkage.txt"
+          grep -q 'libubsan' "$RUNNER_TEMP/tk9-lifetime-results/linkage.txt"
+          grep -Fq "$tcllib" "$RUNNER_TEMP/tk9-lifetime-results/linkage.txt"
+          grep -Fq "$tklib" "$RUNNER_TEMP/tk9-lifetime-results/linkage.txt"
+      - name: Execute matching controls against Tcl/Tk 9
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/tcltk9/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          failed=0
+          for mode in headless bare widgets cycles1 cycles16 cycles64; do
+            rc=0
+            runner=()
+            if [ "$mode" != headless ]; then runner=(xvfb-run -a); fi
+            log="$RUNNER_TEMP/tk9-lifetime-results/$mode.log"
+            "${runner[@]}" "$RUNNER_TEMP/tk9-lifetime-baseline" "$mode" > "$log" 2>&1 || rc=$?
+            cat "$log"
+            printf '%s\t%s\n' "$mode" "$rc" | tee -a "$RUNNER_TEMP/tk9-lifetime-results/status.tsv"
+            if [ "$rc" -ne 0 ] || ! grep -Fxq "TK_LIFETIME_BASELINE_COMPLETE $mode" "$log"; then failed=1; fi
+            if [ "$mode" != headless ] && ! grep -Fxq 'TK_LIFETIME_VERSIONS 9.0.3 9.0.3' "$log"; then failed=1; fi
+            if [[ "$mode" == cycles* ]] && ! grep -Fxq "TK_LIFETIME_CYCLES_COMPLETE ${mode#cycles}" "$log"; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Preserve pinned toolkit comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tk9-lifetime-baseline
+          path: ${{ runner.temp }}/tk9-lifetime-results/
+          if-no-files-found: warn

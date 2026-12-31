@@ -2,7 +2,10 @@
 
 ## Unreleased (0.1.0 development)
 
+**Verified stable development baseline (2026-12-30):** IDE 11/11 hosted jobs; coordinated IDE, Agent and libai 18/18. See [exact revisions, CI and skips](docs/progress.md#coordinated-stable-development-baseline-2026-12-30). This does not constitute a public release. The per-candidate historical verification notes below are retained as recorded.
+
 ### Fixed
+- macOS qualification: register the existing VCS fixtures individually while preserving their timeout and skip semantics; wait for applied Aqua geometry without weakening resize assertions. Final macOS #335 passed.
 - Unix startup: synchronize Tcl's traced environment array from libc after restoring the temporary UTF-8 LC_ALL hint; verify both inherited environment views (including spawned children) to correct the FreeBSD Tcl 8.6 restoration regression.
 - Workspace (#6): align replacement lines even when Git reports missing final newlines between old/new lines; combined patches remain raw metadata, and the final VCS regression failure count includes every test.
 - Tcl/Tk 9: use actual UTF-8 external byte lengths for VCS and designer limits, and retain the temporary UTF-8 locale hint through Tcl initialization while restoring the exact inherited environment before GUI or user code runs.
@@ -136,7 +139,7 @@
 - Project instructions, progress report, roadmap, issue tracking and milestone definitions.
 
 ### Changed
-- FreeBSD CI minimum is 15.2-RELEASE; the existing guest is configured for 15.2 and the actual running kernel/userland are checked before tests. First hosted 15.2 run pending; older 15.1 evidence is retained historically.
+- FreeBSD CI minimum is 15.2-RELEASE; the existing guest is configured for 15.2 and the actual running kernel/userland are checked before tests. Final hosted desktop #355 verified both kernel and userland at 15.2-RELEASE; older 15.1 evidence is retained historically.
 - Run the full native Tk GUI event regression suite in the existing FreeBSD, NetBSD and OpenBSD CI jobs, reusing their Xvfb instances without adding runners.
 - Preserve literal numeric-only file names in editor tab labels.
 - Fix C01 GUI regression test Tcl pathname expression syntax without weakening assertions (#4; local Tk 8.6.16 smoke passed, six desktop CI jobs verified).
@@ -152,8 +155,9 @@
 - Enforce matching Tcl/Tk headers, minimum version 8.6; attempt explicit Homebrew library selection on macOS.
 
 ### Known limitations
-- The 25 December candidate through PR #73 passed all 12 hosted jobs across six desktop platforms, including native Tk GUI tests 75/75 on macOS and Linux Native Make AI-on/off. PR #74 passed 127/127 headless tests locally in both configurations; its new native GUI tests remain pending. No full release has been made. See [current verification](docs/progress.md#current-candidate-verification-2026-12-25).
+- The 25 December candidate through PR #73 passed all 12 hosted jobs across six desktop platforms, including native Tk GUI tests 75/75 on macOS and Linux Native Make AI-on/off. PR #74 passed 127/127 headless tests locally in both configurations; its new native GUI tests were pending at that checkpoint. No full release has been made. See [historical verification](docs/progress.md#current-candidate-verification-2026-12-25).
+- The current stable development snapshot passed IDE 11/11 hosted jobs; there are explicit optional VCS skips and no public release. See [current verification](docs/progress.md#coordinated-stable-development-baseline-2026-12-30).
 - Mixed line endings and non-UTF-8 encodings are rejected; hard-link aliases are not detected by document tabs.
-- Android/ChromeOS remain unverified, standalone Windows packaging is not qualified, and actual provider acceptance and non-Linux AI-on qualification are pending. Optional libai chat exists; VCS and agent integration are planned. See [progress](docs/progress.md).
+- Android/ChromeOS remain unverified, standalone Windows packaging is not qualified, and actual provider acceptance and non-Linux AI-on qualification are pending. Optional libai chat and local Git/BitKeeper VCS exist in the stable development baseline; full VCS platform and real-provider qualification are incomplete and IDE agent integration is planned. See [progress](docs/progress.md).
 
 - Project tree: explicit literal filename filtering preserves directory navigation and blocks creation while filtered.

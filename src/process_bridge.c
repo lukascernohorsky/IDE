@@ -10,7 +10,11 @@ typedef Tcl_Size count_t;
 typedef int count_t;
 #define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
-typedef struct { ide_process *slots[4]; } pool;
+typedef struct {
+    ide_process *slots[4];
+    /* Interpreter-owned scratch; Tcl copies each returned bytearray. */
+    unsigned char poll_buffer[16384];
+} pool;
 static void cleanup(ClientData data)
 {
     pool *s=data;
@@ -58,11 +62,10 @@ static int command(ClientData data,Tcl_Interp *i,count_t n,Tcl_Obj *const v[])
     ide_process *p=s->slots[slot];
     int rc=-1;
     if(!strcmp(op,"poll") && n==3) {
-        unsigned char buf[16384];
         ide_process_result r=ide_process_status(p);
-        int size=ide_process_read(p,buf,sizeof buf);
+        int size=ide_process_read(p,s->poll_buffer,sizeof s->poll_buffer);
         if(size<0) return fail(i,"Process output failed");
-        Tcl_Obj *items[]={Tcl_NewByteArrayObj(buf,size),Tcl_NewIntObj(r.kind),
+        Tcl_Obj *items[]={Tcl_NewByteArrayObj(s->poll_buffer,size),Tcl_NewIntObj(r.kind),
                           Tcl_NewWideIntObj((Tcl_WideInt)r.code)};
         Tcl_SetObjResult(i,Tcl_NewListObj(3,items));
         return TCL_OK;

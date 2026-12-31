@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+::tcltest::configure -verbose {start pass error}
+proc ::bgerror {message} {puts stderr "Profile GUI background error: $message"; exit 1}
+after 90000 {puts stderr "Profile GUI test watchdog expired"; exit 1}
+rename ::tk_messageBox ::qa_real_messageBox
+proc ::tk_messageBox {args} {error "Unexpected modal dialog: $args"}
+set expected $::env(IDE_TEST_PROFILE_EXPECT)
+if {$::ide::mode ne $expected} {error "Wrong launch profile: $::ide::mode"}
+::tcltest::testConstraint notepad [expr {$expected eq "notepad"}]
+::tcltest::testConstraint editor [expr {$expected eq "editor"}]
+::tcltest::testConstraint full [expr {$expected eq "ide"}]
+::tcltest::testConstraint reduced [expr {$expected ne "ide"}]
+proc profile_labels {menu} {
+    set labels {}
+    if {[$menu index end] eq "none"} {return $labels}
+    for {set i 0} {$i <= [$menu index end]} {incr i} {
+        if {[$menu type $i] ni {tearoff separator}} {lappend labels [$menu entrycget $i -label]}
+    }
+    return $labels
+}
+test gui-profile-start-1 {CLI opens literal relative filenames, deduplicates and selects last request} -body {
+    set paths [lmap tab [.editor tabs] {
+        file tail [dict get $::ide::ui::documents $tab path]
+    }]
+    set tab [::ide::ui::active]
+    set doc [dict get $::ide::ui::documents $tab]
+    list $paths [file tail [dict get $doc path]] [$tab.text get 1.0 end-1c] \
+        [dict get $doc eol] [dict get $doc bom] [expr {[string match "* - [::ide::profile::label]" [wm title .]]}]
+} -result [list {{-literal file.txt} {second file.c}} {-literal file.txt} "first\n" "\r\n" 1 1]
+test gui-profile-basic-1 {Common edit menu exposes Undo/Redo and actual text undo/redo} -body {
+    set w [::ide::ui::widget]
+    $w edit separator
+    $w insert end-1c extra
+    $w edit separator
+    .menubar.edit invoke Undo
+    update
+    set undone [$w get 1.0 end-1c]
+    .menubar.edit invoke Redo
+    update
+    list $undone [$w get 1.0 end-1c]
+} -result [list "first\n" "first\nextra"]
+test gui-profile-basic-2 {Common find/replace and word wrap invoke real widgets} -body {
+    set w [::ide::ui::widget]
+    $w mark set insert 1.0
+    .menubar.edit invoke "Find in Current Document"
+    set ::ide::ui::findNeedle first
+    set ::ide::ui::findReplacement edited
+    ::ide::ui::find_step next
+    set replaced [::ide::ui::find_replace]
+    destroy .find
+    .menubar.view invoke "Word Wrap"
+    list $replaced [$w get 1.0 end-1c] [$w cget -wrap]
+} -result [list 1 "edited\nextra" word]
+test gui-profile-basic-3 {Real Save As preserves BOM and CRLF, and does not overwrite the source} -setup {
+    set destination [file join [pwd] [::ide::profile::name].txt]
+    rename ::tk_getSaveFile ::qa_real_save_dialog
+    proc ::tk_getSaveFile {args} {return $::destination}
+} -body {
+    set saved [.menubar.file invoke "Save As"]
+    set ch [open $destination rb]
+    try {set bytes [binary encode hex [read $ch]]} finally {close $ch}
+    set ch [open {-literal file.txt} rb]
+    try {set original [binary encode hex [read $ch]]} finally {close $ch}
+    list $saved $bytes $original
+} -cleanup {
+    rename ::tk_getSaveFile {}
+    rename ::qa_real_save_dialog ::tk_getSaveFile
+    file delete $destination
+} -result {1 efbbbf6564697465640d0a6578747261 efbbbf66697273740d0a}
+test gui-profile-reduced-1 {Lower modes have no IDE panes, command entrypoints or build shortcuts} -constraints reduced -body {
+    set result {}
+    foreach w {.menubar.project .menubar.vcs .toolbar.build .toolbar.run .toolbar.settings .buildoutput .vcsindicator} {
+        lappend result [winfo exists $w]
+    }
+    foreach command {::ide::tasks_ui::launch ::ide::terminal::open ::ide::designer_ui::new ::ide::vcs_ui::open ::ide::session_ui::save ::ide::project_symbols::open ::ide::chat::open} {
+        lappend result [llength [info commands $command]]
+    }
+    lappend result [expr {[bind . <F7>] eq {}}] $::ide::ai_enabled
+} -result {0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0}
+test gui-profile-notepad-1 {Plain notepad has no code navigation/tree/syntax or hidden project hotkeys} -constraints notepad -body {
+    set tab [lindex [.editor tabs] 1]
+    .editor select $tab
+    ::ide::syntax_ui::refresh $tab
+    set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
+    list [winfo exists .files] [winfo exists .menubar.navigate] \
+        [llength [info commands ::ide::quickopen_ui::open]] \
+        [llength [$tab.text tag ranges ide-keyword]] \
+        [expr {[bind $tab.text <$modifier-p>] eq {}}] \
+        [expr {[bind $tab.text <$modifier-Shift-G>] eq {}}] \
+        [expr {"Indentation Settings" ni [profile_labels .menubar.edit]}] \
+        [expr {"Open Folder" ni [profile_labels .menubar.file]}]
+} -result {0 0 0 0 1 1 1 1}
+test gui-profile-editor-1 {Editor has plain folder tools, syntax and default line numbers} -constraints editor -body {
+    set tab [lindex [.editor tabs] 1]
+    .editor select $tab
+    ::ide::syntax_ui::refresh $tab
+    ::ide::files::set_root [pwd]
+    update idletasks
+    list [winfo exists .files.tree] [winfo exists .menubar.tools] [winfo exists .menubar.navigate] \
+        $::ide::ui::lineNumbers [expr {[llength [$tab.text tag ranges ide-keyword]] > 0}] \
+        [llength [info commands ::ide::quickopen_ui::open]] \
+        [expr {[bind .files.tree <Button-3>] eq {}}]
+} -result {1 1 1 1 1 1 1}
+test gui-profile-full-1 {Full IDE retains existing workspace panes/actions, with AI conditional on build} -constraints full -body {
+    set labels [profile_labels .menubar]
+    list [winfo exists .files.tree] [winfo exists .menubar.project] [winfo exists .menubar.vcs] \
+        [winfo exists .toolbar.build] [winfo exists .buildoutput] \
+        [llength [info commands ::ide::tasks_ui::launch]] \
+        [llength [info commands ::ide::terminal::open]] \
+        [llength [info commands ::ide::designer_ui::new]] \
+        [expr {[bind . <F7>] ne {}}] \
+        [expr {("AI Chat" in $labels) == $::ide::ai_enabled}]
+} -result {1 1 1 1 1 1 1 1 1 1}
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+finishGuiTests

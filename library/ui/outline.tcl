@@ -113,6 +113,8 @@ proc ::ide::outline_ui::activate {} {
 
 # Separate project symbol picker: no dependency on editor tab order, no
 # automatic reads on filter changes, no parsing/evaluation as a script.
+# Project symbols require the full workspace profile.
+if {[::ide::profile::allows workspace]} {
 namespace eval ::ide::project_symbols {
     variable root {}; variable query {}; variable snapshot {}; variable visible {}
 }
@@ -250,4 +252,5 @@ proc ::ide::project_symbols::activate {} {
     ::ide::navigation_ui::record $before
     dismiss
     return 1
+}
 }

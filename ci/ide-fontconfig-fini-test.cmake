@@ -1,0 +1,16 @@
+# Explicit project include for a disposable diagnostic executable only.
+# Run after normal target declarations; default project configuration is untouched.
+function(ide_fontconfig_diagnostic_target)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR IDE_ENABLE_AI OR NOT BUILD_TESTING)
+    message(FATAL_ERROR "Fontconfig diagnostic requires Linux, AI-off and BUILD_TESTING")
+  endif()
+  if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
+    message(FATAL_ERROR "Fontconfig diagnostic requires GNU-compatible wrapping")
+  endif()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(IDE_DIAG_FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+  target_sources(ide PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../tests/ide_fontconfig_fini_wrap.c")
+  target_link_libraries(ide PRIVATE PkgConfig::IDE_DIAG_FONTCONFIG)
+  target_link_options(ide PRIVATE "-Wl,--wrap=main" "-Wl,--wrap=Tcl_Finalize")
+endfunction()
+cmake_language(DEFER CALL ide_fontconfig_diagnostic_target)

@@ -1,6 +1,22 @@
 # Development progress
 
-Last reviewed: 2026-12-30. Current development version: 0.1.0 (unreleased).
+Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
+
+## Coordinated stable development baseline (2026-12-30)
+
+The qualified IDE baseline is [`stable/ci-2026-12-30`](https://github.com/lukascernohorsky/IDE/tree/stable/ci-2026-12-30), exact commit `26e06aaccd076853321703aefd7fb2aafcfb1c1e`. Post-integration CI passed 11/11 jobs: [Build and test #355](https://github.com/lukascernohorsky/IDE/actions/runs/52854321482) (5/5), [Native Make #373](https://github.com/lukascernohorsky/IDE/actions/runs/52854321522) (5/5), and [macOS #335](https://github.com/lukascernohorsky/IDE/actions/runs/52854321556) (1/1). A stable development snapshot is not a public release.
+
+| Repository | Exact tested stable revision | Hosted jobs |
+| --- | --- | --- |
+| IDE | [26e06aaccd076853321703aefd7fb2aafcfb1c1e](https://github.com/lukascernohorsky/IDE/tree/stable/ci-2026-12-30) | 11/11 |
+| Agent | [fa995a6c807ae5714b54b53ca9991d11765e006abce363f6b098dd0c0eaa3ccf](https://github.com/lukascernohorsky/agent/tree/stable/ci-2026-12-30) | 4/4 |
+| libai | [30ac97d8347cb30a6b5892f3b1802d2c3de23b3294f50019fff27bbc4228c296](https://github.com/lukascernohorsky/libai/tree/stable/ci-2026-12-30) | 3/3 |
+
+All 18 post-main jobs passed before creating the three matching stable refs; the previously retained stable refs were not rewritten. Linux AI-on Native Make jobs verified the exact libai checkout above; GNU make CMake runs passed 30/30 twice. FreeBSD 15.2-RELEASE kernel and userland were verified in the final dedicated desktop job, with CTest 13/13 and native GUI events 232/232. Windows native GUI events passed 231/232 (one platform skip). Linux native lanes and macOS passed designer 147/147, designer-ui 38/38 and GUI events 232/232. macOS #335 registered 43 CTest cases after the split VCS timeout correction: 37 executed, six optional BitKeeper skips, zero failures; the standalone VCS/native GUI suites also passed their available cases. The designer-ui suite passed 38/38 including the native Aqua resize assertion.
+
+The four Linux Native Make lanes and macOS ran VCS 26/32 and GUI VCS 6/12 (six optional BitKeeper-dependent skips in each suite). Windows and the FreeBSD, NetBSD and OpenBSD desktop lanes ran VCS 7/32 (25 skips); native Windows GUI VCS ran 0/12. Missing prerequisites are not successful tests. Full backend qualification on every platform remains outstanding.
+
+IDE's original Git GUI and the native BitKeeper launcher integration are in this baseline. IDE can finish an already initiated conventional two-parent Git merge after explicit review, but cannot start merges or perform automatic remote operations. Full native BitKeeper prerequisites, remote operations, actual AI provider acceptance, non-Linux AI-on qualification, Android/ChromeOS, agent permission/review integration, remote/LSP/DAP and browser-preview qualification remain outstanding. Prior entries below are historical evidence for the named exact candidates; their statements about pending tests and promotion status describe that point in time, not the current stable state.
 
 ## Difftool context, search and synchronized Revtool (2026-12-30, IDE-06)
 

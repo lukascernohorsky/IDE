@@ -35,6 +35,13 @@ namespace eval ::ide::chat {
     variable sampling_draft
     variable sampling_generation -1
     variable sampling_notice {}
+    variable catalog_bytes {}
+    variable catalog_names {}
+    variable catalog_ready 0
+    variable catalog_filter {}
+    variable catalog_generation 0
+    variable catalog_request -1
+    variable catalog_label {List models before filtering}
 }
 # Invalidate on every workspace/configuration write, even if a selection
 # changes away and back before a worker finishes. Observations are session-only.
@@ -127,6 +134,39 @@ proc ::ide::chat::refresh_model_context {} {
     controls 1
     schedule
 }
+proc ::ide::chat::catalog_apply {args} {
+    variable catalog_bytes; variable catalog_names; variable catalog_filter; variable catalog_label; variable catalog_ready
+    if {![winfo exists .ai.model]} {return}
+    if {!$catalog_ready} {
+        .ai.model configure -values {}
+        set catalog_label {List models before filtering}
+        if {[winfo exists .ai.catalog_filter]} {.ai.catalog_filter configure -state disabled}
+        return
+    }
+    if {$catalog_filter eq {} || ![::ide::ai_catalog_rank supported]} {
+        .ai.model configure -values $catalog_names
+        set catalog_label "[llength $catalog_names] models available"
+        if {![::ide::ai_catalog_rank supported]} {append catalog_label " (filter unavailable with this SDK)"}
+        return
+    }
+    if {[catch {::ide::ai_catalog_rank $catalog_bytes [encoding convertto utf-8 $catalog_filter]} indices]} {
+        .ai.model configure -values $catalog_names
+        set catalog_label "Filter unavailable; original list retained"
+        return
+    }
+    set matches {}
+    foreach index $indices {lappend matches [lindex $catalog_names $index]}
+    .ai.model configure -values $matches
+    set catalog_label "[llength $matches] of [llength $catalog_names] models"
+}
+proc ::ide::chat::catalog_clear {args} {
+    variable catalog_bytes {}; variable catalog_names {}; variable catalog_ready 0; variable catalog_filter {}; variable catalog_generation
+    incr catalog_generation
+    catalog_apply
+    variable catalog_label {List models before filtering}
+}
+foreach field {provider endpoint} {trace add variable ::ide::chat::$field write ::ide::chat::catalog_clear}
+trace add variable ::ide::chat::catalog_filter write ::ide::chat::catalog_apply
 foreach field {provider endpoint model timeout context tokens reserve} {
     trace add variable ::ide::chat::$field write ::ide::chat::runtime_changed
 }
@@ -149,6 +189,7 @@ proc ::ide::chat::controls {busy} {
         $w configure -state [expr {$busy ? "disabled" : "normal"}]
     }
     .ai.provider configure -state [expr {$busy ? "disabled" : "readonly"}]
+    .ai.catalog_filter configure -state [expr {$busy || !$::ide::chat::catalog_ready || ![::ide::ai_catalog_rank supported] ? "disabled" : "normal"}]
     .ai.stop configure -state [expr {$busy ? "normal" : "disabled"}]
     .ai.completion_enabled configure -state [expr {$busy || ![::ide::ai_async completion_supported] ? "disabled" : "normal"}]
     runtime_control
@@ -198,6 +239,9 @@ proc ::ide::chat::refresh {} {
     set op [expr {$provider eq "llama" ? "models_llama" : "models"}]
     if {[catch {::ide::ai_async $op $url $timeout} err]} {set status $err; return}
     set mode models; set reply {}; set active 1; set status "Loading models"
+    catalog_clear
+    variable catalog_generation; variable catalog_request
+    set catalog_request $catalog_generation
     .ai.model configure -values {}
     controls 1
     schedule
@@ -348,7 +392,7 @@ proc ::ide::chat::open {} {
     if {[winfo exists .ai]} {wm deiconify .ai; raise .ai; return}
     toplevel .ai
     wm title .ai "Local AI chat"
-    wm geometry .ai 640x560
+    wm geometry .ai 640x590
     wm protocol .ai WM_DELETE_WINDOW ::ide::chat::close
     ttk::label .ai.pl -text Provider
     ttk::combobox .ai.provider -state readonly -values {ollama llama} -textvariable ::ide::chat::provider
@@ -358,6 +402,9 @@ proc ::ide::chat::open {} {
     ttk::label .ai.ml -text Model
     ttk::combobox .ai.model -textvariable ::ide::chat::model
     ttk::button .ai.refresh -text "List models" -command ::ide::chat::refresh
+    ttk::label .ai.catalog_hint -text "Filter models"
+    ttk::entry .ai.catalog_filter -textvariable ::ide::chat::catalog_filter
+    ttk::label .ai.catalog_label -textvariable ::ide::chat::catalog_label
     ttk::button .ai.save -text "Save settings" -command ::ide::chat::save_settings
     ttk::label .ai.tl -text "Timeout (ms)"
     ttk::entry .ai.timeout -textvariable ::ide::chat::timeout
@@ -388,38 +435,42 @@ proc ::ide::chat::open {} {
     grid .ai.ml -row 1 -column 0 -sticky w
     grid .ai.model -row 1 -column 1 -columnspan 2 -sticky ew
     grid .ai.refresh -row 1 -column 3 -sticky ew
-    grid .ai.output -row 2 -column 0 -columnspan 3 -sticky nsew
-    grid .ai.scroll -row 2 -column 3 -sticky ns
-    grid .ai.prompt -row 3 -column 0 -columnspan 4 -sticky ew
-    grid .ai.send -row 4 -column 0 -sticky ew
-    grid .ai.stop -row 4 -column 1 -sticky ew
-    grid .ai.clear -row 4 -column 2 -sticky ew
-    grid .ai.tl -row 5 -column 0 -sticky w
-    grid .ai.timeout -row 5 -column 1 -sticky ew
-    grid .ai.cl -row 6 -column 0 -sticky w
-    grid .ai.context -row 6 -column 1 -sticky ew
-    grid .ai.save -row 6 -column 2 -columnspan 2 -sticky ew
-    grid .ai.pl -row 7 -column 0 -sticky w
-    grid .ai.provider -row 7 -column 1 -columnspan 3 -sticky ew
-    grid .ai.kl -row 8 -column 0 -sticky w
-    grid .ai.tokens -row 8 -column 1 -sticky ew
-    grid .ai.rl -row 8 -column 2 -sticky w
-    grid .ai.reserve -row 8 -column 3 -sticky ew
-    grid .ai.usage -row 9 -column 0 -columnspan 4 -sticky ew
-    grid .ai.runtime -row 10 -column 0 -columnspan 2 -sticky ew
-    grid .ai.model_context -row 10 -column 2 -columnspan 2 -sticky ew
-    grid .ai.runtime_label -row 11 -column 0 -columnspan 4 -sticky ew
-    grid .ai.model_label -row 12 -column 0 -columnspan 4 -sticky ew
-    grid .ai.sampling_button -row 13 -column 0 -columnspan 2 -sticky ew
-    grid .ai.sampling_label -row 13 -column 2 -columnspan 2 -sticky ew
-    grid .ai.completion_enabled -row 14 -column 0 -columnspan 4 -sticky w
-    grid .ai.measured_label -row 15 -column 0 -columnspan 4 -sticky ew
-    grid .ai.status -row 16 -column 0 -columnspan 4 -sticky ew
+    grid .ai.output -row 3 -column 0 -columnspan 3 -sticky nsew
+    grid .ai.scroll -row 3 -column 3 -sticky ns
+    grid .ai.prompt -row 4 -column 0 -columnspan 4 -sticky ew
+    grid .ai.send -row 5 -column 0 -sticky ew
+    grid .ai.stop -row 5 -column 1 -sticky ew
+    grid .ai.clear -row 5 -column 2 -sticky ew
+    grid .ai.tl -row 6 -column 0 -sticky w
+    grid .ai.timeout -row 6 -column 1 -sticky ew
+    grid .ai.cl -row 7 -column 0 -sticky w
+    grid .ai.context -row 7 -column 1 -sticky ew
+    grid .ai.save -row 7 -column 2 -columnspan 2 -sticky ew
+    grid .ai.pl -row 8 -column 0 -sticky w
+    grid .ai.provider -row 8 -column 1 -columnspan 3 -sticky ew
+    grid .ai.kl -row 9 -column 0 -sticky w
+    grid .ai.tokens -row 9 -column 1 -sticky ew
+    grid .ai.rl -row 9 -column 2 -sticky w
+    grid .ai.reserve -row 9 -column 3 -sticky ew
+    grid .ai.usage -row 10 -column 0 -columnspan 4 -sticky ew
+    grid .ai.runtime -row 11 -column 0 -columnspan 2 -sticky ew
+    grid .ai.model_context -row 11 -column 2 -columnspan 2 -sticky ew
+    grid .ai.runtime_label -row 12 -column 0 -columnspan 4 -sticky ew
+    grid .ai.model_label -row 13 -column 0 -columnspan 4 -sticky ew
+    grid .ai.sampling_button -row 14 -column 0 -columnspan 2 -sticky ew
+    grid .ai.sampling_label -row 14 -column 2 -columnspan 2 -sticky ew
+    grid .ai.completion_enabled -row 15 -column 0 -columnspan 4 -sticky w
+    grid .ai.measured_label -row 16 -column 0 -columnspan 4 -sticky ew
+    grid .ai.status -row 17 -column 0 -columnspan 4 -sticky ew
+    grid .ai.catalog_hint -row 2 -column 0 -sticky w
+    grid .ai.catalog_filter -row 2 -column 1 -sticky ew
+    grid .ai.catalog_label -row 2 -column 2 -columnspan 2 -sticky ew
     grid columnconfigure .ai 2 -weight 1
-    grid rowconfigure .ai 2 -weight 1
+    grid rowconfigure .ai 3 -weight 1
     runtime_display
     model_display
     sampling_display
+    catalog_apply
     controls 0
 }
 proc ::ide::chat::send {} {
@@ -556,10 +607,14 @@ proc ::ide::chat::poll {} {
         append reply $bytes
         if {!$done} {schedule; return}
         set active 0
-        if {$code == 0} {
+        variable catalog_generation; variable catalog_request; variable catalog_names; variable catalog_bytes; variable catalog_ready
+        if {$catalog_request != $catalog_generation} {
+            set status "Model list discarded; provider or endpoint changed or cancelled"
+        } elseif {$code == 0} {
             set names [lrange [split [encoding convertfrom utf-8 $reply] \u0000] 0 end-1]
             set status "[llength $names] models available"
-            if {[winfo exists .ai]} {.ai.model configure -values $names}
+            set catalog_bytes $reply; set catalog_names $names; set catalog_ready 1
+            catalog_apply
         } else {
             set status $message
             if {$http} {append status " (HTTP $http)"}
@@ -624,10 +679,12 @@ proc ::ide::chat::stop {} {
     if {$active} {
         if {$::ide::chat::mode in {runtime model_context}} {set ::ide::chat::runtime_request -1}
         if {$::ide::chat::mode eq "chat"} {completion_changed}
+        if {$::ide::chat::mode eq "models"} {set ::ide::chat::catalog_request -1}
         ::ide::ai_async cancel; set status Cancelling
     }
 }
 proc ::ide::chat::close {} {
+    catalog_clear
     variable active; variable history; variable session
     runtime_changed
     if {[winfo exists .ai.sampling]} {destroy .ai.sampling}

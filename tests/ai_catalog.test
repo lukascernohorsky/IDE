@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest
+namespace import ::tcltest::*
+set ranked [::ide::ai_catalog_rank supported]
+testConstraint rank $ranked
+testConstraint noRank [expr {!$ranked}]
+proc catalog {names} {
+    encoding convertto utf-8 "[join $names \u0000]\u0000"
+}
+test catalog-1 {stable ranked indices preserve duplicate provider entries} -constraints rank -body {
+    set data [catalog {xAbc abc-v2 ABC abc abcd abc foo abc}]
+    ::ide::ai_catalog_rank $data [encoding convertto utf-8 abc]
+} -result {2 3 5 7 1 4 0}
+test catalog-2 {empty literal returns provider order and empty catalog is valid} -constraints rank -body {
+    list [::ide::ai_catalog_rank [catalog {b a a}] {}] [::ide::ai_catalog_rank {} {}]
+} -result {{0 1 2} {}}
+test catalog-3 {metacharacters are literal and nonmatches are empty} -constraints rank -body {
+    set data [catalog {abc {m[1]} {m*} m}]
+    list [::ide::ai_catalog_rank $data {m*}] [::ide::ai_catalog_rank $data zzz]
+} -result {2 {}}
+test catalog-4 {non-ASCII bytes preserve exact identity without Unicode folding} -constraints rank -body {
+    set data [catalog {model-č Č č model-Č}]
+    ::ide::ai_catalog_rank $data [encoding convertto utf-8 č]
+} -result {2 0}
+test catalog-5 {incomplete framing and empty entries refuse without changing earlier result} -constraints rank -body {
+    list [catch {::ide::ai_catalog_rank abc a}] [catch {::ide::ai_catalog_rank [catalog {a {} b}] a}] [::ide::ai_catalog_rank [catalog {a b}] a]
+} -result {1 1 0}
+test catalog-limit {unsupported filter length, and large ordinary catalog retain bounds} -constraints rank -body {
+    set data [catalog [lrepeat 8192 x]]
+    list [llength [::ide::ai_catalog_rank $data x]] [catch {::ide::ai_catalog_rank [catalog [lrepeat 8193 x]] x}] [catch {::ide::ai_catalog_rank $data [string repeat x 1025]}]
+} -result {8192 1 1}
+test catalog-6 {unsupported older SDK reports explicitly without provider request} -constraints noRank -body {
+    catch {::ide::ai_catalog_rank [catalog {a b}] a}
+} -result 1
+cleanupTests

@@ -528,6 +528,33 @@ test quickopen-core-2 {Literal case-insensitive ranking, numeric strings and bou
         [catch {::ide::quickopen::filter $index "bad\nterm"}]
 } -result {4 {ABC.c zero/ABC.H} {{abc/[x].h}} 1 0 1 1}
 
+test quickopen-core-ranking {Exact path/name then filename prefix, substring and path ranks} -body {
+    set index {{{abc/0005.txt} {abc 0005.txt}} {{ABC.c} ABC.c} {{abc} abc} {{z/AbC} {z AbC}} {{a/xabc.txt} {a xabc.txt}} {{abcz/f} {abcz f}} {{q/abc/r} {q abc r}}}
+    set all [::ide::quickopen::filter $index aBc]
+    set clipped [::ide::quickopen::filter $index abc 3]
+    list [dict get $all count] [lmap item [dict get $all matches] {lindex $item 0}] \
+        [dict get $clipped count] [lmap item [dict get $clipped matches] {lindex $item 0}]
+} -result {7 {abc z/AbC ABC.c a/xabc.txt abc/0005.txt abcz/f q/abc/r} 7 {abc z/AbC ABC.c}}
+
+test quickopen-core-exact-path {A relative path wins even over an earlier dictionary entry} -body {
+    set index {{{a/src/é.txt} {a src é.txt}} {{src/é.txt.more} {src é.txt.more}} {{src/é.txt} {src é.txt}}}
+    lmap e [dict get [::ide::quickopen::filter $index SRC/É.TXT] matches] {lindex $e 0}
+} -result {src/é.txt src/é.txt.more a/src/é.txt}
+
+test quickopen-core-limit {Display cap and total count remain independent} -body {
+    set index {}
+    for {set i 0} {$i < 250} {incr i} {
+        set path [format "item%03d.txt" $i]
+        lappend index [list $path [list $path]]
+    }
+    set r [::ide::quickopen::filter [lreverse $index] item]
+    list [dict get $r count] [llength [dict get $r matches]] \
+        [lindex [lindex [dict get $r matches] 0] 0] \
+        [lindex [lindex [dict get $r matches] end] 0] \
+        [catch {::ide::quickopen::filter $index item 0}] \
+        [catch {::ide::quickopen::filter $index item 201}]
+} -result {250 200 item000.txt item199.txt 1 1}
+
 test quickopen-core-3 {Entry and depth limits distinguish exactly full from truncated} -setup {
     set root [::tcltest::makeDirectory quickopen-limits]
     file mkdir "$root/deep/more"

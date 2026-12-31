@@ -1,0 +1,68 @@
+name: Linux defensive qualification
+# Explicitly selected, independent of the normal desktop/native matrix.
+on:
+  push:
+    branches: ['tests/ide-native-qualification-defensive-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  defensive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install native test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc cmake tcl-dev tk-dev xvfb xauth
+      - name: Stack frame baseline and hardened build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B "$RUNNER_TEMP/ide-stack" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release -DIDE_ENABLE_AI=OFF -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS='-fstack-usage -fstack-protector-strong -D_FORTIFY_SOURCE=2' \
+            -DCMAKE_EXE_LINKER_FLAGS='-Wl,-z,relro,-z,now'
+          cmake --build "$RUNNER_TEMP/ide-stack" --parallel 2
+          tclsh ci/check-stack-usage.tcl "$RUNNER_TEMP/ide-stack" 32768 > "$RUNNER_TEMP/ide-stack-usage.tsv"
+          cat "$RUNNER_TEMP/ide-stack-usage.tsv"
+      - name: Address and undefined behavior sanitizer build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B "$RUNNER_TEMP/ide-sanitized" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DIDE_ENABLE_AI=OFF -DBUILD_TESTING=ON \
+            -DCMAKE_C_FLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong' \
+            -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+          cmake --build "$RUNNER_TEMP/ide-sanitized" --parallel 2
+      - name: Existing offline native and GUI regression suites
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -euo pipefail
+          ctest --test-dir "$RUNNER_TEMP/ide-sanitized" --output-on-failure
+          # This entry-point check is a Tclsh driver, not an IDE script.
+          mkdir -p "$RUNNER_TEMP/ide-gui-results"
+          failed=0
+          if ! tclsh tests/gui-exit.test 2>&1 | tee "$RUNNER_TEMP/ide-gui-results/gui-exit.log"; then
+            failed=1
+          fi
+          for test in gui-events designer-ui gui-vcs; do
+            if ! xvfb-run -a "$RUNNER_TEMP/ide-sanitized/ide" --script "tests/$test.test" 2>&1 | tee "$RUNNER_TEMP/ide-gui-results/$test.log"; then
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Preserve stack usage and native results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ide-defensive-results
+          path: |
+            ${{ runner.temp }}/ide-stack-usage.tsv
+            ${{ runner.temp }}/ide-sanitized/Testing/Temporary/LastTest.log
+            ${{ runner.temp }}/ide-gui-results/
+          if-no-files-found: warn

@@ -1,0 +1,121 @@
+name: Linux Tcl/Tk 9 IDE defensive comparison
+# Additional independent qualification; the existing 8.6 lane remains required.
+on:
+  push:
+    branches: ['tests/ide-tk9-defensive-qualification-20261231', 'tests/ide-tk9-fontconfig-ide-finalization-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  defensive-tcl9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tcl
+          ref: 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1 # core-9-0-3
+          path: .ci-tcl9
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: tcltk/tk
+          ref: 72e252081cb8d1633757b62d7bdbc3d9aa39578e # core-9-0-3
+          path: .ci-tk9
+          persist-credentials: false
+      - name: Build pinned Tcl/Tk 9 and instrument actual IDE
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake libx11-dev libxft-dev libxext-dev libxrender-dev libfontconfig1-dev libfreetype-dev xvfb xauth
+          test "$(git -C .ci-tcl9 rev-parse HEAD)" = 86aa4d3dd3146b4d3c10d495062f482fb3d89cd1
+          test "$(git -C .ci-tk9 rev-parse HEAD)" = 72e252081cb8d1633757b62d7bdbc3d9aa39578e
+          prefix="$RUNNER_TEMP/tcltk9"
+          (cd .ci-tcl9/unix && ./configure --prefix="$prefix" --enable-shared && make -j2 && make install)
+          config="$(find "$prefix/lib" -name tclConfig.sh -print -quit)"
+          test -f "$config"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          (cd .ci-tk9/unix && ./configure --prefix="$prefix" --with-tcl="$(dirname "$config")" --enable-shared && make -j2 && make install)
+          tclconfig="$prefix/lib/tclConfig.sh"
+          tkconfig="$prefix/lib/tkConfig.sh"
+          test -f "$tclconfig"
+          test -f "$tkconfig"
+          tcllib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TCL_LIB_FILE"' _ "$tclconfig")"
+          tklib="$prefix/lib/$(bash -c 'source "$1"; printf "%s" "$TK_LIB_FILE"' _ "$tkconfig")"
+          test -f "$tcllib"
+          test -f "$tklib"
+          mkdir -p "$RUNNER_TEMP/ide-tk9-results"
+          printf '%s\n' "$tcllib" "$tklib" | tee "$RUNNER_TEMP/ide-tk9-results/libraries.txt"
+          dpkg-query -W libfontconfig1 libxft2 | tee "$RUNNER_TEMP/ide-tk9-results/versions.txt"
+          test -x "$prefix/bin/tclsh9.0"
+          printf '%s\n' 'puts [info patchlevel]' | "$prefix/bin/tclsh9.0" | tee "$RUNNER_TEMP/ide-tk9-results/tcl-version.txt"
+          grep -Fxq '9.0.3' "$RUNNER_TEMP/ide-tk9-results/tcl-version.txt"
+          diagnostic=()
+          if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+            diagnostic+=("-DCMAKE_PROJECT_INCLUDE=$GITHUB_WORKSPACE/ci/ide-fontconfig-fini-test.cmake")
+          fi
+          cmake -S . -B "$RUNNER_TEMP/ide-tk9-sanitized" "${diagnostic[@]}" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DIDE_ENABLE_AI=OFF -DBUILD_TESTING=ON \
+            -DTCL_TCLSH="$prefix/bin/tclsh9.0" -DTCL_LIBRARY="$tcllib" -DTK_LIBRARY="$tklib" \
+            -DTCL_INCLUDE_PATH="$prefix/include" -DTK_INCLUDE_PATH="$prefix/include" \
+            -DCMAKE_C_FLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong' \
+            -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+          cmake --build "$RUNNER_TEMP/ide-tk9-sanitized" --parallel 2
+          ldd "$RUNNER_TEMP/ide-tk9-sanitized/ide" | tee "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          grep -q 'libasan' "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          grep -q 'libubsan' "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          grep -Fq "$tcllib" "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          grep -Fq "$tklib" "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+          if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+            grep -q libfontconfig "$RUNNER_TEMP/ide-tk9-results/linkage.txt"
+            nm "$RUNNER_TEMP/ide-tk9-sanitized/ide" > "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+            grep -q " T __wrap_main$" "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+            grep -q " T __wrap_Tcl_Finalize$" "$RUNNER_TEMP/ide-tk9-results/symbols.txt"
+          fi
+      - name: Run existing native and GUI regression suites
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+          IDE_TEST_TCL_MAJOR: '9'
+        run: |
+          set -euo pipefail
+          prefix="$RUNNER_TEMP/tcltk9"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          export PATH="$prefix/bin:$PATH"
+          b="$RUNNER_TEMP/ide-tk9-sanitized"
+          out="$RUNNER_TEMP/ide-tk9-results"
+          failed=0
+          rc=0
+          ctest --test-dir "$b" --output-on-failure 2>&1 | tee "$out/ctest.log" || rc=$?
+          printf 'ctest\t%s\n' "$rc" | tee -a "$out/status.tsv"
+          if [ "$rc" -ne 0 ]; then failed=1; fi
+          rc=0
+          "$prefix/bin/tclsh9.0" tests/gui-exit.test 2>&1 | tee "$out/gui-exit.log" || rc=$?
+          printf 'gui-exit\t%s\n' "$rc" | tee -a "$out/status.tsv"
+          if [ "$rc" -ne 0 ]; then failed=1; fi
+          for test in gui-events designer-ui gui-vcs; do
+            rc=0
+            xvfb-run -a "$b/ide" --script "tests/$test.test" 2>&1 | tee "$out/$test.log" || rc=$?
+            if [ "$GITHUB_REF_NAME" = tests/ide-tk9-fontconfig-ide-finalization-20261231 ]; then
+              if [ "$rc" -eq 0 ]; then
+                [ "$(grep -Fxc IDE_FONTCONFIG_DIAGNOSTIC_BEFORE_FC_FINI "$out/$test.log")" = 1 ] &&
+                  [ "$(grep -Fxc IDE_FONTCONFIG_DIAGNOSTIC_AFTER_FC_FINI "$out/$test.log")" = 1 ] || rc=1
+              fi
+            fi
+            printf '%s\t%s\n' "$test" "$rc" | tee -a "$out/status.tsv"
+            if [ "$rc" -ne 0 ]; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Preserve IDE Tcl/Tk 9 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ide-tk9-defensive-results
+          path: |
+            ${{ runner.temp }}/ide-tk9-results/
+            ${{ runner.temp }}/ide-tk9-sanitized/Testing/Temporary/LastTest.log
+          if-no-files-found: warn

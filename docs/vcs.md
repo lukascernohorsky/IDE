@@ -2,7 +2,7 @@
 
 [Česky](cs/vcs.md) · [Workspace](workspace.md)
 
-This draft supplies a local Git and BitKeeper workflow independent of AI. It is
+The integrated stable development baseline supplies a local Git and BitKeeper workflow independent of AI. It is
 not a remote repository client. Install a supported native `bk` or `git`
 executable and put its installation directory on an absolute PATH entry outside
 the project. IDE does not install VCS tools or run project-provided executables.
@@ -94,8 +94,11 @@ the project. IDE does not install VCS tools or run project-provided executables.
   diff/textconv, lazy fetching, protocols, recursive submodule inspection and
   automatic maintenance. `commit-tree` writes the reviewed tree with its
   reviewed parent and `update-ref` advances only the captured branch via CAS;
-  it cannot overwrite another commit's branch update. Except for the separate manual conflict-resolution tool, merge/rebase/cherry-pick/
-  revert/bisect states are explicitly refused for writes. Conflicting status
+  it cannot overwrite another commit's branch update. Except for the separate
+  manual conflict-resolution and explicitly confirmed Finish merge tools for
+  a supported already initiated conventional two-parent merge, merge/rebase/
+  cherry-pick/revert/bisect states are refused for writes. IDE does not start
+  a merge. Conflicting status
   entries remain visible. Global Git identity/preferences are not silently
   imported. Pre-existing staged content is explicitly presented in review.
 - BitKeeper uses documented local `root -S`, `gfiles`, `sfiles`, `prs`,
@@ -133,8 +136,7 @@ repositories when the tools exist and explicitly reports missing-tool skips.
 existing GUI suite. It exercises native menu/button/tree actions, confirmation
 refusal and actual history in both systems. A native display and installed
 VCS tools are required for full qualification; missing prerequisites are not
-successes. See `progress.md` for exact current execution evidence. Windows,
-FreeBSD and macOS support remains subject to their own hosted test results.
+successes. The [stable development baseline](progress.md#coordinated-stable-development-baseline-2026-12-30) passed IDE 11/11 hosted jobs. The four Linux Native Make lanes and macOS ran VCS 26/32 and GUI VCS 6/12 (six optional BitKeeper-dependent skips in each suite). Windows and the FreeBSD, NetBSD and OpenBSD desktop lanes ran VCS 7/32 (25 skips); native Windows GUI VCS ran 0/12. Missing prerequisites are not successful tests. Full backend qualification on every platform remains outstanding. See the progress record for exact runs and platform prerequisites.
 
 ## BitKeeper's native Tcl/Tk tools (preferred)
 

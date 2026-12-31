@@ -30,3 +30,15 @@ opětovné otevření načte aktuální obsah z disku. Po zavření všech karet
 běžná prázdná karta.
 
 [English guide](../workspace.md#close-saved-unpinned-tabs)
+
+## Rychlé otevření souboru
+
+Navigate → Quick Open (Ctrl+P nebo Cmd+P) řadí přesnou relativní
+cestu a přesný název před začátkem a částí názvu, následované shodami
+pouze v cestě. Nerozlišuje velikost písmen ani nevyhodnocuje vzory.
+Refresh znovu načte seznam a zachová vybraný soubor, pokud je stále
+viditelný; po jeho odstranění vybere první výsledek. Změna dotazu
+vybere první výsledek podle nového pořadí. Původní omezení načítání
+a kontrola při otevření souboru zůstávají.
+
+[English guide](../workspace.md#quick-open)
