@@ -132,3 +132,31 @@ qualification rule is changed; leak detection remains active.
 alokacích i bez kódu IDE. Další izolovaný test porovná zdokumentované
 ukončení Fontconfig až po ukončení Tcl/Tk. Nemění běžný program, nezavádí
 povinnou runtime závislost a nezakazuje hlášení úniků.
+
+Independent baseline #2 confirmed that `FcFini` returns after normal Tcl/Tk
+finalization but only reduces the standalone widget report from 24,664 B
+in 843 allocations to 24,324 B in 840 allocations. Remaining direct
+allocations include the `FcFontRenderPrepare` → `Tk_AllocFontFromObj`
+path. This is not a suitable production cleanup fix.
+
+The third independent diagnostic compares the same ordinary controls
+against the installed Tcl/Tk 8.6 and the Tcl/Tk 9.0.3 revisions already
+pinned by VCS qualification. In separate processes the cycle controls
+create, display, measure fonts, destroy the same five ordinary widgets
+and drain pending events 1, 16 or 64 times before destroying the root and
+finalizing the interpreter. Compare final LeakSanitizer counts for the
+same cycle operation to distinguish growth from a fixed shutdown cost.
+A flat final count is not proof of zero peak memory growth, and a passing
+standalone control cannot qualify the complete IDE. Record actual linked
+toolkit versions, each completion marker and exit status; all controls
+retain ASan/UBSan/LSan and nonzero outcomes remain failures. No changes
+to production IDE or release acceptance.
+
+**Česky:** Ukončení Fontconfig snížilo samostatný nález jen o 340 B a
+nebylo přidáno do IDE. Další samostatné porovnání používá Tcl/Tk 8.6 a
+stejné připnuté Tcl/Tk 9.0.3 jako stávající kvalifikace VCS. Běžné widgety
+se vytvoří a zničí v jednom interpretu 1, 16 nebo 64krát, zpracují se
+čekající události a až poté se ukončí celý proces. Porovnají se skutečné
+hlášené alokace, verze knihoven, dokončení cyklů a návratové kódy.
+Detekce úniků zůstává zapnutá; ani čistý samostatný test nenahrazuje
+plnou kvalifikaci IDE.
