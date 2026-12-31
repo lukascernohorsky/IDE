@@ -84,3 +84,26 @@ Test ukončení GUI byl omylem spuštěn přes IDE namísto Tclsh. Po opravě
 se úspěšný GUI test vrací do nativního ukončení interpretu, neúspěšný vrací
 chybu. LeakSanitizer zůstává zapnutý; odstranění hlášených úniků Tk/Fontconfig
 musí potvrdit další skutečný GUI běh.
+
+Second hosted result: all five native CI #379 jobs succeeded. Instrumented
+headless CTest passed 12/12, the Tclsh GUI exit driver 1/1, GUI events 232/232,
+designer 38/38 and GUI VCS 6/6 executed (6 optional prerequisites skipped).
+The three actual GUI processes nevertheless each reported exactly 30,845
+bytes in 1,081 allocations through Tk/Fontconfig after normal cleanup.
+This repeated stack pattern suggests a toolkit lifetime issue; it does not
+establish that IDE has no leaks. The standalone `tk_lifetime_baseline.c`
+control links only the same Tcl/Tk dependencies, not IDE code. An explicit
+Linux-only diagnostic workflow runs independent headless, bare Tk, and
+ordinary widget/font cases under ASan/UBSan/LSan with normal destroy,
+interpreter deletion and Tcl finalization. Each completion marker and exit
+status is retained. The control is not a suppression or acceptance waiver:
+any failure makes its job fail, and the original full IDE defensive lane
+remains mandatory. The ordinary local control built and returned success
+headless; actual GUI and instrumented execution require the hosted runner.
+
+**Česky:** Všechny funkční testy druhého instrumentovaného běhu prošly
+(6 volitelných případů VCS přeskočeno). Tři GUI procesy po standardním
+ukončení stále hlásí shodný nález Tk/Fontconfig. Samostatný malý program
+bez kódu IDE porovnává obyčejný Tcl, Tk a běžné widgety/fonty; uchová
+výsledky i návratové kódy. Nejde o výjimku z kvalifikace a detekce úniků
+zůstává zapnutá.

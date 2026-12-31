@@ -1,0 +1,58 @@
+name: Linux Tcl/Tk lifetime baseline
+# Independent diagnostic; does not replace the required IDE sanitizer lane.
+on:
+  push:
+    branches: ['tests/ide-tk-lifetime-qualification-20261231']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install same toolkit and compiler as defensive lane
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc pkg-config tcl-dev tk-dev xvfb xauth
+      - name: Compile independent toolkit lifetime control
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tk-lifetime-results"
+          dpkg-query -W tcl-dev tk-dev libfontconfig1 libxft2 | tee "$RUNNER_TEMP/tk-lifetime-results/versions.txt"
+          gcc -std=c17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -fstack-protector-strong \
+            $(pkg-config --cflags tcl tk) tests/tk_lifetime_baseline.c \
+            $(pkg-config --libs tcl tk) -o "$RUNNER_TEMP/tk-lifetime-baseline"
+          ldd "$RUNNER_TEMP/tk-lifetime-baseline" | tee "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+          grep -q 'libasan' "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+          grep -q 'libubsan' "$RUNNER_TEMP/tk-lifetime-results/linkage.txt"
+      - name: Execute each control, retain every exit status
+        shell: bash
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -euo pipefail
+          failed=0
+          for mode in headless bare widgets; do
+            rc=0
+            runner=()
+            if [ "$mode" != headless ]; then runner=(xvfb-run -a); fi
+            "${runner[@]}" "$RUNNER_TEMP/tk-lifetime-baseline" "$mode" > "$RUNNER_TEMP/tk-lifetime-results/$mode.log" 2>&1 || rc=$?
+            cat "$RUNNER_TEMP/tk-lifetime-results/$mode.log"
+            printf '%s\t%s\n' "$mode" "$rc" | tee -a "$RUNNER_TEMP/tk-lifetime-results/status.tsv"
+            if [ "$rc" -ne 0 ] || ! grep -Fxq "TK_LIFETIME_BASELINE_COMPLETE $mode" "$RUNNER_TEMP/tk-lifetime-results/$mode.log"; then failed=1; fi
+          done
+          exit "$failed"
+      - name: Preserve independent toolkit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tk-lifetime-baseline
+          path: ${{ runner.temp }}/tk-lifetime-results/
+          if-no-files-found: warn
