@@ -6,8 +6,10 @@
 #include <string.h>
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 static int fail(Tcl_Interp *i,ide_provider_result code,long status)
 {
@@ -105,5 +107,5 @@ static int command(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *const obj
 }
 int ide_ai_register(Tcl_Interp *i)
 {
-    return Tcl_CreateObjCommand(i,"::ide::ai",command,NULL,NULL)?TCL_OK:TCL_ERROR;
+    return IDE_CREATE_OBJ_COMMAND(i,"::ide::ai",command,NULL,NULL)?TCL_OK:TCL_ERROR;
 }
