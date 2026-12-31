@@ -81,7 +81,7 @@ if {![info exists ::env(TCLTK_CFLAGS)] || ![info exists ::env(TCLTK_LIBS)]} {
                 if {[catch {exec sh -c {
                     . "$1" || exit 1
                     . "$2" || exit 1
-                    printf '%s\n' "$TCL_VERSION" "$TK_VERSION" "$TCL_INCLUDE_SPEC $TK_INCLUDE_SPEC" "$TK_LIB_SPEC $TCL_LIB_SPEC"
+                    printf '%s\n' "$TCL_VERSION" "$TK_VERSION" "$TCL_INCLUDE_SPEC $TK_INCLUDE_SPEC $TK_XINCLUDES" "$TK_LIB_SPEC $TCL_LIB_SPEC $TK_XLIBSW"
                 } sh [file normalize $tc] [file normalize $kc]} config]} {continue}
                 lassign [split $config "\n"] tv kv cf lf
                 if {$tv ne $version || $kv ne $version || $cf eq "" || $lf eq ""} {continue}
@@ -107,6 +107,10 @@ if {[info exists ::env(TCLTK_LIBS)]} {
     set libs $::env(TCLTK_LIBS)
 } else {
     set libs $detectedLibs
+}
+# X11 headers may reside outside the compiler's default search path.
+if {![info exists ::env(TCLTK_CFLAGS)] && ![catch {exec pkg-config --cflags x11} xflags]} {
+    append cflags " " $xflags
 }
 set os $::tcl_platform(os)
 set suffix {}
