@@ -1935,6 +1935,8 @@ proc ::ide::ui::start {} {
     foreach path $::ide::startup_files {open_file $path}
     if {![llength [.editor tabs]]} {new}
     bind . <Destroy> +[list ::ide::appearance::window_destroyed %W]
+    bind . <Configure> +[list ::ide::appearance::refresh_icons %W]
+    bind . <FocusIn> +[list ::ide::appearance::refresh_icons %W]
     ::ide::appearance::apply $::ide::appearance::current
 }
 

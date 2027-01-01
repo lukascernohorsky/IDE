@@ -8,6 +8,7 @@ namespace eval ::ide::appearance {
     variable settingsValues {}
     variable monitorTimer {}
     variable generation 0
+    variable iconSizes {}
     variable palettes {
         System {#ffffff #f0f0f0 #e0e0e0 #202020 #3574c5}
         {Modern Light} {#ffffff #edf0f4 #dce1e8 #273241 #3975cb}
@@ -106,19 +107,23 @@ proc ::ide::appearance::apply {name {profileValue {}}} {
     }
     paint .
     icons
-    if {[llength [info commands ::ide::ui::closeImage]]} {
-        ::ide::ui::closeImage blank
-        for {set i 3} {$i<9} {incr i} {
-            ::ide::ui::closeImage put $fg -to $i $i
-            ::ide::ui::closeImage put $fg -to $i [expr {11-$i}]
-        }
-    }
     if {$name eq "System"} {schedule_monitor}
 }
 
+proc ::ide::appearance::icon_sizes {} {
+    if {[catch {tk scaling -displayof .} scaling]} {set scaling {}}
+    return [list [::nativeui::appearance::icon_extent 16 $scaling] [::nativeui::appearance::icon_extent 12 $scaling]]
+}
+proc ::ide::appearance::refresh_icons {window} {
+    variable iconSizes
+    if {$window eq "." && $iconSizes ne {} && [icon_sizes] ne $iconSizes} {icons}
+}
 proc ::ide::appearance::icons {} {
     variable current
     variable palettes
+    variable iconSizes
+    set iconSizes [icon_sizes]
+    lassign $iconSizes extent closeExtent
     lassign [dict get $palettes $current] bg panel bar fg accent
     foreach {id pixels} {
         new {{4 2 11 3} {4 3 5 13} {4 12 12 13} {11 2 12 13} {6 7 10 8} {8 5 9 10}}
@@ -131,9 +136,21 @@ proc ::ide::appearance::icons {} {
         settings {{3 3 13 5} {3 7 13 9} {3 11 13 13} {5 2 7 6} {9 6 11 10} {5 10 7 14}}
     } {
         set img ::ide::appearance::icon_$id
-        if {$img ni [image names]} {image create photo $img -width 16 -height 16}
+        if {$img ni [image names]} {image create photo $img -width $extent -height $extent}
+        $img configure -width $extent -height $extent
         $img blank
-        foreach rect $pixels {$img put $fg -to {*}$rect}
+        foreach rect $pixels {$img put $fg -to {*}[::nativeui::appearance::icon_rectangle 16 $extent $rect]}
         if {[winfo exists .toolbar.$id]} {.toolbar.$id configure -image $img -compound left}
+    }
+    if {[llength [info commands ::ide::ui::closeImage]]} {
+        set img ::ide::ui::closeImage
+        $img configure -width $closeExtent -height $closeExtent
+        $img blank
+        for {set i 3} {$i<9} {incr i} {
+            foreach j [list $i [expr {11-$i}]] {
+                set rect [list $i $j [expr {$i+1}] [expr {$j+1}]]
+                $img put $fg -to {*}[::nativeui::appearance::icon_rectangle 12 $closeExtent $rect]
+            }
+        }
     }
 }

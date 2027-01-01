@@ -53,4 +53,28 @@ test nativeui-appearance-gui-2 {Explicit appearance cancels queued monitor and r
     vwait ::wait
     list $::ide::appearance::current [$w cget -background] [expr {$before eq [capture_editor $w]}] $::ide::appearance::monitorTimer
 } -result {Nord #2e3440 1 {}}
+test nativeui-appearance-gui-3 {Fallback toolbar and tab-close photos follow Tk 96/144/192-DPI scale without changing editor state} -body {
+    set saved [tk scaling -displayof .]
+    set before [capture_editor $w]
+    set results {}
+    set imageName ::ide::appearance::icon_new
+    set closeName ::ide::ui::closeImage
+    try {
+        foreach {scale expected closeExpected} {1.3333333333 16 12 2.0 24 18 2.6666666667 32 24} {
+            tk scaling -displayof . $scale
+            ::ide::appearance::refresh_icons .
+            update idletasks
+            lassign [::nativeui::appearance::icon_rectangle 16 $expected {4 2 11 3}] x y
+            lassign [::nativeui::appearance::icon_rectangle 12 $closeExpected {3 3 4 4}] cx cy
+            lappend results [list [image width $imageName] [image height $imageName] [image width $closeName] [image height $closeName] [$imageName transparency get $x $y] [$closeName transparency get $cx $cy] [$imageName transparency get 0 0]]
+            ::ide::appearance::refresh_icons .
+            if {$before ne [capture_editor $w]} {error "Icon refresh changed editor state"}
+        }
+    } finally {
+        tk scaling -displayof . $saved
+        ::ide::appearance::refresh_icons .
+        update idletasks
+    }
+    set results
+} -result {{16 16 12 12 0 0 1} {24 24 18 18 0 0 1} {32 32 24 24 0 0 1}}
 finishGuiTests
