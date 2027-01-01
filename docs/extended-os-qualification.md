@@ -247,3 +247,31 @@ se stávajícím 180sekundovým vnějším limitem, bez vynechání povinných G
 testů. Ostatní make check testy zůstávají. Při zablokování bude vidět
 jméno případu i fáze VCS operace; timeout není úspěch a skutečnou příčinu
 nelze bez nového běhu potvrdit.
+
+## macOS launch-boundary stack diagnostic
+
+In extended CI #6 (10b8e441), the isolated native AI-on macOS
+`vcs-git-4` case timed out at its second prepare operation, before the
+launch-return receipt. The first prepare, commit, file rename and status
+had completed. The worker starts by rediscovering the repository and
+validating Git configuration; the first native Git subprocess starts
+before the VCS coroutine yields and arms its command deadline. The log
+therefore narrows the stall to the pre-yield launch path but cannot yet
+identify a production root cause.
+
+Selected VCS fixtures trace only the entry/return of the real native
+start, release and stop commands, without logging commands' arguments
+or results. For the previously affected native extended macOS case only,
+an independent wrapper samples the still-running IDE and its immediate
+children after 30 seconds, checking actual parent ownership before
+sampling. Native test status remains authoritative, and the existing
+external 180-second CTest failure deadline is unchanged. The sampler
+is diagnostic only; the actual assertion inventory is unchanged, and
+ordinary production process behavior is not modified.
+
+Česky: CI #6 izolovalo zablokování před návratem druhé operace prepare.
+Nová diagnostika zaznamená vstup a návrat skutečného nativního procesu;
+na macOS po 30 sekundách ve stejném případu pořídí stack vlastního
+testového procesu a jeho přímých potomků. Nejde o nový timeout ani
+změnu produkčního kódu. Stávající 180sekundový CTest limit a všechny
+povinné testy zůstávají.

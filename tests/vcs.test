@@ -17,6 +17,19 @@ if {[info exists ::env(IDE_TEST_VCS_CASE)]} {
     }
     set ::vcs_seen {}
     set ::vcs_case_constraints {}
+    # Trace just the synchronous native boundary; never print argv, input,
+    # response bytes or paths. Leave all calls and their results unchanged.
+    proc vcs_native_trace {command args} {
+        if {[catch {lindex $command 1} operation] || $operation ni {start release stop}} {return}
+        set phase [lindex $args end]
+        if {$phase eq "enter"} {
+            puts stderr "VCS native enter: $operation"
+        } else {
+            puts stderr "VCS native leave: $operation rc=[lindex $args 0]"
+        }
+        flush stderr
+    }
+    trace add execution ::ide::native_process {enter leave} vcs_native_trace
     rename ::test ::vcs_all_test
     proc ::test {name args} {
         lappend ::vcs_seen $name

@@ -31,7 +31,14 @@ foreach(declaration IN LISTS declarations)
   endif()
   list(APPEND seen "${name}")
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cases/${name}")
-  add_test(NAME "${name}" COMMAND "${IDE_GUI_VCS_BINARY}" ${mode} --script "${fixture}")
+  # Only the previous native extended macOS failure gets external stack
+  # diagnostics. Preserve the actual binary, arguments, result and timeout.
+  if(APPLE AND IDE_HEADLESS_VCS AND name STREQUAL "vcs-git-4")
+    add_test(NAME "${name}" COMMAND /bin/sh "${CMAKE_CURRENT_LIST_DIR}/../mac-vcs-sample.sh"
+      "${IDE_GUI_VCS_BINARY}" ${mode} --script "${fixture}")
+  else()
+    add_test(NAME "${name}" COMMAND "${IDE_GUI_VCS_BINARY}" ${mode} --script "${fixture}")
+  endif()
   set_tests_properties("${name}" PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cases/${name}"
     ENVIRONMENT "${selector}=${name};${selector}_COUNT=${count}"
