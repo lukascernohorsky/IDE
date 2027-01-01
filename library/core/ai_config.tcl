@@ -193,7 +193,7 @@ proc ::ide::ai_config::save {file settings} {
     set bytes [encoding convertto utf-8 [validate $settings]]
     if {[string length $bytes] > 16384} {error "AI settings file too large"}
     file mkdir [file dirname $file]
-    set ch [file tempfile tmp [file join [file dirname $file] .ai-settings-XXXXXX]]
+    lassign [::ide::save_temp::create $file .ai-settings] ch tmp
     try {
         fconfigure $ch -translation binary
         puts -nonewline $ch $bytes

@@ -64,7 +64,7 @@ proc ::ide::designer_editor::save {state path} {
     if {[file extension $path] ne ".ideui"} {error "Expected .ideui filename"}
     set existing [same_path $path [dict get $state path]]
     set bytes [encoding convertto utf-8 [::ide::designer::serialize_json [dict get $state model]]]
-    set c [file tempfile tmp [file join [file dirname $path] .ideui-editor-XXXXXX]]
+    lassign [::ide::save_temp::create $path .ideui-editor] c tmp
     try {
         fconfigure $c -translation binary
         puts -nonewline $c $bytes

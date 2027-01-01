@@ -77,7 +77,7 @@ proc ::ide::designer_tk_export::write_output {path extension bytes previous} {
             error "Output exists or changed; choose a new $extension filename"
         }
     }
-    set c [file tempfile tmp [file join [file dirname $path] .ide-form-export-XXXXXX]]
+    lassign [::ide::save_temp::create $path .ide-form-export] c tmp
     try {
         fconfigure $c -translation binary
         puts -nonewline $c $bytes

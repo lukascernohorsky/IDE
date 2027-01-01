@@ -42,7 +42,7 @@ proc ::ide::recovery::update {path data expected} {
     if {$old ne $expected} {error "Recovery file changed"}
     # Tcl list serialization is not an executable script.
     set bytes [encoding convertto utf-8 $data]
-    set c [file tempfile tmp [file join [file dirname $path] .ide-recovery-XXXXXX]]
+    lassign [::ide::save_temp::create $path .ide-recovery] c tmp
     try {
         fconfigure $c -translation binary
         puts -nonewline $c $bytes

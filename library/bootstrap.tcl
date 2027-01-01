@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 source -encoding utf-8 [file join $::ide::library core profile.tcl]
+source -encoding utf-8 [file join $::ide::library core save-temp.tcl]
 source -encoding utf-8 [file join $::ide::library core document.tcl]
 source -encoding utf-8 [file join $::ide::library core disk-review.tcl]
 source -encoding utf-8 [file join $::ide::library core compare.tcl]

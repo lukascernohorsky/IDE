@@ -894,7 +894,7 @@ proc ::ide::designer::save_file {path model} {
     set bytes [encoding convertto utf-8 [serialize_json $model]]
     set path [file normalize $path]
     if {[file extension $path] ne ".ideui" || [file isdirectory $path]} {fail "expected .ideui file"}
-    set c [file tempfile tmp [file join [file dirname $path] .ideui-save-XXXXXX]]
+    lassign [::ide::save_temp::create $path .ideui-save] c tmp
     try {
         fconfigure $c -translation binary
         puts -nonewline $c $bytes

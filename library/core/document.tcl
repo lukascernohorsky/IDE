@@ -320,7 +320,7 @@ proc ::ide::document::save {path text eol bom {expected {}} {check 0}} {
         }
     }
     set bytes [encode $text $eol $bom]
-    set ch [file tempfile tmp [file join [file dirname $path] .ide-save-XXXXXX]]
+    lassign [::ide::save_temp::create $path .ide-save] ch tmp
     try {
         # Binary translation is supported by both Tcl 8.6 and Tcl 9.
         fconfigure $ch -translation binary

@@ -127,6 +127,94 @@ test runtime-locale-3 {Explicit installed UTF-8 locale is preserved rather than 
 unset qa_utf8_alias
 rename qa_locale_fixture {}
 rename qa_locale_run {}
+test save-temp-1 {Save stages beside destination even when system temp points elsewhere} -setup {
+    set root [file normalize [::tcltest::makeDirectory save-temp-sibling]]
+    set unrelated [file join $root unrelated-tmp]
+    set folder [file join $root {cílová složka}]
+    file mkdir $unrelated $folder
+    set oldEnv {}
+    foreach key {TEMP TMP TMPDIR} {
+        dict set oldEnv $key [array get ::env $key]
+        set ::env($key) $unrelated
+    }
+    set c {}
+    set staged {}
+} -body {
+    set target [file join $folder target.txt]
+    lassign [::ide::save_temp::create $target .ide-save] c staged
+    set private 1
+    if {$::tcl_platform(platform) eq "unix"} {
+        set private [expr {[file attributes $staged -permissions] eq "00600" ||
+            [file attributes $staged -permissions] eq "0600"}]
+    }
+    puts -nonewline $c test
+    close $c; set c {}
+    set checks [list [expr {[file dirname $staged] eq $folder}] [file isfile $staged] $private]
+    file delete -- $staged
+    set staged {}
+    ::ide::document::save $target old "\n" 0
+    ::ide::document::save $target replacement "\n" 0
+    lappend checks [dict get [::ide::document::read $target] text] \
+        [llength [glob -nocomplain -directory $folder -- .ide-save-*]] \
+        [llength [glob -nocomplain -directory $unrelated -- * .ide-save-*]]
+} -cleanup {
+    if {$c ne {}} {catch {close $c}}
+    if {$staged ne {}} {catch {file delete -- $staged}}
+    dict for {key old} $oldEnv {
+        unset -nocomplain ::env($key)
+        array set ::env $old
+    }
+    ::tcltest::removeDirectory save-temp-sibling
+} -result {1 1 1 replacement 0 0}
+test save-temp-2 {Exclusive name collision preserves pre-existing file, using only the next unclaimed name} -setup {
+    set root [file normalize [::tcltest::makeDirectory save-temp-collision]]
+    set first [file join $root .ide-collision-0.tmp]
+    set c [open $first {WRONLY CREAT EXCL} 0600]
+    puts -nonewline $c existing
+    close $c
+    set c {}
+} -body {
+    lassign [::ide::save_temp::open_exclusive $root .ide-collision] c actual
+    close $c; set c {}
+    set f [open $first rb]
+    try {set original [read $f]} finally {close $f}
+    list [file tail $actual] $original
+} -cleanup {
+    if {$c ne {}} {catch {close $c}}
+    ::tcltest::removeDirectory save-temp-collision
+} -result {.ide-collision-1.tmp existing}
+test save-temp-3 {Access errors propagate after exactly one create attempt} -setup {
+    set root [file normalize [::tcltest::makeDirectory save-temp-denied]]
+    set ::qa_temp_attempts 0
+    proc ::ide::save_temp::open {args} {
+        incr ::qa_temp_attempts
+        return -code error -errorcode {POSIX EACCES {permission denied}} "permission denied"
+    }
+} -body {
+    set failed [catch {::ide::save_temp::open_exclusive $root .ide-denied} msg opts]
+    list $failed $::qa_temp_attempts [lrange [dict get $opts -errorcode] 0 1] \
+        [llength [glob -nocomplain -directory $root -- .ide-*]]
+} -cleanup {
+    rename ::ide::save_temp::open {}
+    unset ::qa_temp_attempts
+    ::tcltest::removeDirectory save-temp-denied
+} -result {1 1 {POSIX EACCES} 0}
+test save-temp-4 {Bounded collisions never truncate existing entries} -setup {
+    set root [file normalize [::tcltest::makeDirectory save-temp-exhaust]]
+    for {set i 0} {$i < 64} {incr i} {
+        set c [open [file join $root .ide-full-$i.tmp] {WRONLY CREAT EXCL} 0600]
+        puts -nonewline $c marker
+        close $c
+    }
+} -body {
+    set denied [catch {::ide::save_temp::open_exclusive $root .ide-full} msg opts]
+    set good 0
+    foreach p [glob -directory $root -- .ide-full-*] {
+        set c [open $p rb]
+        try {if {[read $c] eq "marker"} {incr good}} finally {close $c}
+    }
+    list $denied [lrange [dict get $opts -errorcode] 0 1] $good
+} -cleanup {::tcltest::removeDirectory save-temp-exhaust} -result {1 {POSIX EEXIST} 64}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]
