@@ -37,7 +37,13 @@ if {$::tcl_platform(platform) eq "windows"} {
     run $make native-build/pty_windows.exe
     set ::env(IDE_PTY_FIXTURE) [file normalize native-build/pty_windows.exe]
 }
-run $make check
+# Only the explicit extended macOS lane switches to the existing CTest
+# deadline for each named VCS case of the actual native Make-built binary.
+if {$::tcl_platform(os) eq "Darwin" && [info exists ::env(IDE_TEST_SPLIT_GUI_VCS)] && $::env(IDE_TEST_SPLIT_GUI_VCS) eq "1"} {
+    run $make check IDE_VCS_SPLIT=1
+} else {
+    run $make check
+}
 run [info nameofexecutable] tests/gui-exit.test
 if {$::tcl_platform(platform) eq "windows"} {
     for {set i 0} {$i<5} {incr i} {

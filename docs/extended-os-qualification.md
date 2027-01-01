@@ -211,3 +211,39 @@ pracovním adresářem, vnějším limitem 180 sekund a jmenovitým výpisem.
 Povinné Git testy a volitelný stav BitKeeperu zůstávají zachovány;
 ostatní operační systémy si ponechají stávající volání GUI testů.
 Skutečný opravený macOS běh musí teprve projít.
+
+## macOS native headless VCS isolation
+
+The fourth extended qualification (7ba45179) completed eight platform
+lanes. On macOS all AI-off native and CMake headless and GUI VCS cases
+completed; the AI-on native Make invocation reached the headless VCS
+suite but produced no result before the job was cancelled. The log does
+not identify a particular operation or establish a production root cause.
+The test's synchronous launch and coroutine callback are distinct
+possible blocking points: its normal VCS deadline begins after launch
+returns.
+
+The explicit extended macOS Make check now uses the same external
+180-second per-case CTest deadline as its already-split CMake headless VCS
+suite. All 32 named cases run on the actual native Make-built IDE
+executable, in separate processes and unique working directories; the
+rest of make check remains intact. CTest validates its inventory, detects
+failed or timed-out cases and reports optional BitKeeper skips explicitly.
+When Git qualification is required, a skipped required VCS case is an
+error. The selected fixtures log operation start, launch-return and
+completion receipts without logging command arguments or source content.
+The aggregate headless suite also reports case names and fails on
+background callback errors.
+
+The ordinary Make check and all other platform invocations retain their
+aggregate suite. This diagnostic isolation does not claim that a native
+macOS process-launch defect has been repaired. Actual hosted
+qualification of every selected fixture remains required.
+
+Česky: Čtvrtá kvalifikace se na macOS zastavila až v nativním headless
+VCS testu s AI zapnutou. Všech 32 případů se proto ve výslovném macOS
+extended Make běhu spouští samostatně nad skutečnou nativní binárkou,
+se stávajícím 180sekundovým vnějším limitem, bez vynechání povinných Git
+testů. Ostatní make check testy zůstávají. Při zablokování bude vidět
+jméno případu i fáze VCS operace; timeout není úspěch a skutečnou příčinu
+nelze bez nového běhu potvrdit.

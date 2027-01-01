@@ -1,8 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 package require tcltest 2
 namespace import ::tcltest::test
-# The CTest macOS lane runs each explicit fixture separately to keep the
-# existing per-test deadline without losing the complete Make suite.
+::tcltest::configure -verbose {start pass error skip}
+# A failed asynchronous callback must fail the fixture, not strand vwait.
+proc ::bgerror {message} {
+    puts stderr "VCS background error: $message"
+    exit 1
+}
+# The CTest macOS lane and extended native Make check run each explicit
+# fixture separately with the existing external per-case deadline.
 if {[info exists ::env(IDE_TEST_VCS_CASE)]} {
     set ::vcs_case $::env(IDE_TEST_VCS_CASE)
     if {![regexp {^vcs-[A-Za-z0-9._-]+$} $::vcs_case]} {
@@ -10,18 +16,27 @@ if {[info exists ::env(IDE_TEST_VCS_CASE)]} {
         exit 1
     }
     set ::vcs_seen {}
+    set ::vcs_case_constraints {}
     rename ::test ::vcs_all_test
     proc ::test {name args} {
         lappend ::vcs_seen $name
-        if {$name eq $::vcs_case} {tailcall ::vcs_all_test $name {*}$args}
+        if {$name ne $::vcs_case} {return}
+        set i [lsearch -exact $args -constraints]
+        if {$i >= 0} {set ::vcs_case_constraints [lindex $args [expr {$i+1}]]}
+        tailcall ::vcs_all_test $name {*}$args
     }
-    ::tcltest::configure -verbose {start pass error skip}
 }
 proc vcs_wait {ctx op args} {
     unset -nocomplain ::vcs_result
+    # No paths, command arguments or file contents in these diagnostic receipts.
+    # This distinguishes a synchronous launch stall from a callback/poll stall.
+    set diagnostic [info exists ::vcs_case]
+    if {$diagnostic} {puts stderr "VCS operation start: $op"; flush stderr}
     ::ide::vcs::launch $ctx $op $args vcs_done
+    if {$diagnostic} {puts stderr "VCS operation launched: $op"; flush stderr}
     vwait ::vcs_result
     lassign $::vcs_result rc result
+    if {$diagnostic} {puts stderr "VCS operation complete: $op rc=$rc"; flush stderr}
     if {$rc} {error $result}
     return $result
 }
@@ -813,6 +828,14 @@ if {[info exists ::vcs_case]} {
         puts stderr "Expected one VCS test matching $::vcs_case, got $total"
         exit 1
     }
-    if {$skipped == 1 && !$failed} {exit 77}
+    if {$skipped == 1 && !$failed} {
+        if {[info exists ::env(IDE_TEST_REQUIRE_GIT)] && $::env(IDE_TEST_REQUIRE_GIT) eq "1" &&
+            "bk" ni $::vcs_case_constraints && "unixBk" ni $::vcs_case_constraints &&
+            !("unixGitMode" in $::vcs_case_constraints && $::tcl_platform(platform) eq "windows")} {
+            puts stderr "Required VCS case was skipped: $::vcs_case"
+            exit 1
+        }
+        exit 77
+    }
 }
 exit [expr {$failed!=0}]
