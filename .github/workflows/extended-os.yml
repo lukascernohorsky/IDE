@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -41,8 +41,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential binutils coreutils diffutils mawk sed clang bmake cmake pkgconf libcurl4-openssl-dev tcl8.6-dev tk8.6-dev xvfb xauth
       - name: Full native and CMake qualification
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -88,8 +88,8 @@ jobs:
           # Trust only the precise mounted checkout for each provenance read.
           git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
           git -c safe.directory="$GITHUB_WORKSPACE" rev-parse 'HEAD^{tree}'
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE/.ci-libai" -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: Full native and CMake qualification
         shell: bash
         run: |
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -142,8 +142,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - uses: actions/checkout@v6
         with:
           repository: tcltk/tcl
@@ -213,7 +213,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -222,8 +222,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: FreeBSD 15.2 native and CMake qualification
         uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         with:
@@ -325,7 +325,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -334,8 +334,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: NetBSD 11.1 native and CMake qualification
         uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d # v1.5.3
         with:
@@ -413,7 +413,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -422,8 +422,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: OpenBSD 8.0 native and CMake qualification
         uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
         with:
@@ -471,7 +471,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -480,8 +480,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - name: Install native dependencies
         run: brew install tcl-tk curl pkgconf
       - name: Full native and CMake qualification
@@ -519,7 +519,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lukascernohorsky/libai
-          ref: b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
+          ref: 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
           path: .ci-libai
           persist-credentials: false
       - name: Record actual IDE and verify pinned SDK provenance
@@ -528,8 +528,8 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
-          test "$(git -C .ci-libai rev-parse HEAD)" = b46209b587f208f18e9d1c195e527ac8e924992680b758d183a9779825851baf
-          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 6701a4e9d821a9bdd8a636d61fbd9ed0b0ccdad5348ce26da1e9b826b91df0fb
+          test "$(git -C .ci-libai rev-parse HEAD)" = 72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39
+          test "$(git -C .ci-libai rev-parse 'HEAD^{tree}')" = 785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
