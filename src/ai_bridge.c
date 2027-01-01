@@ -12,8 +12,10 @@
 #endif
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 static int fail(Tcl_Interp *i,ide_provider_result code,long status)
 {
@@ -177,6 +179,6 @@ static int catalog_rank(ClientData data,Tcl_Interp *i,count_t objc,Tcl_Obj *cons
 }
 int ide_ai_register(Tcl_Interp *i)
 {
-    if(!Tcl_CreateObjCommand(i,"::ide::ai",command,NULL,NULL)) return TCL_ERROR;
-    return Tcl_CreateObjCommand(i,"::ide::ai_catalog_rank",catalog_rank,NULL,NULL)?TCL_OK:TCL_ERROR;
+    if(!IDE_CREATE_OBJ_COMMAND(i,"::ide::ai",command,NULL,NULL)) return TCL_ERROR;
+    return IDE_CREATE_OBJ_COMMAND(i,"::ide::ai_catalog_rank",catalog_rank,NULL,NULL)?TCL_OK:TCL_ERROR;
 }

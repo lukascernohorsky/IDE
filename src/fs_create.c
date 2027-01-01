@@ -28,8 +28,10 @@
 #endif
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 #define MAX_COMPONENTS 128
 #define ID_SIZE 128
@@ -325,6 +327,6 @@ done:
 }
 int ide_fs_create_register(Tcl_Interp *i)
 {
-    return Tcl_CreateObjCommand(i,"::ide::fs_create",command,NULL,NULL) &&
-        Tcl_CreateObjCommand(i,"::ide::git_head_data",head_command,NULL,NULL)?TCL_OK:TCL_ERROR;
+    return IDE_CREATE_OBJ_COMMAND(i,"::ide::fs_create",command,NULL,NULL) &&
+        IDE_CREATE_OBJ_COMMAND(i,"::ide::git_head_data",head_command,NULL,NULL)?TCL_OK:TCL_ERROR;
 }

@@ -8,8 +8,10 @@
 #include "json_strings.h"
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 #define DESIGNER_MAX_TOKENS 65536u
 
@@ -114,5 +116,5 @@ fail:
 }
 int ide_designer_json_register(Tcl_Interp *i)
 {
-    return Tcl_CreateObjCommand(i,"::ide::designer_json_data",command,NULL,NULL)?TCL_OK:TCL_ERROR;
+    return IDE_CREATE_OBJ_COMMAND(i,"::ide::designer_json_data",command,NULL,NULL)?TCL_OK:TCL_ERROR;
 }

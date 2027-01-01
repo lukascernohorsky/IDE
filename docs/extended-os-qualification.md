@@ -48,7 +48,13 @@ Tk window event, designer, VCS and provider-independent AI fixtures; large
 100 MiB document tests are enabled. CMake runs its full CTest suite and
 staged installation separately for both profiles. GUI smoke, events,
 designer and VCS fixtures run on both CMake-built and installed binaries;
-AI-on runs the local mock HTTP GUI fixture. Existing optional BitKeeper
+the real launch-profile harness checks all three modes in both binary
+locations. The native cursor GUI fixture is explicitly run in notepad,
+editor and IDE modes at each location, with AI both disabled and enabled.
+Installed CMake binaries also execute the headless launch-profile and
+cursor contract tests in addition to the existing core and designer
+tests. The native CI entry point retains its built/staged profile and
+cursor fixtures. AI-on runs the local mock HTTP GUI fixture. Existing optional BitKeeper
 fixture constraints remain visible, rather than being silently reclassified
 as passed. No provider or external model is needed.
 
@@ -84,7 +90,11 @@ Linuxu není test BSD operačního systému. Tcl/Tk 8.6 a 9 testujeme výslovně
 mimo jiné ve FreeBSD a Ubuntu. Jedna úloha provede oba režimy AI zapnuto
 a vypnuto, nativní make, samostatný CMake, plné nativní a CTest testy,
 instalaci do oddělené cesty, skutečné grafické testy a lokální mock AI.
-Testujeme i 100MiB dokumenty. Každý skutečný binární výstup ověřuje verze
+Testujeme i 100MiB dokumenty. Sestavené i instalované CMake binárky
+spouštějí skutečné tři režimy IDE a grafický test nativního kurzoru
+samostatně v notepad/editor/ide, s AI zapnutou i vypnutou. Instalované
+CMake binárky navíc ověřují nativní kurzor a profily v headless režimu;
+běžné nativní testy zůstávají beze změny. Každý skutečný binární výstup ověřuje verze
 Tcl/Tk a režim AI; zaznamená se OS, architektura a překladač. Chybějící GUI
 ani chybný režim není úspěch. Existující volitelné testy BitKeeperu zůstávají
 případně vykázány jako přeskočené. Nevyžaduje se skutečný poskytovatel AI.
@@ -116,3 +126,30 @@ not a claim that the IDE FreeBSD Tcl9 lane has passed.
 jednoznačné soubory v nainstalovaných balících, nikoli pevné cesty 9.0.
 Tcl/Tk 8.6 zůstává beze změny. GUI a oba AI profily nejsou oslabeny;
 nový IDE běh čeká na skutečnou kvalifikaci.
+
+The combined develop integration adds plan assertions for the four real
+launch-profile GUI harness invocations, twelve cursor GUI invocations
+(three modes × two AI configurations × built/installed CMake executables)
+and four installed headless profile/cursor contract invocations. These are
+planned real GUI tests, not evidence that the remote matrix has completed.
+
+## Coordinated SDK revision
+
+Use standalone libai `48cbe2cbbd5e03b51e60c4b0b9681646933ede6572966855c847998097dddb80` (tree
+`7f50e25a38d26213249ebf90b71cdb27936eeb9781ce1e4cf481152327cd8d2b`) for both the ordinary Native make workflow and the extended
+matrix. Exact SDK qualification was recorded by
+[desktop CI #6](https://github.com/lukascernohorsky/libai/actions/runs/53039031609)
+and [Unix CI #7](https://github.com/lukascernohorsky/libai/actions/runs/53046008816),
+covering two desktop and five Unix platform jobs. Linux prerequisite packages
+now explicitly include the comparison and archive tools needed by the SDK.
+The IDE does not build an Agent binary in these jobs: Agent qualification
+against the exact same SDK remains a coordinated prerequisite, not a second
+runtime dependency or an implicit Agent pin. Select the IDE qualification
+only after the required Agent result has succeeded; this proposed SDK update
+alone is not IDE qualification.
+
+Česky: Oba běhy IDE používají přesný kvalifikovaný libai commit a strom
+uvedený výše; dvě desktopové a pět unixových úloh SDK prošly. Linuxové
+závislosti výslovně instalují porovnávací nástroje. Agent se do IDE
+nepřipojuje jako automatická runtime závislost. Rozšířenou kvalifikaci IDE
+spouštějte až po ověření všech požadovaných úloh Agenta se stejným SDK.

@@ -22,6 +22,8 @@ check: all native-build/test_vcs_process$(EXE_SUFFIX)
 	sh ci/check-native-test-host.sh
 	./native-build/test_vcs_process$(EXE_SUFFIX)
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/core.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/runtime-profiles.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/nativeui-cursor.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/project.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/vcs.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/syntax.test

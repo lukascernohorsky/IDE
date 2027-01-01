@@ -39,7 +39,7 @@ test matrix-plan-1 {each lane builds and tests both features and staged binaries
         [llength [lsearch -all -glob [dict keys $d] gui-*]] \
         [llength [lsearch -all -glob [dict keys $d] installed-core-*]] \
         [llength [lsearch -all -glob [dict keys $d] runtime-*]]
-} -result {46 1 1 1 1 1 {bmake clean} {bmake clean} 18 2 8}
+} -result {66 1 1 1 1 1 {bmake clean} {bmake clean} 34 2 8}
 test matrix-plan-2 {Windows requires real .exe in build and installed fixture commands} -body {
     set p [::ide::extended::plan [options {Windows NT} 8 make] tclsh.exe .exe]
     set d [dict create {*}[concat {*}$p]]
@@ -48,6 +48,32 @@ test matrix-plan-2 {Windows requires real .exe in build and installed fixture co
         [file tail [lindex [dict get $d gui-on-installed-ai] 3]] \
         [lindex [dict get $d gui-on-installed-ai] 2]
 } -result {ide.exe ide.exe ide.exe tests/http_fixture.tcl}
+test matrix-profile-cursor-1 {both AI profiles run actual launch and cursor GUI fixtures on both CMake-built and installed binaries} -body {
+    set o [options {Windows NT} 9 make]
+    set p [::ide::extended::plan $o tclsh.exe .exe]
+    set d [dict create {*}[concat {*}$p]]
+    set match 1
+    foreach ai {off on} {
+        set build [file join [dict get $o work] cmake-$ai ide.exe]
+        set installed [file join [dict get $o work] install-$ai bin ide.exe]
+        foreach profile {build installed} binary [list $build $installed] {
+            if {[dict get $d gui-$ai-$profile-profiles] ne
+                [list @GUI tclsh.exe tests/run-gui-profiles.tcl $binary]} {set match 0}
+            foreach mode {notepad editor ide} {
+                if {[dict get $d gui-$ai-$profile-cursor-$mode] ne
+                    [list @GUI $binary --mode=$mode --script tests/nativeui-cursor.gui.test]} {set match 0}
+            }
+        }
+        foreach {name script} {profiles runtime-profiles.test cursor nativeui-cursor.test} {
+            if {[dict get $d installed-$name-$ai] ne
+                [list $installed --headless --script tests/$script]} {set match 0}
+        }
+    }
+    list $match [llength [lsearch -all -glob [dict keys $d] gui-*-profiles]] \
+        [llength [lsearch -all -glob [dict keys $d] gui-*-cursor-*]] \
+        [llength [lsearch -all -glob [dict keys $d] installed-cursor-*]] \
+        [llength [lsearch -all -glob [dict keys $d] installed-profiles-*]]
+} -result {1 4 12 2 2}
 test matrix-plan-3 {tested standalone libai prefix used consistently} -body {
     set d [dict create {*}[concat {*}[::ide::extended::plan [options FreeBSD 9 make] tclsh9.0 {}]]]
     set n [lindex [dict get $d native-on] end]

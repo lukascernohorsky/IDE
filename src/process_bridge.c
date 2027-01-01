@@ -5,8 +5,10 @@
 #include "process.h"
 #if TCL_MAJOR_VERSION >= 9
 typedef Tcl_Size count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand2
 #else
 typedef int count_t;
+#define IDE_CREATE_OBJ_COMMAND Tcl_CreateObjCommand
 #endif
 typedef struct {
     ide_process *slots[4];
@@ -89,7 +91,7 @@ int ide_process_register(Tcl_Interp *i)
 {
     pool *s=calloc(1,sizeof *s);
     if(!s) return TCL_ERROR;
-    if(!Tcl_CreateObjCommand(i,"::ide::native_process",command,s,cleanup)) {
+    if(!IDE_CREATE_OBJ_COMMAND(i,"::ide::native_process",command,s,cleanup)) {
         free(s); return TCL_ERROR;
     }
     return TCL_OK;

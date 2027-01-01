@@ -111,11 +111,20 @@ namespace eval ::ide::extended {
                 [list installed-version-$ai [list [file join $prefix bin ide$suffix] --version]] \
                 [list installed-core-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/core.test]] \
                 [list installed-designer-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/designer.test]] \
+                [list installed-profiles-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/runtime-profiles.test]] \
+                [list installed-cursor-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/nativeui-cursor.test]] \
                 [list runtime-$ai-cmake [list @GUI [file join $build ide$suffix] --script tests/extended-runtime.tcl]] \
                 [list runtime-$ai-cmake-installed [list @GUI [file join $prefix bin ide$suffix] --script tests/extended-runtime.tcl]]
             foreach binary [list [file join $build ide$suffix] [file join $prefix bin ide$suffix]] profile {build installed} {
                 foreach test {gui-smoke.tcl gui-events.test gui-vcs.test designer-ui.test} {
                     lappend result [list gui-$ai-$profile-$test [list @GUI $binary --script tests/$test]]
+                }
+                # The profile launcher opens actual documents in all three modes.
+                lappend result [list gui-$ai-$profile-profiles [list @GUI $exe tests/run-gui-profiles.tcl $binary]]
+                # The cursor contract must also hold before first map and in
+                # ordinary dialogs of every graphical launch profile.
+                foreach mode {notepad editor ide} {
+                    lappend result [list gui-$ai-$profile-cursor-$mode [list @GUI $binary --mode=$mode --script tests/nativeui-cursor.gui.test]]
                 }
                 if {$ai eq "on"} {
                     lappend result [list gui-$ai-$profile-ai [list @GUI $exe tests/http_fixture.tcl $binary --script tests/ai_gui.tcl]]
