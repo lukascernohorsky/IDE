@@ -15,6 +15,7 @@ proc ::bgerror {message} {
 after 90000 {puts stderr "GUI test watchdog expired"; exit 1}
 
 source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+source [file join [file dirname [file normalize [info script]]] standalone-tclsh.tcl]
 proc ::qa_finish {} {finishGuiTests}
 test gui-events-designer-1 {File menu starts a design and real controls edit literal properties with undo/redo} -body {
     .menubar.file.newform invoke GUI
@@ -346,8 +347,7 @@ exit 0
     set exported [file exists $::qa_export_path]
     set f [open $run rb]; try {set raw [read $f]} finally {close $f}
     if {![string is ascii -strict $raw]} {error "standalone test runner must be ASCII"}
-    set tcl [auto_execok tclsh]
-    if {$tcl eq {}} {error "standalone tclsh missing"}
+    set tcl [qaStandaloneTclsh]
     set proof [exec {*}$tcl $run $::qa_export_path]
     ::ide::designer_ui::present [::ide::designer_editor::new web]
     update
@@ -811,8 +811,7 @@ exit 0
     ::ide::designer_tk_export::write $m $generated
     set f [open $run rb]; try {set raw [read $f]} finally {close $f}
     if {![string is ascii -strict $raw]} {error "standalone radio runner must be ASCII"}
-    set tcl [auto_execok tclsh]
-    if {$tcl eq {}} {error "standalone tclsh missing"}
+    set tcl [qaStandaloneTclsh]
     exec {*}$tcl $run $generated
 } -cleanup {
     ::tcltest::removeDirectory designer-export-radio
@@ -887,8 +886,7 @@ exit 0
     ::ide::designer_tk_export::write $m $generated
     set f [open $run rb]; try {set raw [read $f]} finally {close $f}
     if {![string is ascii -strict $raw]} {error "standalone numeric runner must be ASCII"}
-    set tcl [auto_execok tclsh]
-    if {$tcl eq {}} {error "standalone tclsh missing"}
+    set tcl [qaStandaloneTclsh]
     exec {*}$tcl $run $generated
 } -cleanup {
     ::tcltest::removeDirectory designer-export-numeric

@@ -20,7 +20,7 @@ the existing `ide-macos-arm64` concurrency group.
 | Ubuntu 24.04 | 8.6 | GCC / GNU make; Clang / BSD make (two Linux jobs) |
 | Ubuntu 24.04 | 9.0.3 | pinned Tcl/Tk source, native make/CMake |
 | Debian 13 (trixie container) | 8.6 | native GNU make/CMake |
-| FreeBSD 15.2 (actual VM) | 8.6 and 9.0 (two jobs) | system C compiler, native BSD make/CMake |
+| FreeBSD 15.2 (actual VM) | 8.6 and 9.x (two jobs) | system C compiler, native BSD make/CMake |
 | NetBSD 11.1 (actual VM) | 8.6 | pkgsrc, native BSD make/CMake |
 | OpenBSD 8.0 (actual VM) | 8.6 | system tools, native BSD make/CMake |
 | macOS hosted runner | 9 | Homebrew, native make/CMake |
@@ -153,3 +153,29 @@ uvedený výše; dvě desktopové a pět unixových úloh SDK prošly. Linuxové
 závislosti výslovně instalují porovnávací nástroje. Agent se do IDE
 nepřipojuje jako automatická runtime závislost. Rozšířenou kvalifikaci IDE
 spouštějte až po ověření všech požadovaných úloh Agenta se stejným SDK.
+
+## First matrix run follow-up
+
+The first actual extended run on 3a8411dc recorded a common designer fixture
+failure on Debian 13, FreeBSD 15.2 (8.6 and 9.1) and OpenBSD 8.0: the
+standalone export tests looked only for an unversioned `tclsh`, despite
+the lanes already successfully running versioned Tcl/Tk. All three native
+export fixtures still execute a separate plain Tcl process. CI now passes
+the actual selected interpreter path and the fixture validates its Tcl
+major/minor before use. Manual fixture runs also discover versioned shell
+names. Missing or incompatible interpreters fail; no assertion is waived.
+
+The BSD guests had no Git in PATH, so their Git VCS tests were skipped
+(including the otherwise successful NetBSD lane). Install Git as a test
+prerequisite in each BSD guest and enforce the existing mandatory Git
+and SHA-256 support guard in every extended lane. Optional BitKeeper
+fixtures remain separately reported. These repairs require new hosted
+qualification; they do not retroactively qualify the first run.
+
+Česky: První běh odhalil chybějící neversionované jméno Tcl shellu na
+Debianu, obou FreeBSD variantách a OpenBSD. Testy nadále spouštějí samostatný
+skutečný Tcl shell odpovídající verzi daného běhu a při nenalezení selžou.
+V BSD VM chyběl Git, takže i jinak zelený NetBSD přeskočil Git VCS testy.
+Git je nyní testovací předpoklad všech rozšířených úloh včetně podpory
+SHA-256, nikoliv nová povinná runtime závislost. BitKeeper zůstává volitelný.
+Opravy teprve vyžadují nový skutečný kvalifikační běh.

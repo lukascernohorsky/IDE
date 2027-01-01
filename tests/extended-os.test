@@ -3,6 +3,7 @@ package require tcltest 2
 namespace import ::tcltest::test
 set root [file dirname [file dirname [file normalize [info script]]]]
 source [file join $root ci extended-os.tcl]
+source [file join $root tests standalone-tclsh.tcl]
 set work [file join $root test-output]
 set sdk [file join $root test-sdk]
 proc options {os major make} {
@@ -155,6 +156,27 @@ test matrix-group-2 {every selected result must succeed and every unselected res
     }
     lappend receipts $rejects [catch {::ide::extended::checkGroup all {success success}}]
 } -result {8 0 2 0 10 1 72 1}
+test standalone-tclsh-1 {explicit actual Tcl interpreter can execute a separate plain interpreter} -setup {
+    set old [array get ::env IDE_TEST_TCLSH]
+    set ::env(IDE_TEST_TCLSH) [info nameofexecutable]
+} -body {
+    set command [qaStandaloneTclsh]
+    list [expr {$command eq [list [info nameofexecutable]]}] \
+        [exec {*}$command << {puts STANDALONE_TCL_OK}]
+} -cleanup {
+    unset -nocomplain ::env(IDE_TEST_TCLSH)
+    array set ::env $old
+} -result {1 STANDALONE_TCL_OK}
+test standalone-tclsh-2 {invalid explicit shell fails rather than falling back to another toolkit} -setup {
+    set old [array get ::env IDE_TEST_TCLSH]
+    set ::env(IDE_TEST_TCLSH) [file join [::tcltest::temporaryDirectory] absent-tclsh-[pid]]
+} -body {
+    set failed [catch {qaStandaloneTclsh} message]
+    list $failed [string match {IDE_TEST_TCLSH must point*} $message]
+} -cleanup {
+    unset -nocomplain ::env(IDE_TEST_TCLSH)
+    array set ::env $old
+} -result {1 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {exit 1}

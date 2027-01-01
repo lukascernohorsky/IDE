@@ -148,6 +148,11 @@ namespace eval ::ide::extended {
         cd $root
         if {[file exists native-build]} {error "Use a fresh native build tree"}
         file mkdir $work
+        set ::env(IDE_TEST_TCLSH) [info nameofexecutable]
+        # Git is a test prerequisite, not a mandatory IDE runtime dependency.
+        if {[auto_execok git] eq {}} {error "Extended qualification requires Git"}
+        invoke git --version
+        set ::env(IDE_TEST_REQUIRE_GIT) 1
         set ::env(IDE_TEST_TCL_MAJOR) $major
         set ::env(IDE_TEST_LARGE) 1
         if {[info exists ::env(CC)]} {set cc $::env(CC)} else {set cc cc}

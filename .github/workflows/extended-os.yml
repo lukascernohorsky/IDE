@@ -217,10 +217,10 @@ jobs:
           copyback: false
           prepare: |
             if [ "${{ matrix.major }}" = 8 ]; then
-              pkg install -y cmake curl pkgconf tcl86 tk86 xorg-vfbserver xdpyinfo xauth dejavu
+              pkg install -y git cmake curl pkgconf tcl86 tk86 xorg-vfbserver xdpyinfo xauth dejavu
             else
               # FreeBSD ports renamed the Tcl/Tk 9 origins in November 2026.
-              pkg install -y cmake curl pkgconf lang/tcl x11-toolkits/tk xorg-vfbserver xdpyinfo xauth dejavu
+              pkg install -y git cmake curl pkgconf lang/tcl x11-toolkits/tk xorg-vfbserver xdpyinfo xauth dejavu
             fi
           run: |
             set -eu
@@ -348,7 +348,7 @@ jobs:
             fi
             test -f /usr/X11R7/lib/libX11.so.7
             test -f /usr/X11R7/include/X11/Xlib.h
-            /usr/sbin/pkg_add -u cmake curl pkgconf tcl tk dejavu-ttf
+            /usr/sbin/pkg_add -u git cmake curl pkgconf tcl tk dejavu-ttf
             export PATH="/usr/X11R7/bin:/usr/pkg/bin:$PATH"
             if ! command -v Xvfb >/dev/null 2>&1; then
               /usr/sbin/pkg_add -u modular-xorg-server
@@ -416,7 +416,7 @@ jobs:
           mem: 4096
           copyback: false
           prepare: |
-            pkg_add cmake curl pkgconf tcl%8.6 tk%8.6
+            pkg_add git cmake curl pkgconf tcl%8.6 tk%8.6
           run: |
             set -eu
             export PATH="/usr/local/bin:/usr/X11R6/bin:$PATH"

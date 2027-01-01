@@ -13,6 +13,7 @@ foreach arg $argv {
     } else {error "Unknown option: $arg"}
 }
 cd $root
+set ::env(IDE_TEST_TCLSH) [info nameofexecutable]
 proc run {args} {
     puts [list {*}$args]
     if {[catch {exec {*}$args >@stdout 2>@stderr} message options]} {
