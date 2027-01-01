@@ -2,3 +2,4 @@
 /CMakeUserPresets.json
 *.swp
 *.log
+/library/nativeui/nativecursor.so
