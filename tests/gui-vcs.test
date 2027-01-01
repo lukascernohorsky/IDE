@@ -360,10 +360,15 @@ test gui-vcs-git-tools-1 {Git native Tk tools: staging, unstaging, index diff, r
     .vcs.gittool.buttons.name insert 0 topic
     .vcs.gittool.buttons.create invoke
     qa_vcs_wait
+    if {[exec git -C $root branch --list topic] eq {}} {error "Branch was not created"}
     set t .vcs.gittool.panes.list.tree
+    set topicRows {}
     foreach i [$t children {}] {
-        if {[lindex [$t item $i -values] 1] eq "topic"} {$t selection set $i}
+        if {[lindex [$t item $i -values] 1] eq "topic"} {lappend topicRows $i}
     }
+    if {[llength $topicRows] != 1} {error "Branch refresh did not produce exactly one topic row"}
+    $t selection set [lindex $topicRows 0]
+    $t focus [lindex $topicRows 0]
     .vcs.gittool.buttons.switch invoke
     qa_vcs_wait
     list $patch $unstaged $graph $change $reviewDiff $citool $blame [exec git -C $root branch --show-current]

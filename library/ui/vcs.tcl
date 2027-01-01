@@ -263,7 +263,18 @@ proc ::ide::vcs_ui::done {generation operation id failed result} {
                 append status [expr {$kind eq "git" ? ($failed ? " Operation failed; status refreshed." : " Repository refreshed.") : ($failed ? " Native tool failed; use CLI fallback." : " Native tool exited; status refreshed.")}]
                 set native_result {}
             }
-            if {$queued ne {}} {set action $queued; set queued {}; after 0 [list ::ide::vcs_ui::native_action $action]}
+            if {$queued ne {}} {
+                set action $queued
+                set queued {}
+                # Branch creation/switch refresh is part of the same
+                # operation. Start it before returning to the event loop
+                # so the enabled controls never observe the stale tree.
+                if {$kind eq "git" && $action eq "branches"} {
+                    native_action $action
+                } else {
+                    after 0 [list ::ide::vcs_ui::native_action $action]
+                }
+            }
         }
         prepare - merge_preview {
             set preview $result
