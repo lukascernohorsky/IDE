@@ -71,7 +71,7 @@ jobs:
       - name: Install native dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential binutils coreutils diffutils mawk sed cmake pkgconf libcurl4-openssl-dev tcl-dev tcl8.6-dev tk8.6-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme python3 xvfb xauth fonts-dejavu-core
+          apt-get install -y --no-install-recommends git ca-certificates build-essential binutils coreutils diffutils mawk sed cmake pkgconf libcurl4-openssl-dev tcl-dev tcl8.6-dev tk8.6-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme breeze-cursor-theme python3 xvfb xauth fonts-dejavu-core
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -105,10 +105,14 @@ jobs:
           make -C library/nativeui -f nativecursor.mk TCL_PC=tcl8.6 TK_PC=tk8.6
           test -s library/nativeui/nativecursor.so
           test -r /usr/share/icons/Adwaita/cursors/left_ptr
+          test -r /usr/share/icons/breeze_cursors/cursors/left_ptr
           export XCURSOR_THEME=Adwaita XCURSOR_SIZE=48 XCURSOR_PATH=/usr/share/icons
           export NATIVEUI_REQUIRE_XCURSOR=1 NATIVEUI_REQUIRE_XCURSOR_IMAGE=1
+          export NATIVEUI_REQUIRE_XCURSOR_DYNAMIC=1 NATIVEUI_XCURSOR_DYNAMIC_THEME=breeze_cursors
           export NATIVEUI_XCURSOR_IMAGE_HELPER="$PWD/tests/nativecursor-image.py"
           python3 "$NATIVEUI_XCURSOR_IMAGE_HELPER" --reference Adwaita 48
+          python3 "$NATIVEUI_XCURSOR_IMAGE_HELPER" --reference Adwaita 24
+          python3 "$NATIVEUI_XCURSOR_IMAGE_HELPER" --reference breeze_cursors 24
           tclsh8.6 tests/extended-os.test
           tclsh8.6 ci/extended-os.tcl --expect-os=Linux --tcl-major=8 \
             --work="$RUNNER_TEMP/ide-extended" --with-sdk-source="$PWD/.ci-libai" 2>&1 | tee extended-os.log
