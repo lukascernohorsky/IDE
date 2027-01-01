@@ -113,6 +113,7 @@ namespace eval ::ide::extended {
                 [list installed-designer-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/designer.test]] \
                 [list installed-profiles-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/runtime-profiles.test]] \
                 [list installed-cursor-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/nativeui-cursor.test]] \
+                [list installed-appearance-$ai [list [file join $prefix bin ide$suffix] --headless --script tests/nativeui-appearance.test]] \
                 [list runtime-$ai-cmake [list @GUI [file join $build ide$suffix] --script tests/extended-runtime.tcl]] \
                 [list runtime-$ai-cmake-installed [list @GUI [file join $prefix bin ide$suffix] --script tests/extended-runtime.tcl]]
             foreach binary [list [file join $build ide$suffix] [file join $prefix bin ide$suffix]] profile {build installed} {
@@ -129,6 +130,7 @@ namespace eval ::ide::extended {
                 # ordinary dialogs of every graphical launch profile.
                 foreach mode {notepad editor ide} {
                     lappend result [list gui-$ai-$profile-cursor-$mode [list @GUI $binary --mode=$mode --script tests/nativeui-cursor.gui.test]]
+                    lappend result [list gui-$ai-$profile-appearance-$mode [list @GUI $binary --mode=$mode --script tests/nativeui-appearance.gui.test]]
                 }
                 if {$ai eq "on"} {
                     lappend result [list gui-$ai-$profile-ai [list @GUI $exe tests/http_fixture.tcl $binary --script tests/ai_gui.tcl]]

@@ -63,6 +63,7 @@ if {$guiRunner ne "skip"} {
     run {*}$guiRunner $binary --script tests/gui-smoke.tcl
     run {*}$guiRunner [info nameofexecutable] tests/run-gui-profiles.tcl $binary
     run {*}$guiRunner $binary --script tests/nativeui-cursor.gui.test
+    foreach mode {notepad editor ide} {run {*}$guiRunner $binary --mode=$mode --script tests/nativeui-appearance.gui.test}
     run {*}$guiRunner $binary --script tests/gui-events.test
     if {$::tcl_platform(os) eq "Darwin" && [info exists ::env(IDE_TEST_SPLIT_GUI_VCS)] && $::env(IDE_TEST_SPLIT_GUI_VCS) eq "1"} {
         run [info nameofexecutable] tests/run-gui-vcs.tcl $binary
@@ -89,7 +90,11 @@ if {$stage ne {}} {
     run $exe --version
     run $exe --headless --script tests/core.test
     run $exe --headless --script tests/nativeui-cursor.test
-    if {$guiRunner ne "skip"} {run {*}$guiRunner $exe --script tests/nativeui-cursor.gui.test}
+    run $exe --headless --script tests/nativeui-appearance.test
+    if {$guiRunner ne "skip"} {
+        run {*}$guiRunner $exe --script tests/nativeui-cursor.gui.test
+        foreach mode {notepad editor ide} {run {*}$guiRunner $exe --mode=$mode --script tests/nativeui-appearance.gui.test}
+    }
     run $exe --headless --script tests/designer.test
     run $exe --headless --script tests/runtime-profiles.test
     if {$guiRunner ne "skip"} {

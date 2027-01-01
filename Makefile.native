@@ -25,6 +25,7 @@ check: all native-build/test_vcs_process$(EXE_SUFFIX)
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/core.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/runtime-profiles.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/nativeui-cursor.test
+	./native-build/ide$(EXE_SUFFIX) --headless --script tests/nativeui-appearance.test
 	./native-build/ide$(EXE_SUFFIX) --headless --script tests/project.test
 	@if [ "$(IDE_VCS_SPLIT)" = 1 ]; then \
 	    "$$IDE_TEST_TCLSH" tests/run-headless-vcs.tcl ./native-build/ide$(EXE_SUFFIX); \

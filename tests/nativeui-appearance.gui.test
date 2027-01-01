@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+package require tcltest 2
+namespace import ::tcltest::test
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+proc ::bgerror {message} {puts stderr $message; exit 1}
+after 30000 {puts stderr "Appearance test watchdog expired"; exit 1}
+rename ::ide::appearance::probe_plan ::ide::appearance::actual_probe_plan
+proc ::ide::appearance::probe_plan {} {
+    set plan [::ide::appearance::actual_probe_plan]
+    dict set plan desktop fixture
+    dict set plan probes {theme {test-theme}}
+    return $plan
+}
+rename ::ide::appearance::query ::ide::appearance::actual_query
+proc ::ide::appearance::query {args} {return $::testTheme}
+set ::testTheme Light
+::ide::appearance::apply System
+::ide::ui::new
+set w [::ide::ui::widget]
+$w insert 1.0 "Test \u017elu\u0165ou\u010dk\u00fd k\u016f\u0148"
+$w mark set insert 1.4
+$w tag add sel 1.0 1.4
+$w configure -cursor watch
+update
+proc capture_editor {w} {list [$w get 1.0 end-1c] [$w index insert] [$w tag ranges sel] [$w cget -font] [$w cget -cursor] [.editor select]}
+proc sample_theme {} {
+    ::ide::appearance::stop_monitor
+    ::ide::appearance::monitor_begin $::ide::appearance::generation
+    set deadline [expr {[clock milliseconds]+5000}]
+    while {1} {
+        set id $::ide::appearance::monitorTimer
+        if {$id ne {} && [lindex [lindex [after info $id] 0] 0] eq "::ide::appearance::monitor_begin"} {break}
+        if {[clock milliseconds]>$deadline} {error "Appearance refresh did not complete"}
+        set ::wait 0
+        after 10 {set ::wait 1}
+        vwait ::wait
+    }
+}
+test nativeui-appearance-gui-1 {System theme refresh recolors existing editor without destroying document/cursor/selection} -body {
+    set before [capture_editor $w]
+    set ::testTheme Dark
+    sample_theme
+    list [$w cget -background] [expr {$before eq [capture_editor $w]}]
+} -result {{#242424} 1}
+test nativeui-appearance-gui-2 {Explicit appearance cancels queued monitor and retains user-selected palette} -body {
+    set before [capture_editor $w]
+    set ::testTheme Light
+    ::ide::appearance::stop_monitor
+    ::ide::appearance::monitor_begin $::ide::appearance::generation
+    ::ide::appearance::apply Nord
+    set ::wait 0
+    after 150 {set ::wait 1}
+    vwait ::wait
+    list $::ide::appearance::current [$w cget -background] [expr {$before eq [capture_editor $w]}] $::ide::appearance::monitorTimer
+} -result {Nord #2e3440 1 {}}
+finishGuiTests

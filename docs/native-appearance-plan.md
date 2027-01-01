@@ -252,3 +252,47 @@ je součástí obou samostatných instalací. GUI test ověřuje dědění kurzo
 a zachování explicitních rolí v hlavním i dialogových oknech, nikoli
 skutečný motiv ani velikost vykresleného kurzoru. Ty a dynamické změny
 vyžadují kvalifikaci v reálném desktopu.
+
+### UI-N07: first dynamic System-mode settings observation
+
+The IDE System preset now observes X11 desktop theme/font changes for
+XFCE, GTK desktops and KDE through the existing optional bounded
+settings query. The periodic sample is every 8 seconds, with at most
+one bounded query per event-loop turn. Missing readers or intermittent
+failed/malformed settings retain the last successful profile, and an
+unchanged snapshot does not repaint widgets or reset the user's font
+zoom. Switching to an explicit appearance or destroying the main
+window cancels the observation generation. No new runtime dependency
+is required, and unknown desktops retain the default fallback.
+
+The shared cursor query remains the common dependency-free reader.
+The IDE appearance adapter is the first consumer of this callback
+lifecycle; Agent must reuse the contract instead of duplicating
+desktop polling when its appearance adapter is integrated. Dynamic
+Xcursor size/theme, DPI and native macOS/Windows appearance notifications
+are not claimed by this stage.
+
+Ten tests use actual Tcl timers and controlled settings values; the
+full matrix plan now requires actual Tk GUI assertions in notepad,
+editor and IDE modes on built and installed binaries for both AI
+profiles, preserving text, selection, font and explicit cursor on repaint.
+Real graphical/installed qualification remains pending.
+
+**Česky:** V režimu System se na X11 postupně sledují změny motivu a
+systémového písma. Nezměněná nebo dočasně nedostupná nastavení
+nevyvolají překreslení. Při výběru konkrétního motivu nebo zavření
+hlavního okna se sledování zruší. Jde o první etapu UI-N07; skutečné
+nativní oznámení macOS/Windows, změny DPI a motivu myši ještě nejsou
+touto etapou potvrzeny. Lokální Tcl model 10/10 a matice 15/15 prošly,
+grafická kvalifikace vyžaduje skutečný běh multiplatformní CI.
+
+### Shared UI appearance module
+
+The pure Tcl probe, snapshot and cancellable timer contract is now
+extracted into nativeui/appearance.tcl, with identical source bundled
+in IDE and Agent. The IDE adapter still owns named fonts and widget
+painting, while Agent owns its transcript/preview reading palette.
+No Tk or command is loaded/executed by the common file at source time.
+The module can be installed and used independently in each application.
+Actual IDE event-loop tests (10/10) and matrix plan (15/15) still pass;
+new shared behavior retains the earlier platform qualification limits.

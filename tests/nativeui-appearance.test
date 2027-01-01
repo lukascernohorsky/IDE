@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+if {[package provide Tk] ne {}} {error "headless contract unexpectedly loaded Tk"}
+package require tcltest 2
+namespace import ::tcltest::test
+if {[info exists ::ide::library]} {
+    source [file join $::ide::library nativeui cursor.tcl]
+    source [file join $::ide::library ui appearance.tcl]
+}
+proc tk {sub} {return x11}
+namespace eval ttk {}
+proc ttk::style {args} {return {clam}}
+proc winfo {sub window} {return 1}
+proc font {op args} {
+    if {$op eq "names"} {return {TkDefaultFont TkTextFont}}
+    if {$op eq "configure"} {lappend ::fontChanges $args; return}
+    error "Unexpected font operation"
+}
+rename ::ide::appearance::query ::ide::appearance::actual_query
+proc ::ide::appearance::query {args} {
+    lappend ::probeCalls $args
+    set key [lindex $args end]
+    return [expr {[dict exists $::probeValues $key] ? [dict get $::probeValues $key] : {}}]
+}
+set ::fontChanges {}
+set ::probeCalls {}
+set ::probeValues {/Net/ThemeName Light /Gtk/FontName {Sans 11}}
+set ::env(XDG_CURRENT_DESKTOP) XFCE
+proc refresh_now {} {
+    ::ide::appearance::stop_monitor
+    ::ide::appearance::monitor_begin $::ide::appearance::generation
+    set deadline [expr {[clock milliseconds]+5000}]
+    while {1} {
+        set id $::ide::appearance::monitorTimer
+        if {$id ne {} && [lindex [lindex [after info $id] 0] 0] eq "::ide::appearance::monitor_begin"} {break}
+        if {[clock milliseconds]>$deadline} {error "Appearance refresh did not complete"}
+        set ::wait 0
+        after 10 {set ::wait 1}
+        vwait ::wait
+    }
+}
+::ide::appearance::system_profile
+test nativeui-monitor-1 {Startup snapshot and named system fonts} -body {
+    list $::ide::appearance::desktop [lindex [dict get $::ide::appearance::palettes System] 0] [llength $::fontChanges]
+} -result {xfce #ffffff 2}
+rename ::ide::appearance::apply ::ide::appearance::actual_apply
+set ::repaints 0
+proc ::ide::appearance::apply {name profile} {
+    ::ide::appearance::stop_monitor
+    incr ::repaints
+    ::ide::appearance::system_profile $profile
+    ::ide::appearance::schedule_monitor
+}
+test nativeui-monitor-2 {Unchanged snapshot uses Tcl timers without repaint} -body {
+    refresh_now
+    list $::repaints [expr {$::ide::appearance::monitorTimer ne {}}] [llength $::fontChanges]
+} -result {0 1 2}
+test nativeui-monitor-3 {Real timer callback detects changed theme, no font reset} -body {
+    dict set ::probeValues /Net/ThemeName Dark
+    refresh_now
+    list $::repaints [lindex [dict get $::ide::appearance::palettes System] 0] [llength $::fontChanges]
+} -result {1 #242424 2}
+test nativeui-monitor-4 {Unavailable or invalid sample cannot revert the last successful profile} -body {
+    set ::probeValues {/Gtk/FontName invalid}
+    refresh_now
+    list $::repaints [lindex [dict get $::ide::appearance::palettes System] 0] [llength $::fontChanges]
+} -result {1 #242424 2}
+test nativeui-monitor-5 {A real font change updates named roles once} -body {
+    set ::probeValues {/Gtk/FontName {Serif 13}}
+    refresh_now
+    list $::repaints [llength $::fontChanges]
+} -result {2 4}
+test nativeui-monitor-6 {Switching explicit modes invalidates outstanding sampling} -body {
+    ::ide::appearance::stop_monitor
+    set ::probeValues {/Net/ThemeName Light /Gtk/FontName {Sans 12}}
+    set ::probeCalls {}
+    ::ide::appearance::monitor_begin $::ide::appearance::generation
+    set old $::ide::appearance::generation
+    ::ide::appearance::stop_monitor
+    set ::ide::appearance::current Nord
+    ::ide::appearance::monitor_begin $old
+    set ::wait 0
+    after 100 {set ::wait 1}
+    vwait ::wait
+    list $::repaints [llength $::probeCalls] $::ide::appearance::monitorTimer
+} -result {2 1 {}}
+test nativeui-monitor-7 {Only root destruction cancels the monitor} -body {
+    set ::ide::appearance::current System
+    ::ide::appearance::schedule_monitor
+    ::ide::appearance::window_destroyed .child
+    set alive [expr {$::ide::appearance::monitorTimer ne {}}]
+    ::ide::appearance::window_destroyed .
+    list $alive $::ide::appearance::monitorTimer
+} -result {1 {}}
+::tcltest::testConstraint timed [expr {$::tcl_platform(platform) eq "unix" &&
+    ([::nativeui::cursor::executable timeout] ne {} || [::nativeui::cursor::executable gtimeout] ne {}) &&
+    [::nativeui::cursor::executable echo] ne {} && [::nativeui::cursor::executable sleep] ne {}}]
+test nativeui-monitor-8 {Bounded optional actual subprocess; unavailable utility skips} -constraints timed -body {
+    set before [clock milliseconds]
+    list [::ide::appearance::actual_query echo appearance] [::ide::appearance::actual_query sleep 3] [expr {[clock milliseconds]-$before < 2500}]
+} -result {appearance {} 1}
+test nativeui-monitor-9 {Unknown desktop has no periodic probe or dependency} -body {
+    set ::env(XDG_CURRENT_DESKTOP) unknown
+    set ::env(DESKTOP_SESSION) unknown
+    ::ide::appearance::schedule_monitor
+    list [dict size [dict get [::ide::appearance::probe_plan] probes]] $::ide::appearance::monitorTimer
+} -result {0 {}}
+test nativeui-monitor-10 {KDE preferred probe and transient fallback semantics} -body {
+    set plan [dict create desktop qt nativeTheme clam accent #3daee9 probes {}]
+    set a [::ide::appearance::remember_values $plan {scheme6 BreezeDark scheme5 BreezeLight}]
+    set b [::ide::appearance::remember_values $plan {scheme6 {} scheme5 BreezeLight}]
+    set c [::ide::appearance::remember_values $plan {scheme6 {} scheme5 {}}]
+    lmap profile [list $a $b $c] {lindex [dict get $profile palette] 0}
+} -result {{#242424} #ffffff #ffffff}
+set failed $::tcltest::numTests(Failed)
+::tcltest::cleanupTests
+exit [expr {$failed != 0}]

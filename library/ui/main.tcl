@@ -1934,6 +1934,7 @@ proc ::ide::ui::start {} {
     if {$full} {bind . <$modifier-Shift-G> {::ide::project_matches::open; break}}
     foreach path $::ide::startup_files {open_file $path}
     if {![llength [.editor tabs]]} {new}
+    bind . <Destroy> +[list ::ide::appearance::window_destroyed %W]
     ::ide::appearance::apply $::ide::appearance::current
 }
 

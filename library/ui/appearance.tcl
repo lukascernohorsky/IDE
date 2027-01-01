@@ -3,6 +3,11 @@ namespace eval ::ide::appearance {
     variable current "System"
     variable nativeTheme {}
     variable desktop generic
+    variable activeProfile {}
+    variable lastDesktop {}
+    variable settingsValues {}
+    variable monitorTimer {}
+    variable generation 0
     variable palettes {
         System {#ffffff #f0f0f0 #e0e0e0 #202020 #3574c5}
         {Modern Light} {#ffffff #edf0f4 #dce1e8 #273241 #3975cb}
@@ -13,67 +18,56 @@ namespace eval ::ide::appearance {
         {High Contrast} {#000000 #141414 #303030 #ffffff #ffff00}
     }
 }
-# Optional desktop queries never become runtime dependencies.
-proc ::ide::appearance::query {args} {
-    if {[auto_execok [lindex $args 0]] eq {} || [catch {exec {*}$args} value]} {return {}}
-    return [string trim $value "'\" \n\r"]
+# Common pure-Tcl module; bundled with IDE independently of Agent.
+source -encoding utf-8 [file join [file dirname [info script]] .. nativeui appearance.tcl]
+proc ::ide::appearance::query {args} {::nativeui::appearance::query {*}$args}
+proc ::ide::appearance::probe_plan {} {
+    ::nativeui::appearance::probe_plan [tk windowingsystem] [ttk::style theme names] [array get ::env] ::nativeui::cursor::executable
 }
-proc ::ide::appearance::system_profile {} {
+proc ::ide::appearance::profile {plan values} {::nativeui::appearance::profile $plan $values}
+proc ::ide::appearance::remember_values {plan newValues} {
+    variable lastDesktop
+    variable settingsValues
+    lassign [::nativeui::appearance::remember_values $lastDesktop $settingsValues $plan $newValues] lastDesktop settingsValues next
+    return $next
+}
+proc ::ide::appearance::system_profile {{profileValue {}}} {
     variable desktop
     variable nativeTheme
     variable palettes
-    set ws [tk windowingsystem]
-    set themes [ttk::style theme names]
-    set nativeTheme clam
-    set desktop generic
-    set hint {}
-    foreach key {XDG_CURRENT_DESKTOP DESKTOP_SESSION} {
-        if {[info exists ::env($key)]} {append hint " " [string tolower $::env($key)]}
+    variable activeProfile
+    if {$profileValue eq {}} {
+        set plan [probe_plan]
+        set values {}
+        dict for {key command} [dict get $plan probes] {dict set values $key [query {*}$command]}
+        set profileValue [remember_values $plan $values]
     }
-    set dark 0
-    set fontName {}
-    set accent #3574c5
-    switch -- $ws {
-        win32 {
-            set desktop windows
-            foreach theme {vista xpnative winnative} {
-                if {$theme in $themes} {set nativeTheme $theme; break}
-            }
-        }
-        aqua {set desktop macos; if {"aqua" in $themes} {set nativeTheme aqua}}
-        default {
-            if {[regexp {xfce} $hint]} {
-                set desktop xfce
-                set theme [query xfconf-query -c xsettings -p /Net/ThemeName]
-                set fontName [query xfconf-query -c xsettings -p /Gtk/FontName]
-                set dark [string match -nocase *dark* $theme]
-                set accent #3584e4
-            } elseif {[regexp {kde|plasma|lxqt} $hint]} {
-                set desktop qt
-                set scheme [query kreadconfig6 --file kdeglobals --group General --key ColorScheme]
-                if {$scheme eq {}} {set scheme [query kreadconfig5 --file kdeglobals --group General --key ColorScheme]}
-                set dark [string match -nocase *dark* $scheme]
-                set accent #3daee9
-            } elseif {[regexp {gnome|cinnamon|mate} $hint]} {
-                set desktop gtk
-                set scheme [query gsettings get org.gnome.desktop.interface color-scheme]
-                set theme [query gsettings get org.gnome.desktop.interface gtk-theme]
-                set fontName [query gsettings get org.gnome.desktop.interface font-name]
-                set dark [expr {[string match -nocase *dark* $scheme] || [string match -nocase *dark* $theme]}]
-                set accent #3584e4
-            }
-        }
-    }
-    if {$dark} {
-        dict set palettes System [list #242424 #303030 #414141 #eeeeee $accent]
-    } else {
-        dict set palettes System [list #ffffff #f0f0f0 #e0e0e0 #202020 $accent]
-    }
-    if {$fontName ne {} && [regexp {^(.+) ([0-9]+)$} $fontName -> family size] && $size >= 6 && $size <= 48} {
+    set desktop [dict get $profileValue desktop]
+    set nativeTheme [dict get $profileValue nativeTheme]
+    dict set palettes System [dict get $profileValue palette]
+    set fontSpec [dict get $profileValue fontSpec]
+    # Theme-only changes must not rewrite a named font and undo user zoom.
+    if {$fontSpec ne {} && ($activeProfile eq {} || $fontSpec ne [dict get $activeProfile fontSpec])} {
+        lassign $fontSpec family size
         foreach named {TkDefaultFont TkTextFont TkMenuFont TkHeadingFont TkCaptionFont TkSmallCaptionFont TkIconFont TkTooltipFont} {
             if {$named in [font names]} {font configure $named -family $family -size $size}
         }
     }
+    set activeProfile $profileValue
+}
+proc ::ide::appearance::monitor_enabled {} {
+    variable current
+    expr {$current eq "System" && [winfo exists .]}
+}
+proc ::ide::appearance::stop_monitor {} {::nativeui::appearance::stop_monitor ::ide::appearance}
+proc ::ide::appearance::schedule_monitor {{delay 8000}} {::nativeui::appearance::schedule_monitor ::ide::appearance $delay}
+proc ::ide::appearance::monitor_begin {epoch} {::nativeui::appearance::monitor_begin ::ide::appearance $epoch}
+proc ::ide::appearance::monitor_step {epoch plan remaining values} {
+    ::nativeui::appearance::monitor_step ::ide::appearance $epoch $plan $remaining $values
+}
+proc ::ide::appearance::monitor_changed {next} {apply System $next}
+proc ::ide::appearance::window_destroyed {window} {
+    if {$window eq "."} {stop_monitor}
 }
 proc ::ide::appearance::paint {w} {
     variable palettes
@@ -93,12 +87,13 @@ proc ::ide::appearance::paint {w} {
     }
     foreach child [winfo children $w] {paint $child}
 }
-proc ::ide::appearance::apply {name} {
+proc ::ide::appearance::apply {name {profileValue {}}} {
     variable palettes
     variable current
     if {![dict exists $palettes $name]} {error "Unknown appearance"}
+    stop_monitor
     set current $name
-    if {$name eq "System"} {system_profile}
+    if {$name eq "System"} {system_profile $profileValue}
     lassign [dict get $palettes $name] bg panel bar fg accent
     variable nativeTheme
     set native [expr {$name eq "System" && $nativeTheme ne "clam"}]
@@ -123,6 +118,7 @@ proc ::ide::appearance::apply {name} {
             ::ide::ui::closeImage put $fg -to $i [expr {11-$i}]
         }
     }
+    if {$name eq "System"} {schedule_monitor}
 }
 
 proc ::ide::appearance::icons {} {
