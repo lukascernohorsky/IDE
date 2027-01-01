@@ -111,6 +111,11 @@ test nativeui-monitor-10 {KDE preferred probe and transient fallback semantics} 
     set c [::ide::appearance::remember_values $plan {scheme6 {} scheme5 {}}]
     lmap profile [list $a $b $c] {lindex [dict get $profile palette] 0}
 } -result {{#242424} #ffffff #ffffff}
+test nativeui-monitor-11 {Owned zoom rebases in point units and across pixel units with bounds} -body {
+    lmap args {{10 12 14 8 36} {10 8 12 8 36} {-16 -20 12 8 36} {12 15 -16 8 36} {10 36 48 8 36} {36 8 6 8 36} {0 12 13 8 36}} {
+        ::nativeui::appearance::rebase_zoom {*}$args
+    }
+} -result {16 10 15 -20 48 6 13}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed != 0}]

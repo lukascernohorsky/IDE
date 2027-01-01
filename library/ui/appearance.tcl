@@ -46,13 +46,8 @@ proc ::ide::appearance::system_profile {{profileValue {}}} {
     set nativeTheme [dict get $profileValue nativeTheme]
     dict set palettes System [dict get $profileValue palette]
     set fontSpec [dict get $profileValue fontSpec]
-    # Theme-only changes must not rewrite a named font and undo user zoom.
-    if {$fontSpec ne {} && ($activeProfile eq {} || $fontSpec ne [dict get $activeProfile fontSpec])} {
-        lassign $fontSpec family size
-        foreach named {TkDefaultFont TkTextFont TkMenuFont TkHeadingFont TkCaptionFont TkSmallCaptionFont TkIconFont TkTooltipFont} {
-            if {$named in [font names]} {font configure $named -family $family -size $size}
-        }
-    }
+    set previous [expr {$activeProfile eq {} ? {} : [dict get $activeProfile fontSpec]}]
+    ::nativeui::appearance::apply_named_fonts $fontSpec $previous
     set activeProfile $profileValue
 }
 proc ::ide::appearance::monitor_enabled {} {
