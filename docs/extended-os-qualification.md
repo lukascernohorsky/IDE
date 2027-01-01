@@ -135,9 +135,9 @@ planned real GUI tests, not evidence that the remote matrix has completed.
 
 ## Coordinated SDK revision
 
-Use standalone libai `48cbe2cbbd5e03b51e60c4b0b9681646933ede6572966855c847998097dddb80` (tree
+CI #6 used standalone libai `48cbe2cbbd5e03b51e60c4b0b9681646933ede6572966855c847998097dddb80` (tree
 `7f50e25a38d26213249ebf90b71cdb27936eeb9781ce1e4cf481152327cd8d2b`) for both the ordinary Native make workflow and the extended
-matrix. Exact SDK qualification was recorded by
+matrix at that time. Exact SDK qualification was recorded by
 [desktop CI #6](https://github.com/lukascernohorsky/libai/actions/runs/53039031609)
 and [Unix CI #7](https://github.com/lukascernohorsky/libai/actions/runs/53046008816),
 covering two desktop and five Unix platform jobs. Linux prerequisite packages
@@ -275,3 +275,17 @@ na macOS po 30 sekundách ve stejném případu pořídí stack vlastního
 testového procesu a jeho přímých potomků. Nejde o nový timeout ani
 změnu produkčního kódu. Stávající 180sekundový CTest limit a všechny
 povinné testy zůstávají.
+
+## Updated coordinated SDK candidate
+
+The next complete IDE qualification pins standalone libai `bd4a5cddbe056a9a0e861521ce474560739206f80d9d4cc6dae9b7ad2118ca5e`
+(tree `1478a940f191ecc3ee01aaa71ba5747c631215900d78d47aaab7a8ec1b00b222`) in both Native make and the extended OS workflow.
+[libai CI #8](https://github.com/lukascernohorsky/libai/actions/runs/53130258877)
+passed all seven native platforms. [Agent CI #15](https://github.com/lukascernohorsky/agent/actions/runs/53132544961)
+passed all seven against that same SDK. This advances the tested coordinated
+SDK candidate; no Agent binary or GUI dependency is introduced in libai.
+The new IDE qualification is still required.
+
+Česky: další úplné CI IDE používá stejnou přesnou revizi libai jako
+úspěšné CI #8 knihovny a CI #15 Agenta. Nevzniká další runtime závislost.
+Novou kvalifikaci IDE musí teprve potvrdit výsledky CI.
