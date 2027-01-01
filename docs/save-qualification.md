@@ -29,3 +29,22 @@ vedle cílového, výhradně a bez přepisování kolidujícího názvu.
 Opakuje pouze kolizi názvu, nikoli EACCES. Zachová kontrolu zastaralého
 dokumentu a dosavadní pravidla výměny souboru. Lokálně prošlo 334
 souvisejících testů, včetně 100 MiB. Skutečné Windows ověření zbývá.
+
+## Tcl 8.6 and 9 permission check
+
+Extended CI #5 on Tcl 9.0.3 (Linux) and Tcl 9.1 (FreeBSD) exposed a
+test-only representation mismatch: the same-directory staging, write,
+replacement and cleanup checks succeeded, but the fixture compared
+octal permission strings. Tcl 8.6's alternate octal format has a
+`0` prefix while Tcl 9 formats it with `0o`. The Unix test now reads
+the numeric `file stat` mode and requires exactly `0600` in the
+complete permission/special-bit mask `07777`. It does not relax
+the permission requirement; group, other, execute and special bits
+are explicitly rejected by an additional regression. Production
+staging code is unchanged.
+
+**Česky:** Tcl 9 formátuje oprávnění s prefixem `0o`; dřívější
+test porovnával text ve formátu Tcl 8.6. Test nyní kontroluje
+číselnou masku oprávnění a vyžaduje přesně `0600`, včetně
+odmítnutí skupinových, ostatních, spouštěcích a speciálních práv.
+Produkční kód ukládání zůstává beze změny.

@@ -127,6 +127,11 @@ test runtime-locale-3 {Explicit installed UTF-8 locale is preserved rather than 
 unset qa_utf8_alias
 rename qa_locale_fixture {}
 rename qa_locale_run {}
+# Tcl 9 formats octal file attributes with a 0o prefix, unlike Tcl 8.6.
+# Check numeric permission bits, including special bits, not their spelling.
+proc qa_save_temp_private_mode {mode} {
+    expr {($mode & 0o7777) == 0o600}
+}
 test save-temp-1 {Save stages beside destination even when system temp points elsewhere} -setup {
     set root [file normalize [::tcltest::makeDirectory save-temp-sibling]]
     set unrelated [file join $root unrelated-tmp]
@@ -144,8 +149,8 @@ test save-temp-1 {Save stages beside destination even when system temp points el
     lassign [::ide::save_temp::create $target .ide-save] c staged
     set private 1
     if {$::tcl_platform(platform) eq "unix"} {
-        set private [expr {[file attributes $staged -permissions] eq "00600" ||
-            [file attributes $staged -permissions] eq "0600"}]
+        file stat $staged st
+        set private [qa_save_temp_private_mode $st(mode)]
     }
     puts -nonewline $c test
     close $c; set c {}
@@ -215,6 +220,11 @@ test save-temp-4 {Bounded collisions never truncate existing entries} -setup {
     }
     list $denied [lrange [dict get $opts -errorcode] 0 1] $good
 } -cleanup {::tcltest::removeDirectory save-temp-exhaust} -result {1 {POSIX EEXIST} 64}
+test save-temp-5 {Numeric mode requires exactly owner read/write and rejects unexpected permission or special bits} -body {
+    lmap mode {0o100600 0o100400 0o100640 0o100604 0o100660 0o100700 0o104600 0o102600 0o101600} {
+        qa_save_temp_private_mode $mode
+    }
+} -result {1 0 0 0 0 0 0 0 0}
 test document-1 {round-trip UTF-8 BOM and CRLF} -body {
     set bytes [::ide::document::save $path "a\nb\n" "\r\n" 1]
     set doc [::ide::document::read $path]
