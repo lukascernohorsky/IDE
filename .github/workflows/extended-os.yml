@@ -71,7 +71,7 @@ jobs:
       - name: Install native dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential binutils coreutils diffutils mawk sed cmake pkgconf libcurl4-openssl-dev tcl8.6-dev tk8.6-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme python3 xvfb xauth fonts-dejavu-core
+          apt-get install -y --no-install-recommends git ca-certificates build-essential binutils coreutils diffutils mawk sed cmake pkgconf libcurl4-openssl-dev tcl-dev tcl8.6-dev tk8.6-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme python3 xvfb xauth fonts-dejavu-core
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -97,7 +97,11 @@ jobs:
           cat /etc/os-release
           uname -a
           # Explicit optional backend qualification on one native X11 lane.
-          pkg-config --exists tcl8.6 tk8.6 x11
+          # Debian tk8.6.pc Requires: tcl; tcl-dev provides the unversioned tcl.pc alias.
+          pkg-config --print-errors --exists tcl tcl8.6 tk8.6 x11
+          for pc in tcl tcl8.6 tk8.6; do
+            case "$(pkg-config --modversion "$pc")" in 8.6.*) ;; *) echo "Unexpected Tcl/Tk SDK: $pc" >&2; exit 1;; esac
+          done
           make -C library/nativeui -f nativecursor.mk TCL_PC=tcl8.6 TK_PC=tk8.6
           test -s library/nativeui/nativecursor.so
           test -r /usr/share/icons/Adwaita/cursors/left_ptr
