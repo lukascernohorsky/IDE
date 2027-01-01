@@ -117,7 +117,11 @@ namespace eval ::ide::extended {
                 [list runtime-$ai-cmake-installed [list @GUI [file join $prefix bin ide$suffix] --script tests/extended-runtime.tcl]]
             foreach binary [list [file join $build ide$suffix] [file join $prefix bin ide$suffix]] profile {build installed} {
                 foreach test {gui-smoke.tcl gui-events.test gui-vcs.test designer-ui.test} {
-                    lappend result [list gui-$ai-$profile-$test [list @GUI $binary --script tests/$test]]
+                    if {$test eq "gui-vcs.test" && [dict get $options os] eq "Darwin"} {
+                        lappend result [list gui-$ai-$profile-$test [list @GUI $exe tests/run-gui-vcs.tcl $binary]]
+                    } else {
+                        lappend result [list gui-$ai-$profile-$test [list @GUI $binary --script tests/$test]]
+                    }
                 }
                 # The profile launcher opens actual documents in all three modes.
                 lappend result [list gui-$ai-$profile-profiles [list @GUI $exe tests/run-gui-profiles.tcl $binary]]
@@ -153,6 +157,7 @@ namespace eval ::ide::extended {
         if {[auto_execok git] eq {}} {error "Extended qualification requires Git"}
         invoke git --version
         set ::env(IDE_TEST_REQUIRE_GIT) 1
+        if {$os eq "Darwin"} {set ::env(IDE_TEST_SPLIT_GUI_VCS) 1}
         set ::env(IDE_TEST_TCL_MAJOR) $major
         set ::env(IDE_TEST_LARGE) 1
         if {[info exists ::env(CC)]} {set cc $::env(CC)} else {set cc cc}

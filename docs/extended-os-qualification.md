@@ -179,3 +179,35 @@ V BSD VM chyběl Git, takže i jinak zelený NetBSD přeskočil Git VCS testy.
 Git je nyní testovací předpoklad všech rozšířených úloh včetně podpory
 SHA-256, nikoliv nová povinná runtime závislost. BitKeeper zůstává volitelný.
 Opravy teprve vyžadují nový skutečný kvalifikační běh.
+
+## macOS GUI VCS isolation
+
+The second extended run (868fa4b) completed nine platform lanes, but its
+macOS job was cancelled after the CMake AI-off build's GUI events passed
+233/233. The next GUI VCS invocation produced no result; the native AI-off
+GUI VCS invocation earlier in that same job had passed six Git fixtures
+with six optional BitKeeper skips. The exact blocking operation is not
+known from that log. The Tcl event-loop watchdog alone cannot interrupt
+a blocked native call or synchronous subprocess.
+
+The macOS extended lane now runs the same complete twelve GUI VCS fixtures
+as isolated CTest processes with unique working directories, an external
+180-second timeout per case, and explicit test start/pass/skip diagnostics.
+The selector validates the complete named-case inventory, rejects unknown
+or duplicated cases, and only permits an explicit skip for optional
+BitKeeper fixtures. The existing required Git guard stays enabled.
+Native Make's extended invocation and both CMake-built and staged
+executables use this mechanism for AI-off and AI-on. Other operating
+systems retain their existing GUI VCS invocation. CMake/CTest is already
+a qualification dependency, not an IDE runtime requirement. This is
+test isolation and diagnostic hardening, not proof of a fixed macOS defect:
+the real macOS runner must qualify the resulting candidate.
+
+Česky: Druhý běh prošel na devíti úlohách, macOS byl přerušen po
+233/233 GUI events a bez výsledku následující GUI VCS úlohy. Přesná
+blokující operace není z logu známá. Na macOS se proto spustí všech
+dvanáct stejných GUI VCS případů samostatně přes CTest s vlastním
+pracovním adresářem, vnějším limitem 180 sekund a jmenovitým výpisem.
+Povinné Git testy a volitelný stav BitKeeperu zůstávají zachovány;
+ostatní operační systémy si ponechají stávající volání GUI testů.
+Skutečný opravený macOS běh musí teprve projít.

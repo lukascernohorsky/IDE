@@ -1,6 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 package require tcltest 2
 namespace import ::tcltest::test
+::tcltest::configure -verbose {start pass error skip}
+# External CTest watchdog uses one real GUI case per process on macOS.
+if {[info exists ::env(IDE_TEST_GUI_VCS_CASE)]} {
+    set ::qa_vcs_case $::env(IDE_TEST_GUI_VCS_CASE)
+    if {![regexp {^gui-vcs-[A-Za-z0-9._-]+$} $::qa_vcs_case]} {error "Invalid GUI VCS case selector"}
+    set ::qa_vcs_seen {}
+    set ::qa_vcs_optional 0
+    rename ::test ::qa_vcs_all_test
+    proc ::test {name args} {
+        lappend ::qa_vcs_seen $name
+        if {$name ne $::qa_vcs_case} {return}
+        set i [lsearch -exact $args -constraints]
+        if {$i >= 0} {
+            set constraints [lindex $args [expr {$i+1}]]
+            set ::qa_vcs_optional [expr {"bk" in $constraints || "bkNativeTk" in $constraints}]
+        }
+        tailcall ::qa_vcs_all_test $name {*}$args
+    }
+}
 source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
 proc ::bgerror {message} {puts stderr "GUI background error: $message"; exit 1}
 after 180000 {puts stderr "GUI VCS watchdog expired"; exit 1}
@@ -648,4 +667,19 @@ test gui-vcs-revision-scroll-1 {Real long revision history, shared graph/tree sc
 } -cleanup {qa_vcs_cleanup gui-git-revision-scroll} -result {1 1 1 1 1 32}
 rename ::tk_messageBox {}
 rename ::qa_real_messageBox ::tk_messageBox
-finishGuiTests
+if {[info exists ::qa_vcs_case]} {
+    set count $::env(IDE_TEST_GUI_VCS_CASE_COUNT)
+    if {![string is integer -strict $count] || [llength $::qa_vcs_seen] != $count ||
+        [llength [lsort -unique $::qa_vcs_seen]] != $count ||
+        $::tcltest::numTests(Total) != 1} {
+        error "GUI VCS fixture inventory does not match the selected case"
+    }
+    set skip $::tcltest::numTests(Skipped)
+    if {$skip && !$::qa_vcs_optional} {error "Required GUI VCS case was skipped"}
+    finishGuiTests
+    # The only permitted skip is a case needing optional BitKeeper.
+    # No GUI operation ran; use CTest's explicit skip status.
+    if {$skip} {exit 77}
+} else {
+    finishGuiTests
+}

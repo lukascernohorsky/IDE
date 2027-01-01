@@ -58,7 +58,11 @@ if {$guiRunner ne "skip"} {
     run {*}$guiRunner [info nameofexecutable] tests/run-gui-profiles.tcl $binary
     run {*}$guiRunner $binary --script tests/nativeui-cursor.gui.test
     run {*}$guiRunner $binary --script tests/gui-events.test
-    run {*}$guiRunner $binary --script tests/gui-vcs.test
+    if {$::tcl_platform(os) eq "Darwin" && [info exists ::env(IDE_TEST_SPLIT_GUI_VCS)] && $::env(IDE_TEST_SPLIT_GUI_VCS) eq "1"} {
+        run [info nameofexecutable] tests/run-gui-vcs.tcl $binary
+    } else {
+        run {*}$guiRunner $binary --script tests/gui-vcs.test
+    }
     run {*}$guiRunner $binary --script tests/designer-ui.test
     if {$libai ne {}} {
         run {*}$guiRunner [info nameofexecutable] tests/http_fixture.tcl $binary --script tests/ai_gui.tcl

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# External per-case watchdog for real IDE GUI VCS fixtures.
+cmake_minimum_required(VERSION 3.16)
+project(IDEGUIVCS NONE)
+enable_testing()
+if(NOT DEFINED IDE_GUI_VCS_BINARY OR NOT IS_ABSOLUTE "${IDE_GUI_VCS_BINARY}" OR NOT EXISTS "${IDE_GUI_VCS_BINARY}")
+  message(FATAL_ERROR "An absolute path to the actual IDE executable is required")
+endif()
+get_filename_component(fixture "${CMAKE_CURRENT_LIST_DIR}/../gui-vcs.test" ABSOLUTE)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${fixture}")
+file(STRINGS "${fixture}" declarations REGEX "^test gui-vcs-[A-Za-z0-9._-]+[ \t]")
+list(LENGTH declarations count)
+if(count EQUAL 0)
+  message(FATAL_ERROR "No explicit GUI VCS fixtures found")
+endif()
+set(seen "")
+foreach(declaration IN LISTS declarations)
+  string(REGEX REPLACE "^test (gui-vcs-[A-Za-z0-9._-]+)[ \t].*$" "\\1" name "${declaration}")
+  if(name IN_LIST seen)
+    message(FATAL_ERROR "Duplicate GUI VCS fixture: ${name}")
+  endif()
+  list(APPEND seen "${name}")
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cases/${name}")
+  add_test(NAME "${name}" COMMAND "${IDE_GUI_VCS_BINARY}" --script "${fixture}")
+  set_tests_properties("${name}" PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cases/${name}"
+    ENVIRONMENT "IDE_TEST_GUI_VCS_CASE=${name};IDE_TEST_GUI_VCS_CASE_COUNT=${count}"
+    RUN_SERIAL TRUE)
+endforeach()
+message(STATUS "GUI VCS case inventory: ${count}")

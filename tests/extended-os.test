@@ -177,6 +177,27 @@ test standalone-tclsh-2 {invalid explicit shell fails rather than falling back t
     unset -nocomplain ::env(IDE_TEST_TCLSH)
     array set ::env $old
 } -result {1 1}
+test matrix-macos-gui-vcs-1 {macOS isolates actual complete GUI VCS cases for both AI profiles and built/staged binaries} -body {
+    set darwin [options Darwin 9 make]
+    set linux [options Linux 8 make]
+    set win [options {Windows NT} 9 make]
+    set ok 1
+    foreach o [list $darwin $linux $win] suffix {{} {} .exe} {
+        set plan [dict create {*}[concat {*}[::ide::extended::plan $o tclsh $suffix]]]
+        foreach ai {off on} {
+            foreach kind {build installed} dir [list cmake-$ai install-$ai/bin] {
+                set exe [file join [dict get $o work] $dir ide$suffix]
+                if {[dict get $o os] eq "Darwin"} {
+                    set expected [list @GUI tclsh tests/run-gui-vcs.tcl $exe]
+                } else {
+                    set expected [list @GUI $exe --script tests/gui-vcs.test]
+                }
+                if {[dict get $plan gui-$ai-$kind-gui-vcs.test] ne $expected} {set ok 0}
+            }
+        }
+    }
+    set ok
+} -result 1
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 if {$failed} {exit 1}
