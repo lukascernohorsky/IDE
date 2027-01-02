@@ -39,22 +39,54 @@ if {[info exists ::env(IDE_TEST_VCS_CASE)]} {
         tailcall ::vcs_all_test $name {*}$args
     }
 }
+proc vcs_phase {phase} {
+    if {[info exists ::vcs_case]} {
+        puts stderr "VCS phase: $phase"
+        flush stderr
+    }
+}
+proc vcs_fixture_deadline {op} {
+    # Never make a watchdog look like an expected denied/stale operation,
+    # whose ordinary errors are deliberately caught by several tests.
+    puts stderr "VCS fixture operation deadline expired: $op"
+    flush stderr
+    exit 1
+}
 proc vcs_wait {ctx op args} {
     unset -nocomplain ::vcs_result
     # No paths, command arguments or file contents in these diagnostic receipts.
     # This distinguishes a synchronous launch stall from a callback/poll stall.
     set diagnostic [info exists ::vcs_case]
+    set started [clock milliseconds]
     if {$diagnostic} {puts stderr "VCS operation start: $op"; flush stderr}
-    ::ide::vcs::launch $ctx $op $args vcs_done
-    if {$diagnostic} {puts stderr "VCS operation launched: $op"; flush stderr}
-    vwait ::vcs_result
+    set timer [after 60000 [list vcs_fixture_deadline $op]]
+    try {
+        ::ide::vcs::launch $ctx $op $args vcs_done
+        if {$diagnostic} {puts stderr "VCS operation launched: $op"; flush stderr}
+        vwait ::vcs_result
+    } finally {after cancel $timer}
     lassign $::vcs_result rc result
-    if {$diagnostic} {puts stderr "VCS operation complete: $op rc=$rc"; flush stderr}
+    if {$diagnostic} {
+        puts stderr "VCS operation complete: $op rc=$rc elapsed=[expr {[clock milliseconds]-$started}]ms"
+        flush stderr
+    }
     if {$rc} {error $result}
     return $result
 }
 proc vcs_done {id rc result} {set ::vcs_result [list $rc $result]}
-proc vcs_git {root args} {exec git -C $root {*}$args 2>@1}
+proc vcs_git {root args} {
+    if {![info exists ::vcs_case]} {return [exec git -C $root {*}$args 2>@1]}
+    set op [lindex $args 0]
+    set started [clock milliseconds]
+    puts stderr "VCS setup Git enter: $op"
+    flush stderr
+    try {
+        exec git -C $root {*}$args 2>@1
+    } finally {
+        puts stderr "VCS setup Git leave: $op elapsed=[expr {[clock milliseconds]-$started}]ms"
+        flush stderr
+    }
+}
 proc vcs_write {root name body} {
     set f [open [file join $root ./$name] wb]
     puts -nonewline $f $body
@@ -604,6 +636,7 @@ test vcs-merge-1 {Real merge completion: exact reviewed tree and ordered parents
        [string match {Completed local merge commit:*} $result]
 } -cleanup {::tcltest::removeDirectory vcs-merge-complete} -result {1 1 1 1 1 1 1 1 1 1 1 1 1 {Confirmed merge} {?? untracked.txt} 0 1 1 1}
 test vcs-merge-2 {Real binary, add/add and both modify/delete directions: exact blob/mode, stale refusal, explicit deletion and text merge} -constraints git -setup {
+    vcs_phase mixed-fixture-start
     set root [file normalize [::tcltest::makeDirectory vcs-merge-sides]]
     vcs_git $root init -q -b main
     vcs_git $root config user.name Test
@@ -633,7 +666,9 @@ test vcs-merge-2 {Real binary, add/add and both modify/delete directions: exact 
     vcs_git $root add -A
     vcs_git $root commit -qm main
     catch {vcs_git $root merge topic}
+    vcs_phase mixed-fixture-ready
 } -body {
+    vcs_phase binary-read-and-rejections
     set s [vcs_wait $ctx conflict $bin]
     set kind [dict get $s sides theirs format]
     set hex [string match {*00fe02*} [dict get $s theirs]]
@@ -641,25 +676,31 @@ test vcs-merge-2 {Real binary, add/add and both modify/delete directions: exact 
     set manual [catch {vcs_wait $ctx resolve $s "inappropriate edit" 1}]
     vcs_write $root $bin "\x00\x99"
     set stale [catch {vcs_wait $ctx resolve_side $s theirs 1}]
+    vcs_phase binary-refresh-and-resolve
     set s [vcs_wait $ctx conflict $bin]
     vcs_wait $ctx resolve_side $s theirs 1
     set exact [expr {[vcs_git $root rev-parse :$bin] eq $target && [binary encode hex [vcs_bytes $root $bin]] eq "00fe02"}]
+    vcs_phase keep-modify-delete
     file delete -- [file join $root $keep]
     set s [vcs_wait $ctx conflict $keep]
     set keepShape [lsort [dict keys [dict get $s stages]]]
     vcs_wait $ctx resolve_side $s ours 1
+    vcs_phase delete-modify
     file delete -- [file join $root $del]
     set s [vcs_wait $ctx conflict $del]
     set delShape [lsort [dict keys [dict get $s stages]]]
     set cancelDel [catch {vcs_wait $ctx resolve_side $s ours 0}]
     vcs_wait $ctx resolve_side $s ours 1
+    vcs_phase add-add-text
     set s [vcs_wait $ctx conflict $add]
     set addShape [lsort [dict keys [dict get $s stages]]]
     set edit [dict get $s editable]
     vcs_wait $ctx resolve $s "combined add\n" 1
     set all [expr {[vcs_git $root ls-files -u] eq {}}]
+    vcs_phase final-merge-review
     set p [vcs_wait $ctx merge_preview]
     vcs_wait $ctx merge_commit $p "Mixed merge" 1
+    vcs_phase final-merge-assertions
     list $kind $hex $denied $manual $stale $exact $keepShape $delShape $cancelDel $addShape $edit $all \
        [vcs_git $root show HEAD:$keep] [file exists [file join $root $del]] [vcs_git $root show HEAD:$add] \
        [vcs_git $root status --porcelain]

@@ -233,6 +233,29 @@ optimistic, not atomic filesystem locking. No shell is added, Tcl pipeline/redir
 
 Build and Run use native pipes. The IDE reports the direct child exit code or signal, including failures after output closes. Stop requests SIGTERM for the Unix process group and terminal foreground group, with SIGKILL after one second if the leader remains active. A descendant that changes sessions or outlives the leader can escape group cleanup. Windows starts the child suspended, assigns a Job Object and terminates the job on Stop. Execution uses the current user account. No AI command interface is enabled.
 
+On supported macOS SDK/runtime combinations (Clang, macOS 10.15 or
+later), ordinary pipe/batch commands use the OS `posix_spawn` path
+instead of a user-space fork child. The native working-directory
+action, new session/process group, closed inherited descriptors and
+default child signal settings retain the existing argv-only contract.
+No shell or parent-directory change is introduced. Actual PTYs and
+unsupported SDK/runtimes retain the existing fork path; its pre-exec
+acknowledgement pipe is now bounded to ten seconds on a monotonic
+clock. A launch failure closes the temporary descriptors and reaps only
+its own child. This is not a command-runtime timeout and does not
+promise a deadline for the OS spawn/fork call itself.
+
+**CZ:** Podporovaná macOS používají pro běžné příkazy nativní
+`posix_spawn`, bez spuštění shellu a bez změny pracovního adresáře
+IDE. Samostatná relace/skupina procesu, signály a uzavření zděděných
+deskriptorů zůstávají zachovány. Skutečné PTY a nepodporované SDK
+používají stávající fork; jeho čekání na potvrzení spuštění již není
+neomezené. Jde o desetisekundovou mez pouze před exec, nikoli délku
+běžícího příkazu ani záruku proti zablokování samotného systémového
+volání. Po chybě se uklízí pouze vlastní spuštěný proces a jeho
+deskriptory. Skutečná kvalifikace macOS je vyžadována v CI.
+
+
 Project → Terminal opens a PTY on Unix or ConPTY on supported Windows systems. Choose an absolute executable and arguments, confirm Start, then type directly in the terminal. Ctrl-C sends the interrupt character. Use Stop to terminate the session. Closing the window hides an active session. The screen supports cursor positioning, erasing, scrolling, basic foreground colors, arrow keys and resize. It assumes single-cell characters and lacks full xterm support, alternate screens and scrollback. Unsupported control strings are ignored. Input is capped at 64 KiB and post-exit draining is bounded. Slow filesystems can delay launch.
 
 ## Tests

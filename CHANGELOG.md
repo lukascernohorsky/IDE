@@ -5,6 +5,7 @@
 **Verified stable development baseline (2026-12-30):** IDE 11/11 hosted jobs; coordinated IDE, Agent and libai 18/18. See [exact revisions, CI and skips](docs/progress.md#coordinated-stable-development-baseline-2026-12-30). This does not constitute a public release. The per-candidate historical verification notes below are retained as recorded.
 
 ### Fixed
+- Native processes (macOS, #2/#4): launch ordinary pipes via supported Darwin posix_spawn without a fork child, preserve argv/cwd/session/descriptor and signal contracts, and bound the fork fallback pre-exec acknowledgement. Add repeated process regressions and phase receipts without raising the VCS/GUI CTest timeouts.
 - Native appearance qualification (#2): check actual terminal selection priority relative to all IDE ANSI/caret tags without assuming Tk 9 internal bidi tags are absent; retain exact ranges and contrast checks.
 - Native appearance (UI-N03/UI-N04/UI-N07, #2): late-created IDE dialogs, Text surfaces and menus use the current palette before layout; restore original native System menu colors, keep separately created native previews untouched, and preserve the readable fixed-dark terminal ANSI surface.
 - Native appearance (UI-N03, #2): readable light/dark syntax spans and active/inactive selections across the shipped palettes; recolor existing editor and saved-comparison tags without altering text, undo or native ttk themes.

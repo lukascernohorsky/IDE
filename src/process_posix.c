@@ -4,6 +4,7 @@
 #define _DARWIN_C_SOURCE 1
 #define _NETBSD_SOURCE 1
 #include "process.h"
+#include "process_launch_wait.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -17,6 +18,14 @@
 #include <termios.h>
 #include <unistd.h>
 #include <pthread.h>
+#if defined(__APPLE__) && defined(__clang__)
+#include <AvailabilityMacros.h>
+#include <spawn.h>
+#if defined(POSIX_SPAWN_SETSID) && defined(POSIX_SPAWN_CLOEXEC_DEFAULT) && \
+    defined(__MAC_OS_X_VERSION_MAX_ALLOWED) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 101500
+#define IDE_DARWIN_PIPE_SPAWN 1
+#endif
+#endif
 #if defined(IDE_PTY_H)
 #include <pty.h>
 #elif defined(IDE_LIBUTIL_H)
@@ -88,11 +97,77 @@ static void close_child_fds(long limit)
 #endif
 }
 
+#ifdef IDE_DARWIN_PIPE_SPAWN
+static int darwin_pipe_spawn_available(void)
+{
+    if (__builtin_available(macOS 10.15, *)) return 1;
+    return 0;
+}
+
+static int darwin_spawn_chdir(posix_spawn_file_actions_t *actions, const char *cwd)
+{
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 260000
+    if (__builtin_available(macOS 26.0, *))
+        return posix_spawn_file_actions_addchdir(actions, cwd);
+#endif
+    if (__builtin_available(macOS 10.15, *)) {
+        /* Catalina through Sequoia use the extension spelling; macOS 26
+         * headers deprecate it, but the older runtime still requires it. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        return posix_spawn_file_actions_addchdir_np(actions, cwd);
+#pragma clang diagnostic pop
+    }
+    return ENOTSUP;
+}
+
+/* Ordinary macOS commands need neither a user-space fork child nor PTY
+ * ioctl. Keep setsid, the exact cwd/argv and signal contract, and use
+ * Darwin's close-on-exec-by-default flag to admit only stdio. This avoids
+ * the fork/exec handshake in a process with Tcl/Tk or libcurl threads. */
+static int darwin_pipe_spawn(pid_t *pid, const char *const *argv,
+                            const char *cwd, int input, int output)
+{
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attrs;
+    int rc = posix_spawn_file_actions_init(&actions);
+    if (rc) return rc;
+    rc = posix_spawnattr_init(&attrs);
+    if (rc) { posix_spawn_file_actions_destroy(&actions); return rc; }
+    sigset_t empty, defaults;
+    if (sigemptyset(&empty) < 0 || sigemptyset(&defaults) < 0 ||
+        sigaddset(&defaults, SIGPIPE) < 0 || sigaddset(&defaults, SIGINT) < 0 ||
+        sigaddset(&defaults, SIGQUIT) < 0 || sigaddset(&defaults, SIGTERM) < 0 ||
+        sigaddset(&defaults, SIGHUP) < 0) {
+        rc = errno;
+    }
+    if (!rc) rc = posix_spawnattr_setsigmask(&attrs, &empty);
+    if (!rc) rc = posix_spawnattr_setsigdefault(&attrs, &defaults);
+    if (!rc) rc = posix_spawnattr_setflags(&attrs, POSIX_SPAWN_SETSID |
+        POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK);
+    if (!rc) rc = darwin_spawn_chdir(&actions, cwd);
+    if (!rc) rc = posix_spawn_file_actions_adddup2(&actions, input, 0);
+    if (!rc) rc = posix_spawn_file_actions_adddup2(&actions, output, 1);
+    if (!rc) rc = posix_spawn_file_actions_adddup2(&actions, output, 2);
+    if (!rc) rc = posix_spawn_file_actions_addclose(&actions, input);
+    if (!rc) rc = posix_spawn_file_actions_addclose(&actions, output);
+    if (!rc) {
+        pid_t child;
+        rc = posix_spawn(&child, argv[0], &actions, &attrs,
+                         (char *const *)argv, environ);
+        if (!rc) *pid = child;
+    }
+    posix_spawnattr_destroy(&attrs);
+    posix_spawn_file_actions_destroy(&actions);
+    return rc;
+}
+#endif
+
 int ide_process_start(ide_process **out, const char *const *argv, const char *cwd,
                       ide_process_mode mode, int columns, int rows)
 {
     int in[2] = {-1,-1}, output[2] = {-1,-1}, ready[2] = {-1,-1};
-    int master = -1, slave = -1, error = 0;
+    int master = -1, slave = -1, spawned = 0, saved_error;
     pid_t pid = -1;
     char **child_env = NULL;
     *out = NULL;
@@ -106,7 +181,6 @@ int ide_process_start(ide_process **out, const char *const *argv, const char *cw
     long limit = sysconf(_SC_OPEN_MAX);
     if (limit < 4) limit = 1024;
     if (limit > INT_MAX) limit = INT_MAX;
-    if (make_pipe(ready) < 0) goto fail;
     if (p->terminal) {
         struct winsize size = {0};
         size.ws_col = (unsigned short)columns;
@@ -129,49 +203,62 @@ int ide_process_start(ide_process **out, const char *const *argv, const char *cw
         child_env[used++]="TERM=vt100";
         child_env[used]=NULL;
     }
-    /* Fork child only executes async-signal-safe operations before exec.
-     * Pre-opened PTY and pipes avoid allocation in the multi-threaded IDE. */
-    pid = fork();
-    if (pid < 0) goto fail;
-    if (pid == 0) {
-        close(ready[0]);
-        if (dup2(ready[1],3) < 0) child_fail(ready[1]);
-        if (cloexec(3) < 0 || setsid() < 0 || chdir(cwd) < 0) child_fail(3);
-        if (p->terminal) {
-            if (ioctl(slave,TIOCSCTTY,0) < 0 ||
-                dup2(slave,0) < 0 || dup2(slave,1) < 0 || dup2(slave,2) < 0)
-                child_fail(3);
-        } else if (dup2(in[0],0) < 0 || dup2(output[1],1) < 0 ||
-                   dup2(output[1],2) < 0) child_fail(3);
-        close_child_fds(limit);
-        /* A host library may change signal masks/dispositions; child commands
-         * need ordinary terminal and pipe semantics. */
-        sigset_t empty;
-        struct sigaction sa;
-        memset(&sa,0,sizeof(sa));
-        sa.sa_handler = SIG_DFL;
-        sigemptyset(&sa.sa_mask);
-        sigemptyset(&empty);
-        (void)sigprocmask(SIG_SETMASK,&empty,NULL);
-        (void)sigaction(SIGPIPE,&sa,NULL);
-        (void)sigaction(SIGINT,&sa,NULL);
-        (void)sigaction(SIGQUIT,&sa,NULL);
-        (void)sigaction(SIGTERM,&sa,NULL);
-        (void)sigaction(SIGHUP,&sa,NULL);
-        execve(argv[0],(char *const *)argv,child_env ? child_env : environ);
-        child_fail(3);
+#ifdef IDE_DARWIN_PIPE_SPAWN
+    if (!p->terminal && darwin_pipe_spawn_available()) {
+        int rc = darwin_pipe_spawn(&pid, argv, cwd, in[0], output[1]);
+        if (rc) { errno = rc; goto fail; }
+        spawned = 1;
+    }
+#endif
+    if (!spawned) {
+        if (make_pipe(ready) < 0 || nonblocking(ready[0]) < 0) goto fail;
+        /* Fork child only executes async-signal-safe operations before exec.
+         * Pre-opened PTY and pipes avoid allocation in the multi-threaded IDE. */
+        pid = fork();
+        if (pid < 0) goto fail;
+        if (pid == 0) {
+            close(ready[0]);
+            if (dup2(ready[1],3) < 0) child_fail(ready[1]);
+            if (cloexec(3) < 0 || setsid() < 0 || chdir(cwd) < 0) child_fail(3);
+            if (p->terminal) {
+                if (ioctl(slave,TIOCSCTTY,0) < 0 ||
+                    dup2(slave,0) < 0 || dup2(slave,1) < 0 || dup2(slave,2) < 0)
+                    child_fail(3);
+            } else if (dup2(in[0],0) < 0 || dup2(output[1],1) < 0 ||
+                       dup2(output[1],2) < 0) child_fail(3);
+            close_child_fds(limit);
+            /* A host library may change signal masks/dispositions; child commands
+             * need ordinary terminal and pipe semantics. */
+            sigset_t empty;
+            struct sigaction sa;
+            memset(&sa,0,sizeof(sa));
+            sa.sa_handler = SIG_DFL;
+            sigemptyset(&sa.sa_mask);
+            sigemptyset(&empty);
+            (void)sigprocmask(SIG_SETMASK,&empty,NULL);
+            (void)sigaction(SIGPIPE,&sa,NULL);
+            (void)sigaction(SIGINT,&sa,NULL);
+            (void)sigaction(SIGQUIT,&sa,NULL);
+            (void)sigaction(SIGTERM,&sa,NULL);
+            (void)sigaction(SIGHUP,&sa,NULL);
+            execve(argv[0],(char *const *)argv,child_env ? child_env : environ);
+            child_fail(3);
+        }
     }
     free(child_env); child_env=NULL;
     close_fd(&ready[1]);
     close_fd(&slave);
     close_fd(&in[0]);
     close_fd(&output[1]);
-    /* EOF on close-on-exec is the launch acknowledgement; failed exec/cwd
-     * is reported, not confused with an application that exits 127. */
-    ssize_t n;
-    do { n = read(ready[0],&error,sizeof(error)); } while (n < 0 && errno == EINTR);
-    close_fd(&ready[0]);
-    if (n != 0) goto fail;
+    /* Fork fallback and actual PTY still use the close-on-exec status
+     * pipe. Never wait indefinitely for a pre-exec child: fail and reap
+     * only our own child if its acknowledgement does not arrive. */
+    if (!spawned) {
+        int rc = ide_wait_launch_ready(ready[0], 10000);
+        int launch_error = errno;
+        close_fd(&ready[0]);
+        if (rc < 0) { errno = launch_error; goto fail; }
+    }
     p->pid = pid;
     if (p->terminal) {
         p->input = p->output = master;
@@ -182,6 +269,7 @@ int ide_process_start(ide_process **out, const char *const *argv, const char *cw
     *out = p;
     return 0;
 fail:
+    saved_error = errno;
     free(child_env);
     if (pid > 0) {
         (void)kill(pid,SIGKILL);
@@ -192,6 +280,7 @@ fail:
     close_fd(&output[0]); close_fd(&output[1]);
     close_fd(&master); close_fd(&slave);
     free(p);
+    errno = saved_error;
     return -1;
 }
 

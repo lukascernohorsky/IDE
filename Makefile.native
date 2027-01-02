@@ -15,7 +15,7 @@ native-build/ide$(EXE_SUFFIX): $(SOURCES) src/*.h Makefile.config Makefile.nativ
 native-build/pty_windows.exe: tests/pty_windows.c
 	mkdir -p native-build
 	$(CC) $(CFLAGS) -std=c17 tests/pty_windows.c -o native-build/pty_windows.exe
-native-build/test_vcs_process$(EXE_SUFFIX): tests/vcs_process.c $(PLATFORM_SOURCES) src/process.h
+native-build/test_vcs_process$(EXE_SUFFIX): tests/vcs_process.c $(PLATFORM_SOURCES) src/process.h src/process_launch_wait.h
 	mkdir -p native-build
 	$(CC) $(CFLAGS) -std=c17 $(PLATFORM_CFLAGS) tests/vcs_process.c $(PLATFORM_SOURCES) -o native-build/test_vcs_process$(EXE_SUFFIX) $(PLATFORM_LIBS)
 

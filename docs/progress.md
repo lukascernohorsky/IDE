@@ -2,6 +2,60 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## macOS ordinary process launch and bounded acknowledgement (2027-01-02, IDE-02/IDE-04)
+
+Exact candidate `36afd44b77b031818fa245ae2abf703cde895a11`,
+[extended OS CI #13](https://github.com/lukascernohorsky/IDE/actions/runs/53264481329). Nine of ten native
+platforms passed. Initial macOS job 164950714484 timed out at the final
+installed CMake-off `gui-vcs-bk-style-1` (180.24 seconds), despite the
+identical native and source CMake instances passing in 5.16/6.20 seconds.
+Its isolated rerun job 164963593558 passed those GUI instances including
+the installed one, but timed out in **headless source CMake-on
+`vcs-merge-2`** at 180.11 seconds. The actual native trace identifies
+the last event at 08:29:25.013 UTC: `VCS native enter: start`, after
+eleven successful start/release pairs in the first conflict operation.
+There was no matching leave receipt before the CTest deadline. This
+is a synchronous native launch stall, not a proven modal/UI stall or
+an excessive aggregate test timeout. The trace cannot distinguish
+a stuck OS fork from a pre-exec child or the acknowledgement read.
+
+The narrow production mitigation is to use Darwin native
+`posix_spawn` for ordinary batch/pipe launches when the SDK/compiler
+and runtime support the required cwd, SETSID and CLOEXEC-default
+facilities. The child receives exact stdio/argv/cwd, an independent
+session and process group, normal signal settings and no unrelated
+inherited descriptors. No shell, parent cwd mutation, new GUI
+dependency, or VCS authorization change. Actual PTY and unsupported
+SDK/runtime retain fork. The fork acknowledgement uses a monotonic
+ten-second bound, reports errors and reaps only the owned child; this
+is specifically the pre-exec pipe wait, not a command-runtime timer
+or a guarantee against a stalled OS fork/spawn call. The original
+180-second external VCS/GUI fixture deadline and all real assertions
+remain unchanged. A 60-second asynchronous test-operation watchdog
+fails the fixture itself (not a catchable expected refusal); the
+largest completed operation observed in the retry trace was 11.9
+seconds. Non-sensitive phase receipts now distinguish synchronous Git
+setup, asynchronous conflict/resolution, GUI layout/graph and cleanup.
+
+Local Debian 13, Tcl/Tk 8.6.16: real AI-off Native Make passed 534/542
+Tcltest cases (eight expected skips, zero failures). The exact mixed
+conflict case passed with the new trace, and the final source and
+installed process 12/12, PTY/terminal 10/10 and installed mixed merge
+case all passed. AI-on CMake Debug with split native VCS cases and the
+exact pinned libai `df1f8ef388fa3b63a9e293a950e2c6f325739e1f57a7fbeccecd8711f3bd30b8`
+completed 59/65 actual CTest cases (six BitKeeper prerequisite skips,
+no failures), including the exact mixed conflict in 15.80 seconds.
+Installed AI-on process/terminal/mixed merge also passed. Strict
+C17 -Werror and UBSan native regression passed: six real batch/pipe
+starts, exact argv/bytes/cwd/session/group/default signals, parent
+descriptor ownership, no leaked child or inherited probe descriptor,
+missing executable/cwd rejection and bounded ready-pipe EOF/error/
+timeout. The final native fixture was repeated after the reaping/
+descriptor assertions in both Native Make and CMake. The Darwin-specific
+branch requires actual macOS CI; its fixture asserts no application
+atfork handler executes on the supported ordinary spawn path. No
+local Aqua regression or full matrix pass is claimed.
+
 ## Tk 9 terminal selection priority qualification (2027-01-02, UI-N03 / IDE-02)
 
 [Extended OS CI #12](https://github.com/lukascernohorsky/IDE/actions/runs/53258965302)
