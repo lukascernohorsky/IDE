@@ -125,10 +125,18 @@ proc qa_tab_point {tab} {
     error "No visible label for $tab"
 }
 test gui-events-9 {Keyboard shortcut creates document} -body {
-    set n [llength [.editor tabs]]
+    # Closing the selected tab and restoring the previous scaling leave
+    # notebook mapping work pending. Establish the keyboard recipient
+    # only after the actual editor is viewable, just as a user would.
+    update
     set w [::ide::ui::widget]
+    if {![winfo viewable $w]} {error "New-document shortcut requires a mapped editor"}
+    set n [llength [.editor tabs]]
     focus -force $w
     update
+    if {[focus] ne $w} {
+        error "New-document shortcut requires actual editor focus; observed [focus]"
+    }
     set mod [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     event generate $w <$mod-KeyPress-n>
     update

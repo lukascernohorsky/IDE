@@ -329,3 +329,24 @@ platformách i v souhrnné kontrole. Windows Agent ověřil 150/150 GUI a
 není novou povinnou build ani runtime závislostí. Úplná kvalifikace IDE
 včetně Full HD a všech tří režimů musí teprve proběhnout. Dosavadní
 stabilní tagy se nemění.
+
+### Full HD qualification follow-up (IDE CI #9)
+
+[IDE extended CI #9](https://github.com/lukascernohorsky/IDE/actions/runs/53222039134)
+recorded actual 1920 × 1080 X11 displays and the expected 900 × 600,
+1600 × 900, 900 × 600 client geometries in all three modes on the
+Linux Tk 8.6.16/9.0.3 and FreeBSD Tk 9.1.0 lanes. The existing GUI event
+suite then failed its early new-document keyboard shortcut (232/233
+passed), so this is not complete IDE qualification. The shortcut fixture
+previously attempted to force focus before settling pending notebook
+remapping and did not verify its actual keyboard recipient. The revised
+fixture settles that work, requires a viewable editor and positively
+asserts focus before generating the same real Ctrl/Cmd+N key event.
+The exactly-one-new-tab assertion and the Full HD display/layout tests
+remain unchanged. The next actual GUI CI must confirm the repair.
+
+**CZ:** CI #9 skutečně změřilo 1920 × 1080 a změny velikosti oken ve
+všech třech režimech. Starší test klávesové zkratky založení dokumentu
+selhal, proto není celý kandidát kvalifikován. Test nyní před skutečnou
+klávesovou událostí ověří viditelný editor a jeho fokus; počet nových
+záložek i rozlišení zůstávají beze změny. Opravu musí potvrdit CI.
