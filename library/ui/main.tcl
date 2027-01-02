@@ -1315,7 +1315,7 @@ proc ::ide::ui::open_file {{chosen {}}} {
     return $tab
 }
 
-proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
+proc ::ide::ui::save {{as 0} {tab {}} {ending {}} {encoding {}}} {
     variable documents
     if {$tab eq {}} {set tab [active]}
     if {![dict exists $documents $tab]} {return 0}
@@ -1332,6 +1332,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     if {$chosen eq {}} {return 0}
     if {[catch {
         if {$ending ne {}} {set doc [::ide::document::with_line_ending $doc $ending]}
+        if {$encoding ne {}} {set doc [::ide::document::with_encoding $doc $encoding]}
         set chosen [file normalize $chosen]
         set existing [find_path $chosen]
         if {$existing ne {} && $existing ne $tab} {
@@ -1348,6 +1349,7 @@ proc ::ide::ui::save {{as 0} {tab {}} {ending {}}} {
     ::ide::recent_ui::forget $chosen
     dict set documents $tab original $result
     dict set documents $tab eol [dict get $doc eol]
+    dict set documents $tab bom [dict get $doc bom]
     ::ide::indentation_ui::source_changed $tab
     ::ide::compare_ui::source_changed $tab
     ::ide::disk_review_ui::source_changed $tab
@@ -1724,6 +1726,15 @@ proc ::ide::ui::start {} {
     .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
     foreach ending {LF CRLF CR} {
         .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
+    }
+    ::ide::appearance::menu_widget .menubar.file.saveencoding -tearoff 0
+    .menubar.file add cascade -label "Save with Encoding" -menu .menubar.file.saveencoding
+    foreach {label encoding} {{UTF-8 (without BOM)} UTF-8 {UTF-8 with BOM} {UTF-8 BOM}} {
+        .menubar.file.saveencoding add command -label $label -command [list ::ide::ui::save 0 {} {} $encoding]
+    }
+    .menubar.file.saveencoding add separator
+    foreach {label encoding} {{Save As UTF-8 (without BOM)} UTF-8 {Save As UTF-8 with BOM} {UTF-8 BOM}} {
+        .menubar.file.saveencoding add command -label $label -command [list ::ide::ui::save 1 {} {} $encoding]
     }
     .menubar.file add command -label "Reload from Disk" -command ::ide::ui::reload -state disabled
     if {$code} {

@@ -286,6 +286,16 @@ proc ::ide::document::with_line_ending {doc ending} {
     }
     return $doc
 }
+# An explicit UTF-8 save choice changes only BOM metadata. Preserve the
+# original disk bytes for optimistic save protection until save succeeds.
+proc ::ide::document::with_encoding {doc encoding} {
+    switch -- $encoding {
+        UTF-8 {dict set doc bom 0}
+        {UTF-8 BOM} {dict set doc bom 1}
+        default {error "Unsupported document encoding"}
+    }
+    return $doc
+}
 proc ::ide::document::format_label {doc} {
     switch -- [dict get $doc eol] {
         "\n" {set ending LF}

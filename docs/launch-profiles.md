@@ -54,6 +54,17 @@ explicit file chosen by the user; originals are not overwritten. Existing
 AI settings are read only by the full AI-enabled IDE. The same normal save
 rules apply to documents in every profile.
 
+All three profiles offer **File > Save with Encoding**. Select UTF-8
+without BOM or UTF-8 with BOM to explicitly save the current document,
+or select the corresponding Save As entry to choose another file. This
+changes only the UTF-8 BOM, preserving the current line ending and the
+editor's exact text, cursor and selection. Existing normal Save and
+Save with Line Endings retain the selected document's encoding. Cancelling
+Save As, a failed write, or the existing changed-on-disk guard leaves the
+document metadata and original bytes unchanged. No background conversion
+or automatic save occurs; other character encodings remain unsupported.
+
+
 The notepad is a first Mousepad-like profile, not full Mousepad parity:
 native printing/print preview, arbitrary encoding selection and conversion,
 persistent per-profile preferences and richer file-type/syntax preferences
@@ -93,6 +104,15 @@ bezpečnostní sandbox pro Tcl skripty. Otevřené soubory, vzhled a historie
 jsou oddělené podle procesu; nižší režimy neotevírají ani nepřepisují
 uložené rozložení původního IDE. Záchranný soubor je stále výslovná volba
 uživatele. Běžné ukládání a ochrana souborů zůstávají stejné.
+
+Ve všech třech režimech lze přes **File > Save with Encoding** výslovně
+uložit UTF-8 bez BOM nebo s BOM; volby Save As umožní zvolit jiný soubor.
+Mění se pouze BOM, nikoli konce řádků, text, kurzor či výběr. Další běžné
+uložení zachová zvolenou variantu. Zrušení dialogu, chyba zápisu nebo
+změna původního souboru na disku nezmění metadata otevřeného dokumentu
+ani původní bajty. Nejde o automatickou konverzi ani podporu dalších
+znakových kódování.
+
 
 Poznámkový blok se má postupně přiblížit Mousepadu. Nativní tisk a náhled
 tisku, konverze dalších kódování a trvalé preference jednotlivých profilů

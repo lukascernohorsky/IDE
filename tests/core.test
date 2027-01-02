@@ -401,6 +401,37 @@ test document-format-2 {Explicit format save retains original-byte protection} -
     list [::ide::document::format_label $refreshed] [binary encode hex $saved] $stale [expr {[dict get $refreshed original] eq $saved}]
 } -cleanup {file delete -force -- $path} -result {{UTF-8 | CRLF} 610d0a620d0a 1 1}
 
+test document-encoding-1 {Explicit UTF-8 BOM choice preserves exact text, line endings and original bytes} -body {
+    set result {}
+    foreach data {efbbbf303030350d0ac48d0d0a 303030350dc48d0d efbbbf 30303035} {
+        set doc [::ide::document::decode [binary format H* $data]]
+        set expected [dict get $doc original]
+        foreach {encoding bom} {UTF-8 0 {UTF-8 BOM} 1} {
+            set choice [::ide::document::with_encoding $doc $encoding]
+            set reencoded [::ide::document::encode [dict get $choice text] [dict get $choice eol] [dict get $choice bom]]
+            set decoded [::ide::document::decode $reencoded]
+            lappend result [expr {[dict get $choice original] eq $expected &&
+                [dict get $decoded text] eq [dict get $doc text] &&
+                [dict get $decoded eol] eq [dict get $doc eol] &&
+                [dict get $decoded bom]==$bom}]
+        }
+    }
+    lappend result [catch {::ide::document::with_encoding $doc {Unknown encoding}}]
+    set result
+} -result {1 1 1 1 1 1 1 1 1}
+test document-encoding-2 {Explicit BOM-only write preserves guard against stale originals} -body {
+    ::ide::document::save $path "0005\n\u010d" "\r\n" 0
+    set original [::ide::document::read $path]
+    set choice [::ide::document::with_encoding $original {UTF-8 BOM}]
+    set saved [::ide::document::save $path [dict get $choice text] [dict get $choice eol] [dict get $choice bom] [dict get $choice original] 1]
+    set stale [catch {::ide::document::save $path [dict get $original text] [dict get $original eol] 0 [dict get $original original] 1}]
+    set fresh [::ide::document::read $path]
+    set plain [::ide::document::with_encoding $fresh UTF-8]
+    set removed [::ide::document::save $path [dict get $plain text] [dict get $plain eol] [dict get $plain bom] [dict get $plain original] 1]
+    list [binary encode hex $saved] $stale [binary encode hex $removed] \
+        [expr {[dict get [::ide::document::read $path] original] eq [dict get $original original]}]
+} -cleanup {file delete -force -- $path} -result {efbbbf303030350d0ac48d 1 303030350d0ac48d 1}
+
 test document-format-3 {Trim trailing ASCII spaces and tabs while preserving text and line breaks} -body {
     set text "kůň  \n  žába\t\n\t  \n\nword word\u00a0\t\nlast  "
     set trimmed [::ide::document::trim_trailing_whitespace $text]

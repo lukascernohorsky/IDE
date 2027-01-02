@@ -146,6 +146,69 @@ test gui-profile-basic-3 {Real Save As preserves BOM and CRLF, and does not over
     rename ::qa_real_save_dialog ::tk_getSaveFile
     file delete $destination
 } -result {1 efbbbf6564697465640d0a6578747261 efbbbf66697273740d0a}
+test gui-profile-encoding-1 {All profiles offer explicit UTF-8 BOM saves, cancellation and safe Save As} -setup {
+    set oldTabs [.editor tabs]
+    close [file tempfile directory]
+    file delete -- $directory
+    file mkdir $directory
+    set source [file join $directory original.txt]
+    set destination [file join $directory converted.txt]
+    ::ide::document::save $source "0005\n\u010d" "\r\n" 0
+    set tab [::ide::ui::open_file $source]
+    set w $tab.text
+    rename ::tk_getSaveFile ::qa_encoding_save_dialog
+    set ::qa_encoding_dialog_result {}
+    proc ::tk_getSaveFile {args} {return $::qa_encoding_dialog_result}
+    rename ::tk_messageBox ::qa_encoding_message_box
+    set ::qa_encoding_errors 0
+    proc ::tk_messageBox {args} {
+        if {[dict exists $args -icon] && [dict get $args -icon] eq "error"} {
+            incr ::qa_encoding_errors
+            return ok
+        }
+        return [::qa_encoding_message_box {*}$args]
+    }
+} -body {
+    $w mark set insert 1.2
+    $w tag add sel 1.0 1.2
+    set before [list [$w get 1.0 end-1c] [$w index insert] [$w tag ranges sel]]
+    set withBom [.menubar.file.saveencoding invoke "UTF-8 with BOM"]
+    set doc [dict get $::ide::ui::documents $tab]
+    set first [expr {$withBom && [dict get $doc bom] && [string match {*UTF-8 BOM | CRLF} [.status cget -text]] &&
+        [binary encode hex [dict get [::ide::document::read $source] original]] eq "efbbbf303030350d0ac48d" &&
+        [list [$w get 1.0 end-1c] [$w index insert] [$w tag ranges sel]] eq $before}]
+    set withoutBom [.menubar.file.saveencoding invoke "UTF-8 (without BOM)"]
+    set doc [dict get $::ide::ui::documents $tab]
+    set second [expr {$withoutBom && ![dict get $doc bom] && [string match {*UTF-8 | CRLF} [.status cget -text]] &&
+        [binary encode hex [dict get [::ide::document::read $source] original]] eq "303030350d0ac48d"}]
+    set cancelled [.menubar.file.saveencoding invoke "Save As UTF-8 with BOM"]
+    set third [expr {!$cancelled && [dict get $::ide::ui::documents $tab] eq $doc && ![file exists $destination]}]
+    ::ide::document::save $source "external\n" "\n" 0
+    set refused [.menubar.file.saveencoding invoke "UTF-8 with BOM"]
+    set fourth [expr {!$refused && $::qa_encoding_errors==1 &&
+        [dict get $::ide::ui::documents $tab] eq $doc &&
+        [dict get [::ide::document::read $source] text] eq "external\n"}]
+    set ::qa_encoding_dialog_result $destination
+    set copied [.menubar.file.saveencoding invoke "Save As UTF-8 with BOM"]
+    set newDoc [dict get $::ide::ui::documents $tab]
+    set fifth [expr {$copied && [dict get $newDoc bom] &&
+        [string match {*UTF-8 BOM | CRLF} [.status cget -text]] &&
+        [binary encode hex [dict get [::ide::document::read $destination] original]] eq "efbbbf303030350d0ac48d" &&
+        [dict get [::ide::document::read $source] text] eq "external\n" &&
+        [list [$w get 1.0 end-1c] [$w index insert] [$w tag ranges sel]] eq $before}]
+    list $first $second $third $fourth $fifth
+} -cleanup {
+    rename ::tk_getSaveFile {}
+    rename ::qa_encoding_save_dialog ::tk_getSaveFile
+    rename ::tk_messageBox {}
+    rename ::qa_encoding_message_box ::tk_messageBox
+    unset -nocomplain ::qa_encoding_dialog_result ::qa_encoding_errors
+    foreach tab [.editor tabs] {
+        if {$tab ni $oldTabs} {::ide::ui::close $tab}
+    }
+    file delete -force -- $directory
+} -result {1 1 1 1 1}
+
 test gui-profile-reduced-1 {Lower modes have no IDE panes, command entrypoints or build shortcuts} -constraints reduced -body {
     set result {}
     foreach w {.menubar.project .menubar.vcs .toolbar.build .toolbar.run .toolbar.settings .buildoutput .vcsindicator} {
