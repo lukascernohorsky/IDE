@@ -82,7 +82,7 @@ proc ::ide::disk_review_ui::source_changed {tab} {
 }
 proc ::ide::disk_review_ui::open {} {
     if {[winfo exists .diskreview]} {destroy .diskreview}
-    toplevel .diskreview
+    ::ide::appearance::toplevel_widget .diskreview
     wm title .diskreview "Review Open File Changes"
     wm transient .diskreview .
     ttk::label .diskreview.prompt -text "Compare current disk bytes to last opened/saved snapshots. No buffer or file changes." -wraplength 720

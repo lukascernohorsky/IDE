@@ -341,7 +341,7 @@ proc ::ide::chat::sampling_open {} {
     set sampling_generation $runtime_generation
     set supported [::ide::ai_async sampling_supported]
     set sampling_notice [expr {$supported ? "Blank fields leave server defaults unchanged." : "This libai build cannot send sampling options. Reset and Apply to clear stored values."}]
-    toplevel .ai.sampling
+    ::ide::appearance::toplevel_widget .ai.sampling
     wm title .ai.sampling "Model preferences"
     wm transient .ai.sampling .ai
     ttk::label .ai.sampling.help -text "Explicit request options; temperature and top-p use thousandths." -wraplength 420
@@ -390,7 +390,7 @@ proc ::ide::chat::sampling_open {} {
 proc ::ide::chat::open {} {
     load_settings
     if {[winfo exists .ai]} {wm deiconify .ai; raise .ai; return}
-    toplevel .ai
+    ::ide::appearance::toplevel_widget .ai
     wm title .ai "Local AI chat"
     wm geometry .ai 640x590
     wm protocol .ai WM_DELETE_WINDOW ::ide::chat::close
@@ -410,9 +410,9 @@ proc ::ide::chat::open {} {
     ttk::entry .ai.timeout -textvariable ::ide::chat::timeout
     ttk::label .ai.cl -text "Context (bytes)"
     ttk::entry .ai.context -textvariable ::ide::chat::context
-    text .ai.output -wrap word -state disabled -yscrollcommand {.ai.scroll set}
+    ::ide::appearance::text_widget .ai.output -wrap word -state disabled -yscrollcommand {.ai.scroll set}
     ttk::scrollbar .ai.scroll -command {.ai.output yview}
-    text .ai.prompt -height 4 -wrap word
+    ::ide::appearance::text_widget .ai.prompt -height 4 -wrap word
     ttk::button .ai.send -text Send -command ::ide::chat::send
     ttk::button .ai.stop -text Stop -command ::ide::chat::stop
     ttk::button .ai.clear -text Clear -command ::ide::chat::clear

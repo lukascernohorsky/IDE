@@ -55,7 +55,7 @@ proc ::ide::designer_ui::present {next} {
     raise .designer
 }
 proc ::ide::designer_ui::build {} {
-    toplevel .designer
+    ::ide::appearance::toplevel_widget .designer
     wm protocol .designer WM_DELETE_WINDOW ::ide::designer_ui::close
     ttk::frame .designer.tools
     foreach {id label cmd} {

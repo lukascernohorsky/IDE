@@ -5,7 +5,7 @@ namespace eval ::ide::whitespace_ui {
 }
 proc ::ide::whitespace_ui::open {} {
     if {[winfo exists .whitespace]} {refresh; raise .whitespace; return 1}
-    toplevel .whitespace
+    ::ide::appearance::toplevel_widget .whitespace
     wm title .whitespace "Review Whitespace"
     wm transient .whitespace .
     ttk::label .whitespace.source -text {}

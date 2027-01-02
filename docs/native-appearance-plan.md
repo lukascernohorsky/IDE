@@ -488,3 +488,46 @@ logika platí pro náhradní motiv ovládacích prvků a vybranou změnu
 v porovnání s uloženou verzí. Nativní ttk a systémové nabídky zůstávají
 nedotčeny. Testy požadují poměr alespoň 4,5:1 pro dodané kombinace barev;
 nejde o úplnou certifikaci přístupnosti na všech platformách.
+
+### Initial palette of IDE dialogs and owned surfaces (UI-N03/UI-N04/UI-N07)
+
+IDE-created classic toplevel windows, Text widgets and menus now share
+their construction-time palette with the live repaint path. Go to Line,
+Find, tab/context menus, build/VCS/chat and designer source-review
+windows therefore acquire the selected appearance before their first
+layout, rather than waiting for another appearance change. Native
+Windows/Aqua menus in System mode keep their original toolkit options;
+when returning from an explicit palette the last unmodified native
+options are restored once, including symbolic system colors; later
+System refreshes do not overwrite new native toolkit preferences. Each owned widget removes its
+record on command deletion; reopening a dialog does not inherit stale
+ownership or menu settings. No global Tk option database or native dialog
+commands are changed. A window created separately by Tk and the generated
+classic native widget inside a designer form preview are not recolored by
+the IDE-specific palette; ttk still follows the selected toolkit theme.
+
+The terminal's ANSI palette is a deliberately dark content surface even
+when the surrounding IDE uses a light theme. ANSI black is represented by
+a legible gray, and the block caret has contrasting foreground; selection
+follows the application accent. This does not change the terminal
+protocol, cells, command handling or process state.
+
+Pure tests check terminal/selection contrast, native menu restoration and
+ownership cleanup without Tk. The native GUI fixture checks initial
+widget options (not pixel/cursor-image parity) in all three modes,
+recreation and native menu restoration, an unowned Tk window, source
+review versus generated GUI preview, and an inert terminal-cell display
+in full IDE. No new dependencies and no change to the shared nativeui
+snapshot or standalone generated code.
+
+**CZ:** Dialogy IDE, textové plochy a nabídky dostávají vybranou paletu
+už při vytvoření. Okna Přejít na řádek, Hledat, kontextové nabídky,
+VCS, AI chat a náhled zdrojového kódu tedy nemají čekat na další změnu
+motivu. V systémovém režimu Windows/Aqua se po návratu z ručně zvoleného
+motivu obnoví původní hodnoty nativní nabídky. Aplikace nemění globální
+databázi Tk ani nativní dialogy; samostatná klasická okna a vytvořené
+widgety nativního návrhu nepřebarvuje. Ttk nadále používá svůj motiv.
+Terminál si zachovává kontrastní tmavé pozadí a barvy ANSI, čitelné
+zvýraznění kurzoru a výběr podle palety aplikace. Obsah, příkazy ani
+stav procesů se nemění. Skutečné grafické testy zůstávají povinné ve
+všech podporovaných režimech a platformách.

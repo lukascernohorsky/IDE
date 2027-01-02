@@ -44,7 +44,7 @@ proc ::ide::indentation_ui::forget {tab} {variable settings; dict unset settings
 proc ::ide::indentation_ui::source_changed {tab} {apply_tabs $tab; sync}
 proc ::ide::indentation_ui::menu {} {
     set m .menubar.edit.indentation
-    ::menu $m -tearoff 0
+    ::ide::appearance::menu_widget $m -tearoff 0
     .menubar.edit add cascade -label "Indentation Settings" -menu $m
     $m add checkbutton -label "Copy Indentation on Enter" -variable ::ide::indentation_ui::auto -command {::ide::indentation_ui::set_option auto $::ide::indentation_ui::auto}
     $m add checkbutton -label "Spaces on Tab" -variable ::ide::indentation_ui::spaces -command {::ide::indentation_ui::set_option spaces $::ide::indentation_ui::spaces}

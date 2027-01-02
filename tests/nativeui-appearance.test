@@ -203,6 +203,94 @@ test ide-appearance-contrast-3 {Accent foreground and syntax colors change with 
         [lindex [::ide::appearance::selection_colors #6795df] 0] \
         [expr {[::ide::appearance::syntax_colors #ffffff] ne [::ide::appearance::syntax_colors #2e3440]}]
 } -result {{#ffffff} #000000 1}
+test ide-appearance-owned-1 {Text creation and repaint use exact owned palette while terminal keeps its readable ANSI surface} -body {
+    set saved $::ide::appearance::current
+    set result {}
+    try {
+        foreach theme {{Modern Light} {Modern Dark} {High Contrast}} {
+            set ::ide::appearance::current $theme
+            set opts [::ide::appearance::text_options .editor.d1.text]
+            set terminal [::ide::appearance::text_options .terminal.output]
+            lappend result [list [dict get $opts -background] [dict get $terminal -background] [dict get $terminal -foreground]]
+            if {[dict get $opts -selectforeground] ne [dict get $terminal -selectforeground]} {
+                error "Terminal selection did not follow the application accent"
+            }
+        }
+        set palette [::ide::appearance::terminal_palette]
+        foreach color [concat [dict get $palette ansi] [dict get $palette fg] [dict get $palette caret]] {
+            if {[::ide::appearance::contrast [dict get $palette bg] $color] < 4.5} {error "Unreadable ANSI color"}
+        }
+    } finally {set ::ide::appearance::current $saved}
+    set result
+} -result {{{#ffffff} #151920 #eef1f5} {{#20252d} #151920 #eef1f5} {{#000000} #151920 #eef1f5}}
+test ide-appearance-owned-2 {Native menu restore retains original symbolic defaults, explicit palette does not change them} -body {
+    set saved $::ide::appearance::current
+    set original {-background SystemMenu -foreground SystemMenuText -activebackground SystemHighlight -activeforeground SystemHighlightText}
+    try {
+        set ::ide::appearance::current System
+        set win [::ide::appearance::menu_options win32 $original]
+        set aqua [::ide::appearance::menu_options aqua $original]
+        set x11 [::ide::appearance::menu_options x11 $original]
+        set ::ide::appearance::current {Modern Dark}
+        set dark [::ide::appearance::menu_options win32 $original]
+        set ::ide::appearance::current System
+        list [expr {$win eq $original && $aqua eq $original && $x11 ne $original}] \
+            [dict get $dark -background] [expr {[::ide::appearance::menu_options win32 $original] eq $original}]
+    } finally {set ::ide::appearance::current $saved}
+} -result {1 #292f39 1}
+test ide-appearance-owned-3 {The widget command deletion trace releases ownership without a map event} -body {
+    proc ::.fixture {} {}
+    ::ide::appearance::register .fixture Menu {-background example}
+    set first [::ide::appearance::owns .fixture Menu]
+    rename ::.fixture {}
+    set gone [expr {![dict exists $::ide::appearance::owned .fixture]}]
+    proc ::.fixture {} {}
+    ::ide::appearance::register .fixture Text
+    set second [list [::ide::appearance::owns .fixture Text] [::ide::appearance::owns .fixture Menu]]
+    rename ::.fixture {}
+    list $first $gone $second [expr {![dict exists $::ide::appearance::owned .fixture]}]
+} -result {1 1 {1 0} 1}
+test ide-appearance-owned-4 {Actual menu painter leaves live native settings alone and restores the last unmodified values once} -body {
+    set saved $::ide::appearance::current
+    proc tk {sub} {return win32}
+    set ::qaMenuOptions {-background SystemMenu -foreground SystemMenuText -activebackground SystemHighlight -activeforeground SystemHighlightText}
+    set ::qaMenuWrites 0
+    proc ::.fixture {operation args} {
+        switch -- $operation {
+            cget {return [dict get $::qaMenuOptions [lindex $args 0]]}
+            configure {
+                incr ::qaMenuWrites
+                foreach {option value} $args {dict set ::qaMenuOptions $option $value}
+            }
+            default {error "Unexpected fixture operation"}
+        }
+    }
+    try {
+        ::ide::appearance::register .fixture Menu $::qaMenuOptions
+        set ::ide::appearance::current System
+        ::ide::appearance::paint_menu .fixture
+        # Simulate the toolkit changing actual options while System owns
+        # the menu. The monitor must not reset them to creation defaults.
+        dict set ::qaMenuOptions -background NativeChanged
+        ::ide::appearance::paint_menu .fixture
+        set nativeWrites $::qaMenuWrites
+        set latest $::qaMenuOptions
+        set ::ide::appearance::current {Modern Dark}
+        ::ide::appearance::paint_menu .fixture
+        set dark [dict get $::qaMenuOptions -background]
+        set ::ide::appearance::current System
+        ::ide::appearance::paint_menu .fixture
+        set restored [expr {$latest eq $::qaMenuOptions}]
+        dict set ::qaMenuOptions -background NativeChangedAgain
+        ::ide::appearance::paint_menu .fixture
+        list $nativeWrites $dark $restored [dict get $::qaMenuOptions -background] $::qaMenuWrites
+    } finally {
+        rename ::.fixture {}
+        proc tk {sub} {return x11}
+        set ::ide::appearance::current $saved
+        unset ::qaMenuOptions ::qaMenuWrites
+    }
+} -result {0 #292f39 1 NativeChangedAgain 2}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed != 0}]

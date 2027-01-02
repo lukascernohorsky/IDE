@@ -2,6 +2,48 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## Initial IDE dialog palette and native menu lifecycle (2027-01-02, UI-N03/UI-N04/UI-N07 / IDE-02)
+
+Based on qualified main/develop
+`6c24fc9f4a98c554b4205618f98ea3fc32d4e0da`, whose
+[extended OS CI #11](https://github.com/lukascernohorsky/IDE/actions/runs/53253091557)
+passed ten native lanes and summary, including the previous contrast
+fixture in all three modes. The app-owned dialog, Text and menu
+constructors now initialize the selected palette before layout. A
+specific widget-command deletion trace drops each ownership record;
+rebuilding a dialog/menu cannot pick up stale options. On Windows/Aqua
+System menus retain or restore the last unmodified toolkit options,
+then allow later native changes without redundant writes. Native dialogs
+and generated classic preview widgets retain their own settings. The
+terminal keeps its intentionally dark ANSI background and readable
+foreground/caret across app theme changes. See the [native appearance
+plan](native-appearance-plan.md). No new dependencies, global option
+changes, shared nativeui snapshot change or generated runtime change.
+
+Local Debian 13, Tcl/Tk 8.6.16, actual AI-off and AI-on
+`ci/run.tcl --stage=...` each passed all available source and staged
+installed tests: respectively 888/898 and 926/938 Tcltest cases (zero
+failures, ten and twelve expected skips across both forms), plus
+AI-on context, local HTTP bridge and async completion/cancellation
+fixtures. The exact already-qualified libai
+`df1f8ef388fa3b63a9e293a950e2c6f325739e1f57a7fbeccecd8711f3bd30b8`
+(tree `f2b6f5a25eab545672db62626ff319e82e21d07e9a36fa66637b3be0f5afcf83`)
+was built and installed; existing workflow pins are unchanged. A final
+native-menu refinement prevents old toolkit values from overwriting
+live System settings and adds the dedicated regression; the final
+appearance suite passed 24/25 on **both source and installed forms in
+each AI mode**, with only the Windows registry test intentionally
+skipped locally. Tcl syntax completeness and patch whitespace checks
+passed.
+
+Real GUI tests are attached to the existing all-profile source/staged
+appearance matrix: Go/Find/recreated menu, external Tk widget ownership,
+actual designer source versus generated native preview, and an inert
+terminal screen (no command or subprocess launch). Local isolated Xvfb
+could not establish local/Unix display sockets; no local graphical
+pass or actual native pixel parity is claimed. Next gate: the exact
+candidate's native OS/toolkit CI matrix. No stable promotion yet.
+
 ## IDE syntax and selection contrast (2027-01-02, UI-N03 / IDE-02)
 
 Candidate based on qualified main/develop

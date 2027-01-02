@@ -40,7 +40,7 @@ proc ::ide::editors_ui::open {} {
     variable query
     if {[winfo exists .openeditors]} {destroy .openeditors}
     set query {}
-    toplevel .openeditors
+    ::ide::appearance::toplevel_widget .openeditors
     wm title .openeditors "Open Editors"
     wm transient .openeditors .
     ttk::label .openeditors.prompt -text "Search titles or paths of open editors"

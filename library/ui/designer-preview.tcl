@@ -16,7 +16,7 @@ proc ::ide::designer_preview::show {model} {
     if {[dict get $model target] eq "web"} {return [show_web $model]}
     set plan [::ide::designer_tk::plan $model]
     clear
-    toplevel .designer.preview
+    ::ide::appearance::toplevel_widget .designer.preview
     set root [lindex $plan 0]
     set title [::ide::designer_tk::get [dict get $root properties] title {GUI form}]
     wm title .designer.preview "Native Tk preview: $title"
@@ -44,7 +44,7 @@ proc ::ide::designer_preview::show_tui {model} {
     variable snapshot
     set plan [::ide::designer_tui::plan $model]
     clear
-    toplevel .designer.preview
+    ::ide::appearance::toplevel_widget .designer.preview
     wm title .designer.preview "Terminal cell preview: [dict get $plan width]x[dict get $plan height]"
     wm protocol .designer.preview WM_DELETE_WINDOW ::ide::designer_preview::clear
     set notice "Fixed-cell ASCII snapshot; no callbacks or resources. [dict get $plan clipped] clipped labels; resize before export. [dict get $plan ignored] unsupported metadata/layout fields."
@@ -52,7 +52,7 @@ proc ::ide::designer_preview::show_tui {model} {
     pack .designer.preview.notice -side top -fill x -padx 4 -pady 4
     ttk::frame .designer.preview.body
     set b .designer.preview.body
-    text $b.cells -font TkFixedFont -wrap none -width [expr {min(100,[dict get $plan width])}] -height [expr {min(30,[dict get $plan height])}] -xscrollcommand [list $b.x set] -yscrollcommand [list $b.y set]
+    ::ide::appearance::text_widget $b.cells -font TkFixedFont -wrap none -width [expr {min(100,[dict get $plan width])}] -height [expr {min(30,[dict get $plan height])}] -xscrollcommand [list $b.x set] -yscrollcommand [list $b.y set]
     ttk::scrollbar $b.x -orient horizontal -command [list $b.cells xview]
     ttk::scrollbar $b.y -orient vertical -command [list $b.cells yview]
     grid $b.cells -row 0 -column 0 -sticky nsew
@@ -72,7 +72,7 @@ proc ::ide::designer_preview::show_web {model} {
     set plan [::ide::designer_web::plan $model]
     set html [::ide::designer_web::html $model]
     clear
-    toplevel .designer.preview
+    ::ide::appearance::toplevel_widget .designer.preview
     wm title .designer.preview {Web HTML source review}
     wm protocol .designer.preview WM_DELETE_WINDOW ::ide::designer_preview::clear
     wm geometry .designer.preview 760x520
@@ -80,7 +80,7 @@ proc ::ide::designer_preview::show_web {model} {
     pack .designer.preview.notice -side top -fill x -padx 4 -pady 4
     ttk::frame .designer.preview.body
     set b .designer.preview.body
-    text $b.source -font TkFixedFont -wrap none -xscrollcommand [list $b.x set] -yscrollcommand [list $b.y set]
+    ::ide::appearance::text_widget $b.source -font TkFixedFont -wrap none -xscrollcommand [list $b.x set] -yscrollcommand [list $b.y set]
     ttk::scrollbar $b.x -orient horizontal -command [list $b.source xview]
     ttk::scrollbar $b.y -orient vertical -command [list $b.source yview]
     grid $b.source -row 0 -column 0 -sticky nsew

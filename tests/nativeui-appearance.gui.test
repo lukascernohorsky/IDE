@@ -178,4 +178,103 @@ test nativeui-appearance-gui-5 {A real saved comparison keeps exact readonly cha
     ::ide::ui::close $tab
     ::tcltest::removeDirectory contrast-snapshot
 } -result [list 4 1 "new\nnext\n"]
+proc option_values {w options} {
+    set actual {}
+    foreach option $options {lappend actual $option [$w cget $option]}
+    return $actual
+}
+test nativeui-appearance-gui-6 {Late modeless windows and a rebuilt tab menu receive palette at construction; native defaults restore after explicit theme} -body {
+    ::ide::appearance::apply {Modern Dark}
+    ::ide::ui::goto_open
+    ::ide::ui::find_open
+    set menu [::ide::ui::build_tab_menu [::ide::ui::active]]
+    lassign [dict get $::ide::appearance::palettes {Modern Dark}] bg panel bar fg accent
+    # No update after creation: the chosen palette is already attached,
+    # including a menu that does not need to be posted or mapped.
+    set first [list [.goto cget -background] [.find cget -background] [$menu cget -background]]
+    set original [lindex [dict get $::ide::appearance::owned $menu] 1]
+    set opts {-background -foreground -activebackground -activeforeground}
+    set dark [option_values $menu $opts]
+    update
+    ::ide::appearance::apply System
+    set restored [::ide::appearance::menu_options [tk windowingsystem] $original]
+    set after [option_values $menu $opts]
+    destroy .goto .find $menu
+    set gone [expr {![dict exists $::ide::appearance::owned .goto] &&
+        ![dict exists $::ide::appearance::owned .find] && ![dict exists $::ide::appearance::owned $menu]}]
+    # Recreate at the same path under the current palette.
+    ::ide::ui::goto_open
+    set recreated [expr {[.goto cget -background] eq [lindex [dict get $::ide::appearance::palettes System] 1]}]
+    destroy .goto
+    list $first [expr {[dict get $dark -foreground] eq $fg && [dict get $dark -activebackground] eq $accent}] \
+        [expr {$after eq $restored}] $gone $recreated
+} -result {{{#292f39} #292f39 #292f39} 1 1 1 1}
+test nativeui-appearance-gui-7 {Only app-owned classic widgets are repainted, not a separately created Tk window} -body {
+    ::ide::appearance::apply {Modern Light}
+    toplevel .appearanceForeign -background #123456
+    text .appearanceForeign.body -background #345678 -foreground #ffffff
+    pack .appearanceForeign.body
+    .appearanceForeign.body insert 1.0 literal
+    set before [list [.appearanceForeign cget -background] [.appearanceForeign.body cget -background] [.appearanceForeign.body cget -foreground]]
+    ::ide::appearance::apply {High Contrast}
+    update idletasks
+    set after [list [.appearanceForeign cget -background] [.appearanceForeign.body cget -background] [.appearanceForeign.body cget -foreground]]
+    set state [list [expr {$before eq $after}] [.appearanceForeign.body get 1.0 end-1c] \
+        [::ide::appearance::owns .appearanceForeign Toplevel] [::ide::appearance::owns .appearanceForeign.body Text]]
+    destroy .appearanceForeign
+    set state
+} -result {1 literal 0 0}
+::tcltest::testConstraint workspaceAppearance [::ide::profile::allows workspace]
+test nativeui-appearance-gui-8 {Actual designer source review follows palette initially and on change; generated Tk preview keeps its own defaults} -constraints workspaceAppearance -body {
+    ::ide::appearance::apply {Modern Dark}
+    ::ide::designer_ui::present [::ide::designer_editor::new web]
+    set model [::ide::designer::add [::ide::designer::new web] heading heading root {text {Literal review}}]
+    ::ide::designer_preview::show_web $model
+    set source .designer.preview.body.source
+    set expected [::ide::designer_web::html $model]
+    set first [$source cget -background]
+    ::ide::appearance::apply {Modern Light}
+    set reviewed [list [$source cget -background] [$source cget -state] [expr {[$source get 1.0 end-1c] eq $expected}]]
+    set model [::ide::designer::add [::ide::designer::new gui] content text root {value {Literal preview}}]
+    ::ide::designer_preview::show $model
+    set native .designer.preview.body.w1.w2
+    set before [option_values $native {-background -foreground -selectbackground -selectforeground}]
+    ::ide::appearance::apply {High Contrast}
+    set preserved [expr {[option_values $native {-background -foreground -selectbackground -selectforeground}] eq $before &&
+        [$native get 1.0 end-1c] eq {Literal preview} && ![::ide::appearance::owns $native Text]}]
+    ::ide::designer_preview::clear
+    destroy .designer
+    list $first $reviewed $preserved [expr {![dict exists $::ide::appearance::owned $source]}]
+} -result {{#20252d} {{#ffffff} disabled 1} 1 1}
+test nativeui-appearance-gui-9 {Actual terminal output retains fixed dark ANSI and rendered cells across a light appearance change} -constraints workspaceAppearance -setup {
+    set dir [::tcltest::makeDirectory terminal-appearance]
+    set oldRoot $::ide::files::root
+    ::ide::files::set_root $dir
+} -body {
+    # No shell or process launch: render the existing native screen widget
+    # from an ordinary local cell/colour fixture.
+    ::ide::appearance::apply {Modern Dark}
+    ::ide::terminal::open
+    ::ide::screen::init 12 3
+    ::ide::screen::feed "\x1b\[30mgrey\x1b\[31mred\x1b\[m!"
+    ::ide::terminal::draw
+    set w .terminal.output
+    set before [list [$w get 1.0 end-1c] [$w tag ranges fg0] [$w tag ranges fg1] [$w tag ranges caret]]
+    set initial [$w cget -background]
+    ::ide::appearance::apply {Modern Light}
+    update idletasks
+    set after [list [$w get 1.0 end-1c] [$w tag ranges fg0] [$w tag ranges fg1] [$w tag ranges caret]]
+    set readable 1
+    foreach color {fg0 fg1 fg2 fg3 fg4 fg5 fg6 fg7} {
+        if {[::ide::appearance::contrast [$w cget -background] [$w tag cget $color -foreground]] < 4.5} {set readable 0}
+    }
+    if {[::ide::appearance::contrast [$w tag cget caret -background] [$w tag cget caret -foreground]] < 4.5} {set readable 0}
+    list $initial [$w cget -background] [$w cget -state] [expr {$before eq $after}] $readable \
+        [$w tag ranges fg0] [$w tag ranges fg1] [lindex [$w tag names] end]
+} -cleanup {
+    ::ide::terminal::close
+    set ::ide::files::root $oldRoot
+    ::ide::files::refresh
+    ::tcltest::removeDirectory terminal-appearance
+} -result {{#151920} #151920 disabled 1 1 {1.0 1.4} {1.4 1.7} sel}
 finishGuiTests

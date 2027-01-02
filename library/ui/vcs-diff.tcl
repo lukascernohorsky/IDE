@@ -41,7 +41,7 @@ proc ::ide::git_diff_ui::open {patch {parent .vcs} {source {}} {context compact}
     }
     set w .vcs.diff
     catch {destroy $w}
-    toplevel $w
+    ::ide::appearance::toplevel_widget $w
     wm title $w {Git Difftool}
     wm geometry $w 1050x650
     wm transient $w $parent
@@ -457,7 +457,7 @@ proc ::ide::git_ui::merge_wheel {side delta} {
 # index requires closing this review and issuing a new explicit operation.
 proc ::ide::git_ui::commit_window {preview} {
     set w .vcs.commit
-    toplevel $w
+    ::ide::appearance::toplevel_widget $w
     set merge [dict exists $preview merge]
     wm title $w [expr {$merge ? "Git Citool — review merge" : "Git Citool — review index"}]
     wm transient $w .vcs
@@ -487,7 +487,7 @@ proc ::ide::git_ui::commit_window {preview} {
     }
     bind $w.files <<TreeviewSelect>> ::ide::git_ui::commit_file
     ttk::label $w.msglabel -text {Commit message}
-    text $w.message -height 5 -wrap word -undo 1 -yscrollcommand [list $w.messageY set]
+    ::ide::appearance::text_widget $w.message -height 5 -wrap word -undo 1 -yscrollcommand [list $w.messageY set]
     ttk::scrollbar $w.messageY -orient vertical -command [list $w.message yview]
     if {$merge} {$w.message insert 1.0 [dict get $preview message]}
     ttk::frame $w.buttons
@@ -505,7 +505,7 @@ proc ::ide::git_ui::commit_window {preview} {
     grid rowconfigure $upper 1 -weight 1
     grid columnconfigure $upper 0 -weight 1
     ttk::label $w.patchlabel -text {Complete reviewed patch}
-    text $w.patch -height 14 -wrap none -font TkFixedFont \
+    ::ide::appearance::text_widget $w.patch -height 14 -wrap none -font TkFixedFont \
         -yscrollcommand [list $w.sy set] -xscrollcommand [list $w.sx set]
     ttk::scrollbar $w.sy -orient vertical -command [list $w.patch yview]
     ttk::scrollbar $w.sx -orient horizontal -command [list $w.patch xview]

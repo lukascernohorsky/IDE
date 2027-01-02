@@ -5,6 +5,7 @@
 **Verified stable development baseline (2026-12-30):** IDE 11/11 hosted jobs; coordinated IDE, Agent and libai 18/18. See [exact revisions, CI and skips](docs/progress.md#coordinated-stable-development-baseline-2026-12-30). This does not constitute a public release. The per-candidate historical verification notes below are retained as recorded.
 
 ### Fixed
+- Native appearance (UI-N03/UI-N04/UI-N07, #2): late-created IDE dialogs, Text surfaces and menus use the current palette before layout; restore original native System menu colors, keep separately created native previews untouched, and preserve the readable fixed-dark terminal ANSI surface.
 - Native appearance (UI-N03, #2): readable light/dark syntax spans and active/inactive selections across the shipped palettes; recolor existing editor and saved-comparison tags without altering text, undo or native ttk themes.
 - macOS qualification: register the existing VCS fixtures individually while preserving their timeout and skip semantics; wait for applied Aqua geometry without weakening resize assertions. Final macOS #335 passed.
 - Unix startup: synchronize Tcl's traced environment array from libc after restoring the temporary UTF-8 LC_ALL hint; verify both inherited environment views (including spawned children) to correct the FreeBSD Tcl 8.6 restoration regression.

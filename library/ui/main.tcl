@@ -922,7 +922,7 @@ proc ::ide::ui::goto_open {} {
     set gotoTab $tab
     set gotoLine [lindex [split [$tab.text index insert] .] 0]
     set gotoColumn {}
-    toplevel .goto
+    ::ide::appearance::toplevel_widget .goto
     wm title .goto "Go to Line — [label $tab]"
     wm transient .goto .
     ttk::label .goto.prompt -text "Line number"
@@ -982,7 +982,7 @@ proc ::ide::ui::find_open {} {
     if {![info exists findNeedle]} {set findNeedle {}}
     if {![info exists findMatchCase]} {set findMatchCase 1}
     if {![info exists findReplacement]} {set findReplacement {}}
-    toplevel .find
+    ::ide::appearance::toplevel_widget .find
     wm title .find "Find in Current Document — [label $tab]"
     wm transient .find .
     ttk::label .find.prompt -text "Find literal text"
@@ -1185,7 +1185,7 @@ proc ::ide::ui::create {{path {}} {doc {}}} {
     }
     ttk::frame $tab
     init_editor_font
-    text $tab.text -undo 1 -wrap none -font ::ide::ui::EditorFont \
+    ::ide::appearance::text_widget $tab.text -undo 1 -wrap none -font ::ide::ui::EditorFont \
         -yscrollcommand [list ::ide::ui::gutter_scroll $tab] -xscrollcommand [list $tab.x set]
     ttk::scrollbar $tab.y -orient vertical -command [list $tab.text yview]
     ttk::scrollbar $tab.x -orient horizontal -command [list $tab.text xview]
@@ -1652,7 +1652,7 @@ proc ::ide::ui::close_all {} {
 proc ::ide::ui::build_tab_menu {tab} {
     if {$tab ni [.editor tabs]} {return {}}
     if {[winfo exists .tabmenu]} {destroy .tabmenu}
-    menu .tabmenu -tearoff 0
+    ::ide::appearance::menu_widget .tabmenu -tearoff 0
     .tabmenu add command -label Close -command [list ::ide::ui::close $tab]
     .tabmenu add command -label "Close Others" -command [list ::ide::ui::tab_close_others $tab]
     .tabmenu add command -label "Close Tabs to the Right" -command [list ::ide::ui::tab_close_right $tab]
@@ -1682,7 +1682,7 @@ proc ::ide::ui::editing_context {tab x y} {
     if {$tab ni [.editor tabs]} {return}
     .editor select $tab
     if {[winfo exists .editingmenu]} {destroy .editingmenu}
-    menu .editingmenu -tearoff 0
+    ::ide::appearance::menu_widget .editingmenu -tearoff 0
     foreach action {Undo Redo Cut Copy Paste} {
         .editingmenu add command -label $action -command [list ::ide::ui::editing_event $action]
     }
@@ -1700,16 +1700,16 @@ proc ::ide::ui::start {} {
     bind . <<ThemeChanged>> {+::ide::ui::scale_tree}
     wm geometry . 900x600
     wm protocol . WM_DELETE_WINDOW ::ide::ui::quit
-    menu .menubar
+    ::ide::appearance::menu_widget .menubar
     . configure -menu .menubar
     set modifier [expr {[tk windowingsystem] eq "aqua" ? "Command" : "Control"}]
     set accel [expr {$modifier eq "Command" ? "Cmd+G" : "Ctrl+G"}]
-    menu .menubar.file -tearoff 0
+    ::ide::appearance::menu_widget .menubar.file -tearoff 0
     .menubar add cascade -label File -menu .menubar.file
     .menubar.file add command -label New -command ::ide::ui::new
     .menubar.file add command -label Open -command ::ide::ui::open_file
     if {$full} {
-        menu .menubar.file.newform -tearoff 0
+        ::ide::appearance::menu_widget .menubar.file.newform -tearoff 0
         .menubar.file add cascade -label "New Form" -menu .menubar.file.newform
         foreach {target label} {gui GUI tui TUI web Web} {
             .menubar.file.newform add command -label $label -command [list ::ide::designer_ui::new $target]
@@ -1720,7 +1720,7 @@ proc ::ide::ui::start {} {
     .menubar.file add command -label Save -command ::ide::ui::save
     .menubar.file add command -label "Save As" -command {::ide::ui::save 1}
     .menubar.file add command -label "Save All" -command ::ide::ui::save_all
-    menu .menubar.file.saveformat -tearoff 0
+    ::ide::appearance::menu_widget .menubar.file.saveformat -tearoff 0
     .menubar.file add cascade -label "Save with Line Endings" -menu .menubar.file.saveformat
     foreach ending {LF CRLF CR} {
         .menubar.file.saveformat add command -label $ending -command [list ::ide::ui::save 0 {} $ending]
@@ -1744,12 +1744,12 @@ proc ::ide::ui::start {} {
     .menubar.file add separator
     set recentAccel [expr {$modifier eq "Command" ? "Cmd+Shift+T" : "Ctrl+Shift+T"}]
     .menubar.file add command -label "Reopen Last Closed File" -accelerator $recentAccel -command ::ide::recent_ui::reopen -state disabled
-    menu .menubar.file.recent -tearoff 0
+    ::ide::appearance::menu_widget .menubar.file.recent -tearoff 0
     .menubar.file add cascade -label "Recently Closed Files" -menu .menubar.file.recent -state disabled
     ::ide::recent_ui::sync
     .menubar.file add separator
     .menubar.file add command -label Exit -command ::ide::ui::quit
-    menu .menubar.edit -tearoff 0
+    ::ide::appearance::menu_widget .menubar.edit -tearoff 0
     .menubar add cascade -label Edit -menu .menubar.edit
     set accelPrefix [expr {$modifier eq "Command" ? "Cmd" : "Ctrl"}]
     if {$code} {
@@ -1792,7 +1792,7 @@ proc ::ide::ui::start {} {
         ::ide::indentation_ui::menu
     }
     if {$code} {
-        menu .menubar.navigate -tearoff 0
+        ::ide::appearance::menu_widget .menubar.navigate -tearoff 0
         .menubar add cascade -label Navigate -menu .menubar.navigate
         .menubar.navigate add command -label "Navigation Back" -command {::ide::navigation_ui::move back} -state disabled
         .menubar.navigate add command -label "Navigation Forward" -command {::ide::navigation_ui::move forward} -state disabled
@@ -1807,7 +1807,7 @@ proc ::ide::ui::start {} {
         .menubar.navigate add command -label "Previous Active Editor" -accelerator "$accelPrefix+Shift+Y" -command ::ide::editors_ui::previous
         .menubar.navigate add command -label [expr {$full ? "Reveal in Project Tree" : "Reveal in Folder Tree"}] -accelerator "$accelPrefix+Shift+E" -command ::ide::ui::reveal_active
         .menubar.navigate add separator
-        menu .menubar.navigate.bookmarks -tearoff 0
+        ::ide::appearance::menu_widget .menubar.navigate.bookmarks -tearoff 0
         .menubar.navigate add cascade -label Bookmarks -menu .menubar.navigate.bookmarks
         .menubar.navigate.bookmarks add command -label "Toggle Bookmark" -accelerator "$accelPrefix+F2" -command ::ide::ui::bookmark_toggle
         .menubar.navigate.bookmarks add command -label "Next Bookmark" -accelerator F2 -command {::ide::ui::bookmark_jump next}
@@ -1822,7 +1822,7 @@ proc ::ide::ui::start {} {
         .menubar.navigate add command -label "Previous Saved Change" -accelerator Shift+F4 -command {::ide::compare_ui::jump_saved previous}
     }
     if {$full} {
-        menu .menubar.project -tearoff 0
+        ::ide::appearance::menu_widget .menubar.project -tearoff 0
         .menubar add cascade -label Project -menu .menubar.project
         .menubar.project add command -label "New Project" -command ::ide::project_ui::new
         .menubar.project add command -label "Open Project" -command ::ide::project_ui::open
@@ -1831,7 +1831,7 @@ proc ::ide::ui::start {} {
         .menubar.project add command -label "Close Project" -command ::ide::project_ui::close
         .menubar.project add command -label "Repository Information" -command ::ide::project_ui::repository_info
         .menubar.project add command -label "Version Control" -command ::ide::vcs_ui::open
-        menu .menubar.vcs -tearoff 0 -postcommand ::ide::vcs_ui::menu_update
+        ::ide::appearance::menu_widget .menubar.vcs -tearoff 0 -postcommand ::ide::vcs_ui::menu_update
         .menubar add cascade -label VCS -menu .menubar.vcs
         .menubar.vcs add command -label "Open Version Control" -command ::ide::vcs_ui::open
         foreach {action label} {citool {Commit tool} difftool {Diff tool} revtool {Revision history} csettool Changesets branches {Branch manager} blame Blame fm3tool {Merge tool}} {
@@ -1847,13 +1847,13 @@ proc ::ide::ui::start {} {
             .menubar add command -label "AI Chat" -command ::ide::chat::open
         }
     } elseif {$folders} {
-        menu .menubar.tools -tearoff 0
+        ::ide::appearance::menu_widget .menubar.tools -tearoff 0
         .menubar add cascade -label Tools -menu .menubar.tools
         .menubar.tools add command -label "New File in Folder" -command {::ide::files::creation_open file}
         .menubar.tools add command -label "New Folder" -command {::ide::files::creation_open directory}
         .menubar.tools add command -label "Search and Replace in Folder" -command ::ide::search_ui::open
     }
-    menu .menubar.view -tearoff 0
+    ::ide::appearance::menu_widget .menubar.view -tearoff 0
     .menubar add cascade -label View -menu .menubar.view
     .menubar.view add checkbutton -label "Word Wrap" -variable ::ide::ui::wordWrap -command ::ide::ui::apply_word_wrap
     .menubar.view add checkbutton -label "Line Numbers" -variable ::ide::ui::lineNumbers -command ::ide::ui::apply_line_numbers
@@ -1863,7 +1863,7 @@ proc ::ide::ui::start {} {
     .menubar.view add command -label "Larger Editor Text" -accelerator "$accelPrefix++" -command {::ide::ui::zoom_editor larger}
     .menubar.view add command -label "Smaller Editor Text" -accelerator "$accelPrefix+-" -command {::ide::ui::zoom_editor smaller}
     .menubar.view add command -label "Reset Editor Text Size" -accelerator "$accelPrefix+0" -command {::ide::ui::zoom_editor reset}
-    menu .menubar.appearance -tearoff 0
+    ::ide::appearance::menu_widget .menubar.appearance -tearoff 0
     .menubar add cascade -label Appearance -menu .menubar.appearance
     foreach name [dict keys $::ide::appearance::palettes] {
         .menubar.appearance add radiobutton -label $name -variable ::ide::appearance::current -value $name -command [list ::ide::appearance::apply $name]
@@ -1947,7 +1947,7 @@ proc ::ide::ui::document_statistics {} {
         raise .documentstats
         return
     }
-    toplevel .documentstats
+    ::ide::appearance::toplevel_widget .documentstats
     wm title .documentstats "Document Statistics"
     wm transient .documentstats .
     ttk::label .documentstats.source -text {}

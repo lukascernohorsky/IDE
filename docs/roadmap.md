@@ -14,7 +14,7 @@ Release targets, not promised dates. The [coordinated stable development snapsho
 
 ## Joint native appearance programme (UI-N01–UI-N09)
 
-The approved [native appearance plan](native-appearance-plan.md) applies to all IDE launch profiles and is coordinated with Agent. Prioritize UI-N09 (system cursor theme and size on first main/dialog window map), then the shared, independently shipped appearance package and remaining adaptive appearance work. Qualification is per exact platform, toolkit and candidate; no new mandatory runtime dependency and no libai GUI dependency. The UI-N03 contrast slice covers IDE-owned syntax and selection colors; exact native GUI platform qualification remains required, and full native accessibility preference integration is outstanding.
+The approved [native appearance plan](native-appearance-plan.md) applies to all IDE launch profiles and is coordinated with Agent. Prioritize UI-N09 (system cursor theme and size on first main/dialog window map), then the shared, independently shipped appearance package and remaining adaptive appearance work. Qualification is per exact platform, toolkit and candidate; no new mandatory runtime dependency and no libai GUI dependency. The UI-N03 contrast slice covers IDE-owned syntax and selection colors; exact native GUI platform qualification remains required, and full native accessibility preference integration is outstanding. The next candidate initializes IDE-owned dialog, Text and menu appearance at creation and preserves native menu defaults and terminal content colors; exact hosted GUI qualification remains required.
 
 ## Release gates
 

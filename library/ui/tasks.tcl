@@ -44,7 +44,7 @@ proc ::ide::tasks_ui::prepare {} {
 proc ::ide::tasks_ui::open {} {
     if {[winfo exists .tasks]} {raise .tasks; return}
     if {[catch {prepare} message]} {tk_messageBox -parent . -icon error -message $message; return}
-    toplevel .tasks
+    ::ide::appearance::toplevel_widget .tasks
     wm title .tasks "Project build settings"
     wm transient .tasks .
     ttk::label .tasks.workspace -textvariable ::ide::tasks_ui::root -wraplength 500
@@ -99,7 +99,7 @@ proc ::ide::tasks_ui::panel {} {
     ttk::button .buildoutput.diagnostics -text Diagnostics -command ::ide::diagnostics_ui::open
     ttk::button .buildoutput.clear -text "Clear" -command ::ide::tasks_ui::clear_output
     ttk::button .buildoutput.hide -text "Hide" -command {pack forget .buildoutput}
-    text .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont \
+    ::ide::appearance::text_widget .buildoutput.text -height 9 -wrap none -state disabled -font TkFixedFont \
         -yscrollcommand {.buildoutput.scroll set} -xscrollcommand {.buildoutput.xscroll set}
     ttk::scrollbar .buildoutput.scroll -orient vertical -command {.buildoutput.text yview}
     ttk::scrollbar .buildoutput.xscroll -orient horizontal -command {.buildoutput.text xview}

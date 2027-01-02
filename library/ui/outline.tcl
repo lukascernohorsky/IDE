@@ -7,7 +7,7 @@ proc ::ide::outline_ui::ensure_focus {} {
 }
 proc ::ide::outline_ui::open {} {
     if {[winfo exists .outline]} {refresh; raise .outline; after idle ::ide::outline_ui::ensure_focus; return 1}
-    toplevel .outline; wm title .outline "Document Outline"; wm transient .outline .
+    ::ide::appearance::toplevel_widget .outline; wm title .outline "Document Outline"; wm transient .outline .
     ttk::label .outline.source -text {}
     ttk::entry .outline.query -textvariable ::ide::outline_ui::query
     ttk::treeview .outline.rows -columns {line kind title} -show headings -selectmode browse -height 15 -yscrollcommand {.outline.y set} -xscrollcommand {.outline.x set}
@@ -135,7 +135,7 @@ proc ::ide::project_symbols::open {} {
     if {$::ide::files::root eq {}} {.status configure -text "Choose a project folder first."; return 0}
     set root $::ide::files::root
     set query {}
-    toplevel .projectsymbols
+    ::ide::appearance::toplevel_widget .projectsymbols
     wm title .projectsymbols "Project Symbols"
     wm transient .projectsymbols .
     ttk::label .projectsymbols.root -text [::ide::editors_ui::show_text $root]

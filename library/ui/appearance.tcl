@@ -9,6 +9,7 @@ namespace eval ::ide::appearance {
     variable monitorTimer {}
     variable generation 0
     variable iconSizes {}
+    variable owned {}
     variable palettes {
         System {#ffffff #f0f0f0 #e0e0e0 #202020 #3574c5}
         {Modern Light} {#ffffff #edf0f4 #dce1e8 #273241 #3975cb}
@@ -101,15 +102,109 @@ proc ::ide::appearance::syntax_colors {background} {
     }
     return {keyword #3056a2 comment #3f6b39 string #a34327 number #8b43a2}
 }
+# Only app-owned classic widgets participate in our palette. Constructor
+# options are applied before geometry/map, without changing Tk's option
+# database, wrapping global widget commands or intercepting native dialogs.
+# A widget command delete trace removes the exact ownership record even
+# for a platform's native menu (which need not produce a Tk Map event).
+proc ::ide::appearance::register {w kind {defaults {}}} {
+    variable owned
+    dict set owned $w [list $kind $defaults 0]
+    trace add command ::$w delete [list ::ide::appearance::forget $w]
+    return $w
+}
+proc ::ide::appearance::forget {w args} {
+    variable owned
+    dict unset owned $w
+}
+proc ::ide::appearance::owns {w kind} {
+    variable owned
+    expr {[dict exists $owned $w] && [lindex [dict get $owned $w] 0] eq $kind}
+}
+proc ::ide::appearance::terminal_palette {} {
+    # ANSI colors are designed together for a deliberate dark surface. Do
+    # not let a light application theme replace that background.
+    return [dict create bg #151920 fg #eef1f5 caret #768396 \
+        ansi {#838c98 #ff7777 #82d890 #ffd06a #86aefa #db93ed #77dae4 #f2f2f2}]
+}
+proc ::ide::appearance::text_options {w} {
+    variable palettes
+    variable current
+    lassign [dict get $palettes $current] bg panel bar fg accent
+    if {$w eq ".terminal.output"} {
+        set palette [terminal_palette]
+        set bg [dict get $palette bg]
+        set fg [dict get $palette fg]
+    }
+    lassign [selection_colors $accent] selected inactive
+    return [list -background $bg -foreground $fg -insertbackground $fg \
+        -selectbackground $accent -selectforeground $selected -inactiveselectbackground $inactive]
+}
+proc ::ide::appearance::text_widget {w args} {
+    ::text $w {*}[text_options $w] {*}$args
+    return [register $w Text]
+}
+proc ::ide::appearance::toplevel_widget {w args} {
+    variable palettes
+    variable current
+    ::toplevel $w -background [lindex [dict get $palettes $current] 1] {*}$args
+    return [register $w Toplevel]
+}
+proc ::ide::appearance::menu_options {platform defaults} {
+    variable palettes
+    variable current
+    if {$current eq "System" && $platform ne "x11"} {return $defaults}
+    lassign [dict get $palettes $current] bg panel bar fg accent
+    return [list -background $panel -foreground $fg -activebackground $accent \
+        -activeforeground [lindex [selection_colors $accent] 0]]
+}
+proc ::ide::appearance::menu_current {w} {
+    set actual {}
+    foreach option {-background -foreground -activebackground -activeforeground} {
+        lappend actual $option [$w cget $option]
+    }
+    return $actual
+}
+proc ::ide::appearance::paint_menu {w} {
+    variable owned
+    variable current
+    if {![owns $w Menu]} {return}
+    lassign [dict get $owned $w] kind defaults styled
+    set platform [tk windowingsystem]
+    set systemNative [expr {$current eq "System" && $platform ne "x11"}]
+    # While the native menu is unmodified, remember its current toolkit
+    # options without forcing old values over a live OS preference change.
+    if {!$styled} {
+        set defaults [menu_current $w]
+        if {$systemNative} {
+            dict set owned $w [list Menu $defaults 0]
+            return
+        }
+    }
+    # Restore the last unmodified native options exactly once on returning
+    # from an explicit theme. Then the OS owns subsequent changes again.
+    set changed {}
+    foreach {option value} [menu_options $platform $defaults] {
+        if {[$w cget $option] ne $value} {lappend changed $option $value}
+    }
+    if {[llength $changed]} {$w configure {*}$changed}
+    dict set owned $w [list Menu $defaults [expr {!$systemNative}]]
+}
+proc ::ide::appearance::menu_widget {w args} {
+    ::menu $w {*}$args
+    register $w Menu [menu_current $w]
+    paint_menu $w
+    return $w
+}
 proc ::ide::appearance::paint {w} {
     variable palettes
     variable current
     lassign [dict get $palettes $current] bg panel bar fg accent
     switch -- [winfo class $w] {
         Text {
-            lassign [selection_colors $accent] selected inactive
-            $w configure -background $bg -foreground $fg -insertbackground $fg \
-                -selectbackground $accent -selectforeground $selected -inactiveselectbackground $inactive
+            if {![owns $w Text]} {return}
+            $w configure {*}[text_options $w]
+            set selected [lindex [selection_colors $accent] 0]
             # Recolor existing code spans without reparsing, changing tag
             # priority, or adding syntax tags to plain notepad documents.
             if {[string match .editor.d*.text $w]} {
@@ -129,8 +224,11 @@ proc ::ide::appearance::paint {w} {
                 $w itemconfigure bookmark -fill $accent
             }
         }
-        Menu {if {$current eq "System" && [tk windowingsystem] ne "x11"} {return}; $w configure -background $panel -foreground $fg -activebackground $accent -activeforeground [lindex [selection_colors $accent] 0]}
-        Toplevel - Tk {$w configure -background $panel}
+        Menu {if {![owns $w Menu]} {return}; paint_menu $w}
+        Toplevel - Tk {
+            if {$w ne "." && ![owns $w Toplevel]} {return}
+            $w configure -background $panel
+        }
     }
     foreach child [winfo children $w] {paint $child}
 }

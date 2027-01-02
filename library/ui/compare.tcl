@@ -72,7 +72,7 @@ proc ::ide::compare_ui::open {{newMode saved} {sourceTab {}}} {
         return 0
     }
     if {![winfo exists .savedcompare]} {
-        toplevel .savedcompare
+        ::ide::appearance::toplevel_widget .savedcompare
         wm title .savedcompare "Compare with Saved Snapshot"
         wm transient .savedcompare .
         ttk::label .savedcompare.path -text {} -wraplength 580
@@ -89,7 +89,7 @@ proc ::ide::compare_ui::open {{newMode saved} {sourceTab {}}} {
             ttk::frame .savedcompare.$pane
             set p .savedcompare.$pane
             ttk::label $p.label -text [string totitle $pane] -wraplength 260
-            text $p.text -state disabled -undo 0 -wrap none -font ::ide::ui::EditorFont \
+            ::ide::appearance::text_widget $p.text -state disabled -undo 0 -wrap none -font ::ide::ui::EditorFont \
                 -width 30 -height 10 -exportselection 0 \
                 -yscrollcommand [list $p.y set] -xscrollcommand [list $p.x set]
             ttk::scrollbar $p.y -orient vertical -command [list $p.text yview]

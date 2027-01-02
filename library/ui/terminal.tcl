@@ -9,13 +9,13 @@ proc ::ide::terminal::open {} {
     if {[winfo exists .terminal]} {wm deiconify .terminal; raise .terminal; return}
     set root $::ide::files::root
     if {$root eq {}} {tk_messageBox -message "Open a folder first"; return}
-    toplevel .terminal
+    ::ide::appearance::toplevel_widget .terminal
     wm title .terminal "Terminal"
     ttk::label .terminal.root -text $root
     ttk::label .terminal.help -text "Absolute executable and Tcl-list arguments; press Ctrl-C to interrupt."
     ttk::entry .terminal.command -textvariable ::ide::terminal::command
     ttk::button .terminal.start -text Start -command ::ide::terminal::start
-    text .terminal.output -height 24 -width 80 -font TkFixedFont -state disabled -wrap none -background #151920 -foreground #eef1f5
+    ::ide::appearance::text_widget .terminal.output -height 24 -width 80 -font TkFixedFont -state disabled -wrap none
     ttk::button .terminal.stop -text Stop -command {::ide::process::stop $::ide::terminal::id}
     ttk::button .terminal.interrupt -text "Ctrl-C" -command {::ide::terminal::key c "\x03"}
     ttk::label .terminal.status -text Ready
@@ -76,7 +76,8 @@ proc ::ide::terminal::draw {} {
     $w delete 1.0 end
     $w insert end [join $::ide::screen::lines "\n"]
     set i 0
-    foreach color {#555b62 #ff7777 #82d890 #ffd06a #86aefa #db93ed #77dae4 #f2f2f2} {
+    set palette [::ide::appearance::terminal_palette]
+    foreach color [dict get $palette ansi] {
         $w tag configure fg$i -foreground $color
         incr i
     }
@@ -90,9 +91,10 @@ proc ::ide::terminal::draw {} {
     }
     if {$::ide::screen::visible} {
         set cursor [expr {$::ide::screen::y+1}].[expr {min($::ide::screen::x,$::ide::screen::w-1)}]
-        $w tag configure caret -background #768396
+        $w tag configure caret -background [dict get $palette caret] -foreground [dict get $palette bg]
         $w tag add caret $cursor "$cursor +1c"
     }
+    $w tag raise sel
     $w configure -state disabled
 }
 proc ::ide::terminal::event {kind value} {

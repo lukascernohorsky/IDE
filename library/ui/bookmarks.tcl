@@ -42,7 +42,7 @@ proc ::ide::bookmarks_ui::open {} {
     variable query
     if {[winfo exists .bookmarknav]} {destroy .bookmarknav}
     set query {}
-    toplevel .bookmarknav
+    ::ide::appearance::toplevel_widget .bookmarknav
     wm title .bookmarknav "Open Editor Bookmarks"
     wm transient .bookmarknav .
     ttk::label .bookmarknav.prompt -text "Search titles, paths or short bookmarked line excerpts"

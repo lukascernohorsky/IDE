@@ -18,7 +18,7 @@ proc ::ide::quickopen_ui::open {} {
     }
     set root $::ide::files::root
     set query {}
-    toplevel .quickopen
+    ::ide::appearance::toplevel_widget .quickopen
     wm title .quickopen "Quick Open"
     wm transient .quickopen .
     ttk::label .quickopen.prompt -text "Filename or relative path"

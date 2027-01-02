@@ -65,7 +65,7 @@ proc ::ide::project_matches::open {} {
     set include {}
     set exclude {}
     set resultFilter {}
-    toplevel .projectmatches
+    ::ide::appearance::toplevel_widget .projectmatches
     wm title .projectmatches "Find Matches in Project"
     wm transient .projectmatches .
     ttk::label .projectmatches.prompt -text "Find literal text in this project folder"
@@ -95,7 +95,7 @@ proc ::ide::project_matches::open {} {
     ttk::button .projectmatches.close -text Close -command ::ide::project_matches::dismiss
     # Reuse the qualified native Unicode range matcher for saved files
     # using one unmapped scratch text widget; never create hidden editor tabs.
-    text .projectmatches.scratch -undo 0 -wrap none -exportselection 0
+    ::ide::appearance::text_widget .projectmatches.scratch -undo 0 -wrap none -exportselection 0
     grid .projectmatches.prompt -row 0 -column 0 -columnspan 3 -sticky w -padx 8 -pady 3
     grid .projectmatches.root -row 1 -column 0 -columnspan 3 -sticky ew -padx 8
     grid .projectmatches.query -row 2 -column 0 -sticky ew -padx 8 -pady 3

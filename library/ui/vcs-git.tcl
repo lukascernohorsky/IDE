@@ -88,7 +88,7 @@ proc ::ide::git_ui::window {tool} {
     variable branch {}
     catch {destroy .vcs.gittool}
     set w .vcs.gittool
-    toplevel $w
+    ::ide::appearance::toplevel_widget $w
     wm title $w [dict get {revisions {Git revisions} changeset {Git changeset} branches {Git branches} blame {Git blame (committed HEAD)} conflict {Git conflict resolution}} $tool]
     wm geometry $w 1000x660
     wm transient $w .vcs
@@ -206,7 +206,7 @@ proc ::ide::git_ui::button {id label cmd} {
 }
 proc ::ide::git_ui::textpane {w editable} {
     ttk::frame $w
-    text $w.text -font TkFixedFont -wrap none -height 9 -state [expr {$editable ? "normal" : "disabled"}] -yscrollcommand [list $w.sy set] -xscrollcommand [list $w.sx set]
+    ::ide::appearance::text_widget $w.text -font TkFixedFont -wrap none -height 9 -state [expr {$editable ? "normal" : "disabled"}] -yscrollcommand [list $w.sy set] -xscrollcommand [list $w.sx set]
     ttk::scrollbar $w.sy -orient vertical -command [list $w.text yview]
     ttk::scrollbar $w.sx -orient horizontal -command [list $w.text xview]
     grid $w.text -row 0 -column 0 -sticky nsew
@@ -348,7 +348,7 @@ proc ::ide::git_ui::merge_preview {} {
     if {![ready] || $data eq {} || ![dict get $data editable]} return
     set w .vcs.gittool.preview
     catch {destroy $w}
-    toplevel $w
+    ::ide::appearance::toplevel_widget $w
     wm title $w {Conflict result preview}
     wm transient $w .vcs.gittool
     ttk::label $w.label -text {Original conflicted file and proposed result (changed lines highlighted)} -padding 6

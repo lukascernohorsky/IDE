@@ -22,7 +22,7 @@ proc ::ide::diagnostics_ui::clear {} {
 }
 proc ::ide::diagnostics_ui::open {} {
     if {[winfo exists .diagnostics]} {refresh; raise .diagnostics; return 1}
-    toplevel .diagnostics; wm title .diagnostics "Build Diagnostics"; wm transient .diagnostics .
+    ::ide::appearance::toplevel_widget .diagnostics; wm title .diagnostics "Build Diagnostics"; wm transient .diagnostics .
     ttk::treeview .diagnostics.rows -columns {path line col level msg} -show headings -selectmode browse -height 12 -yscrollcommand {.diagnostics.y set} -xscrollcommand {.diagnostics.x set}
     foreach {id title width} {path Source 220 line Line 55 col Column 65 level Severity 100 msg Message 420} {
         .diagnostics.rows heading $id -text $title

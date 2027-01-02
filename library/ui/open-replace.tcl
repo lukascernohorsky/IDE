@@ -104,7 +104,7 @@ proc ::ide::open_replace::open {} {
         .opensearch.status configure -text $message
         return 0
     }
-    toplevel .openreplace
+    ::ide::appearance::toplevel_widget .openreplace
     wm title .openreplace "Review Listed Replacements"
     wm transient .openreplace .opensearch
     ttk::label .openreplace.notice -text "Listed matches only; limits or skipped editors may omit others. No files are saved." -wraplength 750

@@ -54,7 +54,7 @@ proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     set busy 0
     set rows {}
     set status "Local repository: $root"
-    toplevel .vcs
+    ::ide::appearance::toplevel_widget .vcs
     wm title .vcs "Version Control"
     wm geometry .vcs 1000x640
     wm protocol .vcs WM_DELETE_WINDOW ::ide::vcs_ui::close
@@ -80,7 +80,7 @@ proc ::ide::vcs_ui::open {{path {}} {action {}}} {
         pack .vcs.controls.$id -side left -padx 2
     }
     ttk::menubutton .vcs.controls.native -text {BitKeeper tools} -menu .vcs.controls.native.menu
-    menu .vcs.controls.native.menu -tearoff 0
+    ::ide::appearance::menu_widget .vcs.controls.native.menu -tearoff 0
     foreach {tool label} {citool {Check-in and commit} difftool Diff filehistory {File history} revtool {Repository history} csettool Changesets fmtool {Two-way merge} fm3tool {Three-way merge} helptool Help} {
         .vcs.controls.native.menu add command -label $label -command [list ::ide::vcs_ui::native_action $tool]
     }
@@ -107,7 +107,7 @@ proc ::ide::vcs_ui::open {{path {}} {action {}}} {
     grid columnconfigure .vcs.pane.files 0 -weight 1
     bind .vcs.pane.files.list <Double-1> {::ide::vcs_ui::preferred difftool}
     ttk::frame .vcs.pane.detail
-    text .vcs.pane.detail.text -wrap none -state disabled -font TkFixedFont -width 55 \
+    ::ide::appearance::text_widget .vcs.pane.detail.text -wrap none -state disabled -font TkFixedFont -width 55 \
         -yscrollcommand {.vcs.pane.detail.sy set} -xscrollcommand {.vcs.pane.detail.sx set}
     ttk::scrollbar .vcs.pane.detail.sy -orient vertical -command {.vcs.pane.detail.text yview}
     ttk::scrollbar .vcs.pane.detail.sx -orient horizontal -command {.vcs.pane.detail.text xview}
@@ -413,7 +413,7 @@ proc ::ide::vcs_ui::prepare_cli {} {
 proc ::ide::vcs_ui::commit_dialog {} {
     variable preview
     if {[dict get $preview kind] eq "git"} {::ide::git_ui::commit_window $preview; return}
-    toplevel .vcs.commit
+    ::ide::appearance::toplevel_widget .vcs.commit
     wm title .vcs.commit "Review local commit"
     set isMerge [dict exists $preview merge]
     if {$isMerge} {wm title .vcs.commit "Review local merge commit"}
@@ -425,13 +425,13 @@ proc ::ide::vcs_ui::commit_dialog {} {
         ttk::label .vcs.commit.parents -text "Merge parents (in order):\n$first\n$second" -padding 8
         pack .vcs.commit.parents -fill x
     }
-    text .vcs.commit.files -height 7 -wrap word
+    ::ide::appearance::text_widget .vcs.commit.files -height 7 -wrap word
     foreach r [dict get $preview staged] {.vcs.commit.files insert end "[dict get $r flags] [dict get $r path]\n"}
     .vcs.commit.files configure -state disabled
     pack .vcs.commit.files -fill both -expand 1 -padx 8
     ttk::label .vcs.commit.patchlabel -text "Reviewed revision diff:" -padding 8
     pack .vcs.commit.patchlabel -fill x
-    text .vcs.commit.patch -height 14 -wrap none -font TkFixedFont -yscrollcommand {.vcs.commit.sy set}
+    ::ide::appearance::text_widget .vcs.commit.patch -height 14 -wrap none -font TkFixedFont -yscrollcommand {.vcs.commit.sy set}
     ttk::scrollbar .vcs.commit.sy -orient vertical -command {.vcs.commit.patch yview}
     .vcs.commit.patch insert end [dict get $preview patch]
     if {$isMerge && [dict get $preview patch] eq {}} {.vcs.commit.patch insert end "No file differences from first parent; the second parent will still be recorded."}
@@ -440,7 +440,7 @@ proc ::ide::vcs_ui::commit_dialog {} {
     pack .vcs.commit.patch -fill both -expand 1 -padx 8
     ttk::label .vcs.commit.msglabel -text "Commit message" -padding 8
     pack .vcs.commit.msglabel -fill x
-    text .vcs.commit.message -height 5 -wrap word
+    ::ide::appearance::text_widget .vcs.commit.message -height 5 -wrap word
     if {$isMerge} {.vcs.commit.message insert 1.0 [dict get $preview message]}
     pack .vcs.commit.message -fill x -padx 8
     ttk::frame .vcs.commit.buttons -padding 8
@@ -621,7 +621,7 @@ proc ::ide::vcs_ui::add_context {menu path} {
     if {[catch {::ide::vcs::path $root $name 1}]} return
     $menu add separator
     $menu add command -label {Version Control} -command [list ::ide::vcs_ui::open $path]
-    menu $menu.vcs -tearoff 0
+    ::ide::appearance::menu_widget $menu.vcs -tearoff 0
     $menu add cascade -label {VCS file actions} -menu $menu.vcs
     set actions {difftool Diff filehistory {File history} citool {Review / commit} revtool {Repository history}}
     if {"git" in [dict get $repo types] && ("bk" ni [dict get $repo types] || ([winfo exists .vcs] && $::ide::vcs_ui::kind eq "git"))} {lappend actions blame Blame file_revisions {Git file revisions} branches {Git branches} conflict {Git resolve conflict}}
@@ -635,7 +635,7 @@ proc ::ide::vcs_ui::add_context {menu path} {
 proc ::ide::vcs_ui::editor_context {tab X Y} {
     if {![dict exists $::ide::ui::documents $tab path]} return
     if {[winfo exists .editorcontext]} {destroy .editorcontext}
-    menu .editorcontext -tearoff 0
+    ::ide::appearance::menu_widget .editorcontext -tearoff 0
     foreach {label event} {Cut <<Cut>> Copy <<Copy>> Paste <<Paste>>} {
         .editorcontext add command -label $label -command [list event generate $tab.text $event]
     }
@@ -648,7 +648,7 @@ proc ::ide::vcs_ui::tree_context {item X Y} {
     .files.tree selection set $item
     .files.tree focus $item
     if {[winfo exists .treecontext]} {destroy .treecontext}
-    menu .treecontext -tearoff 0
+    ::ide::appearance::menu_widget .treecontext -tearoff 0
     set p [dict get $::ide::files::paths $item]
     .treecontext add command -label Open -command [list ::ide::ui::open_file $p]
     add_context .treecontext $p

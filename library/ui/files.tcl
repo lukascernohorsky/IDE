@@ -317,7 +317,7 @@ proc ::ide::files::creation_open {kind} {
         return 0
     }
     set creation [dict create snapshot $snapshot epoch $root_epoch kind $kind]
-    toplevel .filecreate
+    ::ide::appearance::toplevel_widget .filecreate
     set title [expr {$kind eq "file" ? "File" : "Folder"}]
     if {[::ide::profile::allows workspace]} {set title "Project $title"}
     wm title .filecreate "New $title"

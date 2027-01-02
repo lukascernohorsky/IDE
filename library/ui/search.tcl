@@ -51,7 +51,7 @@ proc ::ide::search_ui::open {} {
     }
     set include {}
     set exclude {}
-    toplevel .search
+    ::ide::appearance::toplevel_widget .search
     wm title .search "Project search"
     ttk::label .search.l -text "Find literal text"
     ttk::entry .search.q -textvariable ::ide::search_ui::needle

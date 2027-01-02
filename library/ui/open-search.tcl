@@ -40,7 +40,7 @@ proc ::ide::open_search::open {} {
     set snapshots {}
     set query {}
     set ::ide::open_replace::replacement {}
-    toplevel .opensearch
+    ::ide::appearance::toplevel_widget .opensearch
     wm title .opensearch "Find in Open Editors"
     wm transient .opensearch .
     ttk::label .opensearch.prompt -text "Find literal text in open editor buffers (not files on disk)"

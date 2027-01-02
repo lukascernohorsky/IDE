@@ -17,7 +17,13 @@ of opening a second copy, and a filename beginning with a dash is accepted
 after `--`. The current document format, save protection and explicit save
 semantics are unchanged. `--headless --script path`, `--version` and
 `--help` remain available; graphical file arguments are not accepted in
-headless mode. The launch profile stays fixed for that application process.
+headless mode. The launch profile stays fixed for that application process. In all three graphical profiles, the chosen
+Appearance palette is applied to IDE-owned dialogs and popup menus when
+they are created; switching back to System restores original native
+menu options on Windows/Aqua. The full IDE's ANSI terminal retains a
+readable fixed-dark content surface. See the [native appearance
+plan](native-appearance-plan.md) for qualification and limitations.
+
 
 | Function | Notepad | Editor | IDE (default) |
 | --- | --- | --- | --- |
