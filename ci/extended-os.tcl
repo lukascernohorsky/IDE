@@ -165,7 +165,9 @@ namespace eval ::ide::extended {
         if {[info exists ::env(CC)]} {set cc $::env(CC)} else {set cc cc}
         invoke $cc --version
         set gui {}
-        if {[auto_execok xvfb-run] ne {}} {set gui {xvfb-run -a}
+        if {[auto_execok xvfb-run] ne {}} {
+            set gui {xvfb-run -a -s {-screen 0 1920x1080x24 -nolisten tcp}}
+            set ::env(IDE_TEST_FULLHD) 1
         } elseif {$::tcl_platform(platform) ne "windows" && $os ne "Darwin" && ![info exists ::env(DISPLAY)]} {
             error "Extended qualification requires a graphical environment"
         }

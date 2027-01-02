@@ -297,7 +297,8 @@ jobs:
             test -f "$tcl_header/tcl.h"
             test -f "$tk_header/tk.h"
             export DISPLAY=:99
-            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            export IDE_TEST_FULLHD=1
+            Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
             xvfb_pid=$!
             trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
             i=0
@@ -384,7 +385,8 @@ jobs:
             test -f "/usr/pkg/lib/$tcl_lib"
             test -f "/usr/pkg/lib/$tk_lib"
             export DISPLAY=:99
-            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            export IDE_TEST_FULLHD=1
+            Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
             xvfb_pid=$!
             trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
             i=0
@@ -441,7 +443,8 @@ jobs:
             uname -a
             cc --version
             export DISPLAY=:99
-            Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
+            export IDE_TEST_FULLHD=1
+            Xvfb "$DISPLAY" -screen 0 1920x1080x24 -nolisten tcp > /tmp/ide-xvfb.log 2>&1 &
             xvfb_pid=$!
             trap 'kill "$xvfb_pid" 2>/dev/null || true' EXIT
             i=0

@@ -276,16 +276,56 @@ testového procesu a jeho přímých potomků. Nejde o nový timeout ani
 změnu produkčního kódu. Stávající 180sekundový CTest limit a všechny
 povinné testy zůstávají.
 
-## Updated coordinated SDK candidate
+## Earlier coordinated SDK candidate (CI #8 and #15)
 
-The next complete IDE qualification pins standalone libai `bd4a5cddbe056a9a0e861521ce474560739206f80d9d4cc6dae9b7ad2118ca5e`
+The earlier complete IDE qualification pinned standalone libai `bd4a5cddbe056a9a0e861521ce474560739206f80d9d4cc6dae9b7ad2118ca5e`
 (tree `1478a940f191ecc3ee01aaa71ba5747c631215900d78d47aaab7a8ec1b00b222`) in both Native make and the extended OS workflow.
 [libai CI #8](https://github.com/lukascernohorsky/libai/actions/runs/53130258877)
 passed all seven native platforms. [Agent CI #15](https://github.com/lukascernohorsky/agent/actions/runs/53132544961)
-passed all seven against that same SDK. This advances the tested coordinated
-SDK candidate; no Agent binary or GUI dependency is introduced in libai.
-The new IDE qualification is still required.
+passed all seven against that same SDK. That advanced the tested coordinated SDK candidate; no Agent binary or GUI
+dependency was introduced in libai. This is a historical dependency receipt,
+not qualification of the current IDE candidate.
 
-Česky: další úplné CI IDE používá stejnou přesnou revizi libai jako
-úspěšné CI #8 knihovny a CI #15 Agenta. Nevzniká další runtime závislost.
-Novou kvalifikaci IDE musí teprve potvrdit výsledky CI.
+Česky: předchozí kandidát CI IDE používal stejnou přesnou revizi libai jako
+úspěšné CI #8 knihovny a CI #15 Agenta. Jde o historické výsledky,
+nikoli kvalifikaci nynějšího kandidáta.
+
+### Full HD GUI profile regression
+
+The virtual X11 displays used by the native and extended profile launchers
+are explicitly configured for 1920 × 1080. The BSD extended lanes use the
+same resolution for their manually started Xvfb servers. The profile
+fixture checks the actual screen size; the required Full HD runs fail
+if the requested resolution is not supplied by the display. Each launched
+notepad, editor and full IDE profile tests 900 × 600 → 1600 × 900 → 900 ×
+600 window resizing, mapped editor geometry, unchanged tabs/document,
+insertion point, selection and modified state. Built and staged binaries
+are covered by the existing profile launch matrix. On native displays
+with smaller logical dimensions the Full HD-specific case is explicitly
+skipped, and the screen size is reported in the test log; other profile
+tests still run. No runtime GUI dependency is added.
+
+## Current coordinated SDK receipt
+
+The existing Native Make and extended OS workflows pin standalone libai
+commit `72da4b01101a926e5b22ab673a3a88a12b38eff75c14a3f008a02436fa9a3d39`
+and tree `785fb1a2915b0b1231b715986b99efc4200e61f90f63c4f8c6830275e4fbe08c`.
+[libai extended CI #10](https://github.com/lukascernohorsky/libai/actions/runs/53191277136)
+passed all seven native platforms and its selected-scope summary.
+[Agent extended CI #29](https://github.com/lukascernohorsky/agent/actions/runs/53221230499)
+passed all seven native platforms and its qualification summary for exact
+commit `511560f33bb44346566e87c084b0c2aaef20b7dfbbe8cb11572eba3d58e33db3`
+and tree `96b836070a503cc1b8abb37e030c95cd96b5883f9fa6be740c55fcda2bb7e7e5`
+against that same SDK. The actual Windows job reports GUI 150/150 and
+text 169/169, including the expanded long-draft paging regression.
+These are dependency qualification receipts only, not IDE results. IDE
+uses the verified libai source pin directly; it does not fetch or link an
+Agent executable. The combined IDE appearance and Full HD profile candidate
+still requires its own full platform matrix. Stable tags are unchanged.
+
+**CZ:** Rozšířené CI #10 libai a #29 Agenta prošlo na všech sedmi nativních
+platformách i v souhrnné kontrole. Windows Agent ověřil 150/150 GUI a
+169/169 textových testů. IDE používá stejnou přesnou revizi libai; Agent
+není novou povinnou build ani runtime závislostí. Úplná kvalifikace IDE
+včetně Full HD a všech tří režimů musí teprve proběhnout. Dosavadní
+stabilní tagy se nemění.

@@ -52,7 +52,8 @@ if {$::tcl_platform(platform) eq "windows"} {
 }
 set guiRunner {}
 if {[auto_execok xvfb-run] ne {}} {
-    set guiRunner {xvfb-run -a}
+    set guiRunner {xvfb-run -a -s {-screen 0 1920x1080x24 -nolisten tcp}}
+    set ::env(IDE_TEST_FULLHD) 1
 } elseif {$::tcl_platform(platform) eq "windows" || $::tcl_platform(os) eq "Darwin" || [info exists ::env(DISPLAY)]} {
     set guiRunner [list]
 } else {

@@ -12,6 +12,13 @@ if {$::ide::mode ne $expected} {error "Wrong launch profile: $::ide::mode"}
 ::tcltest::testConstraint editor [expr {$expected eq "editor"}]
 ::tcltest::testConstraint full [expr {$expected eq "ide"}]
 ::tcltest::testConstraint reduced [expr {$expected ne "ide"}]
+set screen [list [winfo screenwidth .] [winfo screenheight .]]
+if {[info exists ::env(IDE_TEST_FULLHD)] && $::env(IDE_TEST_FULLHD) eq "1" &&
+    $screen ne {1920 1080}} {
+    error "Expected actual 1920x1080 display, observed [join $screen x]"
+}
+::tcltest::testConstraint fullHD [expr {[lindex $screen 0] >= 1920 && [lindex $screen 1] >= 1080}]
+puts "IDE_GUI_PROFILE_SCREEN mode=$expected size=[join $screen x] Tk=[package provide Tk]"
 proc profile_labels {menu} {
     set labels {}
     if {[$menu index end] eq "none"} {return $labels}
@@ -29,6 +36,76 @@ test gui-profile-start-1 {CLI opens literal relative filenames, deduplicates and
     list $paths [file tail [dict get $doc path]] [$tab.text get 1.0 end-1c] \
         [dict get $doc eol] [dict get $doc bom] [expr {[string match "* - [::ide::profile::label]" [wm title .]]}]
 } -result [list {{-literal file.txt} {second file.c}} {-literal file.txt} "first\n" "\r\n" 1 1]
+# Verify actual window and document-widget geometry rather than assuming
+# the requested window size was accepted by Tk/the window manager.
+proc profile_layout {w} {
+    foreach child [list .editor $w] {
+        if {![winfo ismapped $child] || [winfo width $child] < 100 ||
+            [winfo height $child] < 100 ||
+            [winfo rootx $child] < [winfo rootx .] ||
+            [winfo rooty $child] < [winfo rooty .] ||
+            [winfo rootx $child] + [winfo width $child] > [winfo rootx .] + [winfo width .] ||
+            [winfo rooty $child] + [winfo height $child] > [winfo rooty .] + [winfo height .]} {
+            error "Editor widget $child is clipped or not mapped"
+        }
+    }
+    list [winfo width .] [winfo height .] [winfo width $w] [winfo height $w]
+}
+# Native window managers may deliver Configure after the size request.
+# Bound the wait and fail explicitly if the requested client geometry
+# was not realized; never treat an intended size as measured coverage.
+proc profile_resize {width height} {
+    wm geometry . ${width}x${height}+0+0
+    set deadline [expr {[clock milliseconds] + 3000}]
+    while {1} {
+        update
+        if {[winfo ismapped .] && [winfo width .] == $width &&
+            [winfo height .] == $height} {return}
+        if {[clock milliseconds] >= $deadline} {
+            error "Requested ${width}x${height}, measured [winfo width .]x[winfo height .]"
+        }
+        after 10
+    }
+}
+proc profile_document_state {w} {
+    list [.editor tabs] [.editor select] [$w get 1.0 end-1c] [$w index insert] \
+        [$w tag ranges sel] [$w edit modified]
+}
+test gui-profile-fullhd-1 {Real Full HD display: all three modes grow and shrink without clipping or changing the open document} -constraints fullHD -body {
+    set w [::ide::ui::widget]
+    update
+    set savedGeometry [wm geometry .]
+    set savedInsert [$w index insert]
+    set savedSelection [$w tag ranges sel]
+    set sizes {}
+    try {
+        $w mark set insert 1.2
+        $w tag remove sel 1.0 end
+        $w tag add sel 1.0 1.2
+        set before [profile_document_state $w]
+        foreach {width height} {900 600 1600 900 900 600} {
+            profile_resize $width $height
+            lappend sizes [profile_layout $w]
+            if {$before ne [profile_document_state $w]} {
+                error "Window resize changed document, tabs, insertion point or selection"
+            }
+        }
+        lassign $sizes small large restored
+        # Both dimensions of the actual editor must respond to resizing.
+        set grows [expr {[lindex $large 0] > [lindex $small 0] &&
+            [lindex $large 1] > [lindex $small 1] &&
+            [lindex $large 2] > [lindex $small 2] &&
+            [lindex $large 3] > [lindex $small 3]}]
+        puts "IDE_GUI_PROFILE_LAYOUT mode=$expected sizes=$sizes"
+        list $grows [expr {$small eq $restored}]
+    } finally {
+        $w mark set insert $savedInsert
+        $w tag remove sel 1.0 end
+        if {[llength $savedSelection]} {$w tag add sel {*}$savedSelection}
+        wm geometry . $savedGeometry
+        update
+    }
+} -result {1 1}
 test gui-profile-basic-1 {Common edit menu exposes Undo/Redo and actual text undo/redo} -body {
     set w [::ide::ui::widget]
     $w edit separator
