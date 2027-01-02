@@ -65,12 +65,63 @@ proc ::ide::appearance::monitor_changed {next} {apply System $next}
 proc ::ide::appearance::window_destroyed {window} {
     if {$window eq "."} {stop_monitor}
 }
+# IDE-owned fallback colors use six-digit sRGB. Compute contrast on
+# linearized channels, not a weighted average of encoded RGB values.
+# These routines do not query or change the desktop or require Tk.
+proc ::ide::appearance::luminance {color} {
+    if {![regexp {^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$} $color -> r g b]} {
+        error "Expected an IDE sRGB palette color"
+    }
+    set light 0.0
+    foreach channel [list $r $g $b] weight {0.2126 0.7152 0.0722} {
+        scan $channel %x value
+        set value [expr {$value/255.0}]
+        set linear [expr {$value <= 0.04045 ? $value/12.92 : pow(($value+0.055)/1.055,2.4)}]
+        set light [expr {$light + $weight*$linear}]
+    }
+    return $light
+}
+proc ::ide::appearance::contrast {first second} {
+    set a [luminance $first]
+    set b [luminance $second]
+    return [expr {(max($a,$b)+0.05)/(min($a,$b)+0.05)}]
+}
+# Choose the more legible of black and white for the owned accent. A
+# different neutral inactive selection retains its focus cue and readable
+# foreground. Native ttk and system-owned menus retain their OS styles.
+proc ::ide::appearance::selection_colors {accent} {
+    if {[contrast $accent #ffffff] > [contrast $accent #000000]} {
+        return [list #ffffff #505050]
+    }
+    return [list #000000 #bdbdbd]
+}
+proc ::ide::appearance::syntax_colors {background} {
+    if {[luminance $background] < 0.18} {
+        return {keyword #a8c7ff comment #9edc9a string #ffb49a number #e9b5ff}
+    }
+    return {keyword #3056a2 comment #3f6b39 string #a34327 number #8b43a2}
+}
 proc ::ide::appearance::paint {w} {
     variable palettes
     variable current
     lassign [dict get $palettes $current] bg panel bar fg accent
     switch -- [winfo class $w] {
-        Text {$w configure -background $bg -foreground $fg -insertbackground $fg -selectbackground $accent -selectforeground #000000}
+        Text {
+            lassign [selection_colors $accent] selected inactive
+            $w configure -background $bg -foreground $fg -insertbackground $fg \
+                -selectbackground $accent -selectforeground $selected -inactiveselectbackground $inactive
+            # Recolor existing code spans without reparsing, changing tag
+            # priority, or adding syntax tags to plain notepad documents.
+            if {[string match .editor.d*.text $w]} {
+                set tags [$w tag names]
+                foreach {kind color} [syntax_colors $bg] {
+                    if {"ide-$kind" in $tags} {$w tag configure ide-$kind -foreground $color}
+                }
+            }
+            if {$w in {.savedcompare.saved.text .savedcompare.live.text} && "changed" in [$w tag names]} {
+                $w tag configure changed -background $accent -foreground $selected
+            }
+        }
         Canvas {
             if {[string match .editor.d*.gutter $w]} {
                 $w configure -background $panel
@@ -78,7 +129,7 @@ proc ::ide::appearance::paint {w} {
                 $w itemconfigure bookmark -fill $accent
             }
         }
-        Menu {if {$current eq "System" && [tk windowingsystem] ne "x11"} {return}; $w configure -background $panel -foreground $fg -activebackground $accent -activeforeground #000000}
+        Menu {if {$current eq "System" && [tk windowingsystem] ne "x11"} {return}; $w configure -background $panel -foreground $fg -activebackground $accent -activeforeground [lindex [selection_colors $accent] 0]}
         Toplevel - Tk {$w configure -background $panel}
     }
     foreach child [winfo children $w] {paint $child}
@@ -95,11 +146,12 @@ proc ::ide::appearance::apply {name {profileValue {}}} {
     set native [expr {$name eq "System" && $nativeTheme ne "clam"}]
     ttk::style theme use [expr {$native ? $nativeTheme : "clam"}]
     if {!$native} {
+    set selected [lindex [selection_colors $accent] 0]
     ttk::style configure . -background $panel -foreground $fg -fieldbackground $bg -bordercolor $bar -troughcolor $panel
     ttk::style configure TButton -background $bar -padding {8 5}
-    ttk::style map TButton -background [list active $accent] -foreground [list active #000000]
+    ttk::style map TButton -background [list active $accent] -foreground [list active $selected]
     ttk::style configure Treeview -background $panel -fieldbackground $panel -foreground $fg
-    ttk::style map Treeview -background [list selected $accent] -foreground [list selected #000000]
+    ttk::style map Treeview -background [list selected $accent] -foreground [list selected $selected]
     ttk::style configure TNotebook.Tab -background $bar -padding {8 4}
     ttk::style map TNotebook.Tab -background [list selected $bg]
     ttk::style configure TEntry -fieldbackground $bg -foreground $fg -insertcolor $fg

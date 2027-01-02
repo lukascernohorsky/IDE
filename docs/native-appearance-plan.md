@@ -454,3 +454,37 @@ závislost. Režim System průběžně aktualizuje paletu aplikace a zachovává
 uživatelské písmo, zoom a výběr nativního ttk motivu. Model testuje
 přechod tmavá/světlá, skutečný Windows test čte výchozí hodnotu bez
 její změny. Nejde o tvrzení, že každý nativní dialog již má tmavý vzhled.
+
+### IDE-owned syntax and selection contrast (UI-N03)
+
+The IDE's syntax tags now have light and dark contrast palettes for the
+existing document backgrounds, including explicit High Contrast. Existing
+code spans are only recolored when appearance changes; lexical ranges,
+document text, selection, font, scroll anchor and undo history are not
+recreated. Notepad does not acquire code highlighting. An IDE-owned
+selection accent chooses the higher-contrast black/white foreground in
+linear sRGB, with a separate neutral inactive selection. The same
+foreground is used for the fallback ttk active button/selected tree row,
+classic menus where styled by IDE, and selected changes in the saved
+comparison. Native ttk and OS-managed menus do not receive fallback style
+overrides. This targets 4.5:1 for the shipped selection/syntax pairs; it
+does not certify every custom widget or native high-contrast setting.
+
+The pure model checks the shipped palettes plus the three existing
+System desktop accents. The existing actual GUI fixture runs in all
+three launch modes and checks the widget colors, code ranges or absence
+of syntax in Notepad, read-only comparison ranges, unchanged editor
+state and undo. Native GUI qualification remains required in the exact
+platform matrix. No change to the shared nativeui snapshot or new
+runtime dependencies.
+
+**CZ:** IDE přizpůsobuje barvy syntaktického zvýraznění světlým a tmavým
+paletám včetně režimu Vysoký kontrast. Při změně vzhledu pouze přebarví
+existující značky, bez nového rozboru textu, změny výběru, písma, pozice
+zobrazení či historie operací Zpět. Poznámkový blok zůstává bez syntaxe.
+Pro barevné zvýraznění výběru volí černé nebo bílé popředí podle skutečného
+kontrastu sRGB; neaktivní výběr má odlišné neutrální pozadí. Stejná
+logika platí pro náhradní motiv ovládacích prvků a vybranou změnu
+v porovnání s uloženou verzí. Nativní ttk a systémové nabídky zůstávají
+nedotčeny. Testy požadují poměr alespoň 4,5:1 pro dodané kombinace barev;
+nejde o úplnou certifikaci přístupnosti na všech platformách.

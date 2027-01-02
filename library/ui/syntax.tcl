@@ -16,7 +16,8 @@ proc ::ide::syntax_ui::refresh {tab} {
     }
     if {![::ide::profile::allows code] || ![winfo exists $tab.text]} {return}
     set w $tab.text
-    foreach {kind color} {keyword #3056a2 comment #54804e string #a34327 number #8b43a2} {
+    lassign [dict get $::ide::appearance::palettes $::ide::appearance::current] background
+    foreach {kind color} [::ide::appearance::syntax_colors $background] {
         $w tag configure ide-$kind -foreground $color
         $w tag remove ide-$kind 1.0 end
     }

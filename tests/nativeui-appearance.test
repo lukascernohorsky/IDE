@@ -170,6 +170,39 @@ test ide-nativeui-windows-timer {Windows system change reuses monitor and leaves
     proc tk {sub} {return x11}
     list $dark $light [expr {$::repaints-$before}] [expr {[llength $::fontChanges]-$fonts}]
 } -result {{#242424} #ffffff 2 0}
+test ide-appearance-contrast-1 {Linear sRGB reference points and symmetric contrast} -body {
+    list [::ide::appearance::luminance #000000] [::ide::appearance::luminance #ffffff] \
+        [format %.3f [::ide::appearance::luminance #808080]] \
+        [format %.1f [::ide::appearance::contrast #000000 #ffffff]] \
+        [format %.1f [::ide::appearance::contrast #ffffff #000000]]
+} -result {0.0 1.0 0.216 21.0 21.0}
+test ide-appearance-contrast-2 {All shipped palettes and detected desktop accents keep selection and syntax readable} -body {
+    set candidates $::ide::appearance::palettes
+    foreach accent {#3574c5 #3584e4 #3daee9} {
+        foreach scheme {prefer-light prefer-dark} {
+            dict set candidates "$accent/$scheme" [dict get [::nativeui::appearance::profile \
+                [dict create desktop fixture nativeTheme clam accent $accent] [dict create scheme $scheme]] palette]
+        }
+    }
+    set failures {}
+    dict for {name colors} $candidates {
+        lassign $colors bg panel bar fg accent
+        lassign [::ide::appearance::selection_colors $accent] selected inactive
+        foreach surface [list $accent $inactive] {
+            if {[::ide::appearance::contrast $surface $selected] < 4.5} {lappend failures "$name selection $surface"}
+        }
+        foreach {role color} [::ide::appearance::syntax_colors $bg] {
+            if {[::ide::appearance::contrast $bg $color] < 4.5} {lappend failures "$name $role"}
+        }
+        if {$inactive eq $accent} {lappend failures "$name inactive cue"}
+    }
+    set failures
+} -result {}
+test ide-appearance-contrast-3 {Accent foreground and syntax colors change with light and dark surfaces} -body {
+    list [lindex [::ide::appearance::selection_colors #3574c5] 0] \
+        [lindex [::ide::appearance::selection_colors #6795df] 0] \
+        [expr {[::ide::appearance::syntax_colors #ffffff] ne [::ide::appearance::syntax_colors #2e3440]}]
+} -result {{#ffffff} #000000 1}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed != 0}]

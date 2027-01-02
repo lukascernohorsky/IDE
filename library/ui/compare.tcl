@@ -248,7 +248,7 @@ proc ::ide::compare_ui::select_change {} {
     foreach {pane start count} [list saved $oldStart $oldCount live $newStart $newCount] {
         set w .savedcompare.$pane.text
         $w tag remove changed 1.0 end
-        $w tag configure changed -background $accent -foreground #000000
+        $w tag configure changed -background $accent -foreground [lindex [::ide::appearance::selection_colors $accent] 0]
         set index [clamp $w $start]
         if {$count} {$w tag add changed $index [clamp $w [expr {$start+$count}]]}
         $w see $index

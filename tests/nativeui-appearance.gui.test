@@ -77,4 +77,105 @@ test nativeui-appearance-gui-3 {Fallback toolbar and tab-close photos follow Tk 
     }
     set results
 } -result {{16 16 12 12 0 0 1} {24 24 18 18 0 0 1} {32 32 24 24 0 0 1}}
+# State snapshot includes actual ranges, cursor, edited text, view and
+# undo availability. Recoloring must not perform an editor operation.
+proc capture_code_state {w} {
+    set ranges {}
+    foreach kind {keyword comment string number} {
+        lappend ranges [$w tag ranges ide-$kind]
+    }
+    # Geometry can change with native theme metrics; compare the first
+    # visible logical character, not the viewport's bottom/extent.
+    list [capture_editor $w] $ranges [$w index @0,0] [lindex [$w xview] 0] [$w edit modified] [$w edit canundo]
+}
+test nativeui-appearance-gui-4 {Actual editor selection and syntax contrast updates preserve state in all profiles} -body {
+    set content [string repeat "int a = 12; \"return\"; // comment\n" 90]
+    set tab [::ide::ui::create sample.c [dict create text $content original $content eol "\n" bom 0]]
+    set code $tab.text
+    $code edit separator
+    $code insert 1.0 "/* note */ "
+    $code edit separator
+    $code mark set insert 1.15
+    $code tag add sel 1.13 1.16
+    ::ide::syntax_ui::refresh $tab
+    update
+    $code yview moveto 0.25
+    update idletasks
+    set before [capture_code_state $code]
+    set codeEnabled [::ide::profile::allows code]
+    set count 0
+    foreach theme {System {Modern Light} {Modern Dark} Nord {Komodo Modern} Graphite {High Contrast}} {
+        ::ide::appearance::apply $theme
+        update idletasks
+        set bg [$code cget -background]
+        set selected [$code cget -selectforeground]
+        foreach surface [list [$code cget -selectbackground] [$code cget -inactiveselectbackground]] {
+            if {[::ide::appearance::contrast $surface $selected] < 4.5} {error "$theme: selected text contrast"}
+        }
+        if {$theme ne "System" &&
+            [ttk::style lookup Treeview -foreground selected] ne $selected} {
+            error "$theme: selected fallback tree rows are inconsistent"
+        }
+        foreach kind {keyword comment string number} {
+            set tag ide-$kind
+            if {$codeEnabled} {
+                if {[$code tag ranges $tag] eq {} ||
+                    [::ide::appearance::contrast $bg [$code tag cget $tag -foreground]] < 4.5} {
+                    error "$theme: $kind syntax contrast or missing spans"
+                }
+            } elseif {$tag in [$code tag names]} {
+                error "Notepad acquired syntax tags"
+            }
+        }
+        # The System mode mock changes only colors, not the measured font.
+        if {$before ne [capture_code_state $code]} {error "$theme: appearance changed editor state"}
+        incr count
+    }
+    $code edit undo
+    list $count [expr {[$code get 1.0 end-1c] eq $content}]
+} -result {7 1}
+::tcltest::testConstraint codeAppearance [::ide::profile::allows code]
+test nativeui-appearance-gui-5 {A real saved comparison keeps exact readonly changed ranges on theme changes} -constraints codeAppearance -setup {
+    set dir [::tcltest::makeDirectory contrast-snapshot]
+    set path [file join $dir example.c]
+    set original [::ide::document::save $path "old\nnext\n" "\n" 0]
+    set tab [::ide::ui::open_file $path]
+    $tab.text replace 1.0 1.end new
+} -body {
+    ::ide::appearance::apply {Modern Light}
+    if {![::ide::compare_ui::open saved $tab]} {error "Compare window did not open"}
+    update
+    set initial {}
+    foreach pane {saved live} {
+        set view .savedcompare.$pane.text
+        lappend initial [list [$view get 1.0 end-1c] [$view tag ranges changed]]
+        if {[$view tag ranges changed] eq {}} {error "Missing compared change"}
+    }
+    set snapshot $::ide::compare_ui::snapshot
+    set actual 0
+    foreach theme {System {Modern Dark} {High Contrast} {Modern Light}} {
+        ::ide::appearance::apply $theme
+        update idletasks
+        set now {}
+        foreach pane {saved live} {
+            set view .savedcompare.$pane.text
+            if {[$view cget -state] ne "disabled" ||
+                [::ide::appearance::contrast [$view tag cget changed -background] [$view tag cget changed -foreground]] < 4.5 ||
+                [$view tag cget changed -background] ne [$view cget -selectbackground]} {
+                error "$theme: saved comparison changed range styling"
+            }
+            lappend now [list [$view get 1.0 end-1c] [$view tag ranges changed]]
+        }
+        if {$initial ne $now || $snapshot ne $::ide::compare_ui::snapshot} {
+            error "$theme: saved comparison contents changed"
+        }
+        incr actual
+    }
+    list $actual [expr {[dict get [::ide::document::read $path] original] eq $original}] [$tab.text get 1.0 end-1c]
+} -cleanup {
+    ::ide::compare_ui::dismiss
+    $tab.text edit modified 0
+    ::ide::ui::close $tab
+    ::tcltest::removeDirectory contrast-snapshot
+} -result [list 4 1 "new\nnext\n"]
 finishGuiTests

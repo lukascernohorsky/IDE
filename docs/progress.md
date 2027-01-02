@@ -2,6 +2,47 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## IDE syntax and selection contrast (2027-01-02, UI-N03 / IDE-02)
+
+Candidate based on qualified main/develop
+`690ca018a1c40183a4470fd5daffd86d31dea0ec` (the
+[extended OS CI #10](https://github.com/lukascernohorsky/IDE/actions/runs/53227193766)
+baseline passed all ten native lanes and summary, including Full HD
+where the runner had a 1920×1080 display). The old Nord keyword
+contrast was 1.77:1 and the normal System accent with black text
+4.46:1. The IDE-owned syntax palettes now use light or dark colors;
+active and inactive selection use a contrast-aware foreground.
+Existing editor tags and selected saved-comparison hunks are recolored
+in place, without changing text, cursor, selection, lexical ranges,
+undo or native ttk theme selection. Plain Notepad remains unhighlighted.
+See the [appearance plan](native-appearance-plan.md).
+
+On local Debian 13, Tcl/Tk 8.6.16, actual AI-off and AI-on native
+builds and `make check` each passed 529/537 (zero failures; one
+optional large document, one Windows registry and six unavailable
+BitKeeper cases skipped). The appearance model passed 20/21, including
+the three new contrast checks; its sole skip is the Windows registry
+adapter. The actual AI-on `ci/run.tcl --with-libai=... --stage=...`
+entry point completed with the staged-installed checks, AI config
+13/13 and catalog 6/7 (one existing noRank skip) in both source and
+installed forms; context, local HTTP bridge, async completion and
+cancellation fixtures exited successfully. The exact already-qualified
+libai revision
+`df1f8ef388fa3b63a9e293a950e2c6f325739e1f57a7fbeccecd8711f3bd30b8`
+(tree `f2b6f5a25eab545672db62626ff319e82e21d07e9a36fa66637b3be0f5afcf83`)
+was built and installed locally and is pinned in both existing
+workflows; the [SDK CI #11](https://github.com/lukascernohorsky/libai/actions/runs/53233865951)
+already passed seven native lanes and summary. No libai API or GUI
+dependency change. Workflow YAML parsed, Tcl scripts were complete,
+and the patch passed whitespace checks.
+
+Actual GUI contrast/readonly comparison regressions are wired into the
+existing source and staged three-profile native appearance suite, but
+local Xvfb could not establish local/Unix display sockets; no local
+graphical pass is claimed. Next gate: exact candidate's hosted matrix,
+all available native profiles and toolkit versions without weakening
+existing coverage. No stable promotion yet.
+
 ## Coordinated stable development baseline (2026-12-30)
 
 The qualified IDE baseline is [`stable/ci-2026-12-30`](https://github.com/lukascernohorsky/IDE/tree/stable/ci-2026-12-30), exact commit `26e06aaccd076853321703aefd7fb2aafcfb1c1e`. Post-integration CI passed 11/11 jobs: [Build and test #355](https://github.com/lukascernohorsky/IDE/actions/runs/52854321482) (5/5), [Native Make #373](https://github.com/lukascernohorsky/IDE/actions/runs/52854321522) (5/5), and [macOS #335](https://github.com/lukascernohorsky/IDE/actions/runs/52854321556) (1/1). A stable development snapshot is not a public release.
