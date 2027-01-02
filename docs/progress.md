@@ -2,6 +2,34 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## Tk 9 terminal selection priority qualification (2027-01-02, UI-N03 / IDE-02)
+
+[Extended OS CI #12](https://github.com/lukascernohorsky/IDE/actions/runs/53258965302)
+on exact candidate `4d0f9ad9cdd26ef5846db64cd7f696bd71378daa`
+passed eight of ten native lanes. The macOS job 164933330896 and FreeBSD
+Tk 9 job 164933331044 failed only `nativeui-appearance-gui-9`. Both
+returned the expected dark terminal background, disabled state, unchanged
+cell contents/ranges, readability and exact ANSI ranges. The last tag
+was the toolkit's `tk_rtl_right` rather than `sel`; absolute last-tag
+ordering was an incorrect cross-version test assumption.
+
+The test now requires `sel` to have higher priority than **every**
+application foreground tag fg0–fg7 and caret, before and after the
+appearance change. It selects the actual range covering both ANSI
+colors and the block caret, checks the exact unchanged selection and
+tag ranges and verifies overlapping tags at each covered cell.
+Active/inactive selection contrast is checked in addition to the prior
+terminal and caret checks. Tk-internal directional tags are left alone;
+no production code or tag behavior is changed. The pure model accepts
+Tk 8 and Tk 9 orderings and rejects a missing selection, missing ANSI
+tag, inverted priority and caret overriding selection.
+
+Actual Debian 13/TclTk 8.6.16 source and staged-installed appearance
+tests passed 25/26 (only the Windows registry skip), terminal 10/10
+in each form, Tcl syntax and patch checks passed. The previous local
+Xvfb socket restriction remains; the corrected actual Tk 9 test
+requires hosted qualification. No stable promotion yet.
+
 ## Initial IDE dialog palette and native menu lifecycle (2027-01-02, UI-N03/UI-N04/UI-N07 / IDE-02)
 
 Based on qualified main/develop

@@ -291,6 +291,21 @@ test ide-appearance-owned-4 {Actual menu painter leaves live native settings alo
         unset ::qaMenuOptions ::qaMenuWrites
     }
 } -result {0 #292f39 1 NativeChangedAgain 2}
+source [file join [file dirname [file normalize [info script]]] gui-test-finish.tcl]
+test ide-appearance-terminal-tag-priority {Tk 8 and Tk 9 tag orders require the selection above every ANSI and caret tag} -body {
+    set app {fg0 fg1 fg2 fg3 fg4 fg5 fg6 fg7 caret}
+    set tk8 [concat $app sel]
+    set tk9 [concat {tk_ltr_left tk_rtl_left} $app {sel tk_ltr_right tk_rtl_right}]
+    list [qa_tag_priority_above $tk8 sel $app] \
+        [qa_tag_priority_above $tk9 sel $app] \
+        [qa_tag_priority_above [concat {sel} $app {tk_rtl_right}] sel $app] \
+        [qa_tag_priority_above [concat [lrange $app 0 7] {sel caret tk_rtl_right}] sel $app] \
+        [qa_tag_priority_above [concat [lrange $app 1 end] {sel tk_rtl_right}] sel $app] \
+        [qa_tag_priority_above $app sel $app] \
+        [qa_tag_priority_above {fg1 sel tk_rtl_right} sel {fg1}] \
+        [qa_tag_priority_above {sel fg1 tk_rtl_right} sel {fg1}] \
+        [qa_tag_priority_above {caret tk_rtl_right} sel {caret}]
+} -result {1 1 0 0 0 0 1 0 0}
 set failed $::tcltest::numTests(Failed)
 ::tcltest::cleanupTests
 exit [expr {$failed != 0}]

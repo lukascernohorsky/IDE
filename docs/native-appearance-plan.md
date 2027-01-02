@@ -531,3 +531,14 @@ Terminál si zachovává kontrastní tmavé pozadí a barvy ANSI, čitelné
 zvýraznění kurzoru a výběr podle palety aplikace. Obsah, příkazy ani
 stav procesů se nemění. Skutečné grafické testy zůstávají povinné ve
 všech podporovaných režimech a platformách.
+
+Tk 9 adds internal directional tags to the classic Text widget; the
+terminal fixture therefore verifies priority of the actual selection
+over every IDE-owned ANSI foreground/caret tag, rather than expecting
+the selection to be globally last. It checks real selected cell ranges,
+overlapping ANSI/caret tags and active/inactive selection contrast. No
+Tk-internal tags are changed. **CZ:** Tk 9 používá vlastní značky směru
+textu; test ověřuje, že skutečný výběr má vyšší prioritu než všechny
+barevné značky ANSI a kurzoru IDE, i když vlastní systémová značka Tk
+zůstává výše. Kontrola rozsahů a kontrastu se neruší, produkční chování
+se nemění.
