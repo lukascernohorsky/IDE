@@ -80,17 +80,115 @@ static int launch_wait_fixture(void)
     return good;
 }
 
-/* This standalone harness owns all its children. Never accept or silently
- * reap an unexpected child: either state indicates a lifetime defect. */
-static int no_children(const char *phase)
+/* This standalone process owns every fixture child. A failed Darwin
+ * posix_spawn can return ENOENT before kernel-internal reaping is visible
+ * to waitpid. Observe that short interval only after verified rejection.
+ * A returned PID (which waitpid reaps) is always an ownership failure,
+ * never converted to success by polling again. We require ECHILD. */
+typedef struct {
+    pid_t pid;
+    int error;
+    unsigned int pending;
+    int64_t elapsed_ms;
+} child_observation;
+
+static child_observation observe_children(int settle_ms)
 {
-    pid_t left;
-    do { left = waitpid(-1, NULL, WNOHANG); } while (left < 0 && errno == EINTR);
-    int error = errno;
-    int good = left < 0 && error == ECHILD;
-    fprintf(stderr, "child ownership %s: %s waitpid=%ld errno=%d\n",
-            phase, good ? "passed" : "failed", (long)left, error);
+    child_observation result = {-1, EIO, 0, 0};
+    int64_t start = ide_launch_monotonic_ms();
+    if (start < 0) return result;
+    for (;;) {
+        /* Do not issue another observation beyond the deadline after
+         * a previous pending result (including scheduler oversleep). */
+        if (result.pending > 0) {
+            int64_t now = ide_launch_monotonic_ms();
+            if (now < 0) { result.error = EIO; result.pid = -1; return result; }
+            result.elapsed_ms = now - start;
+            if (result.elapsed_ms >= settle_ms) return result;
+        }
+        result.pid = waitpid(-1, NULL, WNOHANG);
+        result.error = result.pid < 0 ? errno : 0;
+        int64_t now = ide_launch_monotonic_ms();
+        if (now < 0) {
+            result.error = EIO;
+            return result;
+        }
+        result.elapsed_ms = now - start;
+        if (result.pid > 0) return result;
+        if (result.pid < 0 && result.error != EINTR) return result;
+        if (result.pid == 0) {
+            ++result.pending;
+            if (result.elapsed_ms >= settle_ms) return result;
+            /* No child status is currently available. Recheck by the same
+             * absolute deadline; interrupted sleeps do not extend it. */
+            int remaining = settle_ms - (int)result.elapsed_ms;
+            struct timespec delay = {0, (remaining < 10 ? remaining : 10) * 1000000L};
+            (void)nanosleep(&delay,NULL);
+        } else if (result.elapsed_ms >= 1000 ||
+                   (settle_ms > 0 && result.elapsed_ms >= settle_ms)) {
+            return result;
+        }
+    }
+}
+
+static int no_children(const char *phase, int settle_ms)
+{
+    child_observation seen = observe_children(settle_ms);
+    int good = seen.pid < 0 && seen.error == ECHILD;
+    fprintf(stderr, "child ownership %s: %s waitpid=%ld errno=%d pending=%u elapsed=%lldms limit=%dms\n",
+            phase, good ? "passed" : "failed", (long)seen.pid, seen.error,
+            seen.pending, (long long)seen.elapsed_ms, settle_ms);
     return good;
+}
+
+/* The observer must not pass a real running child, even with grace,
+ * nor accept a child that it can actually reap. A pipe keeps the
+ * control child alive until the first observation finishes. */
+static int child_ownership_guard_fixture(void)
+{
+    int gate[2];
+    if (pipe(gate) < 0) {
+        perror("child ownership guard pipe");
+        return 0;
+    }
+    pid_t child = fork();
+    if (child == 0) {
+        close(gate[1]);
+        char byte;
+        ssize_t n;
+        do { n = read(gate[0], &byte, 1); } while (n < 0 && errno == EINTR);
+        close(gate[0]);
+        _exit(n == 0 ? 0 : 1);
+    }
+    close(gate[0]);
+    if (child < 0) {
+        close(gate[1]);
+        perror("child ownership guard fork");
+        return 0;
+    }
+    child_observation running = observe_children(40);
+    int live_ok = running.pid == 0 && running.pending > 0 &&
+                  running.elapsed_ms >= 40 && running.elapsed_ms < 2000;
+    close(gate[1]);
+    child_observation reapable = observe_children(1000);
+    int reap_ok = reapable.pid == child;
+    if (!reap_ok) {
+        /* Cleanup our own bounded-lifetime control child on failure. */
+        while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
+    }
+    fprintf(stderr, "child ownership running guard %s pending=%u elapsed=%lldms\n",
+            live_ok ? "passed" : "failed", running.pending, (long long)running.elapsed_ms);
+    fprintf(stderr, "child ownership returned-PID guard %s\n", reap_ok ? "passed" : "failed");
+    int clean = no_children("after ownership guards", 0);
+    return live_ok && reap_ok && clean;
+}
+
+static int rejection_settle_ms(void)
+{
+#ifdef TEST_DARWIN_PIPE_SPAWN
+    if (__builtin_available(macOS 10.15, *)) return 1000;
+#endif
+    return 0;
 }
 
 static int rejected_launch(const char *phase, const char *const *args,
@@ -221,12 +319,12 @@ int main(int argc,char **argv)
     int good = parent_cwd != NULL;
     if (!good) perror("fixture parent cwd");
     if (!launch_wait_fixture()) good = 0;
-    if (!no_children("before launches")) good = 0;
+    if (!no_children("before launches", 0)) good = 0;
     for (int i=0;i<6;i++) {
         fprintf(stderr,"Native ordinary iteration=%d\n", i+1);
         if (!read_fixture(args, cwd, i%2 ? IDE_PROCESS_PIPE : IDE_PROCESS_BATCH)) good = 0;
     }
-    if (!no_children("after ordinary launches")) good = 0;
+    if (!no_children("after ordinary launches", 0)) good = 0;
     char *after = realpath(".", NULL);
     int same_cwd = parent_cwd && after && !strcmp(parent_cwd, after);
     fprintf(stderr, "parent cwd %s\n", same_cwd ? "passed" : "failed");
@@ -240,10 +338,12 @@ int main(int argc,char **argv)
             fputs("missing-path fixture unavailable\n", stderr);
             good=0; /* Never execute an existing arbitrary fixture path. */
         } else {
-            if (!rejected_launch("executable",bad_args,cwd,IDE_PROCESS_BATCH)) good = 0;
-            if (!no_children("after missing executable")) good = 0;
-            if (!rejected_launch("cwd",args,missing,IDE_PROCESS_PIPE)) good = 0;
-            if (!no_children("after missing cwd")) good = 0;
+            int rejected = rejected_launch("executable",bad_args,cwd,IDE_PROCESS_BATCH);
+            if (!rejected) good = 0;
+            if (!no_children("after missing executable", rejected ? rejection_settle_ms() : 0)) good = 0;
+            rejected = rejected_launch("cwd",args,missing,IDE_PROCESS_PIPE);
+            if (!rejected) good = 0;
+            if (!no_children("after missing cwd", rejected ? rejection_settle_ms() : 0)) good = 0;
         }
         free(missing);
     } else {
@@ -260,7 +360,7 @@ int main(int argc,char **argv)
     int parent_fd = fcntl(probe, F_GETFD);
     fprintf(stderr, "parent descriptor %s flags=%d\n", parent_fd >= 0 ? "passed" : "failed", parent_fd);
     if (parent_fd < 0) good = 0;
-    if (!no_children("final")) good = 0;
+    if (!no_children("final", 0)) good = 0;
 #ifdef TEST_DARWIN_PIPE_SPAWN
     if (__builtin_available(macOS 10.15, *)) {
         /* No application atfork handler may run for ordinary commands
@@ -289,7 +389,8 @@ int main(int argc,char **argv)
     fprintf(stderr, "atfork positive control %s count=%d delta=%d\n",
             control_ok ? "passed" : "failed", fork_preparations,
             fork_preparations - count_before);
-    if (!control_ok || !no_children("after atfork control")) good = 0;
+    if (!control_ok || !no_children("after atfork control", 0)) good = 0;
+    if (!child_ownership_guard_fixture()) good = 0;
     (void)pthread_sigmask(SIG_SETMASK,&previous_mask,NULL);
     (void)sigaction(SIGPIPE,&previous,NULL);
     close(probe);

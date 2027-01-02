@@ -5,6 +5,7 @@
 **Verified stable development baseline (2026-12-30):** IDE 11/11 hosted jobs; coordinated IDE, Agent and libai 18/18. See [exact revisions, CI and skips](docs/progress.md#coordinated-stable-development-baseline-2026-12-30). This does not constitute a public release. The per-candidate historical verification notes below are retained as recorded.
 
 ### Fixed
+- Native process fixture (macOS): require ECHILD within a bounded monotonic interval only after verified rejected Darwin spawn; preserve strict successful/final ownership and fail on any PID actually reaped by the observer. Real child guards verify the distinction; no production process change.
 - Native process regression: report each exact output, launch acknowledgement, rejection and ownership postcondition independently; confirm the monotonic deadline and positively validate the atfork observation. No Darwin production-route fallback change.
 - Native processes (macOS, #2/#4): launch ordinary pipes via supported Darwin posix_spawn without a fork child, preserve argv/cwd/session/descriptor and signal contracts, and bound the fork fallback pre-exec acknowledgement. Add repeated process regressions and phase receipts without raising the VCS/GUI CTest timeouts.
 - Native appearance qualification (#2): check actual terminal selection priority relative to all IDE ANSI/caret tags without assuming Tk 9 internal bidi tags are absent; retain exact ranges and contrast checks.

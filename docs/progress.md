@@ -2,6 +2,30 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## Native process rejected-spawn ownership observation (2027-01-02)
+
+Exact candidate `96e36eed97b290a4585c889f62067eb8e05be4bd`:
+macOS extended OS CI #15 job 165002309448 confirmed all six ordinary
+native argv/byte/cwd/session/descriptor/signal launches, both exact
+ENOENT rejections with no process handle, parent cwd and descriptor,
+and zero Darwin atfork calls (the actual fork control counted one).
+Only the immediate post-rejection `waitpid(-1, WNOHANG)` checks
+returned zero; the final ECHILD check returned less than one
+millisecond after the second such receipt. Apple's published XNU
+source describes the kernel's internal reaping of failed spawned
+processes. The observation is consistent with that cleanup becoming
+visible asynchronously, not proof of an unreaped process.
+
+The standalone native test allows at most one second on a monotonic
+clock for ECHILD after each exact failed Darwin spawn; no other
+platform or successful-launch/final ownership check receives this
+grace. A returned PID (which waitpid reaps) is still a failure, as is
+a child still pending at the deadline or any unexpected wait error.
+There is no production process code change or global wait in IDE.
+Real control children prove that the observer rejects one still alive
+at its deadline and distinguishes a PID it actually reaps; a final
+strict ECHILD check remains mandatory.
+
 ## Native process fixture phase receipts (2027-01-02)
 
 Extended OS CI #14 macOS job 164994410863 compiled the native fixture

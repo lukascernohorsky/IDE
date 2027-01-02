@@ -249,6 +249,14 @@ ownership/rejection postcondition rather than merging failures into a
 single generic message. A real fork positively validates the atfork
 counter used to check the Darwin ordinary spawn route.
 
+After an exact rejected Darwin spawn (ENOENT, no process handle), the
+standalone fixture observes ECHILD for up to one second because the
+kernel's internally reaped child may initially be pending. Returning
+a PID, a wait error or remaining pending at the deadline still fails;
+successful and final ownership checks remain immediate. A pipe-gated
+real child exercises the pending and reapable failure guards. This
+observation belongs only to the fixture, not the IDE process manager.
+
 **CZ:** Podporovaná macOS používají pro běžné příkazy nativní
 `posix_spawn`, bez spuštění shellu a bez změny pracovního adresáře
 IDE. Samostatná relace/skupina procesu, signály a uzavření zděděných
@@ -261,7 +269,12 @@ deskriptory. Test vypisuje samostatné výsledky pro přesný binární
 výstup, odmítnutí neexistujícího programu/adresáře, vlastnictví
 deskriptorů a úklid procesů. Skutečný fork navíc ověřuje funkci
 počítadla atfork; nativní spuštění přes Darwin nesmí tento
-callback volat. Skutečná kvalifikace macOS je vyžadována v CI.
+callback volat. Po přesném odmítnutí spuštění v Darwin (ENOENT,
+bez objektu procesu) izolovaný test čeká nejvýše sekundu na ECHILD.
+Vrácené PID, jiná chyba nebo dosud živý potomek po uplynutí meze
+zůstávají selháním. Úspěšná spuštění i závěrečná kontrola nadále
+vyžadují okamžité ECHILD; správce procesů v IDE se nemění.
+Skutečná kvalifikace macOS je vyžadována v CI.
 
 
 Project → Terminal opens a PTY on Unix or ConPTY on supported Windows systems. Choose an absolute executable and arguments, confirm Start, then type directly in the terminal. Ctrl-C sends the interrupt character. Use Stop to terminate the session. Closing the window hides an active session. The screen supports cursor positioning, erasing, scrolling, basic foreground colors, arrow keys and resize. It assumes single-cell characters and lacks full xterm support, alternate screens and scrollback. Unsupported control strings are ignored. Input is capped at 64 KiB and post-exit draining is bounded. Slow filesystems can delay launch.
