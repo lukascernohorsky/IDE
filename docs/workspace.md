@@ -243,7 +243,11 @@ unsupported SDK/runtimes retain the existing fork path; its pre-exec
 acknowledgement pipe is now bounded to ten seconds on a monotonic
 clock. A launch failure closes the temporary descriptors and reaps only
 its own child. This is not a command-runtime timeout and does not
-promise a deadline for the OS spawn/fork call itself.
+promise a deadline for the OS spawn/fork call itself. The native process
+fixture records separate receipts for exact command output and each
+ownership/rejection postcondition rather than merging failures into a
+single generic message. A real fork positively validates the atfork
+counter used to check the Darwin ordinary spawn route.
 
 **CZ:** Podporovaná macOS používají pro běžné příkazy nativní
 `posix_spawn`, bez spuštění shellu a bez změny pracovního adresáře
@@ -253,7 +257,11 @@ používají stávající fork; jeho čekání na potvrzení spuštění již ne
 neomezené. Jde o desetisekundovou mez pouze před exec, nikoli délku
 běžícího příkazu ani záruku proti zablokování samotného systémového
 volání. Po chybě se uklízí pouze vlastní spuštěný proces a jeho
-deskriptory. Skutečná kvalifikace macOS je vyžadována v CI.
+deskriptory. Test vypisuje samostatné výsledky pro přesný binární
+výstup, odmítnutí neexistujícího programu/adresáře, vlastnictví
+deskriptorů a úklid procesů. Skutečný fork navíc ověřuje funkci
+počítadla atfork; nativní spuštění přes Darwin nesmí tento
+callback volat. Skutečná kvalifikace macOS je vyžadována v CI.
 
 
 Project → Terminal opens a PTY on Unix or ConPTY on supported Windows systems. Choose an absolute executable and arguments, confirm Start, then type directly in the terminal. Ctrl-C sends the interrupt character. Use Stop to terminate the session. Closing the window hides an active session. The screen supports cursor positioning, erasing, scrolling, basic foreground colors, arrow keys and resize. It assumes single-cell characters and lacks full xterm support, alternate screens and scrollback. Unsupported control strings are ignored. Input is capped at 64 KiB and post-exit draining is bounded. Slow filesystems can delay launch.

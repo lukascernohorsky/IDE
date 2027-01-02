@@ -2,6 +2,22 @@
 
 Last reviewed: 2026-12-31. Current development version: 0.1.0 (unreleased).
 
+## Native process fixture phase receipts (2027-01-02)
+
+Extended OS CI #14 macOS job 164994410863 compiled the native fixture
+and exited with its generic failure (not an external timeout). There
+was no per-command error line, so the existing trace does not establish
+which postcondition failed. The fixture now reports each ordinary
+batch/pipe argv and binary-output check independently, the pre-exec
+timeout/EOF/error values, exact ENOENT rejections, parent cwd and
+descriptor ownership, and no-child checks before and after each
+rejection. An actual fork provides a positive control for the atfork
+counter; a supported Darwin ordinary spawn must still count zero.
+No assertion or platform is skipped. A poll timeout is confirmed
+against the absolute monotonic deadline rather than accepting an early
+return. The production spawn/fork selection is unchanged pending the
+actual Darwin receipts.
+
 ## macOS ordinary process launch and bounded acknowledgement (2027-01-02, IDE-02/IDE-04)
 
 Exact candidate `36afd44b77b031818fa245ae2abf703cde895a11`,

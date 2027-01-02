@@ -32,7 +32,7 @@ static inline int ide_wait_launch_ready(int fd, int timeout_ms)
         int rc = poll(&pfd, 1, (int)(deadline - now));
         if (rc < 0 && errno == EINTR) continue;
         if (rc < 0) return -1;
-        if (rc == 0) { errno = ETIMEDOUT; return -1; }
+        if (rc == 0) continue; /* confirm the absolute clock deadline */
         if (pfd.revents & (POLLERR | POLLNVAL)) { errno = EIO; return -1; }
         if (!(pfd.revents & (POLLIN | POLLHUP))) continue;
         int child_error = 0;
